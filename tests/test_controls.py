@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -222,6 +223,23 @@ class GuardTest(Base):
         self.assertEqual(me(Cookie=None), {"paired": False, "local": True})
         self.assertEqual(me(ip="127.0.0.2", Cookie=None), {"paired": False, "local": False})
         self.assertEqual(me(ip="127.0.0.2"), {"paired": True, "local": False})
+
+    def test_pairing_page_loads_unpaired(self):
+        """One refused file, even one imported by an import, and the whole page stays blank."""
+        todo, seen = ["/pair"], set()
+        while todo:
+            path = todo.pop()
+            seen.add(path)
+            status, text, _ = self.request("GET", path, ip="127.0.0.2", Cookie=None)
+            self.assertEqual(status, 200, path)
+            if path == "/pair":
+                found = re.findall(r'<(?:link|script|img)[^>]*(?:src|href)="(/[^"]+)"', text.decode())
+            elif path.endswith(".js"):
+                found = ["/" + n for n in re.findall(r"""(?:from|import)\s*\(?['"]\./([^'"]+)""", text.decode())]
+            else:
+                found = []
+            todo += set(found) - seen
+        self.assertLessEqual({"/pair.js", "/common.js", "/pair.css"}, seen)
 
     def test_tailnet_address(self):
         ran = lambda out, code=0: mock.patch.object(controls.subprocess, "run", return_value=mock.Mock(stdout=out, returncode=code))

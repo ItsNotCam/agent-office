@@ -39,7 +39,7 @@ BIGGEST = 256 * 1024  # bytes in one hook message
 SMALL = 8 * 1024  # bytes in one message from a page
 RETRY = 30  # seconds between looks for Tailscale
 CONTROLS = ("/api/note", "/api/stop")
-PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js")  # plus whatever pair.html names
+PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js", "/markdown.js")  # and what pair.html names. common.js imports markdown.js
 
 
 def open_db(data=DATA):
