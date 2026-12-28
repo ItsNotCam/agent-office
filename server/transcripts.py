@@ -65,7 +65,7 @@ def describe(name, args):
     if name in ("Read", "Edit", "Write", "NotebookEdit"):
         return clip(f"{'Reading' if name == 'Read' else 'Writing' if name == 'Write' else 'Editing'} {file or 'a file'}")
     if name in ("Agent", "Task"):
-        return clip(f"Starting a helper: {args.get('description') or 'a task'}")
+        return clip(f"Starting a subagent: {args.get('description') or 'a task'}")
     if name in ASKS:
         first = (args.get("questions") or [{}])[0] if isinstance(args.get("questions"), list) else {}
         return clip(first.get("question") if isinstance(first, dict) and first.get("question") else ASKS[name])
@@ -533,7 +533,7 @@ class Office:
         elif not busy and not helpers and wait and wait[1] >= log.woke:  # its next turn ends the wait
             state, act = "waiting", clip(f"Waiting: {wait[0]}")
         elif not busy:
-            state, act = ("waiting", f"Waiting for {helpers} helper{'s' * (helpers != 1)}") if helpers else ("idle", "Finished its turn")
+            state, act = ("waiting", f"Waiting for {helpers} subagent{'s' * (helpers != 1)}") if helpers else ("idle", "Finished its turn")
         else:
             state, act = self.busy(log, now)
         title = log.title or session.get("name") or clip(log.prompt, 60) or "Untitled chat"
@@ -560,7 +560,7 @@ class Office:
             state, act = "waiting", "Waiting for its background work"
         else:
             state, act = self.busy(log, now)
-        title = clip(meta.get("description") or log.prompt, 90) or "Helper"
+        title = clip(meta.get("description") or log.prompt, 90) or "Subagent"
         where = self.where(aid, log, state not in ("done", "stopped", "failed"), now, meta)
         return self.row(aid, log, state, act, meta, title=title, about=about(log.prompt), lead=False, kind=meta.get("agentType") or "", where=where)
 
@@ -569,7 +569,7 @@ class Office:
         if log.open:
             return "working", list(log.open.values())[-1]["p"]
         if now - log.last > QUIET:
-            return "quiet", "No news for a while"
+            return "quiet", "No recent activity"
         return "thinking", "Thinking"
 
     @staticmethod

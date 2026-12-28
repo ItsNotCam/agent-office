@@ -1,128 +1,96 @@
-// Clock-out: whoever finishes cheers at their desk, scampers to the time clock, punches out and leaves. 30 seconds at most.
-import {$, calm, live, present, running} from './common.js';
-import {DESK, iso} from './cubicle.js';
+// Coming and going. Whoever finishes cheers at their desk, walks to the door, clocks out and leaves: 30 seconds at most.
+// Whoever starts while you watch walks in and sits down.
+import {calm, live, present} from './common.js';
+import {picture} from './cast.js';
+import {door, seatOf} from './room.js';
 
-const CHEER = 2400, PUNCH = 1000, OUT = 900;  // ms for each part. The run depends on the way.
-const SPEED = 5.2, LONGEST = 6000;            // floor units a second, and the most ms a run may take
-const APART = 1300, QUEUE = 17000;            // several at once set off one by one, but nobody waits longer than this
-const LATE = 60_000;                          // ms after which a finish is old news
-const COLORS = ['#e8604c', '#f2b63c', '#5f9a52', '#5b9bd0', '#c58bd0'];
-const NS = 'http://www.w3.org/2000/svg';
+const CHEER = 2.4, PUNCH = 1, OUT = .6, LONGEST = 7;  // seconds for each part. The walk depends on the way.
+const APART = 1.3, QUEUE = 15;                        // several at once set off one by one, but nobody waits longer than this
+const LATE = 60_000;                                  // ms after which a finish is old news
+const COLORS = ['#c24a3b', '#eba349', '#74a850', '#68bde0', '#9f7db4'];
 
-const leaving = new Map();  // agent id -> {chat, at, wait, spot, length, els, away}
-let seen = {chat: null, ids: new Set()}, frame = 0;
+const leaving = new Map();  // agent id -> {wait, t, away, punched}
+const coming = new Set();   // agents on the way to their desk
+let seen = {chat: null, ids: new Set()};
 
-const make = (name, attributes, parent) => {
-  const e = document.createElementNS(NS, name);
-  for (const k in attributes) e.setAttribute(k, attributes[k]);
-  return parent.appendChild(e);
-};
-function drop(id) {
-  leaving.get(id)?.els?.remove();
-  leaving.delete(id);
-}
 export function clear() {
-  for (const id of [...leaving.keys()]) drop(id);
+  leaving.clear();
+  coming.clear();
   seen = {chat: null, ids: new Set()};
 }
 
 // Who is on the way out of this room. They keep their desk until they've gone.
 export function leavers(c) {
   const now = Date.now(), ids = new Set(present(c).map(a => a.id)), done = new Map(c.agents.filter(a => a.state === 'done').map(a => [a.id, a]));
-  for (const id of [...leaving.keys()]) if (!done.has(id)) drop(id);  // back at work
-  if (seen.chat === c.id && !document.hidden) for (const id of seen.ids) {
-    const a = done.get(id);
-    if (!a || leaving.has(id) || now - a.last > LATE) continue;
-    const last = Math.max(-Infinity, ...[...leaving.values()].map(l => l.at + l.wait));
-    leaving.set(id, {at: now, wait: calm() ? 0 : Math.min(QUEUE, Math.max(0, last + APART - now))});
+  for (const id of [...leaving.keys()]) if (!done.has(id)) leaving.delete(id);  // back at work
+  for (const id of [...coming]) if (!ids.has(id)) coming.delete(id);
+  if (seen.chat === c.id && !document.hidden) {
+    for (const id of seen.ids) {
+      const a = done.get(id);
+      if (!a || leaving.has(id) || now - a.last > LATE) continue;
+      const last = Math.max(-APART, ...[...leaving.values()].map(l => l.wait - l.t));
+      leaving.set(id, {t: 0, wait: calm() ? 0 : Math.min(QUEUE, last + APART)});
+    }
+    if (!calm()) for (const id of ids) if (!seen.ids.has(id)) coming.add(id);
   }
   seen = {chat: c.id, ids};
   return [...leaving.keys()].map(id => done.get(id));
 }
-export const away = id => !!leaving.get(id)?.away;
+export const away = id => !!leaving.get(id)?.away || coming.has(id);  // not at their desk
 
-// Called on every draw, once everyone's spot is known. `L` is the room's size: the clock stands in its front corner.
-export function route(spots, L) {
-  for (const [id, l] of leaving) {
-    const [i, j] = spots(id), x = .8 + i * DESK, y = .8 + j * DESK, aisle = x + 3.85, end = L - 1.1;
-    // Out of the front of the cubicle, down the aisle beside it, then along the front to the clock.
-    l.desk = iso(x + 1.5, y + 1.5);
-    l.way = [[x + 2.3, y + 2.3], [aisle, y + 2.9], [aisle, end], [end, end]];
-    l.length = l.way.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - l.way[k][0], p[1] - l.way[k][1]), 0);
+const pace = (s, p, to) => Math.max(5, s.path([Math.round(p.x), Math.round(p.y)], to).length / LONGEST);
+
+// Gives everyone who is moving their part in this drawing of the room. `people` is agent id -> their figure, `n` their place.
+export function act(s, people) {
+  const out = door(s);
+  for (const id of coming) {
+    const p = people.get(id);
+    if (!p || p.arriving) continue;
+    const [x, y] = seatOf(p.n), sit = [p.x, p.y];
+    Object.assign(p, {arriving: true, stands: true, x: out[0], y: out[1], image: p.image && picture(p.a, 'running')});
+    s.walk(p, [x, y], () => {
+      [p.x, p.y] = sit;
+      Object.assign(p, {arriving: false, stands: false});
+      coming.delete(id);
+      live.draw();
+    }, pace(s, p, [x, y]));
   }
-  if (leaving.size && !frame) frame = requestAnimationFrame(step);
-}
-
-function along(way, d) {
-  for (let k = 1; k < way.length; k++) {
-    const [a, b] = [way[k - 1], way[k]], n = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (d <= n || k === way.length - 1) {
-      const t = n ? Math.min(1, d / n) : 1, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      return {at: iso(...p), left: iso(...b)[0] < iso(...a)[0] - 1};
+  const going = [...leaving.keys()].filter(id => people.has(id));
+  s.each = !going.length ? null : dt => {
+    let changed = false;
+    for (const id of going) {
+      const l = leaving.get(id), p = people.get(id);
+      if (!l) continue;
+      l.t += dt;
+      if (calm()) {  // no movement: a tick over their desk for a moment, and then they've left
+        if (l.t > CHEER) leaving.delete(id), changed = true;
+        continue;
+      }
+      if (l.t < CHEER + l.wait) continue;
+      if (!l.away) {
+        l.away = changed = true;
+        Object.assign(p, {stands: true, mark: '', pose: '', image: p.image && picture(p.a, 'running')});
+        [p.x, p.y] = seatOf(p.n);
+        s.walk(p, out, () => { l.punched = l.t; p.dir = 'ur'; p.mark = 'done'; }, pace(s, p, out));
+      }
+      const gone = l.punched ? (l.t - l.punched - PUNCH) / OUT : 0;
+      if (gone > 0) p.mark = '', p.fade = Math.max(0, 1 - gone);
+      if (gone >= 1) leaving.delete(id), changed = true;
     }
-    d -= n;
-  }
-}
-
-function build(a) {
-  const g = make('g', {}, $('exits')), hue = Number(a.hue) || 0;
-  g.bits = Array.from({length: 26}, (_, i) => make('rect', {x: -3.4, y: -2.2, width: 6.8, height: 4.4, rx: 1, fill: COLORS[i % 5], opacity: 0}, g));
-  g.puffs = Array.from({length: 5}, () => make('circle', {r: 6, fill: '#fffaf0', stroke: '#b99c80', 'stroke-width': .8, opacity: 0}, g));
-  g.runner = make('g', {opacity: 0}, g);
-  const box = a.poses ? {x: -62, y: -70, width: 124, height: 72} : {x: -34, y: -66, width: 68, height: 68};
-  const picture = make('image', {href: running(a), preserveAspectRatio: 'xMidYMax', ...box}, g.runner);
-  if (hue) picture.style.filter = `hue-rotate(${hue}deg) saturate(1.5)`;
-  g.card = make('g', {opacity: 0}, g);
-  make('rect', {x: -9, y: -12, width: 18, height: 24, rx: 2.5, fill: '#fff8ef', stroke: '#4b362b', 'stroke-width': 1.3}, g.card);
-  make('path', {d: 'M-5,0l3.6,4l6.4,-8', fill: 'none', stroke: '#5f9a52', 'stroke-width': 2.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g.card);
-  return g;
-}
-const put = (e, x, y, opacity, more = '') => {
-  e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})${more}`);
-  e.setAttribute('opacity', Math.max(0, Math.min(1, opacity)).toFixed(2));
-};
-
-// Everything is worked out from the time alone, so a slow or hidden page just skips ahead.
-function show(l, now) {
-  const t = now - l.at, run = Math.min(LONGEST, l.length / SPEED * 1000), off = CHEER + l.wait, g = l.els;
-  const [x, y] = l.desk;
-  g.bits.forEach((b, i) => {  // two bursts of confetti
-    const s = (t - 150 - (i % 2) * 900) / 1000, side = (i * 37 % 19 - 9) / 9;
-    if (s < 0 || s > 1.7) return b.setAttribute('opacity', 0);
-    put(b, x + side * 62 * Math.min(1, s * 1.4), y - 62 - 74 * s + (58 + i % 4 * 9) * s * s, (1.7 - s) * 2, ` rotate(${Math.round(s * 420 + i * 40)})`);
-  });
-  if (t < off) return false;
-  const r = t - off, d = Math.min(1, r / run) * l.length, {at: [px, py], left} = along(l.way, d);
-  const gone = Math.max(0, r - run - PUNCH) / OUT, moving = r < run || gone > 0;
-  const hop = moving ? Math.abs(Math.sin(r / 95)) * 5 : r - run < 350 ? Math.sin((r - run) / 350 * Math.PI) * 9 : 0;  // a jump to reach the clock
-  put(g.runner, px + gone * 46, py + gone * 23 - hop, r < 120 ? r / 120 : 1 - gone, ` scale(${left && !gone ? -1.2 : 1.2} 1.2)`);
-  g.puffs.forEach((p, k) => {
-    const age = (r + k * 90) % 450, from = r - age;
-    if (from < 0 || from > run) return p.setAttribute('opacity', 0);
-    const [fx, fy] = along(l.way, from / run * l.length).at;
-    put(p, fx, fy - age / 60, .85 - age / 530, ` scale(${(.5 + age / 420).toFixed(2)})`);
-  });
-  const c = (r - run - 250) / 900;
-  if (c > 0 && c < 1) put(g.card, px + 26, py - 54 - 20 * c, c < .7 ? c * 8 : (1 - c) * 3.3);
-  else g.card.setAttribute('opacity', 0);
-  return gone >= 1 ? 'gone' : true;
-}
-
-function step() {
-  frame = 0;
-  const now = Date.now();
-  let changed = false;
-  for (const [id, l] of leaving) {
-    if (!l.way) continue;
-    if (calm()) {  // no movement: they cheer for a moment, and then they've left
-      if (now - l.at > CHEER) drop(id), changed = true;
-      continue;
+    if (changed) live.draw();
+  };
+  // Two short bursts of confetti over whoever just finished.
+  s.over = !going.length || calm() ? null : c => {
+    for (const id of going) {
+      const l = leaving.get(id), p = people.get(id);
+      if (!l || l.away) continue;
+      const x = s.left + (p.x - p.y) * 16, y = s.top + (p.x + p.y) * 8 - 26;
+      for (let i = 0; i < 22; i++) {
+        const t = l.t - .15 - (i % 2) * .9, side = (i * 37 % 19 - 9) / 9;
+        if (t < 0 || t > 1.5) continue;
+        c.fillStyle = COLORS[i % 5];
+        c.fillRect(Math.round(x + side * 30 * Math.min(1, t * 1.4)), Math.round(y - 36 * t + (30 + i % 4 * 5) * t * t), 2, i % 3 ? 1 : 2);
+      }
     }
-    l.els ??= build(live.chats.flatMap(c => c.agents).find(a => a.id === id));
-    const is = show(l, now);
-    if (is === 'gone') drop(id), changed = true;
-    else if (is && !l.away) l.away = changed = true;
-  }
-  if (leaving.size) frame ||= requestAnimationFrame(step);
-  if (changed) live.draw();
+  };
 }

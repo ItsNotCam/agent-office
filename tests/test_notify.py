@@ -139,7 +139,7 @@ class HelperTest(Case):
         self.poll(2, 3)
         self.assertEqual(self.sent, [])
         self.poll(6, 20)
-        self.assertEqual(self.said(), [("Build it", "Helper done: Check links", "low")])
+        self.assertEqual(self.said(), [("Build it", "Subagent finished: Check links", "low")])
 
     def test_groups_them_when_several_finish_in_a_burst(self):
         self.working()
@@ -152,7 +152,7 @@ class HelperTest(Case):
         self.poll(6)
         (title, body, urgency), = self.said()
         self.assertEqual((title, urgency), ("Build it", "low"))
-        self.assertRegex(body, r"^5 helpers done: Job \d, Job \d, Job \d and 2 more$")
+        self.assertRegex(body, r"^5 subagents finished: Job \d, Job \d, Job \d and 2 more$")
 
     def test_holds_the_next_group_when_the_last_was_under_ten_seconds_ago(self):
         self.working()
@@ -163,9 +163,9 @@ class HelperTest(Case):
         self.poll(2, 5)
         self.helper("a2", "Two", finished=True)
         self.poll(6, 12)
-        self.assertEqual([b for _, b, _ in self.said()], ["Helper done: One"])
+        self.assertEqual([b for _, b, _ in self.said()], ["Subagent finished: One"])
         self.poll(15)
-        self.assertEqual([b for _, b, _ in self.said()], ["Helper done: One", "Helper done: Two"])
+        self.assertEqual([b for _, b, _ in self.said()], ["Subagent finished: One", "Subagent finished: Two"])
 
 
 class WaitTest(Case):
@@ -233,7 +233,7 @@ class OffTest(Case):
         self.helper("a1", "Check links", finished=True)
         self.finish()
         self.poll(2, 6, 12)
-        self.assertEqual([b for _, b, _ in self.said()], ["Helper done: Check links"])
+        self.assertEqual([b for _, b, _ in self.said()], ["Subagent finished: Check links"])
 
 
 class SendTest(unittest.TestCase):

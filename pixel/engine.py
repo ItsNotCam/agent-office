@@ -1,0 +1,216 @@
+"""A tiny renderer for isometric pixel art.
+
+A sprite is a list of simple solids. Each pixel asks which solid it hits first, so edges land on the same 2:1 steps
+everywhere, light always comes from the same side, and every colour is from one palette. No smoothing at any point.
+
+Units: one floor tile is 16 by 16 and draws 32 by 16 pixels. One unit up is one pixel. x runs down to the right on
+screen, y down to the left, z up. So the faces we see are the top, the left one (towards y) and the right one (towards x).
+"""
+import numpy as np
+from PIL import Image
+
+TILE = 16
+INK = "#15111d"
+RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing looks grey or flat.
+    "wood": "#2b1a20 #4a2a27 #6d3d2d #905236 #b27046 #d49a68",
+    "oak": "#3d2622 #644029 #8d5f38 #b3824d #d2a56b #ecca94",
+    "wall": "#1b2636 #28394c #354f64 #44677c #598398 #7ba9b8",
+    "floor": "#15141c #1c1b25 #252430 #302f3c #3f3e4d #545363",
+    "steel": "#22232f #383a49 #545767 #75798a #9ca1b0 #c9ced8",
+    "navy": "#0f131f #192134 #26344e #385070 #53769b #8bb0cf",
+    "moss": "#18231f #24352c #334a3a #456049 #5d7b5b #7f9b75",
+    "leaf": "#13251f #1d3f2c #2c5e38 #478244 #74a850 #b0d06c",
+    "amber": "#54291d #8b4722 #c5742e #eba349 #fbd07d #fff1c4",
+    "paper": "#5d5868 #888190 #b5adb0 #d9d0c6 #efe7d9 #fffbf0",
+    "red": "#3a1420 #641f29 #953030 #c24a3b #e0735a #f3a88a",
+    "teal": "#10292f #194449 #256666 #3b8d86 #64b5a4 #a3dcc4",
+    "plum": "#231832 #392650 #553a70 #775592 #9f7db4 #cbb0d6",
+    "pink": "#4a2338 #7a3b55 #b25f7d #e08fa5 #f7b9c4 #ffe0e4",
+    "sky": "#1c3354 #2b5a86 #3f8cba #68bde0 #9fe0f3 #d8f6fb",
+    "glass": "#5f86a0 #83aabf #a9cbd8 #cbe4e9 #e6f4f3 #ffffff",
+    "skin1": "#6b3a34 #96573f #c07d57 #dfa679 #f3c79c #fde3c2",
+    "skin2": "#3a2023 #59322b #7c4a36 #9d6645 #bd865d #d9a97f",
+    "black": "#0f0d16 #1a1722 #282430 #393442 #4f4957 #6d6673",
+}
+PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
+TOP, LEFT, RIGHT = 0, 1, 2
+LIT = {TOP: 4, LEFT: 3, RIGHT: 2}  # which step of a ramp each face starts from
+NAMES = list(RAMPS)
+
+
+def noise(*v):
+    """0 to 1, the same every time for the same numbers."""
+    h = np.full(np.broadcast(*v).shape, 2166136261, dtype=np.uint64)
+    for a in v:
+        h = ((h ^ (np.asarray(a).astype(np.int64) & 0xffff).astype(np.uint64)) * np.uint64(16777619)) & np.uint64(0xffffffff)
+        h ^= h >> np.uint64(13)
+    return (h & np.uint64(1023)).astype(float) / 1023
+
+
+# ---------- surfaces: how many steps lighter or darker a point is ----------
+
+def plain(f, x, y, z):
+    return np.zeros(x.shape, int)
+
+
+def grain(f, x, y, z):
+    """Wood: a few darker streaks along the longer way."""
+    along, across = (x, y) if f == TOP else ((x if f == LEFT else y), z)
+    return -(noise(np.floor(along / 7 + noise(np.floor(across)) * 5), np.floor(across)) > .8).astype(int)
+
+
+def screen(kind):
+    """What's on a monitor: lines of code, a chart, or nothing."""
+    def f_(f, x, y, z):
+        a = np.floor(x if f == LEFT else y)
+        b = np.floor(z)
+        if kind == "code":
+            return np.where((b % 2 == 0) & (noise(np.floor(a / 2), b) > .35), 3, 0)
+        return np.where(b % 7 < 1 + noise(np.floor(a / 2), 3) * 6, 2, 0) * (np.floor(a) % 2 == 0)
+    return f_
+
+
+def next_to(a, dy, dx, fill):
+    """The same picture moved by a pixel, so each one can look at its neighbour."""
+    b = np.full(a.shape, fill)
+    H, V = a.shape
+    b[max(0, -dy):H - max(0, dy), max(0, -dx):V - max(0, dx)] = a[max(0, dy):H - max(0, -dy), max(0, dx):V - max(0, -dx)]
+    return b
+
+
+# ---------- solids ----------
+
+class Sprite:
+    def __init__(self, name, foot=(1, 1), outline=True):
+        self.name, self.foot, self.outline, self.parts, self.dots = name, foot, outline, [], []
+
+    def box(self, x, y, z, w, d, h, ramp, tex=plain, lit=0, faces=None, line=True):
+        """`faces` gives a face its own (ramp, surface, steps), such as a monitor's screen."""
+        self.parts.append(("box", (x, y, z, x + w, y + d, z + h), ramp, tex, lit, faces or {}, line))
+        return self
+
+    def tube(self, x, y, z, r, h, ramp, tex=plain, lit=0, top=None, taper=0):
+        self.parts.append(("tube", (x, y, z, r, h, top or r), ramp, tex, lit, {}, True))
+        return self
+
+    def ball(self, x, y, z, r, ramp, lit=0, ry=None, rz=None, tex=plain, line=True):
+        self.parts.append(("ball", (x, y, z, r, ry or r, rz or r), ramp, tex, lit, {}, line))
+        return self
+
+    def dot(self, x, y, z, ramp, step):
+        """One pixel, painted last: an eye, a light, a handle."""
+        self.dots.append((x, y, z, ramp, step))
+        return self
+
+    def add(self, other, x=0, y=0, z=0):
+        for kind, g, *rest in other.parts:
+            g = (g[0] + x, g[1] + y, g[2] + z, *((g[3] + x, g[4] + y, g[5] + z) if kind == "box" else g[3:]))
+            self.parts.append((kind, g, *rest))
+        self.dots += [(a + x, b + y, c + z, *r) for a, b, c, *r in other.dots]
+        return self
+
+    def turned(self, name=None):
+        """The same thing against the other wall: x and y change places."""
+        s = Sprite(name or self.name, self.foot[::-1], self.outline)
+        swap = {LEFT: RIGHT, RIGHT: LEFT, TOP: TOP}
+        for kind, g, ramp, tex, lit, faces, line in self.parts:
+            t = lambda f, x, y, z, tex=tex: tex(swap[f], y, x, z)
+            if kind == "box":
+                g = (g[1], g[0], g[2], g[4], g[3], g[5])
+            elif kind == "tube":
+                g = (g[1], g[0], *g[2:])
+            else:
+                g = (g[1], g[0], g[2], g[4], g[3], g[5])
+            fs = {swap[f]: (r, (lambda f2, x, y, z, t2=t2: t2(swap[f2], y, x, z)), n) for f, (r, t2, n) in faces.items()}
+            s.parts.append((kind, g, ramp, t, lit, fs, line))
+        s.dots = [(b, a, *r) for a, b, *r in self.dots]
+        return s
+
+    def draw(self):
+        """(image, x and y of the floor point 0, 0, 0 in it)"""
+        size = []
+        for kind, g, *_ in self.parts:  # just enough room for every solid, plus the outline
+            x0, y0, z0, x1, y1, z1 = g if kind == "box" else (g[0] - g[3], g[1] - g[3], g[2], g[0] + g[3], g[1] + g[3], g[2] + g[4]) if kind == "tube" else (
+                g[0] - g[3], g[1] - g[4], g[2] - g[5], g[0] + g[3], g[1] + g[4], g[2] + g[5])
+            size.append((max(x1 - y0, y1 - x0), z1 - (x0 + y0) / 2, (x1 + y1) / 2 - z0))
+        W, up, down = (int(max(v)) + 4 for v in zip(*size))
+        sx, sy = np.meshgrid(np.arange(-W, W) + .5, np.arange(-up, max(down, 4)) + .5)
+        near = np.full(sx.shape, -1e9)
+        ramp, step, part, face = (np.full(sx.shape, -1) for _ in range(4))
+        lines = np.zeros(sx.shape, bool)
+        for i, (kind, g, name, tex, lit, faces, line) in enumerate(self.parts):
+            with np.errstate(all="ignore"):
+                if kind == "box":
+                    x0, y0, z0, x1, y1, z1 = g
+                    ends = np.stack([z1 + sy, y1 + sx / 2, x1 - sx / 2])  # where the line of sight leaves by each face
+                    h, f = ends.min(0), ends.argmin(0)
+                    hit = h > np.maximum(np.maximum(x0 - sx / 2, y0 + sx / 2), z0 + sy) + 1e-6
+                    shade = np.choose(f, [LIT[TOP], LIT[LEFT], LIT[RIGHT]])
+                elif kind == "tube":
+                    cx, cy, z0, r, tall, r2 = g
+                    a, b = sx / 2 - cx, -sx / 2 - cy
+                    side = (-(a + b) + np.sqrt((a + b) ** 2 - 2 * (a * a + b * b - r * r))) / 2
+                    h = np.minimum(side, z0 + tall + sy)
+                    lo = np.maximum((-(a + b) - np.sqrt((a + b) ** 2 - 2 * (a * a + b * b - r * r))) / 2, z0 + sy)
+                    hit = np.isfinite(side) & (h > lo)
+                    top = h < side
+                    turn = (h + b - (h + a)) / (2 * r)  # -1 at the right edge, 1 at the left
+                    f = np.where(top, TOP, LEFT)
+                    shade = np.where(top, 4, np.select([turn > .45, turn > -.25], [3, 3], 2) + (np.abs(turn - .3) < .12))
+                else:
+                    cx, cy, cz, rx, ry, rz = g
+                    a, b, c = sx / 2 - cx, -sx / 2 - cy, -sy - cz
+                    A, B = 1 / rx ** 2 + 1 / ry ** 2 + 1 / rz ** 2, 2 * (a / rx ** 2 + b / ry ** 2 + c / rz ** 2)
+                    C = a * a / rx ** 2 + b * b / ry ** 2 + c * c / rz ** 2 - 1
+                    h = (-B + np.sqrt(B * B - 4 * A * C)) / (2 * A)
+                    hit = np.isfinite(h)
+                    nx, ny, nz = (h + a) / rx, (h + b) / ry, (h + c) / rz
+                    glow = nz * .75 + ny * .5 - nx * .15
+                    f = np.where(nz > .5, TOP, LEFT)
+                    shade = np.select([glow > .85, glow > .3, glow > -.15], [4, 3, 2], 1)
+                hit &= h > near + (1e-6 if kind == "box" else 0)
+            x, y, z = h + sx / 2, h - sx / 2, h - sy
+            for k in (TOP, LEFT, RIGHT):
+                m = hit & (f == k)
+                if m.any():
+                    r, t, n = faces.get(k, (name, tex, lit))
+                    ramp[m] = NAMES.index(r)
+                    step[m] = shade[m] + n + t(k, x[m], y[m], z[m])
+            near[hit], part[hit], face[hit], lines[hit] = h[hit], i, f[hit], line
+        full = part >= 0
+        # A light edge where a top meets a side, and a dark line where one thing stands in front of another.
+        edge = (face == TOP) & lines & (next_to(part, 1, 0, -1) == part) & (next_to(face, 1, 0, -1) != TOP)
+        shadow = np.zeros(full.shape, bool)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            shadow |= full & (next_to(near, dy, dx, -1e9) > near + 2.2) & (next_to(part, dy, dx, -1) != part) & next_to(lines, dy, dx, False)
+        step = np.clip(step + edge, 0, 5)
+        step = np.where(shadow, np.maximum(step - 2, 0), step)
+        rgb = np.zeros((*full.shape, 4), np.uint8)
+        table = np.array([PAL[k] for k in NAMES], np.uint8)
+        rgb[full, :3], rgb[full, 3] = table[ramp[full], step[full]], 255
+        if self.outline:
+            around = np.zeros(full.shape, bool)
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                around |= next_to(full, dy, dx, False)
+            rgb[around & ~full] = (*[int(INK[i:i + 2], 16) for i in (1, 3, 5)], 255)
+        for x, y, z, name, n in self.dots:
+            rgb[int(np.floor((x + y) / 2 - z)) + up, int(np.floor(x - y)) + W] = (*PAL[name][n], 255)
+        ys, xs = np.nonzero(rgb[..., 3])
+        t, l = ys.min(), xs.min()
+        return Image.fromarray(rgb[t:ys.max() + 1, l:xs.max() + 1]), (int(W - l), int(up - t))
+
+
+def pack(sprites, width=512):
+    """One picture with every sprite in it, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]}"""
+    drawn = sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height)
+    where, x, y, row = {}, 1, 1, 0
+    for s, im, _ in drawn:
+        if x + im.width + 1 > width:
+            x, y, row = 1, y + row + 1, 0
+        where[s.name] = [x, y]
+        x, row = x + im.width + 1, max(row, im.height)
+    sheet = Image.new("RGBA", (width, y + row + 1))
+    for s, im, (ax, ay) in drawn:
+        sheet.paste(im, tuple(where[s.name]))
+        where[s.name] += [im.width, im.height, ax, ay, *s.foot]
+    return sheet, dict(sorted(where.items()))

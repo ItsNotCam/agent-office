@@ -16,8 +16,8 @@ TEST = re.compile(r"\b(?:pytest|unittest|ctest|vitest|jest|(?:npm|pnpm|yarn|bun|
 FILE = r"(\"[^\"\n]+\"|'[^'\n]+'|[^\s;&|<>()\"']+)"
 WRITES = [re.compile(r"(?:^|[\n;&|(]|\bdo\s)[ \t]*cat[ \t]*(?:<<-?[ \t]*['\"]?\w+['\"]?[ \t]*)?>>?[ \t]*" + FILE), re.compile(r"\btee\s+(?:-a\s+)?" + FILE)]
 SED = re.compile(r"\bsed\s+(?:-[A-Za-z]+\s+)*(?:-i\S*|-[A-Za-z]*i)\s+(?:-[eE]\s+)*(?:'[^']*'|\"[^\"]*\")\s+" + FILE)
-HEAD = {"look": "Looked around", "edit": "Made changes", "test": "Ran the tests", "run": "Ran some commands", "web": "Looked things up on the web",
-        "page": "Used the browser", "help": "Worked with helpers", "wait": "Waited", "tool": "Used its tools"}
+HEAD = {"look": "Explored the code", "edit": "Made changes", "test": "Ran the tests", "run": "Ran some commands", "web": "Looked things up on the web",
+        "page": "Used the browser", "help": "Worked with subagents", "wait": "Waited", "tool": "Used other tools"}
 
 
 def clip(text, size):
@@ -203,7 +203,7 @@ class Story:
             head = head or made or self.named(acts)
             for k, one, many in (("look", "looked at 1 thing", "looked at {} things"), ("test", "ran the tests", "ran tests {} times"),
                                  ("run", "1 command", "{} commands"), ("web", "1 web lookup", "{} web lookups"), ("page", "used the browser", "used the browser"),
-                                 ("help", "worked with a helper", "worked with helpers"), ("tool", "1 other tool", "{} other tools")):
+                                 ("help", "worked with a subagent", "worked with subagents"), ("tool", "1 other tool", "{} other tools")):
                 if kinds[k]:
                     bits.append(one if kinds[k] == 1 else many.format(kinds[k]))
             text = ", ".join(bits)

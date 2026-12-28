@@ -15,7 +15,7 @@
   office wait --clear       stop saying it
   office notify             show the desktop notification settings
   office notify on|off      turn all of them on or off
-  office notify KIND on|off one kind: turn (your turn), needs (needs you), helper (a helper finished), wait (a wait is over)
+  office notify KIND on|off one kind: turn (your turn), needs (needs you), helper (a subagent finished), wait (a wait is over)
   office pair               one-time links that let a browser control agents
   office devices            which browsers are paired
   office unpair N|all       remove one, or all of them

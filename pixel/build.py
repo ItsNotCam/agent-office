@@ -1,0 +1,37 @@
+"""Draws the tileset into the page: python3 pixel/build.py [a bigger copy to look at.png]"""
+import hashlib
+import io
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+from PIL import Image  # noqa: E402
+
+import city  # noqa: E402, F401, adds the city to the tiles
+import people  # noqa: E402, F401, and the people
+from engine import pack  # noqa: E402
+from tiles import ALL  # noqa: E402
+
+WEB = os.path.join(os.path.dirname(HERE), "web")
+sheet, where = pack(ALL, 1024)
+out = io.BytesIO()
+sheet.save(out, "WEBP", lossless=True, exact=True, method=6)
+with open(WEB + "/img/atlas.webp", "wb") as f:
+    f.write(out.getvalue())
+with open(os.path.join(os.path.dirname(HERE), "cast/cast.json"), encoding="utf-8") as f:
+    cast = [m["art"] for m in json.load(f)]
+with open(WEB + "/atlas.js", "w", encoding="utf-8") as f:
+    f.write("// Made by pixel/build.py. Where each sprite is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].\n")
+    f.write(f"export const SHEET = '/img/atlas.webp?v={hashlib.sha256(out.getvalue()).hexdigest()[:10]}', SIZE = {json.dumps(sheet.size)};\n")
+    f.write(f"export const CAST = {json.dumps(cast)};\nexport const WHERE = {json.dumps(where, separators=(',', ':'))};\n")
+x, y, w, h = where["icon"][:4]
+sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
+colours = len(sheet.getcolors(1 << 24))
+print(f"{len(ALL)} sprites, {sheet.width}x{sheet.height}, {colours - 1} colours, {os.path.getsize(WEB + '/img/atlas.webp') // 1024} KB")
+if len(sys.argv) > 1:  # a bigger copy to look at
+    big = Image.new("RGBA", sheet.size, "#4a4658")
+    big.alpha_composite(sheet)
+    big.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(sys.argv[1])

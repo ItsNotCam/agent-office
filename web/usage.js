@@ -7,7 +7,7 @@ const DETAIL = {
   cpu: r => [`${r.threads} threads, the busiest at ${r.top}%`],
   ram: r => [`${held(r)} in use`],
   gpu: r => [r.name, [held(r) && `${held(r)} of its memory`, r.temp != null && `${r.temp} °C`].filter(Boolean).join(', '),
-    r.pct === 0 && 'Idle, so checked less often to let it fall asleep.'],
+    r.pct === 0 && 'Idle, so checked less often to let it power down.'],
 };
 
 const speak = lines => lines.map(t => t.replace(/\.$/, '')).join('. ');
@@ -15,7 +15,7 @@ const speak = lines => lines.map(t => t.replace(/\.$/, '')).join('. ');
 function detail(key, all) {
   const r = all[key], more = all.igpu;
   const lines = r.state === 'ok' ? DETAIL[key](r)
-    : r.state === 'asleep' ? [r.name, 'Asleep to save power. Checking its use would wake it.']
+    : r.state === 'asleep' ? [r.name, 'Powered down to save energy. Checking its use would wake it.']
     : r.state === 'starting' ? ['Getting the first reading.'] : [`No reading. ${r.why ?? ''}`];
   if (key === 'gpu' && more?.state === 'ok') lines.push(`Built-in AMD: ${more.pct}%, ${held(more)}`);
   return lines.filter(Boolean);
@@ -52,12 +52,12 @@ function draw() {
     const r = last?.[g.key] ?? {state: 'starting'}, ok = r.state === 'ok';
     g.high = ok && r.pct >= (g.high ? CALM : HIGH);
     g.el.className = `u ${r.state}${g.high ? ' high' : ''}${r.pct === 100 ? ' full' : ''}`;
-    g.num.textContent = ok ? `${r.pct}%` : {asleep: 'Zzz', starting: '…'}[r.state] ?? '–';
+    g.num.textContent = ok ? `${r.pct}%` : {asleep: 'Off', starting: '…'}[r.state] ?? '–';
     g.arc.setAttribute('stroke-dashoffset', ok ? 100 - r.pct : 100);
     g.tag.textContent = g.high ? `${g.label}!` : g.label;
     g.lines = last ? detail(g.key, last) : ['Getting the first reading.'];
     if (old) g.lines.push(last ? 'Not updating: this is the last reading.' : 'Not updating.');
-    const say = {ok: `${r.pct}%${g.high ? ', high' : ''}`, asleep: 'asleep', starting: 'no reading yet'}[r.state] ?? 'unavailable';
+    const say = {ok: `${r.pct}%${g.high ? ', high' : ''}`, asleep: 'powered down', starting: 'no reading yet'}[r.state] ?? 'unavailable';
     g.head = `${g.label} ${say}`;
     // A meter must have a number, so without one the ring is a picture that says why.
     g.el.setAttribute('role', ok ? 'meter' : 'img');

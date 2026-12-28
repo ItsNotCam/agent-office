@@ -29,7 +29,7 @@ $('pair').onclick = async () => {
     if (r.status >= 400 && r.status < 500 && r.status !== 429) return show(`That code has been used or has expired. ${AGAIN}`);
     show((await r.json()).error || 'That didn\'t work. Try again.', true);
   } catch {
-    show('Couldn\'t reach the office. Try again.', true);
+    show('Couldn\'t connect. Try again.', true);
   }
   $('pair').disabled = false;
 };

@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import threading
 
-KINDS = {"turn": "a chat ends its turn", "needs": "a chat needs you", "helper": "a helper finishes", "wait": "an `office wait` is over"}
+KINDS = {"turn": "a chat ends its turn", "needs": "a chat needs you", "helper": "a subagent finishes", "wait": "an `office wait` is over"}
 SETTLE = 3000  # ms a turn stays ended before it is said: a helper's news may be about to wake the chat
 GATHER = 3000  # ms helpers that finish close together are collected into one
 APART = 10_000  # ms between two notifications of one kind for one chat
@@ -120,7 +120,7 @@ class Notifier:
         names = old["helpers"]
         if names and now - old["gathering"] >= GATHER and now - self.sent.get((cid, "helper"), -APART) >= APART:
             more = f" and {len(names) - MOST_NAMED} more" if len(names) > MOST_NAMED else ""
-            body = f"Helper done: {names[0]}" if len(names) == 1 else f"{len(names)} helpers done: {', '.join(names[:MOST_NAMED])}{more}"
+            body = f"Subagent finished: {names[0]}" if len(names) == 1 else f"{len(names)} subagents finished: {', '.join(names[:MOST_NAMED])}{more}"
             self.say(on, cid, "helper", now, c["title"], body, "low")
             old["helpers"], old["gathering"] = [], None
 

@@ -81,7 +81,7 @@ class NeedsTest(Case):
     def test_helper_needs_you_until_answered(self):
         self.ask()
         self.assertEqual(self.state(), self.OK)
-        self.assertEqual(self.state("s1"), ("waiting", "Waiting for 1 helper"))
+        self.assertEqual(self.state("s1"), ("waiting", "Waiting for 1 subagent"))
         self.now += 3600_000  # nobody looked for an hour
         self.assertEqual(self.state(), self.OK)
         self.session("s1", pid=11, status="busy", statusUpdatedAt=self.now)  # allowed, and the command runs on

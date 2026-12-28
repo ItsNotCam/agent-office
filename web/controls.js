@@ -20,7 +20,7 @@ addEventListener('focus', me);  // it may have been paired in another tab
 
 async function post(path, body, id) {
   failed.delete(id);
-  let why = 'Couldn\'t reach the office. Try again.';
+  let why = 'Couldn\'t connect. Try again.';
   try {
     const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify(body)});
     if (r.ok) return true;
@@ -84,8 +84,8 @@ function ask(id) {
   if (!a) return;
   asking = id;
   dialog.innerHTML = `<h2 id="ctl-title">Stop ${esc(a.name)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
-    <p id="ctl-what">It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its helpers keep going.' : ''}</p>
-    <div><button data-keep autofocus>Keep going</button><button data-yes>Stop ${esc(a.name)}</button></div>`;
+    <p id="ctl-what">It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}</p>
+    <div><button data-keep autofocus>Cancel</button><button data-yes>Stop ${esc(a.name)}</button></div>`;
   dialog.showModal();
 }
 

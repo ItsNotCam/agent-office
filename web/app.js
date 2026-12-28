@@ -1,6 +1,7 @@
 // The page itself: the live feed, the header, and switching between the Office and the Board.
-import {$, isOpen, live, load, present, warm} from './common.js';
+import {$, calm, isOpen, live, load, present} from './common.js';
 import * as board from './board.js';
+import {warm} from './cast.js';
 import * as office from './office.js';
 
 let view = localStorage.getItem('view') ?? (matchMedia('(max-width:640px)').matches ? 'board' : 'office');
@@ -8,12 +9,13 @@ let view = localStorage.getItem('view') ?? (matchMedia('(max-width:640px)').matc
 const waiting = () => live.chats.filter(isOpen).flatMap(c => c.agents.filter(a => a.state === 'needs').map(a => ({a, c}))).sort((p, q) => p.a.since - q.a.since);
 
 function draw() {
+  if (!live.ver) return;  // nothing has arrived yet
   const room = view === 'office' && office.room(), need = waiting().length;
   const chats = live.chats.filter(isOpen), here = (room ? [room] : chats).flatMap(present).length;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   $('title').textContent = room ? room.title : 'Agent Office';
   $('back').hidden = !room;
-  $('count').textContent = (room ? '' : `${count(chats.length, view === 'office' ? 'room' : 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
+  $('count').textContent = (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
   document.title = need ? `(${need}) Agent Office` : 'Agent Office';
@@ -24,10 +26,11 @@ function show(which) {
   view = which;
   localStorage.setItem('view', view);
   for (const v of ['office', 'board']) {
+    if (v === view && $(v).hidden && live.ver && !calm()) $(v).animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: 'ease-out'});
     $(v).hidden = v !== view;
     $(`show-${v}`).setAttribute('aria-pressed', v === view);
   }
-  if (live.ver) draw();
+  draw();
 }
 function visit(chat, agent) {
   if (view !== 'office') show('office');

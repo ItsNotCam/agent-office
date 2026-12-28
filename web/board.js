@@ -1,5 +1,6 @@
-// The Board: one card per open chat, closed ones folded away below, and "Cooking now" with everyone who is busy.
-import {$, BUSY, LEFT, SAY, bar, brain, esc, face, files, hot, isOpen, job, live, load, name, nest, pct, place, rank, report, span, spot, steps, story, sync} from './common.js';
+// The Board: one card per open chat, closed ones folded away below, and "In progress" with everyone who is busy.
+import {$, BUSY, LEFT, SAY, bar, brain, esc, files, hot, isOpen, job, live, load, name, nest, pct, place, rank, report, span, spot, steps, story, sync} from './common.js';
+import {face} from './cast.js';
 
 let hovered = null;
 const open = new Set();  // folds the reader has open, as "place:agent"
@@ -41,7 +42,7 @@ export function draw() {
   $('shut').firstElementChild.textContent = `${shut.length} closed chat${shut.length === 1 ? '' : 's'} from the last day`;
 
   const going = busy.filter(({a}) => !hot(a)).length;
-  $('busy').textContent = going ? `${going} working on something` : 'All quiet in the kitchen';
+  $('busy').textContent = going ? `${going} active` : 'Nothing running';
   $('none').hidden = here.length > 0;
   light();
 }

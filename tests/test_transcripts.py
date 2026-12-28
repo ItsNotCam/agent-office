@@ -216,7 +216,7 @@ class TranscriptTest(Case):
         self.assertEqual(self.look("s1")["state"], "idle")
         self.sub("a1", prompt(), use("Bash"), meta={"agentType": "x"})
         a = self.look("s1")
-        self.assertEqual((a["state"], a["act"]), ("waiting", "Waiting for 1 helper"))
+        self.assertEqual((a["state"], a["act"]), ("waiting", "Waiting for 1 subagent"))
 
     def test_open_prompt_shows_without_hooks(self):
         self.chat(prompt(), use("Bash", {"description": "Install it"}))

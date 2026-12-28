@@ -42,21 +42,6 @@ export const span = ms => {
 };
 const clock = at => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 
-// Mascots drawn with a pose per state show how it's going; the older drawings have only one.
-const POSE = {needs: 'handup', failed: 'worried', thinking: 'thinking', waiting: 'thinking', done: 'cheering'};
-const picture = (a, pose) => `/img/${esc(a.art)}${a.poses ? `-${pose}` : ''}.webp?v=${esc(live.ver)}`;
-export const running = a => picture(a, 'running');
-export const src = a => picture(a, POSE[a.state] ?? 'typing');
-
-// Fetch everyone's poses ahead of time, so nobody blinks out when their state changes.
-const got = new Map();
-export function warm() {
-  for (const a of live.chats.filter(isOpen).flatMap(present)) if (a.poses) for (const pose of ['typing', 'running', ...new Set(Object.values(POSE))]) {
-    const url = picture(a, pose);
-    if (!got.has(url)) got.set(url, Object.assign(new Image(), {src: url}));
-  }
-}
-export const face = a => `<img src="${src(a)}" alt="" data-hue="${Number(a.hue) || 0}">`;
 const CROWN = '<svg class="crown" viewBox="0 0 28 20" role="img" aria-label="Lead"><path d="M4 18L2 5L9 11L14 2L19 11L26 5L24 18Z"/></svg>';
 export const short = a => a.name.replace(/ ([A-Z])[a-z]+$/, ' $1.');  // "Fennel B.", for the office, where room is tight
 export const name = (a, said = a.name) => (a.lead ? CROWN : '') + esc(said) + (a.temp ? '<span class="temp">TEMP</span>' : '');
@@ -85,7 +70,7 @@ const ICON = {
   run: ['Commands', '<path d="M3 4l4 4-4 4M8.5 12.5H13"/>'],
   web: ['Web lookups', '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c-3.5 3.5-3.5 7.5 0 11M8 2.5c3.5 3.5 3.5 7.5 0 11"/>'],
   page: ['Browser', '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.2h12"/>'],
-  help: ['Helpers', '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.500-6 9.5-6 10 0"/>'],
+  help: ['Subagents', '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.500-6 9.5-6 10 0"/>'],
   wait: ['Waits', '<path d="M4 2.5h8M4 13.5h8M5 2.5c0 5.5 6 5.5 6 11M11 2.5c0 5.5-6 5.5-6 11"/>'],
   tool: ['Other tools', '<circle cx="8" cy="8" r="2.2"/><path d="M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14"/>'],
   say: ['Said', '<path d="M2.5 3.5h11v7.5H7l-3 2.5v-2.5H2.5z"/>'],
@@ -112,7 +97,7 @@ const RECENT = 8;  // chapters shown before the rest fold away
 export function story(a, most) {
   const d = live.detail.get(a.id);
   if (!d) return '<p>Loading</p>';
-  if (!d.story.length) return '<p>Nothing yet.</p>';
+  if (!d.story.length) return '<p>No activity yet.</p>';
   const all = d.story.slice(-most).reverse(), n = all.length > RECENT + 1 ? RECENT : all.length;
   const line = part => `<ol class="line">${part.map((c, i) => chapter(a, c, i ? clock(part[i - 1].at) : '')).join('')}</ol>`;
   return `<div class="story">${line(all.slice(0, n))}${n < all.length ? unfold(`${a.id}:earlier`, 'earlier', `${all.length - n} earlier`, line(all.slice(n))) : ''}</div>`;
@@ -173,6 +158,9 @@ function morph(a, b) {
 
 // Make `box` hold exactly these [key, html] items in order, touching only what changed.
 export function sync(box, rows) {
+  // When rows come, go or swap places, the ones that stay slide to where they end up and new ones fade in.
+  const before = [...box.children].map(e => e.dataset.key), moves = box.dataset.slide !== undefined && before.length && before.join('\n') !== rows.map(r => r[0]).join('\n') && box.offsetParent && !calm();
+  const tops = moves && new Map([...box.children].map(e => [e, e.offsetTop]));
   const keys = new Set(rows.map(r => r[0])), old = new Map(), focus = document.activeElement;
   for (const el of [...box.children]) keys.has(el.dataset.key) ? old.set(el.dataset.key, el) : el.remove();
   let at = box.firstElementChild;
@@ -192,6 +180,11 @@ export function sync(box, rows) {
     }
     if (el === at) at = at.nextElementSibling;
     else box.insertBefore(el, at);
+  }
+  if (moves) for (const e of box.children) {
+    const by = tops.has(e) ? tops.get(e) - e.offsetTop : null, slide = {duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)'};
+    if (by === null) e.animate([{opacity: 0}, {opacity: 1}], slide);
+    else if (by) e.animate([{transform: `translateY(${by}px)`}, {transform: 'none'}], slide);
   }
   if (focus !== document.activeElement && focus.isConnected) focus.focus({preventScroll: true});  // moving an element drops its focus
 }
