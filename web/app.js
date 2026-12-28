@@ -2,6 +2,7 @@
 import {$, calm, isOpen, live, load, present} from './common.js';
 import * as board from './board.js';
 import {warm} from './cast.js';
+import {up} from './datacenter.js';
 import * as office from './office.js';
 
 let view = localStorage.getItem('view') ?? (matchMedia('(max-width:640px)').matches ? 'board' : 'office');
@@ -10,12 +11,12 @@ const waiting = () => live.chats.filter(isOpen).flatMap(c => c.agents.filter(a =
 
 function draw() {
   if (!live.ver) return;  // nothing has arrived yet
-  const room = view === 'office' && office.room(), need = waiting().length;
+  const room = view === 'office' && office.room(), center = view === 'office' && office.inCenter(), need = waiting().length;
   const chats = live.chats.filter(isOpen), here = (room ? [room] : chats).flatMap(present).length;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  $('title').textContent = room ? room.title : 'Agent Office';
-  $('back').hidden = !room;
-  $('count').textContent = (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
+  $('title').textContent = room ? room.title : center ? 'Data center' : 'Agent Office';
+  $('back').hidden = !room && !center;
+  $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
   document.title = need ? `(${need}) Agent Office` : 'Agent Office';

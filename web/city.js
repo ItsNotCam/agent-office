@@ -1,5 +1,6 @@
 // The main floor as a city: every chat is an office building, with a floor for its main agent and one for each subagent.
 import {Scene} from './scene.js';
+import {hall, turn} from './datacenter.js';
 import {hash} from './room.js';
 
 const PITCH = 7, FLOOR = 11, BASE = 14, MOST = 7;  // 3 tiles of building, 1 of pavement each side, 2 of road. Taller ones would hide the block behind.
@@ -32,7 +33,7 @@ function drive(n) {
   return all;
 }
 
-// `blocks` is [{id, i, j, spot, floors, sign}] on an n by n grid. `free` is the plots nobody has, as [i, j, which].
+// `blocks` is [{id, i, j, spot, floors, sign}] on an n by n grid. The nearest plot is always the data center's, so nothing hides it. `free` is the plots nobody has, as [i, j, which].
 export function build(canvas, n, blocks, free) {
   const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), ground = new Map(free.map(([i, j, k]) => [`${i},${j}`, k % 3 === 1 ? 'dirt' : 'grass']));
   const near = v => v % PITCH === 0 || v % PITCH === 4;
@@ -44,6 +45,7 @@ export function build(canvas, n, blocks, free) {
   for (let v = 0; v < W; v++) s.lay('lip-r', v, W + .06), s.lay('lip-l', W + .06, v);
 
   const stand = (name, x, y, z = 1) => s.put(name, x, y, {solid: false, z});
+  hall(s, ...plot(n - 1, n - 1));
   for (const b of blocks) {
     const [x, y] = plot(b.i, b.j), style = STYLES[(b.spot * 2 + Math.floor(b.spot / 5)) % 5];
     let z = 1;
@@ -73,6 +75,7 @@ export function build(canvas, n, blocks, free) {
 
   const all = drive(n).map(m => ({m, t: Object.assign(stand(m.art ?? `walker-${m.who}-0`, 0, 0), {moves: true})}));
   s.tick = dt => {
+    s.center.roof.name = `dc-roof-${turn(s)}`;
     for (const {m, t} of all) {
       m.at = (m.at + dt * m.speed) % (W - (m.art?.startsWith('bus') ? 1.8 : 1));
       const [x, y] = m.way === 'x' ? [m.at, m.lane] : [m.lane, m.at];

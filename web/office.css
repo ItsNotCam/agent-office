@@ -4,7 +4,7 @@
 #view.on:not(.inside){cursor:pointer}
 #view.on.inside{cursor:default}
 #view.drag{cursor:grabbing!important}
-#scene{position:relative;flex:none;margin:auto;user-select:none}
+#scene{position:relative;isolation:isolate;flex:none;margin:auto;user-select:none}
 #picture{display:block}
 
 /* Labels over the drawing. Always dark, like the drawing. */
@@ -35,9 +35,34 @@
 .room.slim .tag small,.floor.slim .tag:not(.needs,.failed) small,.floor.slim :is(.needs,.failed) .bar{display:none}
 .slim .tag .bar{height:3px}
 .tiny .tag:not(.needs,.failed,.hl){visibility:hidden}
+/* The board under the data center. Its colours are those of the lights on the building. */
+.stats{width:calc(var(--most) + 34px);max-width:none;padding:4px 9px 7px;gap:2px;z-index:1;font-size:1.14em}
+.stats .g{display:grid;grid-template-columns:16px 2.6em minmax(0,1fr) 2.7em;gap:6px;align-items:center;line-height:1.35}
+.stats .g>i{font-style:normal;color:#c9c3ce}
+.stats .g em{font-style:normal;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
+.stats .bar,.slim .stats .bar{height:5px;margin:0}
+.stats .g-cpu .bar i{background:#6fc0ae}
+.stats .g-gpu .bar i{background:#a77fbd}
+.stats .g-ram .bar i{background:#5d92c4}
+.stats .g-disk .bar i{background:#eba349}
+.stats .g.warn .bar i{background:#e0604c}
+.stats .warn,.stats .g.warn em{color:#f0907c}
+.slim .stats{width:auto;padding:3px 7px 4px}
+.slim .stats .g{grid-template-columns:16px 2.6em 2.7em}
+.slim .stats .g .bar{display:none}  /* the lights on the building still show it */
+.slim .stats>b{display:none}
+/* Icons for the computer's readings, made by pixel/icons.py */
+.ic{display:inline-block;flex:none;width:16px;height:16px;background:url(/img/stats.webp) 0 0/112px 16px no-repeat;image-rendering:pixelated}
+.ic-gpu{background-position-x:-16px}
+.ic-ram{background-position-x:-32px}
+.ic-disk{background-position-x:-48px}
+.ic-net{background-position-x:-64px}
+.ic-cooling{background-position-x:-80px}
+.ic-battery{background-position-x:-96px}
+.tag b>.ic{vertical-align:-2.5px;margin-right:5px}
 #zoom{position:absolute;left:14px;bottom:14px}
 #cast{position:absolute;right:14px;bottom:14px;font:600 14px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:3px;padding:5px 8px;cursor:pointer}
-#empty{position:absolute;inset:0;margin:auto;width:min(320px,90%);height:max-content;text-align:center;background:var(--card);border:1px solid var(--edge);border-radius:4px;padding:18px 20px}
+#empty{position:absolute;inset:0;margin:28px auto auto;width:min(320px,90%);height:max-content;text-align:center;background:var(--card);border:1px solid var(--edge);border-radius:4px;padding:18px 20px}
 #empty img{width:96px;height:96px;image-rendering:pixelated}
 #empty p{margin:4px 0 0;color:var(--soft);font-weight:600}
 
@@ -66,6 +91,19 @@
 .wr.at .bar{background:#7c2a22;border-color:#953030}
 .wr.at .bar i{background:#fff}
 .wr.at:hover,.wr.at.hl{background:#a33829}
+
+/* The data center's readings, in the sidebar and on hover cards */
+#side .st{padding:9px 10px 11px;margin:4px 0;border:1px solid transparent;border-radius:4px;transition:background .16s,border-color .16s}
+#side .st.hl{background:var(--tile);border-color:var(--edge)}
+.st h3{display:flex;align-items:center;gap:8px;margin:0 0 3px;font:650 16px system-ui,sans-serif}
+.st h3 em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+.st.bad h3 em{color:var(--bad)}
+.st p,#tip .st p{display:flex;justify-content:space-between;gap:12px;margin:4px 0 0;font-size:14px}
+.st p span:first-child,#tip .st p span:first-child{color:var(--soft);font-weight:400;flex:none}
+.st p span:last-child,#tip .st p span:last-child{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow-wrap:anywhere}
+#office .st p.hot span{color:var(--bad)}
+.st .bar{height:6px;margin-top:3px}
+.st.bad>h3+.bar i,.st .hot+.bar i{background:var(--bad)}
 
 #panel{padding:16px}
 #panel .top{display:flex;gap:12px;align-items:center}

@@ -75,6 +75,55 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(got["cpu"]["state"], "unavailable")  # its times stand still here
         json.dumps(got)
 
+    def test_drives(self):
+        os.makedirs(f"{self.root}/My Disk")
+        self.put("proc/mounts", f"/dev/a / btrfs rw 0 0\n/dev/a /home btrfs rw 0 0\n/dev/b /boot ext4 rw 0 0\nproc /proc proc rw 0 0\n"
+                                f"/dev/c {self.root}/My\\040Disk ext4 rw 0 0\n//nas/files {self.root}/gone cifs ro 0 0\n")
+        got = self.settled(self.usage())
+        self.assertEqual([d["name"] for d in got["disks"]["all"]], ["Main drive", "My Disk"])
+        self.assertTrue(all(0 <= d["pct"] <= 100 and d["used"] + d["free"] <= d["total"] for d in got["disks"]["all"]))
+        self.assertEqual(got["shares"]["all"], [{"name": "gone"}])  # can't be reached, so no figures
+
+    def test_a_stuck_share_holds_up_nothing(self):
+        self.put("proc/mounts", "/dev/a / ext4 rw 0 0\n//nas/files /nas cifs ro 0 0\n")
+        go, real = threading.Event(), os.statvfs
+        self.addCleanup(setattr, os, "statvfs", real)
+        self.addCleanup(go.set)
+        os.statvfs = lambda folder: go.wait(5) and real("/") if folder == "/nas" else real(folder)
+        u = self.usage(old=0.3)
+        got = self.until(u, lambda g: g["shares"]["state"] == "unavailable")
+        self.assertEqual((got["disks"]["state"], got["ram"]["state"]), ("ok", "ok"))
+
+    def test_sensors(self):
+        for n, (kind, temp) in enumerate((("k10temp", 52750), ("spd5118", 50500), ("spd5118", 46750), ("acpitz", 99000), ("nvme", 41850), ("amdgpu", 42000))):
+            self.put(f"sys/class/hwmon/hwmon{n}/name", kind + "\n")
+            self.put(f"sys/class/hwmon/hwmon{n}/temp1_input", f"{temp}\n")
+        self.put("sys/class/hwmon/hwmon5/device/power/runtime_status", "suspended")
+        self.put("sys/class/hwmon/hwmon3/fan1_input", "2374")
+        self.put("sys/class/hwmon/hwmon4/fan1_input", "2300")
+        self.put("sys/class/hwmon/hwmon4/fan1_label", "cpu_fan\n")
+        got = self.settled(self.usage())
+        self.assertEqual(got["temps"]["all"], [{"name": "CPU", "temp": 53}, {"name": "SSD", "temp": 42}, {"name": "Memory", "temp": 50}])
+        self.assertEqual(got["fans"]["all"], [{"name": "CPU fan", "rpm": 2300}])
+
+    def test_battery(self):
+        self.assertEqual(usage.battery(f"{self.root}/sys"), {"state": "none"})
+        for f, v in (("type", "Battery"), ("capacity", "16"), ("status", "Charging"), ("current_now", "2000000"), ("voltage_now", "15000000")):
+            self.put(f"sys/class/power_supply/BAT1/{f}", v + "\n")
+        self.assertEqual(usage.battery(f"{self.root}/sys"), {"state": "ok", "pct": 16, "status": "Charging", "watts": 30.0})
+
+    def test_speeds(self):
+        def at(n):
+            self.put("proc/net/dev", f"a\nb\n  wlan0: {n} 0 0 0 0 0 0 0 {n * 2} 0\n  vpn0: 999 0 0 0 0 0 0 0 999 0\n")
+            self.put("proc/diskstats", f"259 0 nvme0n1 1 1 {n} 1 1 1 {n * 3} 1\n259 1 nvme0n1p1 1 1 {n} 1 1 1 {n} 1\n")
+        self.put("sys/class/net/wlan0/device/x", ""), self.put("sys/block/nvme0n1/device/x", "")
+        at(100)
+        self.assertEqual(usage.moved(f"{self.root}/proc", f"{self.root}/sys"), [100, 200, 51200, 153600])
+        u = self.usage()
+        self.assertEqual(u.see_moved(), {"state": "starting"})
+        at(50)  # a card was unplugged
+        self.assertEqual(u.see_moved(), {"state": "ok", "down": 0, "up": 0, "read": 0, "write": 0})
+
     def test_missing_files_are_unavailable(self):
         for f in ("proc/stat", "proc/meminfo", f"sys/bus/pci/drivers/amdgpu/{AMD}/gpu_busy_percent"):
             os.remove(os.path.join(self.root, f))
@@ -156,7 +205,7 @@ class UsageTest(unittest.TestCase):
         u = self.usage()
         self.assertEqual((u.running, self.asked), (set(), 0))
         self.settled(u)
-        self.assertEqual(u.running, {"host", "cards"})
+        self.assertEqual(u.running, set(usage.LOOPS))
         end = time.monotonic() + 3
         while u.running and time.monotonic() < end:
             time.sleep(0.01)
@@ -174,7 +223,7 @@ class UsageTest(unittest.TestCase):
             p.start()
         for p in pages:
             p.join()
-        self.assertLessEqual(threading.active_count() - before, 2)
+        self.assertLessEqual(threading.active_count() - before, len(usage.LOOPS))
 
 
 if __name__ == "__main__":

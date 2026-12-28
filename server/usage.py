@@ -1,11 +1,14 @@
-"""How busy this laptop is: CPU, RAM and graphics cards. Standard library only, Linux.
+"""How busy this computer is: CPU, RAM, graphics cards, storage, temperatures, network and battery.
+Standard library only, Linux.
 
-read() hands back the latest readings at once. Two threads do the measuring: the first read starts
-them and they end a few seconds after the last one. The cards have their own thread, so a stuck
-nvidia-smi holds up nothing else and never gets a second copy.
+read() hands back the latest readings at once. A few threads do the measuring: the first read starts
+them and they end a few seconds after the last one. The cards and the network drives have their own
+threads, so a stuck nvidia-smi or a file server that's switched off holds up nothing else and never
+gets a second copy.
 """
 import glob
 import os
+import re
 import subprocess
 import threading
 import time
@@ -52,7 +55,110 @@ def cpu(was, now):
 def ram(proc):
     m = {k: int(v.split()[0]) * 1024 for k, v in (line.split(":") for line in text(f"{proc}/meminfo").splitlines())}
     used, total = m["MemTotal"] - m["MemAvailable"], m["MemTotal"]
-    return {"state": "ok", "pct": round(100 * used / total), "used": used, "total": total}
+    out = {"state": "ok", "pct": round(100 * used / total), "used": used, "total": total}
+    if m.get("SwapTotal"):
+        out.update(swap=m["SwapTotal"] - m["SwapFree"], swap_total=m["SwapTotal"])
+    return out
+
+
+SHARES = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
+
+
+def mounts(proc, shares):
+    """The drives in use as [(name, folder)], or the network drives. Each one once, and not the small ones for starting up."""
+    out, seen = [], set()
+    for line in text(f"{proc}/mounts").splitlines():
+        device, folder, kind = (re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), x) for x in line.split()[:3])
+        ours = kind in SHARES if shares else device.startswith("/dev/") and kind not in ("squashfs", "iso9660", "udf")
+        if not ours or device in seen or folder == "/boot" or folder.startswith(("/boot/", "/efi", "/var/lib/docker/")):
+            continue
+        seen.add(device)
+        out.append(("Main drive" if folder == "/" else os.path.basename(folder), folder))
+    return out
+
+
+def space(found):
+    out = []
+    for name, folder in found:
+        try:
+            s = os.statvfs(folder)
+        except OSError:
+            out.append({"name": name})
+            continue
+        used, free = (s.f_blocks - s.f_bfree) * s.f_frsize, s.f_bavail * s.f_frsize
+        if used + free:
+            out.append({"name": name, "pct": round(100 * used / (used + free)), "used": used, "free": free, "total": s.f_blocks * s.f_frsize})
+    return {"state": "ok", "all": out}
+
+
+CHIPS = {"k10temp": "CPU", "coretemp": "CPU", "zenpower": "CPU", "cpu_thermal": "CPU", "nvme": "SSD", "drivetemp": "Drive",
+         "spd5118": "Memory", "jc42": "Memory", "amdgpu": "AMD graphics"}
+
+
+def temps(sys):
+    """The hottest of each kind. A chip's first sensor is the one that speaks for all of it."""
+    hot = {}
+    for chip in glob.glob(f"{sys}/class/hwmon/hwmon*"):
+        try:
+            kind = text(f"{chip}/name").strip()
+            if kind not in CHIPS or kind == "amdgpu" and asleep(f"{chip}/device"):
+                continue
+            hot[CHIPS[kind]] = max(hot.get(CHIPS[kind], 0), round(int(text(f"{chip}/temp1_input")) / 1000))
+        except (OSError, ValueError):
+            continue  # a sensor that won't answer costs only its own line
+    order = list(dict.fromkeys(CHIPS.values()))
+    return {"state": "ok", "all": [{"name": k, "temp": hot[k]} for k in order if k in hot]} if hot else no("No temperature sensors found.")
+
+
+def fans(sys):
+    named, plain = [], []
+    for path in sorted(glob.glob(f"{sys}/class/hwmon/hwmon*/fan*_input")):
+        try:
+            speed = int(text(path))
+        except (OSError, ValueError):
+            continue
+        try:
+            name = text(path.replace("_input", "_label")).strip().replace("_", " ")
+            named.append({"name": re.sub(r"^(cpu|gpu)\b", lambda m: m[0].upper(), name), "rpm": speed})
+        except OSError:
+            plain.append({"name": f"Fan {len(plain) + 1}", "rpm": speed})
+    got = named or plain  # the same fan often shows up twice, once without a name
+    return {"state": "ok", "all": got} if got else no("No fans found.")
+
+
+def moved(proc, sys):
+    """Bytes so far, by real network cards and drives only: what a VPN carries has gone through a card already."""
+    real = lambda kind, name: os.path.exists(f"{sys}/{kind}/{name}/device")
+    net, io = [0, 0], [0, 0]
+    for line in text(f"{proc}/net/dev").splitlines()[2:]:
+        name, rest = line.split(":")
+        if real("class/net", name.strip()):
+            n = rest.split()
+            net = [net[0] + int(n[0]), net[1] + int(n[8])]
+    for line in text(f"{proc}/diskstats").splitlines():
+        n = line.split()
+        if real("block", n[2]):
+            io = [io[0] + int(n[5]) * 512, io[1] + int(n[9]) * 512]
+    return net + io
+
+
+def battery(sys):
+    for b in sorted(glob.glob(f"{sys}/class/power_supply/*")):
+        def number(name):
+            try:
+                return int(text(f"{b}/{name}"))
+            except (OSError, ValueError):
+                return None
+        if text(f"{b}/type").strip() != "Battery" or os.path.exists(f"{b}/scope") and text(f"{b}/scope").strip() == "Device":
+            continue  # a mouse's, say
+        power, amps, volts = number("power_now"), number("current_now"), number("voltage_now")
+        watts = power / 1e6 if power is not None else amps * volts / 1e12 if amps is not None and volts else None
+        return {"state": "ok", "pct": number("capacity"), "status": text(f"{b}/status").strip(), "watts": watts and round(abs(watts), 1)}
+    return {"state": "none"}
+
+
+def uptime(proc):
+    return {"state": "ok", "seconds": int(float(text(f"{proc}/uptime").split()[0]))}
 
 
 def bound(sys, driver):
@@ -82,6 +188,10 @@ def tried(why, fn, *args):
         return no(why)
 
 
+# What each thread looks after
+LOOPS = {"host": ("cpu", "ram", "temps", "fans", "battery", "up", "moved"), "cards": ("gpu", "igpu"), "disks": ("disks",), "shares": ("shares",)}
+
+
 class Usage:
     def __init__(self, sys="/sys", proc="/proc", smi=run_smi, every=2, linger=4, old=8, rest=15, first=0.25):
         self.sys, self.proc, self.smi = sys, proc, smi
@@ -89,6 +199,8 @@ class Usage:
         self.lock = threading.Lock()
         self.running, self.got, self.asked = set(), {}, 0
         self.was = None         # CPU times at the last look
+        self.before = None      # and when that was, with the bytes moved by then
+        self.far = (0, None)    # leave the network drives alone until then, and say this meanwhile
         self.name = None        # the NVIDIA card's name, once it has been awake
         self.kept = (0, None)   # leave the NVIDIA card alone until then, and say this meanwhile
 
@@ -96,12 +208,13 @@ class Usage:
         now = time.monotonic()
         with self.lock:
             self.asked = now
-            for loop, step, keys in (("host", self.see_host, ("cpu", "ram")), ("cards", self.see_cards, ("gpu", "igpu"))):
+            for loop, keys in LOOPS.items():
                 if loop not in self.running:
                     self.running.add(loop)
-                    self.was = None if loop == "host" else self.was  # don't average over the time nobody watched
+                    if loop == "host":
+                        self.was = self.before = None  # don't average over the time nobody watched
                     self.got.update((k, (now, {"state": "starting"})) for k in keys)
-                    threading.Thread(target=self.run, args=(loop, step), daemon=True).start()
+                    threading.Thread(target=self.run, args=(loop, getattr(self, f"see_{loop}")), daemon=True).start()
             return {k: v if now - at < self.old else no("It stopped answering.") for k, (at, v) in self.got.items()}
 
     def run(self, loop, step):
@@ -118,7 +231,28 @@ class Usage:
             self.running.discard(loop)
 
     def see_host(self):
-        return {"cpu": tried("Linux gave no CPU times.", self.see_cpu), "ram": tried("Linux gave no memory figures.", ram, self.proc)}
+        return {"cpu": tried("Linux gave no CPU times.", self.see_cpu), "ram": tried("Linux gave no memory figures.", ram, self.proc),
+                "temps": tried("No reading.", temps, self.sys), "fans": tried("No reading.", fans, self.sys),
+                "battery": tried("No reading.", battery, self.sys), "up": tried("No reading.", uptime, self.proc),
+                "moved": tried("No reading.", self.see_moved)}
+
+    def see_disks(self):
+        return {"disks": tried("No reading.", lambda: space(mounts(self.proc, False)))}
+
+    def see_shares(self):
+        until, got = self.far
+        if time.monotonic() >= until:
+            got = tried("No reading.", lambda: space(mounts(self.proc, True)))
+            self.far = (time.monotonic() + 2 * self.rest, got)
+        return {"shares": got}
+
+    def see_moved(self):
+        """Bytes a second since the last look."""
+        was, self.before = self.before, (time.monotonic(), moved(self.proc, self.sys))
+        if not was:
+            return {"state": "starting"}
+        secs = max(.001, self.before[0] - was[0])
+        return {"state": "ok", **{k: max(0, round((b - a) / secs)) for k, a, b in zip(("down", "up", "read", "write"), was[1], self.before[1])}}
 
     def see_cards(self):
         return {"gpu": tried("Linux can't say whether the card is awake.", self.see_nvidia), "igpu": tried("No reading.", amd, self.sys)}

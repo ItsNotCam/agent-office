@@ -1,4 +1,5 @@
 // CPU, GPU and RAM as three rings in the header. Adds itself to the page: needs only usage.css and GET /api/usage.
+// Every reading is also passed on in `usage`, with a "usage" event on the document, for the data center.
 const EVERY = 2000, OLD = 5000, HIGH = 90, CALM = 85;  // once high, a ring stays high until it drops below CALM
 
 const gb = n => +(n / 2 ** 30).toFixed(1);
@@ -45,6 +46,7 @@ const box = make('div', {class: 'usage', role: 'group', 'aria-label': 'How busy 
 const header = document.querySelector('header');
 header.insertBefore(box, header.querySelector(':scope > .views'));
 
+export const usage = {last: null, old: false};
 let last = null, good = performance.now(), old = false, open = null, timer = 0, asking = false;
 
 function draw() {
@@ -111,6 +113,8 @@ async function ask() {
   }
   asking = false;
   draw();
+  Object.assign(usage, {last, old});
+  document.dispatchEvent(new Event('usage'));
   if (!document.hidden) timer = setTimeout(ask, next);
 }
 document.addEventListener('visibilitychange', ask);  // which stops there while the tab is hidden

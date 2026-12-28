@@ -115,3 +115,81 @@ for z in (0, 12):
 keep(site.box(6, 6, 13.4, 19, 36, .8, "steel", lit=-1))
 hatch = lambda f, x, y, z: -2 * ((np.floor(x + y) + np.floor(z)) % 4 == 0)
 keep(Sprite("crane").box(6.5, 6.5, 1, 3, 3, 62, "amber", hatch, 0).box(5.5, 5.5, 63, 5, 5, 5, "amber", lit=0).box(-14, 7, 68, 58, 2, 2, "amber", hatch, 0).box(-14, 6, 63, 6, 4, 5, "steel").box(36, 7.6, 46, .7, .7, 22, "black", lit=1).box(33.5, 6, 42, 6, 4, 4, "wood", lit=1))
+
+
+# ---------- the data center ----------
+
+# In the city: a low hall whose glass front has a column of lights each for the CPU, GPU, RAM and disk.
+# The columns are separate pictures, six rows of lights that fill up from the bottom. `hot` is when something needs a look.
+for hot in (False, True):
+    edge = "red" if hot else "teal"
+    s = Sprite(f"dc{'-hot' if hot else ''}", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 4, "steel", lit=-2)
+    s.box(A, A, 4, B - A, B - A, 26, "steel", lambda f, x, y, z: -1 * (np.floor(x if f == LEFT else y) % 4 == 0), 0, line=False)
+    s.box(B, 7, 4, .5, 10, 14, "black", lit=1, line=False).box(B + .5, 8, 4, .1, 8, 12, "glass", lit=0, line=False)  # the door
+    keep(s.box(A, B, 26.5, B - A, .4, 1.5, edge, lit=1, line=False).box(B, A, 26.5, .4, B - A, 1.5, edge, lit=2, line=False))
+for i, (kind, ramp) in enumerate((("cpu", "teal"), ("gpu", "plum"), ("ram", "navy"), ("disk", "amber"))):
+    for hot in (False, True):
+        for level in range(7):
+            s = Sprite(f"dc-{kind}-{'hot-' if hot else ''}{level}", (3, 3), outline=False)
+            s.box(5.5 + i * 9.7, B, 6.5, 8, .3, 19, "black", lit=-1, line=False).box(B, 38.6 - i * 6, 6.5, .3, 5, 19, "black", lit=0, line=False)
+            for row in range(6):
+                on = row < level
+                r, k = ("red" if hot else ramp) if on else "black", 1 if on else 0
+                s.box(6.3 + i * 9.7, B + .3, 7.5 + row * 3, 6.4, .2, 2, r, lit=k, line=False).box(B + .3, 39.2 - i * 6, 7.5 + row * 3, .2, 3.8, 2, r, lit=k + 1, line=False)
+            keep(s)
+for turn in (0, 1):  # four big fans
+    s = Sprite(f"dc-roof-{turn}", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 2, "steel", lit=-1).box(A + 1, A + 1, 2, B - A - 2, B - A - 2, .1, "floor", lit=0, line=False)
+    blades = lambda cx, cy: lambda f, x, y, z: np.where((f == TOP) & (np.floor(np.arctan2(y - cy, x - cx) / (np.pi / 4) + turn) % 2 == 0), 2, 0)
+    for x in (6, 25):
+        for y in (6, 25):
+            s.box(x, y, 2, 16, 16, 7, "steel", lambda f, x, y, z: -1 * ((f != TOP) & (np.floor(z) % 2 == 0)), 0).tube(x + 8, y + 8, 9, 6.6, .6, "black", blades(x + 8, y + 8), 0)
+    keep(s)
+
+# Inside: racks whose front is a gauge, ten rows of lights that fill up from the bottom.
+KINDS = {"cpu": "teal", "gpu": "plum", "ram": "navy", "disk": "amber"}
+for kind, ramp in KINDS.items():
+    for hot in (False, True):
+        for level in range(11):
+            s = Sprite(f"gauge-{kind}-{'hot-' if hot else ''}{level}", (2, 1)).box(1, 1, 0, 30, 14, 45, "black", lit=1)
+            s.box(2.5, 15, 2, 27, .4, 41, "black", lit=-1, line=False)
+            for row in range(10):
+                on = row < level
+                if kind == "cpu":
+                    cells = [(4 + i * 4.2, 3) for i in range(6)]
+                elif kind == "gpu":
+                    cells = [(4, 11.2), (16.8, 11.2)]
+                elif kind == "ram":
+                    cells = [(4 + i * 3.1, 1.6) for i in range(8)]
+                else:
+                    cells = [(4, 18), (24, 4)]
+                for x, w in cells:
+                    s.box(x, 15.4, 4 + row * 3.8, w, .2, 2.6, ("red" if hot else ramp) if on else "black", lit=1 if on else 0, line=False)
+            keep(s)
+keep(Sprite("gauge-net", (2, 1)).box(1, 1, 0, 30, 14, 45, "black", lit=1).box(2.5, 15, 2, 27, .4, 41, "black", lit=-1, line=False)
+     .box(4, 15.4, 34, 24, .3, 6, "steel", lambda f, x, y, z: np.where((np.floor(x) % 3 != 0) & (np.floor(z) % 3 != 0), -3, 0), 0, line=False)
+     .box(4, 15.4, 24, 24, .3, 6, "steel", lambda f, x, y, z: np.where((np.floor(x) % 3 != 0) & (np.floor(z) % 3 != 0), -3, 0), 0, line=False)
+     .box(7, 15.6, 6, 1, .4, 19, "teal", lit=1, line=False).box(11, 15.6, 10, 1, .4, 15, "amber", lit=1, line=False).box(15, 15.6, 4, 1, .4, 21, "red", lit=0, line=False).box(21, 15.6, 8, 1, .4, 17, "teal", lit=1, line=False).box(25, 15.6, 5, 1, .4, 20, "plum", lit=1, line=False))
+for k in (0, 1):  # small lights that flicker on the network rack
+    s = Sprite(f"blink-{k}", (2, 1), outline=False)
+    for i in range(8):
+        for z in (32, 42):
+            if noise(i * 3 + z, k) > .4:
+                s.box(5 + i * 3, 15.8, z, 1, .1, 1, "leaf", lit=2, line=False)
+    keep(s)
+for hot in (False, True):
+    for turn in (0, 1):  # a cooler with two fans
+        s = Sprite(f"cooling-{'hot-' if hot else ''}{turn}", (2, 1)).box(1, 1, 0, 30, 14, 45, "steel", lit=0)
+        for z in (12, 32):
+            fan = lambda f, x, y, z2, z=z: np.where(np.hypot(x - 16, z2 - z) > 8.4, -1, np.where(np.hypot(x - 16, z2 - z) < 1.8, 3, np.where(np.floor(np.arctan2(z2 - z, x - 16) / (np.pi / 4) + turn) % 2 == 0, 2, 0)))
+            s.box(7, 15, z - 9, 18, .4, 18, "black", fan, 0, line=False)
+        s.box(26.5, 15, 38, 3, .4, 3, "red" if hot else "leaf", lit=1, line=False)
+        keep(s)
+for hot in (False, True):
+    for level in range(6):
+        s = Sprite(f"battery-{'hot-' if hot else ''}{level}", (2, 1)).box(1, 1, 0, 30, 14, 20, "steel", lit=-1).box(3, 15, 4, 26, .4, 11, "black", lit=-1, line=False)
+        for i in range(5):
+            s.box(4.4 + i * 4.8, 15.4, 5.5, 3.8, .2, 8, ("red" if hot else "leaf") if i < level else "black", lit=1 if i < level else 0, line=False)
+        keep(s)
+grid = lambda f, x, y, z: np.where(f == TOP, -1 * ((np.floor(x) == 0) | (np.floor(y) == 0)), 0)
+keep(Sprite("raised", outline=False).box(0, 0, -1, 16, 16, 1, "steel", grid, -1, line=False))
+keep(Sprite("raised-vent", outline=False).box(0, 0, -1, 16, 16, 1, "steel", lambda f, x, y, z: grid(f, x, y, z) - 2 * ((np.floor(x) % 3 == 1) & (np.floor(y) % 3 != 0)), -1, line=False))

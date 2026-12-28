@@ -122,7 +122,6 @@ export class Scene {
     return out;
   }
 
-
   // Someone at a desk: a sprite, or an ordinary smooth picture, the one thing here that isn't pixel art.
   // Remembers where they are for `who`, and draws a bright edge around whoever is `lit`.
   sitter(p, tall = 41) {
@@ -318,7 +317,7 @@ export function run(now, calm) {
     const s = now(), still = calm(), frame = Math.min(.1, (at - seen) / 1000);
     seen = at;
     if (!s || !s.canvas.offsetParent) return;
-    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick || s.each || s.people.some(p => p.trip)) ? 80 : 32;
+    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 80 : 32;
     if (at - last < wait) return glowing && s.draw();
     const dt = Math.min(.25, (at - last) / 1000);
     last = at;

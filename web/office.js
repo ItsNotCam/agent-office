@@ -4,6 +4,7 @@ import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers} from './clockout.js';
 import * as city from './city.js';
 import {controls} from './controls.js';
+import * as center from './datacenter.js';
 import {furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 
@@ -20,6 +21,7 @@ const agent = id => live.chats.flatMap(c => c.agents).find(a => a.id === id);
 const hero = c => c.agents.find(a => a.state === 'needs') ?? c.agents.find(a => a.state === 'failed') ?? c.agents[0];
 export const room = () => cur && chat(cur);
 export const opened = () => sel;
+export const inCenter = () => cur === center.ID;
 
 // A room's progress is its lead's own list. Without one, everyone's steps together.
 function total(c) {
@@ -54,11 +56,16 @@ function at(n) {
   const k = Math.floor(Math.sqrt(n)), r = n - k * k;
   return r < k ? [k, r] : [r - k, k];
 }
-const side = spot => Math.max(2, Math.floor(Math.sqrt(Math.max(0, ...Object.values(spot)))) + 1);
+// The nearest corner is the data center's. When a chat gets that plot, the city grows and the data center moves out in front of it.
+function side(spot) {
+  const all = Object.values(spot), n = Math.max(2, Math.floor(Math.sqrt(Math.max(0, ...all))) + 1);
+  return all.includes(n * n - 1) ? n + 1 : n;
+}
 
 // How many screen pixels one pixel of the drawing gets. The city stops shrinking before its labels would touch.
+const below = () => cur ? 0 : 74;  // room under the city for the data center's board
 function measure() {
-  const v = $('view'), least = cur ? .5 : .85, base = Math.max(least, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12) / scene.h, 3));
+  const v = $('view'), least = cur ? .5 : .85, base = Math.max(least, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12 - below()) / scene.h, 3));
   limit = [Math.max(.6, least / base), Math.max(1, 6 / base)];
   zoom = Math.min(limit[1], Math.max(limit[0], zoom));
   $('zoom-out').disabled = zoom <= limit[0];
@@ -67,7 +74,7 @@ function measure() {
 }
 
 function resize() {
-  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale;
+  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below();
   scene.size(scale);
   if (!recenter && s.w === w && s.h === h) return;
   const middle = (from, seen, all) => recenter || all <= seen ? .5 : (from + seen / 2) / all;
@@ -100,20 +107,21 @@ function label(rows, places) {
 
 const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet'};
 function drawFloor() {
-  const all = rooms(), spot = seat('floor', all.map(c => c.id)), n = side(spot), used = new Set(Object.values(spot));
+  const all = rooms(), spot = seat('floor', all.map(c => c.id)), n = side(spot), used = new Set([n * n - 1, ...Object.values(spot)]), stats = center.parts();
   for (const place in spots) if (place !== 'floor' && !(place in spot)) delete spots[place];
   const blocks = all.map(c => ({id: c.id, spot: spot[c.id], i: at(spot[c.id])[0], j: at(spot[c.id])[1], floors: city.floors(present(c)), sign: ['working', 'thinking'].includes(hero(c).state) ? '' : hero(c).state}));
   const free = [...Array(n * n).keys()].filter(k => !used.has(k)).map((k, i) => [...at(k), i]);
   make(['city', n, blocks, free], `city ${n} ${free}`, () => city.build($('picture'), n, blocks, free));
+  center.dress(scene, stats);
   resize();
   $('tags').className = `floor${scene.zoom < 1.3 ? ' slim' : ''}`;
   $('tags').style.fontSize = `${Math.max(12.5, Math.min(15, 9 + 2.4 * scene.zoom))}px`;
   $('tags').style.setProperty('--most', `${Math.max(112, Math.min(230, 112 * scene.zoom))}px`);
   const order = [...all].sort((p, q) => spot[p.id] - spot[q.id]);
-  label(order.map(c => {
+  label([[`card:${center.ID}`, center.board(stats)], ...order.map(c => {
     const h = hero(c), q = total(c), from = c.from && !hot(h) ? `, from ${c.from.title}` : '';
     return [`card:${c.id}`, `<button class="tag ${LEVEL[h.state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${people(present(c).length)}, ${say(c)}`)}"><b>${c.from ? '↳ ' : ''}${esc(c.title)}</b><small>${esc(say(c) + from)}</small>${q == null ? '' : bar(q)}</button>`];
-  }), order.map(c => scene.spot(...city.front(...at(spot[c.id])), 6)));
+  })], [[n - 1, n - 1], ...order.map(c => at(spot[c.id]))].map(p => scene.spot(...city.front(...p), 6)));
 }
 
 const DARK = new Set(['idle', 'quiet', 'failed', 'done']);
@@ -144,6 +152,18 @@ function drawRoom(c) {
   }), order.map(a => { const [x, y] = seatOf(spot[a.id]); return scene.spot(x + 1.2, y + 1.6, 6); }));
 }
 
+function drawCenter() {
+  const stats = center.parts(), ids = stats.map(p => p.id);
+  make(['center', ids], 'center', () => center.room($('picture'), ids));
+  center.dress(scene, stats);
+  resize();
+  const z = scene.zoom;
+  $('tags').className = `room${z < 1.5 ? ' slim' : ''}`;
+  $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
+  $('tags').style.setProperty('--most', `${Math.max(90, Math.min(180, 62 * z))}px`);
+  label(stats.map(p => [`tag:${p.id}`, center.tag(p)]), stats.map(p => scene.spot(...center.front(p.id), 4)));
+}
+
 const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
 function row(a, c, deep) {
   const q = pct(a), word = hot(a) || a.state === 'idle' || q == null && (a.state === 'quiet' || a.state === 'waiting');
@@ -151,6 +171,7 @@ function row(a, c, deep) {
     word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a, short(a))}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
 }
 function drawSide() {
+  if (inCenter()) return sync($('side'), center.parts().map(p => [`st:${p.id}`, center.section(p)]));
   // In a room, the chats started from it are listed below its own agents.
   const all = nest(rooms().sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
   const from = all.findIndex(([c]) => c.id === cur), next = all.findIndex(([, deep], i) => i > from && deep <= all[from]?.[1]);
@@ -210,7 +231,7 @@ function tipFor(c, a) {
   return `<div><h3>${esc(c.title)}</h3>${here.slice(0, 6).map(mini).join('')}${here.length > 6 ? `<p class="act">and ${here.length - 6} more, click to see all</p>` : ''}</div>`;
 }
 function drawTip() {
-  const t = $('tip'), c = tip && chat(tip.chat), a = tip?.agent && agent(tip.agent);
+  const t = $('tip'), stats = tip?.chat === center.ID, c = tip && (stats || chat(tip.chat)), a = tip?.agent && (stats || agent(tip.agent));
   const id = tip && (tip.agent ?? tip.chat), tagged = tip && [...$('tags').children].find(e => (e.dataset.agent ?? e.dataset.chat) === id), drawn = tip && scene?.box(id);
   const spots = tagged ? [tagged.getBoundingClientRect()] : [];
   if (drawn) {
@@ -220,7 +241,7 @@ function drawTip() {
   const was = t.classList.contains('on'), on = !!c && spots.length > 0 && !(tip.agent && !a);
   t.classList.toggle('on', on);
   if (!on) return;  // it fades out with what it said
-  sync(t, [['tip', tipFor(c, a)]]);
+  sync(t, [['tip', stats ? center.card(center.parts(), tip.agent) : tipFor(c, a)]]);
   const b = spots, all = $('office').getBoundingClientRect(), edge = $('view').offsetWidth, w = t.offsetWidth, h = t.offsetHeight;
   const left = Math.min(...b.map(r => r.left)) - all.left, right = Math.max(...b.map(r => r.right)) - all.left;
   const top = Math.min(...b.map(r => r.top)) - all.top, bottom = Math.max(...b.map(r => r.bottom)) - all.top;
@@ -247,12 +268,12 @@ function light() {
 
 export function draw() {
   const c = room();
-  if (cur && !(c && isOpen(c))) return go(null);  // the chat closed while we were in its room
+  if (cur && !inCenter() && !(c && isOpen(c))) return go(null);  // the chat closed while we were in its room
   const had = $('scene').contains(document.activeElement);
-  $('view').classList.toggle('inside', !!c);
-  c ? drawRoom(c) : drawFloor();
+  $('view').classList.toggle('inside', !!cur);
+  c ? drawRoom(c) : inCenter() ? drawCenter() : drawFloor();
   if (had && document.activeElement === document.body) $('view').focus({preventScroll: true});  // the focused desk has left
-  $('empty').hidden = rooms().length > 0;
+  $('empty').hidden = rooms().length > 0 || inCenter();
   drawSide();
   drawPanel();
   drawTip();
@@ -318,7 +339,7 @@ function under(e) {
   const el = e.target.closest?.('[data-chat]');
   if (el) return {chat: el.dataset.chat, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
-  const {left, top} = $('picture').getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top, id = cur ? scene.who(x, y) : scene.what(x, y);
+  const {left, top} = $('picture').getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) : scene.what(x, y);
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, drawn: true};
 }
 function point(e) {
@@ -332,6 +353,7 @@ function point(e) {
   light();
 }
 function pick({chat: c, agent: a}) {
+  if (a && c === center.ID) return;  // a rack: all there is to know is in the list already
   a ? visit(c, a) : go(c);
 }
 
@@ -398,5 +420,6 @@ export function start() {
   ready.then(() => scene?.draw());
   run(() => o.hidden ? null : scene, calm);
   const again = () => { if (!o.hidden && live.ver) draw(); };
+  document.addEventListener('usage', again);
   new ResizeObserver(again).observe(v);
 }
