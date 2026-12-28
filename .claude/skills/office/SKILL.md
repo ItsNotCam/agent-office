@@ -41,7 +41,7 @@ There's no need to change a task list or leave a step open for this.
 
 ## Take one chat out, or put it back
 
-- `office leave` takes the chat it runs in, and its helpers, out of the office. The chat keeps running. `office join` brings it back, and also adds a chat whose folder isn't covered.
+- `office leave` takes the chat it runs in, and its helpers, out of the office. The chat keeps running. `office join` brings it back, and also adds a chat whose folder isn't covered. If the office is closed, `join` opens it and prints the link.
 - Chats started from a chat (forks, side chats, the ones nested under it in the Claude app) leave and join with it, unless they were set themselves.
 - For another chat, find its ID with `office chats`, then `office leave <ID>` or `office join <ID>`. If several titles match, ask which.
 - "/office close" or "/office exit" means `leave`. Only "close the office", "shut it down" or "stop the office" means `down`, which closes it for every chat.

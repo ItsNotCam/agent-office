@@ -469,6 +469,21 @@ class InstallTest(unittest.TestCase):
             self.assertFalse(cli.link(new, tmp))
             self.assertTrue(os.path.isdir(new) and not os.path.islink(new))
 
+    def test_join_opens_the_office(self):
+        cli = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(tmp + "/.claude/projects/p")
+            open(tmp + "/.claude/projects/p/s1.jsonl", "w").close()
+            db = office.open_db(tmp + "/data")
+            self.addCleanup(db.close)
+            with (mock.patch.object(cli.office, "HOME", tmp), mock.patch.object(cli.office, "open_db", return_value=db),
+                  mock.patch.object(cli, "up") as up, mock.patch("builtins.print")):
+                cli.leave(["s1"])
+                up.assert_not_called()
+                cli.join(["s1"])
+                up.assert_called_once_with()
+            self.assertEqual(db.execute("select kind, value from covers").fetchall(), [("chat", "s1")])
+
     def test_setup_says_what_is_missing(self):
         cli = self.cli()
         with mock.patch.object(cli.sys, "platform", "darwin"):

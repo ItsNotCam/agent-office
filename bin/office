@@ -10,7 +10,7 @@
   office uncover PATH       stop showing them
   office chats              every chat that's open, with its ID
   office leave [ID]         take one chat out of the office. Without an ID, the chat this runs in
-  office join [ID]          bring it back, or show a chat from a folder that isn't covered
+  office join [ID]          bring it back, or show a chat from a folder that isn't covered. Opens the office if it's closed
   office wait TEXT          say what this chat is waiting for, shown until its next turn
   office wait --clear       stop saying it
   office notify             show the desktop notification settings
@@ -228,6 +228,7 @@ def join(args):
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
     print(f"In the office: {sid}")
+    up()  # nobody joins an office that stays closed
 
 
 def wait(args):
