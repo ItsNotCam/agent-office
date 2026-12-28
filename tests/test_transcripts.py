@@ -160,6 +160,13 @@ class TranscriptTest(Case):
         self.write("proc/11/stat", "11 (other) S " + "0 " * 18 + "999 0")
         self.assertEqual(self.look("s1")["state"], "closed")
 
+    def test_what_a_helper_was_asked_to_do(self):
+        self.assertEqual(T.about("# Job\nFix the **login** bug in `auth.py`.\nKeep it small.\n\n## Files\n- a"), "Fix the login bug in auth.py. Keep it small.")
+        first = "Paint the five finished runs, twice each, and commit the pictures when they are done."
+        self.assertEqual(T.about(first + " " + "Then a very long second sentence " * 12), first)
+        self.assertEqual(len(T.about("word " * 200)), 280)
+        self.assertEqual(T.about(""), "")
+
     def test_a_chat_can_say_what_it_waits_for(self):
         self.session("s1", pid=11, status="idle")
         self.chat(prompt(), say(ago=30))
@@ -217,6 +224,34 @@ class TranscriptTest(Case):
         self.assertEqual(set(self.look()), {"tree"})
         del self.covers[-2:]
         self.assertEqual(set(self.look()), {"s1", "tree", "other"})
+
+    def app(self, key, sid, start=None, **more):
+        self.write(f".config/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
+            "sessionId": f"local_{key}", "cliSessionId": sid, "title": key.title(), "spawnedFrom": start and {"sessionId": f"local_{start}"}, **more}))
+
+    def test_subchats_follow_their_parent(self):
+        self.covers = [("chat", "mum")]
+        for sid in ("mum", "kid", "baby", "stranger"):
+            self.chat(prompt(), sid=sid, folder="-elsewhere")
+        self.app("mum", "mum")
+        self.app("kid", "kid", "mum")
+        self.app("baby", "baby", "kid")
+        self.app("stranger", "stranger")
+        self.write(".config/Claude/claude-code-sessions/a/b/local_torn.json", '{"sessionId": "lo')
+        self.assertEqual(set(self.look()), {"mum", "kid", "baby"})
+        chats = {c["id"]: c["from"] for c in self.office.poll(NOW)}
+        self.assertEqual(chats, {"mum": None, "kid": {"id": "mum", "title": "Mum"}, "baby": {"id": "kid", "title": "Kid"}})
+        self.covers = [("chat", "mum"), ("left", "kid")]
+        self.assertEqual(set(self.look()), {"mum"})
+        self.covers = [("left", "mum"), ("chat", "kid")]
+        self.assertEqual(set(self.look()), {"kid", "baby"})
+
+    def test_a_loop_of_parents_ends(self):
+        self.chat(prompt())
+        self.app("one", "s1", "two")
+        self.app("two", "s2", "one", priorCliSessionIds=["s0"])
+        self.assertEqual(set(self.look()), {"s1"})
+        self.assertEqual((list(self.office.kin.above("s1")), self.office.kin.parent("s0")["id"]), (["s2"], "s1"))
 
     def test_moved_and_replaced_transcripts(self):
         self.covers.append(("chat", "s1"))

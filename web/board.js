@@ -1,5 +1,5 @@
 // The Board: one card per open chat, closed ones folded away below, and "Cooking now" with everyone who is busy.
-import {$, BUSY, LEFT, SAY, bar, brain, esc, face, hot, isOpen, job, live, load, log, name, pct, place, rank, report, span, spot, steps, sync} from './common.js';
+import {$, BUSY, LEFT, SAY, bar, brain, esc, face, hot, isOpen, job, live, load, log, name, nest, pct, place, rank, report, span, spot, steps, sync} from './common.js';
 
 let hovered = null;
 const open = new Set();  // folds the reader has open, as "place:agent"
@@ -35,8 +35,8 @@ export function draw() {
 
   const best = c => Math.min(...c.agents.map(a => BUSY[a.state] ?? (a.state === 'idle' ? 5 : 9)));
   here.sort((p, q) => (best(p) > 4) - (best(q) > 4) || (best(p) > 4 ? q.last - p.last : p.since - q.since));
-  drawCards($('chats'), here);
-  drawCards($('shut-chats'), shut);
+  drawCards($('chats'), nest(here));
+  drawCards($('shut-chats'), nest(shut));
   $('shut').hidden = !shut.length;
   $('shut').firstElementChild.textContent = `${shut.length} closed chat${shut.length === 1 ? '' : 's'} from the last day`;
 
@@ -54,12 +54,14 @@ function home(agents) {
 }
 
 function drawCards(box, chats) {
-  sync(box, chats.map(c => [c.id, '<section class="bc"><h2><span></span><em></em></h2><p class="by"></p><div class="here"></div><details class="fin"><summary><span></span> <span class="by"></span></summary><div class="gone"></div></details></section>']));
-  for (const [k, c] of chats.entries()) {
+  sync(box, chats.map(([c]) => [c.id, '<section class="bc"><h2><span></span><em></em></h2><p class="from"></p><p class="by"></p><div class="here"></div><details class="fin"><summary><span></span> <span class="by"></span></summary><div class="gone"></div></details></section>']));
+  for (const [k, [c, deep]] of chats.entries()) {
     const card = box.children[k];
+    card.dataset.deep = Math.min(deep, 3);
     const lead = c.agents[0], here = c.agents.filter(a => !LEFT.has(a.state)), gone = c.agents.filter(a => LEFT.has(a.state)).reverse();
     const now = home(here), then = home(gone), known = here.some(a => a.where), label = (box, w) => sync(box, w === undefined ? [] : [['spot', spot(w, ' tabindex="0"')]]);
-    card.querySelector('h2 span').textContent = c.title;
+    card.querySelector('h2 span').textContent = deep ? `↳ ${c.title}` : c.title;
+    card.querySelector('.from').textContent = c.from && !deep ? `from ${c.from.title}` : '';  // nested, it's plain to see
     card.querySelector('h2 em').textContent = lead.steps.length ? `${lead.done} of ${lead.steps.length} steps` : '';
     label(card.querySelector('.by'), known ? now.where : undefined);
     sync(card.querySelector('.here'), here.map(a => [a.id, agentRow(a, c, now)]));

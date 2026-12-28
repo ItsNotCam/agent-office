@@ -15,6 +15,19 @@ export const rank = a => BUSY[a.state] ?? 4;
 export const pct = a => a.steps.length ? Math.round(100 * a.done / a.steps.length) : null;
 export const isOpen = c => c.state !== 'closed';                        // closed chats have no room
 export const present = c => c.agents.filter(a => !LEFT.has(a.state) && a.state !== 'closed');
+// Chats in the order given, but each one started from another follows it, as [chat, how deep]. A family goes where its first member would.
+export function nest(chats) {
+  const byId = new Map(chats.map(c => [c.id, c])), out = [], seen = new Set();
+  const top = c => { for (const been = new Set(); byId.has(c.from?.id) && !been.has(c.id); c = byId.get(c.from.id)) been.add(c.id); return c; };
+  const add = (c, deep) => {
+    if (seen.has(c.id)) return;
+    seen.add(c.id);
+    out.push([c, deep]);
+    for (const kid of chats) if (kid.from?.id === c.id) add(kid, deep + 1);
+  };
+  for (const c of chats) add(top(c), 0);
+  return out;
+}
 export const job = a => a.lead ? 'Leading this chat' : a.title;
 export const current = a => {  // the step it's on, or the next one up
   const k = a.steps.findIndex(s => s.s === 'now');
@@ -43,7 +56,8 @@ export function warm() {
   }
 }
 export const face = a => `<img src="${src(a)}" alt="" data-hue="${Number(a.hue) || 0}">`;
-export const name = a => esc(a.name) + (a.temp ? '<span class="temp">TEMP</span>' : '');
+const CROWN = '<svg class="crown" viewBox="0 0 28 20" role="img" aria-label="Lead"><path d="M4 18L2 5L9 11L14 2L19 11L26 5L24 18Z"/></svg>';
+export const name = a => (a.lead ? CROWN : '') + esc(a.name) + (a.temp ? '<span class="temp">TEMP</span>' : '');
 
 // Which repo, branch and worktree an agent is on, and the model it runs. Long names lose their middle, because a branch's end tells the most.
 const cut = s => {

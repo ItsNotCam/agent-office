@@ -11,6 +11,7 @@ import re
 from collections import Counter, deque
 from datetime import datetime
 
+import kin
 import repos
 
 QUIET = 300_000  # ms without news before an agent counts as quiet
@@ -41,6 +42,17 @@ def ms(stamp):
 def clip(text, size=160):
     text = " ".join(str(text or "").split())
     return text if len(text) <= size else text[: size - 1].rstrip() + "…"
+
+
+def about(prompt, size=280):
+    """What a helper was asked to do: the opening of its instructions, in whole sentences where they fit."""
+    lines = [x for x in prompt.strip().split("\n") if not re.match(r"\s*(#|```)", x)]
+    text = " ".join(re.split(r"\n\s*\n", "\n".join(lines).strip())[0].split())
+    text = re.sub(r"\*\*|`", "", text)
+    if len(text) <= size:
+        return text
+    ends = [m.end() for m in re.finditer(r"[.!?][\"')]*(?= )", text[:size]) if m.end() > 60]
+    return text[:ends[-1]] if ends else clip(text, size)
 
 
 def describe(name, args):
@@ -321,6 +333,7 @@ class Office:
         self.inbox = deque()  # (time, hook input) from the hook script; without hooks it stays empty
         self.flags = []  # who a hook says is waiting for the user: {"chat", "agent", "at", "tool", "t", "act"}
         self.repos = repos.Repos()
+        self.kin = kin.Kin(home)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
@@ -335,15 +348,17 @@ class Office:
         return found
 
     def find(self, sessions, now):
-        """Covered chat id -> transcript path."""
+        """Covered chat id -> transcript path. A chat started from another one is in or out with it, unless it was set itself."""
+        self.kin.look(now)
         projects = glob.escape(self.claude) + "/projects/"
-        files, left = [], set()
-        for kind, value in self.covers():
+        files, covers = [], self.covers()
+        told = {value: kind for kind, value in covers if kind != "repo"}
+        for kind, value in covers:
             if kind == "left":
-                left.add(value)
                 continue
             if kind == "chat":
-                files += glob.glob(f"{projects}*/{glob.escape(value)}.jsonl")
+                for sid in [value, *self.kin.below(value)]:
+                    files += glob.glob(f"{projects}*/{glob.escape(sid)}.jsonl")
                 continue
             files += glob.glob(f"{projects}{slug(value)}/*.jsonl")
             files += glob.glob(f"{projects}{slug(value)}--claude-worktrees-*/*.jsonl")
@@ -353,7 +368,8 @@ class Office:
                     files += glob.glob(f"{projects}*/{glob.escape(sid)}.jsonl")
         out = {}
         for file in set(files):
-            if os.path.basename(file)[:-6] in left:
+            sid = os.path.basename(file)[:-6]
+            if next((told[x] for x in [sid, *self.kin.above(sid)] if x in told), "") == "left":
                 continue
             try:
                 at = os.stat(file).st_mtime
@@ -503,7 +519,7 @@ class Office:
         lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
-        return {"id": chat.sid, "title": title, "state": state, "since": log.first, "last": max([log.last] + [a["last"] for a in subs]),
+        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "state": state, "since": log.first, "last": max([log.last] + [a["last"] for a in subs]),
                 "agents": [lead] + subs}
 
     def sub_view(self, aid, sub, session, live, need, now):
@@ -525,7 +541,7 @@ class Office:
             state, act = self.busy(log, now)
         title = clip(meta.get("description") or log.prompt, 90) or "Helper"
         where = self.where(aid, log, state not in ("done", "stopped", "failed"), now, meta)
-        return self.row(aid, log, state, act, meta, title=title, lead=False, kind=meta.get("agentType") or "", where=where)
+        return self.row(aid, log, state, act, meta, title=title, about=about(log.prompt), lead=False, kind=meta.get("agentType") or "", where=where)
 
     @staticmethod
     def busy(log, now):

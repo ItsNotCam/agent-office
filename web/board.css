@@ -67,3 +67,11 @@
   .row :is(.bar,.ns){display:none}
   .br .more{margin-left:0}
 }
+
+/* A chat started from another sits below it, set in */
+.bc[data-deep='1']{max-width:832px;margin-left:calc(max(0px,(100% - 860px)/2) + 28px)}
+.bc[data-deep='2']{max-width:804px;margin-left:calc(max(0px,(100% - 860px)/2) + 56px)}
+.bc[data-deep='3']{max-width:776px;margin-left:calc(max(0px,(100% - 860px)/2) + 84px)}
+.bc .from{margin:0;color:var(--soft);font-size:14px}
+.bc .from:empty{display:none}
+@media(max-width:640px){.bc[data-deep='1']{margin-left:12px}.bc:is([data-deep='2'],[data-deep='3']){margin-left:24px}}

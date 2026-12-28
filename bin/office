@@ -187,11 +187,13 @@ def wait(args):
 
 def chats():
     db = office.open_db()
-    left = {value for kind, value in office.covers(db) if kind == "left"}
+    now = int(time.time() * 1000)
+    real = transcripts.Office(office.HOME, lambda: office.covers(db))
+    shown = real.find(real.sessions(), now)
     rooms = transcripts.Office(office.HOME, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db)])
-    for c in rooms.poll(int(time.time() * 1000)):
+    for c in rooms.poll(now):
         if c["state"] != "closed":
-            print(f"  {c['id']}  {'left  ' if c['id'] in left else 'shown '}  {c['title']}")
+            print(f"  {c['id']}  {'shown ' if c['id'] in shown else 'left  '}  {c['title']}")
 
 
 def steer():

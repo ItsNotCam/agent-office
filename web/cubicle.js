@@ -124,10 +124,14 @@ const BADGE = {
 export const mat = poly([[0, 0], [3, 0], [3, 3], [0, 3]], '#fbf3e4');
 
 // One mascot at its desk. `open` leaves out the cubicle walls.
+// The lead of a chat wears this over whatever hat it already has. Rooms on the floor leave it off: nearly everyone there is a lead.
+const crown = G('', P('M-11,0L-13,-11L-6,-5.5L0,-14L6,-5.5L13,-11L11,0Z', '#f6c445', ln(1.5)) + P('M-9.5,-2.6H9.5', 'none', ln(1.1, '#c98a1c'))
+  + E(-13, -11.5, 1.9, 1.9, '#fff3c4', ln(1)) + E(0, -14.5, 2.1, 2.1, CORAL, ln(1)) + E(13, -11.5, 1.9, 1.9, '#fff3c4', ln(1)), 'translate(0 -69)');
+
 export function cubicle(a, art, hue, open) {
   const state = LOOK[a.state] ? a.state : 'working', f = fabric(hue), needs = state === 'needs', badge = BADGE[state]?.() ?? '';
   const chair = CHAIRS[(hash(a.id) >> 11) % 3](f);
-  const mascot = G(`${LOOK[state].move} cb-me`, `<image href="${art}" ${a.poses ? 'x="-46" y="-67" width="92" height="78" preserveAspectRatio="xMidYMax"' : 'x="-37" y="-63" width="74" height="74"'} data-hue="${Number(a.hue) || 0}"/>`);
+  const mascot = G(`${LOOK[state].move} cb-me`, `<image href="${art}" ${a.poses ? 'x="-46" y="-67" width="92" height="78" preserveAspectRatio="xMidYMax"' : 'x="-37" y="-63" width="74" height="74"'} data-hue="${Number(a.hue) || 0}"/>${a.lead && !open ? crown : ''}`);
   return (open ? '' : poly([[0, 0], [3, 0], [3, 3], [0, 3]], 'transparent') + walls(f, needs))  // the clear patch keeps the mat clickable
    
     + G('', chair + G('', needs ? badge : '') + mascot + desk(a, state) + G('', needs ? '' : badge), 'translate(0 9)');
@@ -144,7 +148,8 @@ export function tag(a, q, step, most, slim) {
   return (needs ? G('cb-ring', R(-w / 2, 30, w, h, 8, 'none', ln(3, CORAL))) : '') + R(-w / 2, 30, w, h, 8, bg, ln(needs ? 1.8 : 1.3, edge))
     + (num ? text(-w / 2 + 7, 41.5, 11.5, 800, ink, nm) + text(w / 2 - 7, 41.5, 11.5, 800, go, num, 'end') : text(0, 41.5, 11.5, 800, ink, nm, 'middle'))
     + (slim ? '' : text(0, 52.4, 11, 700, soft, sp, 'middle', BODY))
-    + (a.temp ? R(-w / 2 - 3, 18.5, 32, 12, 4, bg, ln(1.1, edge)) + text(-w / 2 + 13, 27.8, 9, 800, ink, 'TEMP', 'middle') : '');
+    + (a.temp ? R(-w / 2 - 3, 18.5, 32, 12, 4, bg, ln(1.1, edge)) + text(-w / 2 + 13, 27.8, 9, 800, ink, 'TEMP', 'middle') : '')
+    + (a.lead ? R(w / 2 - 29, 18.5, 32, 12, 4, '#f6c445', ln(1.1, '#7a4a12')) + text(w / 2 - 13, 27.8, 9, 800, '#4a2c08', 'LEAD', 'middle') : '');
 }
 
 // The large card on a room: chat name, a plain line, and progress. `slim` keeps the name plus whichever matters more.
@@ -175,10 +180,9 @@ function shell(L, H, hue, floor, windows) {
 // Floorboards, and a skirting and rail around the panelling.
 function trimmed(L, look) {
   const [r, l, deep] = look.cloth, run = (z, w, c) => P(`M${iso(L, 0, z).map(n)}L${iso(0, 0, z).map(n)}L${iso(0, L, z).map(n)}`, 'none', ln(w, c));
-  let d = '';
-  for (let i = 1; i < L; i++) d += `M${iso(0, i).map(n)}L${iso(L, i).map(n)}`;
-  for (let i = 0; i < L; i++) for (let u = i * 2.7 % 4 + .8; u < L; u += 4) d += `M${iso(u, i).map(n)}L${iso(u, Math.min(L, i + 1)).map(n)}`;
-  return P(d, 'none', ln(1, '#c9a67a') + ' opacity=".3"') + run(4, 5, deep) + run(50, 3.6, INK) + run(50, 2.2, '#f0d2a6');
+  let d = '';  // carpet tiles
+  for (let i = 0; i < L; i++) for (let j = i % 2; j < L; j += 2) d += `M${iso(i, j).map(n)}L${iso(Math.min(L, i + 1), j).map(n)}L${iso(Math.min(L, i + 1), Math.min(L, j + 1)).map(n)}L${iso(i, Math.min(L, j + 1)).map(n)}Z`;
+  return P(d, '#4d5560', 'opacity=".055"') + run(4, 5, deep) + run(50, 3.6, INK) + run(50, 2.2, '#f0d2a6');
 }
 
 // The time clock in a room's front corner.

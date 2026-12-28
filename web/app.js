@@ -13,7 +13,7 @@ function draw() {
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   $('title').textContent = room ? room.title : 'Agent Office';
   $('back').hidden = !room;
-  $('count').textContent = (room ? '' : `${count(chats.length, view === 'office' ? 'room' : 'chat')}, `) + count(here, 'agent');
+  $('count').textContent = (room ? '' : `${count(chats.length, view === 'office' ? 'room' : 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
   document.title = need ? `(${need}) Agent Office` : 'Agent Office';

@@ -43,6 +43,9 @@ SHEETS = {
     "theme-c": (4, "bonsai paperlamp tealow tent backpack campfire arcade boardgames tv xmas sled stove"),
     "paint-c": (4, "p-fuji p-lake p-castle p-cabin p-tea p-firs p-knight p-mittens p-bamboo p-campfire p-puzzle p-snowflake"),
     "mixed": (4, "s-tea s-camp s-games s-winter r-tea r-camp r-games r-winter coats umbrellas sideboard folders"),
+    "office": (4, "cooler copier cabinet server board vending bins archive officeplant binders swivel screen"),
+    "office-wall": (4, "o-whiteboard o-kanban o-cork o-map o-screen o-planner o-shelf o-mail o-clock o-cert o-poster o-chart"),
+    "office-iso": (4, "conference lounge loungechair lowtable printer files kitchenette booth reception roundtable binderlow planter"),
     "garden": (4, "bush hedge flowerbush daisies tree blossom fir post tulips rocks pond lantern"),
 }
 
@@ -117,7 +120,7 @@ def cut(job):
         near[1:] |= mask[:-1]; near[:-1] |= mask[1:]; near[:, 1:] |= mask[:, :-1]; near[:, :-1] |= mask[:, 1:]
         img = Image.fromarray(np.dstack([rgb, alpha * near * 255]).round().astype(np.uint8), "RGBA")
         img = img.crop(Image.fromarray((mask * 255).astype(np.uint8)).getbbox())
-        if sheet == "iso":
+        if sheet in ("iso", "office-iso") and name not in ("conference", "roundtable"):  # those two have no straight floor edge
             img, down, up = square_up(img)
             notes.append(f"{name} {down:.2f}/{up:.2f}")
         if name[:2] == "p-":

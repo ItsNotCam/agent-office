@@ -1,5 +1,5 @@
 // The Office: a floor with one room per chat, the rooms themselves, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, esc, face, full, hot, isOpen, job, line, live, load, log, name, pct, present, rank, report, src, steps, sync} from './common.js';
+import {$, SAY, bar, calm, current, esc, face, full, hot, isOpen, job, line, live, load, log, name, nest, pct, present, rank, report, src, steps, sync} from './common.js';
 import {away, clear, leavers, route} from './clockout.js';
 import {controls} from './controls.js';
 import {DESK, GAP, ROOM, U, card, cubicle, floorShell, iso, mat, roomOnFloor, roomShell, tag, timeClock} from './cubicle.js';
@@ -92,7 +92,7 @@ function drawFloor() {
   sync($('desks'), placed.map(p => [`room:${p.c.id}`, `<g class="rm" ${ids(p.c)} role="button" tabindex="0" transform="${move(p)}"
     aria-label="${esc(`${p.c.title}, ${people(present(p.c).length)}, ${say(p.c)}`)}">${roomOnFloor(p.h, src(p.h), lookOf(p.c.id))}</g>`]));
   sync($('tags'), placed.map(p => [`card:${p.c.id}`, `<g class="rm" ${ids(p.c)} aria-hidden="true" transform="${move(p)} translate(0 100) scale(${k})">${
-    card(p.c.title, say(p.c), total(p.c), hot(p.h) ? p.h.state : '', k > 1.4, 390 / k)}</g>`]));
+    card(p.c.from ? `↳ ${p.c.title}` : p.c.title, p.c.from && !hot(p.h) ? `${say(p.c)}, from ${p.c.from.title}` : say(p.c), total(p.c), hot(p.h) ? p.h.state : '', k > 1.4, 390 / k)}</g>`]));
 }
 
 function drawRoom(c) {
@@ -111,17 +111,21 @@ function drawRoom(c) {
     transform="${move(p)} translate(0 30) scale(${k}) translate(0 -30)">${tag(p.a, pct(p.a), line(p.a), width, slim)}</g>`]));
 }
 
-function row(a, c) {
+const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
+function row(a, c, deep) {
   const q = pct(a), word = hot(a) || a.state === 'idle' || q == null && (a.state === 'quiet' || a.state === 'waiting');
-  return `<button class="wr ${a.state === 'needs' ? 'at' : a.state === 'failed' ? 'bad' : ''}" ${ids(c, a)}>${face(a)}<b>${esc(job(a))}</b><em>${
+  return `<button class="wr ${a.state === 'needs' ? 'at' : a.state === 'failed' ? 'bad' : ''}"${nested(deep)} ${ids(c, a)}>${face(a)}<b>${esc(job(a))}</b><em>${
     word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a)}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
 }
 function drawSide() {
-  const list = cur ? [room()] : rooms().sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank)));
-  sync($('side'), list.flatMap(c => {
+  // In a room, the chats started from it are listed below its own agents.
+  const all = nest(rooms().sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
+  const from = all.findIndex(([c]) => c.id === cur), next = all.findIndex(([, deep], i) => i > from && deep <= all[from]?.[1]);
+  const list = cur ? all.slice(from, next < 0 ? undefined : next).map(([c, deep]) => [c, deep - all[from][1]]) : all;
+  sync($('side'), list.flatMap(([c, deep]) => {
     const t = total(c);
-    return [[`h:${c.id}`, `<h2><span>${cur ? 'Working on' : esc(c.title)}</span><em>${t == null ? '' : `${t}%`}</em></h2>`],
-      ...present(c).sort((p, q) => Math.min(rank(p), 2) - Math.min(rank(q), 2)).map(a => [a.id, row(a, c)])];
+    return [[`h:${c.id}`, `<h2${nested(deep)}><span>${c.id === cur ? 'Working on' : `${deep ? '↳ ' : ''}${esc(c.title)}`}</span><em>${t == null ? '' : `${t}%`}</em></h2>`],
+      ...present(c).sort((p, q) => Math.min(rank(p), 2) - Math.min(rank(q), 2)).map(a => [a.id, row(a, c, deep)])];
   }));
 }
 
@@ -146,8 +150,9 @@ function drawPanel() {
   $('side').hidden = !!a;
   if (!a) return;
   sync($('panel'), [
-    ['top', `<div class="top">${face(a)}<div><h2>${name(a)}</h2><p>${since(a)}</p><p>${esc(c.title)}</p></div><button id="close" aria-label="Close details">×</button></div>`],
+    ['top', `<div class="top">${face(a)}<div><h2>${name(a)}</h2><p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
     ['job', `<p class="job">${esc(job(a))}</p>`],
+    ...a.about ? [['about', `<p class="about">${esc(a.about)}</p>`]] : [],
     ['facts', facts(a)],
     ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b><p>Answer it in the chat.</p></div>` : doing(a)],
     ...controls(a, c),
@@ -159,7 +164,7 @@ function drawPanel() {
 // A room's card lists everyone in it, whoever needs you first. A worker's card is about that worker.
 const mini = a => `<div class="tr">${face(a)}<div><b>${name(a)}</b><span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}</span><p>${esc(line(a))}</p>${pct(a) == null ? '' : bar(pct(a))}</div></div>`;
 function tipFor(c, a) {
-  if (a) return `<div><div class="tt">${face(a)}<div><h3>${name(a)}</h3>${since(a)}</div></div><p class="job">${esc(job(a))}</p>${
+  if (a) return `<div><div class="tt">${face(a)}<div><h3>${name(a)}</h3>${since(a)}</div></div><p class="job">${esc(job(a))}</p>${a.about ? `<p class="about">${esc(a.about)}</p>` : ''}${
     pct(a) == null ? '' : `${progress(pct(a))}<p>${where(a)}</p>`}${doing(a)}</div>`;
   const here = present(c).sort((p, q) => rank(p) - rank(q));
   return `<div><h3>${esc(c.title)}</h3>${here.slice(0, 6).map(mini).join('')}${here.length > 6 ? `<p class="act">and ${here.length - 6} more, click to see all</p>` : ''}</div>`;
