@@ -1,5 +1,5 @@
 // The Office: a floor with one room per chat, the rooms themselves, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, esc, face, files, full, hot, isOpen, job, line, live, load, name, nest, pct, present, rank, report, src, steps, story, sync} from './common.js';
+import {$, SAY, bar, calm, current, esc, face, files, full, hot, isOpen, job, line, live, load, name, nest, pct, present, rank, report, short, src, steps, story, sync} from './common.js';
 import {away, clear, leavers, route} from './clockout.js';
 import {controls} from './controls.js';
 import {DESK, GAP, ROOM, U, card, cubicle, floorShell, iso, mat, roomOnFloor, roomShell, tag, timeClock} from './cubicle.js';
@@ -25,7 +25,7 @@ function total(c) {
 }
 function say(c) {
   const h = hero(c), here = present(c), busy = here.filter(a => a.state === 'working' || a.state === 'thinking').length;
-  if (hot(h)) return `${h.name} ${h.state === 'needs' ? 'needs you' : 'failed'}`;
+  if (hot(h)) return `${short(h)} ${h.state === 'needs' ? 'needs you' : 'failed'}`;
   if (!busy || here.length === 1) return SAY[h.state];
   return busy === here.length ? `All ${busy} working` : `${busy} of ${here.length} working`;
 }
@@ -115,7 +115,7 @@ const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
 function row(a, c, deep) {
   const q = pct(a), word = hot(a) || a.state === 'idle' || q == null && (a.state === 'quiet' || a.state === 'waiting');
   return `<button class="wr ${a.state === 'needs' ? 'at' : a.state === 'failed' ? 'bad' : ''}"${nested(deep)} ${ids(c, a)}>${face(a)}<b>${esc(job(a))}</b><em>${
-    word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a)}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
+    word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a, short(a))}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
 }
 function drawSide() {
   // In a room, the chats started from it are listed below its own agents.
@@ -163,7 +163,7 @@ function drawPanel() {
 }
 
 // A room's card lists everyone in it, whoever needs you first. A worker's card is about that worker.
-const mini = a => `<div class="tr">${face(a)}<div><b>${name(a)}</b><span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}</span><p>${esc(line(a))}</p>${pct(a) == null ? '' : bar(pct(a))}</div></div>`;
+const mini = a => `<div class="tr">${face(a)}<div><b>${name(a, short(a))}</b><span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}</span><p>${esc(line(a))}</p>${pct(a) == null ? '' : bar(pct(a))}</div></div>`;
 function tipFor(c, a) {
   if (a) return `<div><div class="tt">${face(a)}<div><h3>${name(a)}</h3>${since(a)}</div></div><p class="job">${esc(job(a))}</p>${a.about ? `<p class="about">${esc(a.about)}</p>` : ''}${
     pct(a) == null ? '' : `${progress(pct(a))}<p>${where(a)}</p>`}${doing(a)}</div>`;

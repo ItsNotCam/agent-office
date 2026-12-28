@@ -32,7 +32,7 @@ WHO = {
     "name": "office_who",
     "title": "Who is who",
     "description": "Finds agents on the Agent Office board by name: what each one is doing and how to reach it. Use it when the user or a message "
-                   "mentions an agent by name, such as Brook or Nomi 2. A plain name means the one at work now. Leave the name out to list everyone at work.",
+                   "mentions an agent by name, such as Brook Biscuit or Nomi 2. A plain name means the one at work now. Leave the name out to list everyone at work.",
     "inputSchema": {
         "type": "object",
         "properties": {"name": {"type": "string", "description": "A name from the board, or a few words from the agent's task."}},

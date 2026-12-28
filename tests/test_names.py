@@ -22,7 +22,7 @@ class NamesTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.db = office.open_db(self.tmp.name)
         self.addCleanup(self.db.close)
-        self.names = names.Names(self.db, CAST)
+        self.names = names.Names(self.db, CAST, ())
 
     def dress(self, *agents, **more):
         c = chat(*agents, **more)
@@ -49,7 +49,7 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(got[3:], [f"{n} 2" for n in got[:3]])
 
     def test_mascots_with_poses_go_first(self):
-        self.names = names.Names(self.db, [*CAST, {"name": "Di", "art": "di", "poses": True}])
+        self.names = names.Names(self.db, [*CAST, {"name": "Di", "art": "di", "poses": True}], ())
         got = self.dress(("a", "working"), ("b", "working"))
         self.assertEqual((got["a"]["art"], got["a"]["poses"], got["b"]["poses"]), ("di", True, False))
 
@@ -61,7 +61,7 @@ class NamesTest(unittest.TestCase):
 
     def test_kept_for_good_also_across_restarts(self):
         first = self.dress(("a", "working"), ("b", "working"), ("c", "working"))
-        self.names = names.Names(self.db, CAST)
+        self.names = names.Names(self.db, CAST, ())
         now = self.dress(("a", "working"), ("b", "done"), ("c", "working"), ("d", "working"))
         self.assertEqual([now[x]["name"] for x in "abc"], [first[x]["name"] for x in "abc"])
         self.assertEqual((now["d"]["art"], now["d"]["temp"], now["d"]["name"]), (first["b"]["art"], 0, first["b"]["name"] + " 2"))
@@ -87,7 +87,7 @@ class NamesTest(unittest.TestCase):
         self.db.execute("create table mascots (id text primary key, name text, art text, temp int, hue int)")
         self.db.executemany("insert into mascots values (?, ?, ?, 0, 0)", [("a", "Aki", "aki"), ("b", "Bo", "bo"), ("c", "Aki", "aki")])
         for _ in range(2):  # and again after a restart
-            self.names = names.Names(self.db, CAST)
+            self.names = names.Names(self.db, CAST, ())
             self.assertEqual([self.names.name(x) for x in "abc"], ["Aki", "Bo", "Aki 2"])
         self.assertEqual(self.names.name("d"), "Cy")
 
@@ -97,7 +97,7 @@ class NamesTest(unittest.TestCase):
         self.assertEqual([a["temp"] for a in busy["agents"]], [0, 0, 0])
 
     def test_find(self):
-        self.names = names.Names(self.db, CAST[:2])
+        self.names = names.Names(self.db, CAST[:2], ())
         old = chat(("a", "closed"), ("b", "done"), state="closed", id="s0", title="Old chat")
         self.names.dress([old])
         now = chat(("c", "working"), ("d", "working"), ("b", "done"), title="New chat")
@@ -116,6 +116,42 @@ class NamesTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in self.names.find(base, [old])[0]], ["a"])  # nobody at work, so the latest one
         row = self.names.find(by["d"], [old, now])[0][0]
         self.assertEqual((row["chat"], row["chat_id"], row["boss"], row["here"]), ("New chat", "s1", by["c"], True))
+
+    def test_second_names(self):
+        self.names = names.Names(self.db, CAST[:1], ("Bun", "Fig", "Oat"))
+        got = [self.dress((x, "working"))[x]["name"] for x in "abcde"]
+        self.assertEqual(sorted(got[:3]), ["Aki Bun", "Aki Fig", "Aki Oat"])
+        self.assertEqual(got[3:], ["Aki 4", "Aki 5"])  # none left
+        self.names = names.Names(self.db, CAST[:1], ("Bun", "Fig", "Oat"))
+        self.assertEqual([self.names.name(x) for x in "abcde"], got)
+
+    def test_second_names_differ_between_mascots_too(self):
+        self.names = names.Names(self.db, CAST, ("Bun", "Fig", "Oat"))
+        got = self.dress(*((x, "working") for x in "abc"))
+        self.assertEqual(len({a["name"].split()[1] for a in got.values()}), 3)
+
+    def test_old_names_stay_when_second_names_arrive(self):
+        old = [self.names.name(x) for x in "abcd"]
+        self.db.execute("alter table mascots drop column word")
+        self.names = names.Names(self.db, CAST, ("Bun",))
+        self.assertEqual([self.names.name(x) for x in "abcd"], old)
+        self.assertTrue(self.names.name("e").endswith(" Bun"))
+
+    def test_find_by_second_name(self):
+        self.names = names.Names(self.db, CAST[:1], ("Bun", "Fig"))
+        c = chat(("a", "done"), ("b", "working"))
+        self.names.dress([c])
+        by = {a["id"]: a["name"] for a in c["agents"]}
+        find = lambda ask: [r["id"] for r in self.names.find(ask, [c])[0]]
+        self.assertEqual((find("aki"), find(by["a"].lower()), find(by["a"].split()[1]), find("Aki 1")), (["b"], ["a"], ["a"], []))
+
+    def test_the_word_list(self):
+        with open(os.path.join(office.APP, "cast/cast.json"), encoding="utf-8") as f:
+            cast = {m["name"] for m in json.load(f)}
+        self.assertEqual(len(set(names.WORDS)), len(names.WORDS))
+        self.assertGreaterEqual(len(set(names.WORDS) - cast), 250)
+        for w in names.WORDS:
+            self.assertRegex(w, r"^[A-Z][a-z]{1,7}$")
 
     def test_every_picture_exists(self):
         with open(os.path.join(office.APP, "cast/cast.json"), encoding="utf-8") as f:

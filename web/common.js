@@ -58,7 +58,8 @@ export function warm() {
 }
 export const face = a => `<img src="${src(a)}" alt="" data-hue="${Number(a.hue) || 0}">`;
 const CROWN = '<svg class="crown" viewBox="0 0 28 20" role="img" aria-label="Lead"><path d="M4 18L2 5L9 11L14 2L19 11L26 5L24 18Z"/></svg>';
-export const name = a => (a.lead ? CROWN : '') + esc(a.name) + (a.temp ? '<span class="temp">TEMP</span>' : '');
+export const short = a => a.name.replace(/ ([A-Z])[a-z]+$/, ' $1.');  // "Fennel B.", for the office, where room is tight
+export const name = (a, said = a.name) => (a.lead ? CROWN : '') + esc(said) + (a.temp ? '<span class="temp">TEMP</span>' : '');
 
 // Which repo, branch and worktree an agent is on, and the model it runs. Long names lose their middle, because a branch's end tells the most.
 const cut = s => {

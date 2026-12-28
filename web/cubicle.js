@@ -1,6 +1,6 @@
 // Draws the office as SVG text: rooms, cubicles, name tags and cards. No state and no events here.
 // Every mascot is a picture from /img. Only walls, desks and symbols are drawn in code; decor.js has the rest.
-import {esc} from './common.js';
+import {esc, short} from './common.js';
 import {GAP, ROOM, U, WALL, clutter, hash, iso, roomArt} from './decor.js';
 export {GAP, ROOM, U, iso};
 
@@ -142,8 +142,8 @@ export function cubicle(a, art, hue, open) {
 export function tag(a, q, step, most, slim) {
   const needs = a.state === 'needs', [bg, edge, ink, soft, go] = TAG[a.state] ?? TAG.other, max = most - 16;
   let num = q == null ? '' : `${q}%`, nw = num ? wide(num, 11.5) + 10 : 0;
-  if (slim && wide(a.name, 11.5) + nw > max) num = '', nw = 0;
-  const nm = fit(a.name, max - nw, 11.5), sp = slim ? '' : fit(step, max, 11, 700, BODY);
+  if (slim && wide(short(a), 11.5) + nw > max) num = '', nw = 0;
+  const nm = fit(short(a), max - nw, 11.5), sp = slim ? '' : fit(step, max, 11, 700, BODY);
   const w = Math.max(wide(nm, 11.5) + nw, wide(sp, 11, 700, BODY)) + 16, h = slim ? 16 : 26;
   return (needs ? G('cb-ring', R(-w / 2, 30, w, h, 8, 'none', ln(3, CORAL))) : '') + R(-w / 2, 30, w, h, 8, bg, ln(needs ? 1.8 : 1.3, edge))
     + (num ? text(-w / 2 + 7, 41.5, 11.5, 800, ink, nm) + text(w / 2 - 7, 41.5, 11.5, 800, go, num, 'end') : text(0, 41.5, 11.5, 800, ink, nm, 'middle'))
