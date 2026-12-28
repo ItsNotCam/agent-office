@@ -18,7 +18,7 @@ let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
 const rooms = () => live.chats.filter(isOpen);
 const chat = id => live.chats.find(c => c.id === id);
 const agent = id => live.chats.flatMap(c => c.agents).find(a => a.id === id);
-const hero = c => c.agents.find(a => a.state === 'needs') ?? c.agents.find(a => a.state === 'failed') ?? c.agents[0];
+const hero = c => c.state === 'dormant' ? c.agents[0] : c.agents.find(a => a.state === 'needs') ?? c.agents.find(a => a.state === 'failed') ?? c.agents[0];
 export const room = () => cur && chat(cur);
 export const opened = () => sel;
 export const inCenter = () => cur === center.ID;
@@ -91,9 +91,9 @@ function resize() {
 function make(from, floor, build) {  // `floor` is what its floor alone depends on
   const key = JSON.stringify(from);
   if (key === made) return;
-  const {clock = 0, glow = new Map(), lit, ground, under} = scene ?? {};
+  const {clock = 0, glow = new Map(), dusk = new Map(), lit, ground, under} = scene ?? {};
   made = key;
-  scene = Object.assign(build(), {clock, glow, lit, under: floor});
+  scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
   if (under === floor) scene.ground = ground;
 }
 
@@ -105,14 +105,15 @@ function label(rows, places) {
   [...$('tags').children].forEach((el, k) => { el.style.transform = `translate(${places[k].map(Math.round).join('px,')}px) translateX(-50%)`; });
 }
 
-const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet'};
+const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
 function drawFloor() {
   const all = rooms(), spot = seat('floor', all.map(c => c.id)), n = side(spot), used = new Set([n * n - 1, ...Object.values(spot)]), stats = center.parts();
   for (const place in spots) if (place !== 'floor' && !(place in spot)) delete spots[place];
-  const blocks = all.map(c => ({id: c.id, spot: spot[c.id], i: at(spot[c.id])[0], j: at(spot[c.id])[1], floors: city.floors(present(c)), sign: ['working', 'thinking'].includes(hero(c).state) ? '' : hero(c).state}));
+  const blocks = all.map(c => ({id: c.id, spot: spot[c.id], i: at(spot[c.id])[0], j: at(spot[c.id])[1], floors: city.floors(present(c)), sign: ['working', 'thinking', 'dormant'].includes(hero(c).state) ? '' : hero(c).state}));
   const free = [...Array(n * n).keys()].filter(k => !used.has(k)).map((k, i) => [...at(k), i]);
   make(['city', n, blocks, free], `city ${n} ${free}`, () => city.build($('picture'), n, blocks, free));
   center.dress(scene, stats);
+  scene.dim = new Set(all.filter(c => c.state === 'dormant').map(c => c.id));
   resize();
   $('tags').className = `floor${scene.zoom < 1.3 ? ' slim' : ''}`;
   $('tags').style.fontSize = `${Math.max(12.5, Math.min(15, 9 + 2.4 * scene.zoom))}px`;
@@ -124,7 +125,7 @@ function drawFloor() {
   })], [[n - 1, n - 1], ...order.map(c => at(spot[c.id]))].map(p => scene.spot(...city.front(...p), 6)));
 }
 
-const DARK = new Set(['idle', 'quiet', 'failed', 'done']);
+const DARK = new Set(['idle', 'quiet', 'failed', 'done', 'dormant']);
 let figures = new Map();  // agent id -> their figure in this room
 function drawRoom(c) {
   const here = [...present(c), ...leavers(c)], spot = seat(c.id, here.map(a => a.id));
@@ -135,7 +136,7 @@ function drawRoom(c) {
   figures = new Map(here.map(a => {
     const [x, y] = seatOf(spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x: x + .45, y: y - .02};
     Object.assign(p, {a, n: spot[a.id], seat: a.id, art: who(a), lead: a.lead, hue: Number(a.hue) || 0});
-    if (!p.stands) Object.assign(p, {image: picture(a), mark: a.state === 'working' ? '' : a.state, pose: a.state === 'needs' || a.state === 'done' ? 'up' : a.state === 'idle' || a.state === 'quiet' ? 'rest' : 'type'});
+    if (!p.stands) Object.assign(p, {image: picture(a), mark: a.state === 'working' ? '' : a.state === 'dormant' ? 'quiet' : a.state, pose: a.state === 'needs' || a.state === 'done' ? 'up' : ['idle', 'quiet', 'dormant'].includes(a.state) ? 'rest' : 'type'});
     return [a.id, p];
   }));
   scene.people = [...figures.values()];
@@ -166,8 +167,8 @@ function drawCenter() {
 
 const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
 function row(a, c, deep) {
-  const q = pct(a), word = hot(a) || a.state === 'idle' || q == null && (a.state === 'quiet' || a.state === 'waiting');
-  return `<button class="wr ${a.state === 'needs' ? 'at' : a.state === 'failed' ? 'bad' : ''}"${nested(deep)} ${ids(c, a)}>${face(a)}<b>${esc(job(a))}</b><em>${
+  const q = pct(a), word = hot(a) || a.state === 'idle' || a.state === 'dormant' || q == null && (a.state === 'quiet' || a.state === 'waiting');
+  return `<button class="wr ${a.state === 'needs' ? 'at' : a.state === 'failed' ? 'bad' : ''}${c.state === 'dormant' ? ' dormant' : ''}"${nested(deep)} ${ids(c, a)}>${face(a)}<b>${esc(job(a))}</b><em>${
     word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a, short(a))}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
 }
 function drawSide() {
@@ -183,7 +184,7 @@ function drawSide() {
   }));
 }
 
-const since = a => `<span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}, <span data-since="${a.state === 'idle' ? a.last : a.since}"></span></span>`;
+const since = a => `<span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}, <span data-since="${a.state === 'idle' || a.state === 'dormant' ? a.last : a.since}"></span></span>`;
 const doing = a => `<p class="act ${hot(a) ? 'hot' : ''}">${a.state === 'working' || a.state === 'thinking' ? 'Now: ' : ''}${esc(a.act)}${a.state === 'working' && a.at ? ` <span class="ago" data-since="${a.at}"></span>` : ''}</p>`;
 const progress = q => `<div class="big">${bar(q)}<b>${q}%</b></div>`;
 function where(a) {

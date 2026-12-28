@@ -30,6 +30,8 @@
 .tag.idle small{color:#9ccb74}
 .tag.idle .bar i{background:#74a850}
 .tag.quiet .bar i{background:#a9a3b0}
+.tag.dormant{background:#17161ff2;color:#a9a3b0;box-shadow:inset 0 1px #33323f}
+.tag.dormant .bar i{background:#6d6a7a}
 .slim .tag{padding:0 4px 3px}
 .room.slim .tag:has(.crown){max-width:calc(var(--most) + 22px)}
 .room.slim .tag small,.floor.slim .tag:not(.needs,.failed) small,.floor.slim :is(.needs,.failed) .bar{display:none}
@@ -85,6 +87,8 @@
 .wr em{font:650 14px system-ui,sans-serif}
 .wr small{grid-column:2/4;font-size:14px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wr .bar{grid-column:2/4;height:5px;margin-top:3px}
+.wr.dormant>*{opacity:.62}
+.wr.dormant .bar i{background:var(--soft)}
 .wr.bad :is(em,small){color:var(--bad)}
 .wr.at{background:#b8402f;border-color:#953030;color:#fff}
 .wr.at small{color:#fff}

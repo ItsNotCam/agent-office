@@ -51,6 +51,7 @@ def open_db(data=DATA):
     db.execute("create table if not exists reminders (id text primary key, n int)")
     db.execute("create table if not exists flags (body text)")
     db.execute("create table if not exists waits (id text primary key, body text, at int)")
+    db.execute("create table if not exists rests (id text primary key, at int)")
     db.execute("create table if not exists places (id text primary key, body text, at int)")
     notify.make_table(db)
     db.commit()
@@ -83,6 +84,10 @@ def covers(db):
 
 def waits(db):
     return {chat: (body, at) for chat, body, at in db.execute("select id, body, at from waits")}
+
+
+def rests(db):
+    return dict(db.execute("select id, at from rests"))
 
 
 class Hooks:
@@ -483,6 +488,7 @@ def main():
     # Covers are read on every poll, so `office cover` takes effect without a restart.
     rooms = transcripts.Office(HOME, lambda: covers(db))
     rooms.waits = lambda: waits(db)
+    rooms.rests = lambda: rests(db)
     steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
     steer.mark_all()
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,

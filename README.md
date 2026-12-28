@@ -48,6 +48,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `office cover PATH`, `office uncover PATH` | Show a folder's chats, or stop showing them |
 | `office leave`, `office join` | Take one chat out, or put it back. `join` also opens the office if it's closed |
 | `office wait TEXT` | Show what a chat is waiting for |
+| `office dormant` | Grey out a chat's building until its next turn. This happens by itself after 5 minutes without use |
 | `office notify on`, `office notify off` | Desktop notifications |
 | `office pair`, `office devices`, `office unpair N` | Browsers that may control agents |
 | `office update` | Run the tests, then install this folder's version |

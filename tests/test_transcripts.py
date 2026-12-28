@@ -210,6 +210,37 @@ class TranscriptTest(Case):
         self.session("s1", pid=11, status="idle")
         self.assertEqual(self.look("s1")["state"], "idle")
 
+    def test_a_chat_left_alone_goes_dormant(self):
+        self.session("s1", pid=11, status="idle")
+        self.chat(prompt(ago=900), say(ago=T.DORMANT / 1000 - 5))
+        self.assertEqual(self.look("s1")["state"], "idle")
+        self.office.poll(NOW + 6000)
+        self.assertEqual(self.office.poll(NOW + 6000)[0]["state"], "dormant")
+        self.office.waits = lambda: {"s1": ("the index", NOW)}  # it's waiting for something, so it isn't left alone
+        self.assertEqual(self.office.poll(NOW + 6000)[0]["state"], "waiting")
+        self.office.waits = dict
+        self.session("s1", pid=11)
+        self.chat(prompt("More", ago=0))
+        self.assertEqual(self.look("s1")["state"], "thinking")
+
+    def test_a_chat_can_be_told_to_go_dormant(self):
+        self.chat(prompt(ago=30), use("Bash", {"description": "Look"}, ago=20))
+        self.office.rests = lambda: {"s1": NOW - 15_000}
+        self.assertEqual(self.look("s1")["state"], "working")  # not in the middle of its turn
+        self.chat(result(ago=12), say(ago=10))
+        self.session("s1", pid=11, status="idle")
+        self.assertEqual(self.look("s1")["state"], "dormant")
+        self.office.waits = lambda: {"s1": ("the index", NOW - 20_000)}
+        self.assertEqual(self.look("s1")["state"], "dormant")
+        self.office.waits = lambda: {"s1": ("the index", NOW - 11_000)}  # said later, so it counts
+        self.assertEqual(self.look("s1")["state"], "waiting")
+        self.office.waits = dict
+        self.chat(prompt("More", ago=5), say(ago=1))
+        self.assertEqual(self.look("s1")["state"], "idle")  # its next turn woke it
+        self.office.rests = lambda: {"s1": NOW}
+        self.sub("a1", prompt(), use("Bash"), meta={"agentType": "x"})
+        self.assertEqual(self.look("s1")["state"], "waiting")  # a subagent is still at work
+
     def test_idle_chat_waits_for_helpers(self):
         self.session("s1", pid=11, status="idle")
         self.chat(prompt(), say())

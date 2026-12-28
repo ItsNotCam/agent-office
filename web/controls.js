@@ -43,7 +43,7 @@ export function controls(a, c) {
   if (paired === null) return [];
   if (!paired) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
   const id = esc(a.id), busy = sending.has(a.id);
-  const when = a.state === 'idle' || a.state === 'failed' ? 'Arrives when you next message that chat' : 'Arrives at its next step';
+  const when = ['idle', 'dormant', 'failed'].includes(a.state) ? 'Arrives when you next message that chat' : 'Arrives at its next step';
   const state = {waiting: 'Waiting to be delivered', delivered: 'Delivered'}[a.note];
   const stop = a.stop === 'refused' ? 'Stopped, writing its report' : a.stop === 'asked' || stopping.has(a.id) ? 'Stopping' : '';
   return [

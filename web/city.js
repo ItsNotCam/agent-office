@@ -49,9 +49,13 @@ export function build(canvas, n, blocks, free) {
   for (const b of blocks) {
     const [x, y] = plot(b.i, b.j), style = STYLES[(b.spot * 2 + Math.floor(b.spot / 5)) % 5];
     let z = 1;
-    const stack = (name, tall, k) => { Object.assign(stand(name, x, y, z), {group: b.id, order: x + y + 3 + k * .001}); z += tall; };
+    const stack = (name, tall, k) => {
+      const t = Object.assign(stand(name, x, y, z), {group: b.id, order: x + y + 3 + k * .001});
+      z += tall;
+      return t;
+    };
     stack(`${style}-base`, BASE, 0);
-    b.floors.forEach((f, k) => stack(`${style}-${f}`, FLOOR, k + 1));
+    b.floors.forEach((f, k) => { stack(`${style}-${f}`, FLOOR, k + 1).dark = `${style}-off`; });
     stack(`${style}-roof`, 2, 50);
     if (b.sign) s.people.push({x: x + 1, y: y + 1, mark: b.sign, up: z + (ABOVE[style] ?? 8), look: 'none'});
   }

@@ -16,6 +16,7 @@ import repos
 import story
 
 QUIET = 300_000  # ms without news before an agent counts as quiet
+DORMANT = 5 * 60_000  # ms after its turn before a chat nobody uses goes dormant
 KEEP = 24 * 3600_000  # ms a closed chat stays on the board
 LAG = 10_000  # ms the transcript may trail a hook
 MOVES = 10  # how many of an agent's latest moves say where it works
@@ -356,6 +357,7 @@ class Office:
         self.home = home
         self.kin = kin.Kin(home)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
+        self.rests = dict  # gives chat id -> when it was told to go dormant
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
 
@@ -412,12 +414,12 @@ class Office:
         for sid in list(self.chats):
             if sid not in paths:
                 del self.chats[sid]
-        out, waits = [], self.waits()
+        out, waits, rests = [], self.waits(), self.rests()
         for sid, path in paths.items():
             chat = self.chats.setdefault(sid, Chat(sid))
             chat.poll(path)
             if chat.log.first:
-                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid)))
+                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid)))
         self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
         return sorted(out, key=lambda c: c["since"])
 
@@ -513,7 +515,7 @@ class Office:
         self.places[aid] = spot, now
         return spot
 
-    def view(self, chat, session, now, wait=None):
+    def view(self, chat, session, now, wait=None, rest=None):
         live = alive(session, self.proc)
         needs = self.waiting(chat, session, now)
         subs = [self.sub_view(aid, s, session, live, needs.get(aid), now) for aid, s in chat.subs.items() if s["log"].first]
@@ -536,11 +538,17 @@ class Office:
             state, act = ("waiting", f"Waiting for {helpers} subagent{'s' * (helpers != 1)}") if helpers else ("idle", "Finished its turn")
         else:
             state, act = self.busy(log, now)
+        last = max([log.last] + [a["last"] for a in subs])
+        # Told to, unless it has had a turn or started waiting for something since. Or left alone for a while after its turn.
+        if state in ("idle", "failed", "waiting") and not helpers and rest and rest >= max(log.woke, wait[1] if wait else 0):
+            state, act = "dormant", "Set to dormant"
+        elif state == "idle" and now - last >= DORMANT:
+            state, act = "dormant", "Not used for a while"
         title = log.title or session.get("name") or clip(log.prompt, 60) or "Untitled chat"
         lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
-        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "state": state, "since": log.first, "last": max([log.last] + [a["last"] for a in subs]),
+        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
     def sub_view(self, aid, sub, session, live, need, now):

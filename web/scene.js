@@ -8,10 +8,26 @@ const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 const sheet = Object.assign(new Image(), {src: SHEET});
 export const ready = sheet.decode();
 let dots = null;  // the sheet's pixels, to tell what's under the pointer
+const pixels = () => {
+  const k = Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1]}).getContext('2d', {willReadFrequently: true});
+  k.drawImage(sheet, 0, 0);
+  return k;
+};
+let grey = null;  // the sheet again with its colours and lights gone, for what's dormant. Made when first needed.
+function greyed() {
+  if (grey || !sheet.complete || !sheet.naturalWidth) return grey;
+  const k = pixels(), all = k.getImageData(0, 0, ...SIZE), d = all.data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
+    const v = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
+    [d[i], d[i + 1], d[i + 2]] = [22 + v * .36, 21 + v * .36, 31 + v * .38];
+  }
+  k.putImageData(all, 0, 0);
+  return grey = k.canvas;
+}
 
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
-    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], glow: new Map(), edges: new Map()});
+    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
     this.left = deep * TILE + 12;   // where tile 0, 0 sits in the picture. `top` is the room above it for walls or tall buildings.
     this.w = (wide + deep) * TILE + 24;
     this.h = top + (wide + deep) * TILE / 2 + 14;
@@ -96,11 +112,11 @@ export class Scene {
   // Things stand on whole pixels of the drawing. Whoever is moving may stop in between, or they'd jerk along.
   snap(v, moving) { return moving ? Math.round(v * this.times) / this.times : Math.round(v); }
 
-  sprite(name, x, y, z = 0, moving = false) {
+  sprite(name, x, y, z = 0, moving = false, from = sheet) {
     const s = WHERE[name];
     if (!s) return;
     const [sx, sy, w, h, ax, ay] = s, [a, b] = px(x, y, z);
-    this.c.drawImage(sheet, sx, sy, w, h, this.snap(this.left + a - ax, moving), this.snap(this.top + b - ay, moving), w, h);
+    this.c.drawImage(from, sx, sy, w, h, this.snap(this.left + a - ax, moving), this.snap(this.top + b - ay, moving), w, h);
   }
 
   // The bright edge around a picture `w` by `h`, `r` thick, drawn once and kept.
@@ -177,16 +193,20 @@ export class Scene {
       if (next !== v) busy = true;
       next <= 0 ? this.glow.delete(id) : this.glow.set(id, next);
     }
+    // The lights going out in a group that has gone dormant (`dim`), or coming back on. What starts out dormant is dark at once.
+    const was = this.dusk;
+    this.dusk = new Map();
+    for (const id of new Set(this.things.map(t => t.group))) if (id !== undefined) {
+      const to = this.dim.has(id) ? 1 : 0, v = was.get(id) ?? to, next = to ? Math.min(1, v + dt / 1.2) : Math.max(0, v - dt / .5);
+      if (next !== v) busy = true;
+      this.dusk.set(id, next);
+    }
     return busy;
   }
 
   // Which group of things is at this spot on the page, to the pixel. The one in front wins.
   what(left, top) {
-    dots ??= (() => {
-      const k = Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1]}).getContext('2d', {willReadFrequently: true});
-      k.drawImage(sheet, 0, 0);
-      return k.getImageData(0, 0, ...SIZE);
-    })();
+    dots ??= pixels().getImageData(0, 0, ...SIZE);
     const x = Math.floor(left / this.zoom), y = Math.floor(top / this.zoom);
     return [...this.things].sort((a, b) => a.order - b.order).findLast(t => {
       if (t.group === undefined) return false;
@@ -232,6 +252,11 @@ export class Scene {
     for (const t of all) {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
+      const dusk = this.dusk.get(t.group);
+      if (!dusk || !greyed()) continue;
+      c.globalAlpha = dusk;
+      this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, grey);
+      c.globalAlpha = 1;
     }
     this.shine('air');
     if (this.crown) {  // whoever leads the chat

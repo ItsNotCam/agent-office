@@ -76,3 +76,5 @@
 @media(max-width:640px){.bc[data-deep='1']{margin-left:12px}.bc:is([data-deep='2'],[data-deep='3']){margin-left:24px}}
 
 .ck,.br,.row{transition:background .16s}
+.bc.dormant .row{opacity:.62}
+.bc.dormant .row:is(:hover,:focus-visible,.hl){opacity:1}

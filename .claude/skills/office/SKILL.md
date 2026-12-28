@@ -1,7 +1,7 @@
 ---
 name: office
-description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent as a mascot in an office. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Not for Microsoft Office or documents.
-argument-hint: "[start | status | wait <what for> | leave | join | cover <repo> | uncover <repo> | stop]"
+description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent as a mascot in an office. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Or to grey out its building: "/office dormant", "make this chat dormant". Not for Microsoft Office or documents.
+argument-hint: "[start | status | wait <what for> | dormant | leave | join | cover <repo> | uncover <repo> | stop]"
 ---
 
 # Agent Office
@@ -38,6 +38,13 @@ When a turn ends the board says "Your turn", even if the chat is really waiting 
 - Don't use it when the user is the one being waited for. "Your turn" is right then.
 
 There's no need to change a task list or leave a step open for this.
+
+## Make a chat dormant
+
+- `office dormant` greys out the building of the chat it runs in once the turn ends. Its next turn wakes it up. For another chat, add its ID from `office chats`.
+- `office dormant --clear` undoes it.
+- Run it last, and keep the reply to one line: the chat stays in the office, and a new message wakes it.
+- A chat nobody has used for 5 minutes goes dormant by itself, but not while it's working, needs the user, failed, or is waiting for something.
 
 ## Take one chat out, or put it back
 

@@ -34,7 +34,7 @@ export function draw() {
   const busy = here.flatMap(c => c.agents.map(a => ({a, c}))).filter(({a}) => a.state in BUSY).sort((p, q) => rank(p.a) - rank(q.a) || p.a.since - q.a.since);
   sync($('cook'), busy.map(({a, c}) => [a.id, cookRow(a, c)]));
 
-  const best = c => Math.min(...c.agents.map(a => BUSY[a.state] ?? (a.state === 'idle' ? 5 : 9)));
+  const best = c => Math.min(...c.agents.map(a => BUSY[a.state] ?? (a.state === 'idle' ? 5 : a.state === 'dormant' ? 6 : 9)));
   here.sort((p, q) => (best(p) > 4) - (best(q) > 4) || (best(p) > 4 ? q.last - p.last : p.since - q.since));
   drawCards($('chats'), nest(here));
   drawCards($('shut-chats'), nest(shut));
@@ -59,6 +59,7 @@ function drawCards(box, chats) {
   for (const [k, [c, deep]] of chats.entries()) {
     const card = box.children[k];
     card.dataset.deep = Math.min(deep, 3);
+    card.classList.toggle('dormant', c.state === 'dormant');
     const lead = c.agents[0], here = c.agents.filter(a => !LEFT.has(a.state)), gone = c.agents.filter(a => LEFT.has(a.state)).reverse();
     const now = home(here), then = home(gone), known = here.some(a => a.where), label = (box, w) => sync(box, w === undefined ? [] : [['spot', spot(w, ' tabindex="0"')]]);
     card.querySelector('h2 span').textContent = deep ? `↳ ${c.title}` : c.title;

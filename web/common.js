@@ -7,12 +7,12 @@ export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const live = {chats: [], ver: null, detail: new Map(), draw() {}};  // detail: agent id -> recent actions and report
 
 export const SAY = {needs: 'Needs you', failed: 'Failed', working: 'Working', thinking: 'Thinking', waiting: 'Waiting', quiet: 'Quiet',
-  idle: 'Your turn', done: 'Finished', stopped: 'Stopped', closed: 'Closed'};
+  idle: 'Your turn', dormant: 'Dormant', done: 'Finished', stopped: 'Stopped', closed: 'Closed'};
 export const BUSY = {needs: 0, failed: 1, working: 2, thinking: 2, waiting: 2, quiet: 3};
 export const LEFT = new Set(['done', 'stopped']);
 
 export const hot = a => a.state === 'needs' || a.state === 'failed';
-export const rank = a => BUSY[a.state] ?? 4;
+export const rank = a => BUSY[a.state] ?? (a.state === 'dormant' ? 5 : 4);
 export const pct = a => a.steps.length ? Math.round(100 * a.done / a.steps.length) : null;
 export const isOpen = c => c.state !== 'closed';                        // closed chats have no room
 export const present = c => c.agents.filter(a => !LEFT.has(a.state) && a.state !== 'closed');
