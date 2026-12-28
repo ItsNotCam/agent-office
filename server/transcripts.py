@@ -1,0 +1,554 @@
+"""Turns the transcripts Claude Code already writes into live agent status.
+
+Read only, standard library only. Nothing here depends on an agent remembering
+to report: a chat's steps come from its own task list, and what an agent is
+doing comes from its latest tool call.
+"""
+import glob
+import json
+import os
+import re
+from collections import Counter, deque
+from datetime import datetime
+
+import repos
+
+QUIET = 300_000  # ms without news before an agent counts as quiet
+KEEP = 24 * 3600_000  # ms a closed chat stays on the board
+LAG = 10_000  # ms the transcript may trail a hook
+MOVES = 10  # how many of an agent's latest moves say where it works
+CD = re.compile(r'''\s*cd\s+(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;&|<>()-][^\s"'$`;&|<>()]*))\s*(?:&&|;|\n|$)''')
+ASKS = {"AskUserQuestion": "Has a question for you", "ExitPlanMode": "Wants you to approve the plan"}
+
+
+def read_json(path):
+    """The file's JSON object, or None if it is missing or caught mid-write."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def ms(stamp):
+    try:
+        return int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() * 1000)
+    except (AttributeError, ValueError):
+        return None
+
+
+def clip(text, size=160):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= size else text[: size - 1].rstrip() + "…"
+
+
+def describe(name, args):
+    """One tool call in plain words."""
+    args = args if isinstance(args, dict) else {}
+    file = os.path.basename(str(args.get("file_path") or args.get("notebook_path") or ""))
+    if name == "Bash":
+        return clip(args.get("description") or args.get("command") or "Running a command")
+    if name in ("Read", "Edit", "Write", "NotebookEdit"):
+        return clip(f"{'Reading' if name == 'Read' else 'Writing' if name == 'Write' else 'Editing'} {file or 'a file'}")
+    if name in ("Agent", "Task"):
+        return clip(f"Starting a helper: {args.get('description') or 'a task'}")
+    if name in ASKS:
+        first = (args.get("questions") or [{}])[0] if isinstance(args.get("questions"), list) else {}
+        return clip(first.get("question") if isinstance(first, dict) and first.get("question") else ASKS[name])
+    if name == "SubagentHandback":
+        return "Handing in the report"
+    if name == "ToolSearch":
+        return "Looking for a tool"
+    if name == "Skill":
+        return clip(f"Using the {args.get('skill') or ''} skill")
+    if name in ("WebFetch", "WebSearch"):
+        return "Reading a web page" if name == "WebFetch" else clip(f"Searching the web: {args.get('query') or ''}")
+    if name.startswith("mcp__"):
+        parts = name.split("__")
+        tool = parts[-1].replace("_", " ").replace("-", " ")
+        if "Browser" in name or "chrome" in name:
+            return "Using the browser"
+        return clip(f"Using {tool}")
+    return clip(args.get("description") or f"Using {name}")
+
+
+def model_name(model):
+    """claude-opus-5-6 as Opus 5.6. An id with another shape is shown as it is."""
+    m = re.fullmatch(r"claude-([a-z]+(?:-[a-z]+)*)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[\w+\])?", model)
+    return f"{m[1].replace('-', ' ').title()} {m[2]}{'.' + m[3] if m[3] else ''}" if m else model
+
+
+def folder(name, args, cwd):
+    """The folder a tool call works in, when it says so itself."""
+    if name == "Bash":
+        cd = CD.match(str(args.get("command") or ""))
+        return cd and os.path.normpath(os.path.join(cwd or "/", os.path.expanduser(cd[1] or cd[2] or cd[3])))
+    file = str(args.get("file_path") or args.get("notebook_path") or "") if name in ("Read", "Edit", "Write", "NotebookEdit") else ""
+    return os.path.dirname(os.path.normpath(file)) if file.startswith("/") else None
+
+
+class Tail:
+    """Feeds each new complete line of a growing file to `log`. A half-written last line waits for the next poll."""
+
+    def __init__(self, path, log):
+        self.path, self.log = path, log
+        self.pos, self.ino = 0, None
+
+    def poll(self):
+        try:
+            st = os.stat(self.path)
+            if st.st_ino != self.ino or st.st_size < self.pos:  # replaced or cut short: start over
+                self.pos, self.ino = 0, st.st_ino
+                self.log.reset()
+            if st.st_size == self.pos:
+                return
+            with open(self.path, "rb") as f:
+                f.seek(self.pos)
+                data = f.read(st.st_size - self.pos)
+        except OSError:
+            return
+        end = data.rfind(b"\n") + 1
+        self.pos += end
+        for line in data[:end].split(b"\n"):
+            try:
+                row = json.loads(line) if line else None
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                self.log.feed(row)
+
+
+class Log:
+    """What one transcript says about its agent."""
+
+    def __init__(self, main):
+        self.main = main
+        self.reset()
+
+    def reset(self):
+        self.first = self.last = self.turn = None
+        self.woke = 0  # when its latest turn began, whatever began it
+        self.title = self.prompt = self.say = self.report = self.model = self.effort = ""
+        self.calls = self.quiet = 0  # quiet: calls since it last reported steps
+        self.steps = []  # [{"t": text, "s": "done" | "now" | "wait"}]
+        self.open = {}  # tool call id -> its entry in acts
+        self.acts = deque(maxlen=200)
+        self.phase = "thinking"  # thinking, working, ended, stopped, failed
+        self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
+
+    def feed(self, row):
+        kind = row.get("type")
+        if kind == "custom-title":
+            self.title = str(row.get("customTitle") or "")
+        if kind not in ("user", "assistant") or (self.main and row.get("isSidechain")):
+            return
+        message = row.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        if not isinstance(content, list):
+            return
+        at = ms(row.get("timestamp")) or self.last
+        self.first = self.first or at
+        self.last = max(self.last or 0, at or 0) or None
+        blocks = [b for b in content if isinstance(b, dict)]
+        cwd = row.get("cwd")
+        if isinstance(cwd, str) and cwd != self.cwd:
+            self.cwd = cwd
+            if not self.moves or self.moves[-1] != cwd:  # a `cd` already counted
+                self.moves.append(cwd)
+        if kind == "assistant":
+            self.assistant(row, message, blocks, at)
+        else:
+            self.user(row, blocks, at)
+
+    def assistant(self, row, message, blocks, at):
+        model = str(message.get("model") or "")
+        if model and not model.startswith("<") and not row.get("isApiErrorMessage"):  # <synthetic>: the app wrote it, not a model
+            self.model, self.effort = model, str(row.get("effort") or "")
+        for b in blocks:
+            if b.get("type") == "text" and str(b.get("text") or "").strip():
+                self.say = b["text"].strip()
+            elif b.get("type") == "tool_use":
+                name, args = str(b.get("name")), b.get("input")
+                there = folder(name, args, self.cwd) if isinstance(args, dict) else None
+                if there:
+                    (self.reads if name == "Read" else self.moves).append(there)
+                elif name in ("EnterWorktree", "ExitWorktree"):  # a deliberate move, so earlier ones no longer count
+                    self.moves.clear()
+                    self.cwd = None
+                own = name.endswith("office_steps")  # counts once the tool has accepted it
+                if not own:
+                    self.take_steps(name, args if isinstance(args, dict) else {})
+                if name == "SubagentHandback" and isinstance(args, dict):
+                    texts = [v for v in args.values() if isinstance(v, str)]
+                    self.report = max(texts, key=len, default="")
+                act = {"at": at, "end": None, "n": name, "t": describe(name, args), "ok": None, "steps": args if own else None}
+                self.open[b.get("id")] = act
+                self.calls += 1
+                self.quiet += 1
+                if not name.endswith(("update_plan", "office_steps")):
+                    self.acts.append(act)
+        if row.get("isApiErrorMessage"):
+            self.phase = "failed"
+        elif self.open:
+            self.phase = "working"
+        elif message.get("stop_reason") in ("end_turn", "stop_sequence"):
+            self.end()
+        else:
+            self.phase = "thinking"
+
+    def user(self, row, blocks, at):
+        results = [b for b in blocks if b.get("type") == "tool_result"]
+        for b in results:
+            act = self.open.pop(b.get("tool_use_id"), None)
+            if act:
+                act["ok"], act["end"] = not b.get("is_error"), at
+                if act["ok"] and isinstance(act["steps"], dict):
+                    self.take_steps(act["n"], act["steps"])
+                    self.quiet = 0
+                if act["n"] == "SubagentHandback" and act["ok"]:
+                    return self.end()
+        text = " ".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text").strip()
+        if text.startswith("[Request interrupted by user"):
+            self.drop(at)
+            self.phase = "stopped"
+        elif results:
+            self.phase = "working" if self.open else "thinking"
+        elif not row.get("isMeta"):  # a new prompt, or news from a background task
+            self.drop(at)
+            self.phase, self.woke = "thinking", at
+            if not text.startswith("<"):
+                self.turn = at
+                self.prompt = self.prompt or text
+
+    def drop(self, at):
+        """Calls still open will never get a result."""
+        for act in self.open.values():
+            act["end"] = at
+        self.open.clear()
+
+    def end(self):
+        self.phase = "ended"
+        self.report = self.report or ("" if self.main else self.say)
+        # The app checks off a last step that was still in progress when the turn ends.
+        if self.steps and all(s["s"] == "done" for s in self.steps[:-1]) and self.steps[-1]["s"] == "now":
+            self.steps[-1]["s"] = "done"
+
+    def take_steps(self, name, args):
+        if name.endswith("update_plan"):
+            say = {"completed": "done", "in_progress": "now"}
+            if isinstance(args.get("items"), list):
+                self.steps = [{"t": clip(i.get("content"), 90), "s": say.get(i.get("status"), "wait")}
+                              for i in args["items"] if isinstance(i, dict)]
+                return
+            now = next((k for k, s in enumerate(self.steps) if s["s"] == "now"), None)
+            if args.get("advance"):
+                if now is not None:
+                    self.steps[now]["s"] = "done"
+                following = next((s for s in self.steps if s["s"] == "wait"), None)
+                if following:
+                    following["s"] = "now"
+                return
+            for n in args.get("done") if isinstance(args.get("done"), list) else []:
+                self.mark(n, "done")
+            if args.get("start"):
+                self.mark(args["start"], "now")
+        elif name.endswith("office_steps"):  # the same agent's own file holds the call, so no id is needed
+            if isinstance(args.get("steps"), list):
+                self.steps = [{"t": clip(t, 90), "s": "wait"} for t in args["steps"]]
+            done = args.get("done") if isinstance(args.get("done"), int) else 0
+            for k, s in enumerate(self.steps):
+                s["s"] = "done" if k < done else "now" if k == done else "wait"
+
+    def mark(self, n, state):
+        if isinstance(n, (int, float)) and 1 <= n <= len(self.steps):
+            self.steps[int(n) - 1]["s"] = state
+
+
+def alive(session, proc="/proc"):
+    """Is the session's process still running? The start time guards against a reused process id."""
+    try:
+        with open(f"{proc}/{int(session['pid'])}/stat") as f:
+            started = f.read().rsplit(")", 1)[1].split()[19]
+        return str(session.get("procStart") or started) == started
+    except (OSError, KeyError, ValueError, TypeError, IndexError):
+        return False
+
+
+def slug(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
+
+
+class Chat:
+    def __init__(self, sid):
+        self.sid = sid
+        self.path = None
+        self.log = Log(True)
+        self.tail = None
+        self.subs = {}  # agent id -> {"tail", "log", "meta", "stamp"}
+
+    def poll(self, path):
+        if path != self.path:  # a chat that moves folder takes its transcript with it
+            self.path, self.tail = path, Tail(path, self.log)
+        self.tail.poll()
+        for file in glob.glob(glob.escape(path[:-6]) + "/subagents/**/agent-*.jsonl", recursive=True):
+            aid = os.path.basename(file)[6:-6]
+            sub = self.subs.get(aid)
+            if sub is None or sub["tail"].path != file:
+                log = Log(False)
+                sub = self.subs[aid] = {"log": log, "tail": Tail(file, log), "meta": {}, "stamp": None}
+            sub["tail"].poll()
+            meta = file[:-6] + ".meta.json"
+            try:
+                stamp = os.stat(meta).st_mtime_ns
+            except OSError:
+                continue
+            if stamp != sub["stamp"]:
+                data = read_json(meta)
+                if data is not None:
+                    sub["meta"], sub["stamp"] = data, stamp
+
+
+class Office:
+    """Every covered chat and its agents. `covers()` yields ("chat", id), ("repo", path) and ("left", chat id) pairs."""
+
+    def __init__(self, home, covers, proc="/proc"):
+        self.claude = os.path.join(home, ".claude")
+        self.covers, self.proc = covers, proc
+        self.chats = {}
+        self.inbox = deque()  # (time, hook input) from the hook script; without hooks it stays empty
+        self.flags = []  # who a hook says is waiting for the user: {"chat", "agent", "at", "tool", "t", "act"}
+        self.repos = repos.Repos()
+        self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
+        self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
+        self.moved = set()  # agents whose place is worth saving again
+
+    def sessions(self):
+        found = {}
+        for file in glob.glob(glob.escape(self.claude) + "/sessions/*.json"):
+            s = read_json(file)
+            sid = s and s.get("sessionId")
+            if sid and (s.get("updatedAt") or 0) >= (found.get(sid, {}).get("updatedAt") or 0):
+                found[sid] = s
+        return found
+
+    def find(self, sessions, now):
+        """Covered chat id -> transcript path."""
+        projects = glob.escape(self.claude) + "/projects/"
+        files, left = [], set()
+        for kind, value in self.covers():
+            if kind == "left":
+                left.add(value)
+                continue
+            if kind == "chat":
+                files += glob.glob(f"{projects}*/{glob.escape(value)}.jsonl")
+                continue
+            files += glob.glob(f"{projects}{slug(value)}/*.jsonl")
+            files += glob.glob(f"{projects}{slug(value)}--claude-worktrees-*/*.jsonl")
+            for sid, s in sessions.items():
+                cwd = str(s.get("cwd") or "")
+                if cwd == value or cwd.startswith(value + "/"):
+                    files += glob.glob(f"{projects}*/{glob.escape(sid)}.jsonl")
+        out = {}
+        for file in set(files):
+            if os.path.basename(file)[:-6] in left:
+                continue
+            try:
+                at = os.stat(file).st_mtime
+            except OSError:
+                continue
+            sid = os.path.basename(file)[:-6]
+            if at * 1000 < now - KEEP and not alive(sessions.get(sid) or {}, self.proc):
+                continue
+            if sid not in out or at > out[sid][0]:
+                out[sid] = (at, file)
+        return {sid: file for sid, (_, file) in out.items()}
+
+    def poll(self, now):
+        while self.inbox:
+            self.hear(*self.inbox.popleft())
+        self.repos.tick(now)
+        sessions = self.sessions()
+        paths = self.find(sessions, now)
+        for sid in list(self.chats):
+            if sid not in paths:
+                del self.chats[sid]
+        out, waits = [], self.waits()
+        for sid, path in paths.items():
+            chat = self.chats.setdefault(sid, Chat(sid))
+            chat.poll(path)
+            if chat.log.first:
+                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid)))
+        self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
+        return sorted(out, key=lambda c: c["since"])
+
+    def hear(self, at, d):
+        """A hook says someone may be waiting for the user. Some events don't say which agent."""
+        event, chat, agent, tool, server = (str(d.get(k) or "") for k in (
+            "hook_event_name", "session_id", "agent_id", "tool_name", "mcp_server_name"))
+        t, server = None, "mcp__" + re.sub(r"[^A-Za-z0-9_-]", "_", server) + "__"
+        if event == "PermissionRequest":
+            t, agent = describe(tool, d.get("tool_input")), agent or chat
+            act = t if tool in ASKS else clip("Needs your OK: " + t)
+        elif event == "Elicitation":
+            tool, act = server, clip(d.get("message")) or "Has a question for you"
+        elif event == "Notification" and d.get("notification_type") == "permission_prompt":
+            if any(f["chat"] == chat for f in self.flags):
+                return  # the late echo of a prompt already known
+            tool, act = "", re.sub("^Claude needs", "Needs", clip(d.get("message"))) or "Needs your OK"
+        elif event == "ElicitationResult":
+            self.flags = [f for f in self.flags if (f["chat"], f["tool"]) != (chat, server)]
+            return
+        else:
+            return
+        self.flags = [f for f in self.flags if f["chat"] != chat or (f["tool"] and (f["agent"], f["tool"], f["t"]) != (agent, tool, t))]
+        self.flags.append({"chat": chat, "agent": agent, "at": at, "tool": tool, "t": t, "act": act})
+
+    def waiting(self, chat, session, now):
+        """Agent id -> what it needs from the user. A hook says who; the session file and the transcript say when it's over."""
+        logs = {chat.sid: chat.log, **{aid: s["log"] for aid, s in chat.subs.items()}}
+        out, over = {}, []
+        for f in self.flags:
+            if f["chat"] != chat.sid:
+                continue
+            if not f["agent"]:  # it's the one with that call open
+                who = [aid for aid, log in logs.items() if any(self.fits(f, a) and a["n"] not in ("Agent", "Task") for a in log.open.values())]
+                f["agent"] = who[0] if len(who) == 1 else ""
+                if not f["agent"] and now - f["at"] < 2000:
+                    continue  # its transcript may be a moment behind; don't blame the lead yet
+            aid = f["agent"] or chat.sid
+            if self.holds(f, logs.get(aid), session, now):
+                out.setdefault(aid, f["act"])
+            else:
+                over.append(f)
+        self.flags = [f for f in self.flags if f not in over]
+        if session.get("status") == "waiting" and not any(f["chat"] == chat.sid for f in self.flags):
+            return self.guess(chat.sid, logs)
+        return out
+
+    @staticmethod
+    def guess(sid, logs):
+        """A prompt is open, but no hook said whose: it's the one agent with a call open, or else say so on the lead."""
+        calls = [(aid, a) for aid, log in logs.items() if log.phase == "working" for a in log.open.values() if a["n"] not in ("Agent", "Task")]
+        if len(calls) == 1:
+            aid, a = calls[0]
+            return {aid: a["t"] if a["n"] in ASKS else clip("Needs your OK: " + a["t"])}
+        who = {aid for aid, _ in calls}
+        return {who.pop() if len(who) == 1 else sid: "Needs your OK in the chat"} if calls else {}
+
+    @staticmethod
+    def fits(f, act):
+        return act["n"].startswith(f["tool"]) and f["t"] in (None, act["t"])
+
+    def holds(self, f, log, session, now):
+        waits = session.get("status") == "waiting"
+        if not waits and (session.get("statusUpdatedAt") or 0) >= f["at"]:
+            return False  # answered; the call itself may go on running
+        if log and any(self.fits(f, a) for a in log.open.values()):
+            return True
+        if log and any(self.fits(f, a) and (a["end"] or 0) >= f["at"] for a in log.acts):
+            return False
+        return waits or now - f["at"] < LAG  # the transcript may not have the call yet
+
+    def where(self, aid, log, active, now, meta=None):
+        """The repo, branch and worktree an agent works in, as {repo, branch, worktree, path}, or None."""
+        was, at = self.places.get(aid, (None, 0))
+        if not active and at >= log.last:
+            return was  # it has left, so nothing that happens to the repo since then matters
+        # The rule: an agent works in the worktree where most of its last 10 moves were. A move is a new working folder, a command
+        # that starts with `cd`, or a file edit; folders outside any repo don't count. On a tie it stays where it was, so a quick
+        # look elsewhere changes nothing. Only an agent with no such move is placed by the files it read.
+        for folders in (log.moves, log.reads):
+            tops = [t for t in map(self.repos.top, folders) if t][-MOVES:]
+            if tops:
+                break
+        count = Counter(tops)
+        top = max(count, key=lambda t: (count[t], bool(was) and t == was["path"]), default=None)
+        spot = top and (self.repos.label(top) if active else repos.label(top, log.last))
+        if top and not spot and not was and (meta or {}).get("worktreeBranch"):
+            spot = repos.removed(str(meta.get("worktreePath")), str(meta["worktreeBranch"]))
+        if not spot or was and not spot["branch"] and spot["path"] == was["path"]:
+            spot = was
+        if spot and (spot != was or not active):
+            self.moved.add(aid)
+        self.places[aid] = spot, now
+        return spot
+
+    def view(self, chat, session, now, wait=None):
+        live = alive(session, self.proc)
+        needs = self.waiting(chat, session, now)
+        subs = [self.sub_view(aid, s, session, live, needs.get(aid), now) for aid, s in chat.subs.items() if s["log"].first]
+        subs.sort(key=lambda a: a["since"])
+        helpers = sum(a["state"] in ("working", "thinking", "quiet", "waiting", "needs") for a in subs)
+        log = chat.log
+        ask = next((a for a in log.open.values() if a["n"] in ASKS), None)
+        busy = session.get("status") == "busy" and log.phase in ("working", "thinking", "failed")
+        if not live:
+            state, act = "closed", "This chat is closed"
+        elif ask:
+            state, act = "needs", ask["t"]
+        elif chat.sid in needs:
+            state, act = "needs", needs[chat.sid]
+        elif log.phase == "failed":
+            state, act = "failed", clip(log.say) or "Hit an API error"
+        elif not busy and not helpers and wait and wait[1] >= log.woke:  # its next turn ends the wait
+            state, act = "waiting", clip(f"Waiting: {wait[0]}")
+        elif not busy:
+            state, act = ("waiting", f"Waiting for {helpers} helper{'s' * (helpers != 1)}") if helpers else ("idle", "Finished its turn")
+        else:
+            state, act = self.busy(log, now)
+        title = log.title or session.get("name") or clip(log.prompt, 60) or "Untitled chat"
+        lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
+        lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
+        lead["where"] = self.where(chat.sid, log, live, now)
+        return {"id": chat.sid, "title": title, "state": state, "since": log.first, "last": max([log.last] + [a["last"] for a in subs]),
+                "agents": [lead] + subs}
+
+    def sub_view(self, aid, sub, session, live, need, now):
+        log, meta = sub["log"], sub["meta"]
+        orphan = not live or (session.get("startedAt") or 0) > log.last  # its process is gone
+        if log.phase == "failed":
+            state, act = "failed", clip(log.say) or "Hit an API error"
+        elif log.phase == "stopped":
+            state, act = "stopped", "Stopped before it finished"
+        elif log.phase == "ended" and (meta.get("finished") or not meta or orphan):
+            state, act = "done", "Finished"
+        elif orphan:
+            state, act = "failed", "Its chat closed before it finished"
+        elif need:
+            state, act = "needs", need
+        elif log.phase == "ended":
+            state, act = "waiting", "Waiting for its background work"
+        else:
+            state, act = self.busy(log, now)
+        title = clip(meta.get("description") or log.prompt, 90) or "Helper"
+        where = self.where(aid, log, state not in ("done", "stopped", "failed"), now, meta)
+        return self.row(aid, log, state, act, meta, title=title, lead=False, kind=meta.get("agentType") or "", where=where)
+
+    @staticmethod
+    def busy(log, now):
+        if log.open:
+            return "working", list(log.open.values())[-1]["t"]
+        if now - log.last > QUIET:
+            return "quiet", "No news for a while"
+        return "thinking", "Thinking"
+
+    @staticmethod
+    def row(aid, log, state, act, meta=None, **more):
+        done = sum(s["s"] == "done" for s in log.steps)
+        plan = meta or {}  # what it was started with, which may be just "sonnet": only until its first reply
+        model, effort = (log.model, log.effort) if log.model else (str(plan.get(k) or "") for k in ("model", "effort"))
+        return {"id": aid, "state": state, "act": act, "steps": [dict(s) for s in log.steps], "done": done,
+                "since": log.first, "last": log.last, "calls": log.calls, "report": bool(log.report),
+                "model": model, "model_name": model_name(model), "effort": effort, **more}
+
+    def detail(self, aid):
+        """Recent actions and the final report of one agent."""
+        for chat in self.chats.values():
+            log = chat.log if chat.sid == aid else chat.subs.get(aid, {}).get("log")
+            if log:
+                return {"id": aid, "acts": [{"at": a["at"], "t": a["t"], "ok": a["ok"]} for a in list(log.acts)[-40:]],
+                        "report": log.report}
+        return None

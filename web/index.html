@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Office</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/img/chef.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="/board.css">
+<link rel="stylesheet" href="/office.css">
+<link rel="stylesheet" href="/usage.css">
+<link rel="stylesheet" href="/controls.css">
+</head>
+<body>
+<header>
+  <button id="back" hidden>← All rooms</button>
+  <h1 id="title">Agent Office</h1>
+  <span id="count">Opening up</span>
+  <button id="need" hidden></button>
+  <span id="lost" role="status" hidden>Lost touch with the office. Trying again.</span>
+  <span class="seg views"><button id="show-office">Office</button><button id="show-board">Board</button></span>
+</header>
+<main id="office" hidden>
+  <div class="stage">
+    <div id="view" tabindex="-1">
+      <svg id="scene" xmlns="http://www.w3.org/2000/svg" width="0" height="0" role="group" aria-label="Office"><g id="base" aria-hidden="true"></g><g id="desks"></g><g id="tags"></g><g id="exits" aria-hidden="true"></g></svg>
+    </div>
+    <div id="empty" hidden><img src="/img/nap.webp" alt=""><h2>Nobody's in right now</h2><p>Open a chat in a covered folder and it gets a room here by itself.</p></div>
+    <div id="zoom" class="seg"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+  </div>
+  <nav id="side" aria-label="What is being worked on"></nav>
+  <aside id="panel" aria-label="Agent details" hidden></aside>
+  <div id="tip" hidden></div>
+</main>
+<main id="board" hidden>
+  <aside class="cook" aria-label="What is being worked on">
+    <div class="ch"><div><h2>Cooking now</h2><p id="busy"></p></div><img src="/img/chef.webp" alt=""></div>
+    <div id="cook"></div>
+  </aside>
+  <div class="chats">
+    <div id="chats"></div>
+    <p id="none" hidden>Nobody's in right now. Open a chat in a covered folder and it shows up here by itself.</p>
+    <details id="shut" hidden><summary></summary><div id="shut-chats"></div></details>
+  </div>
+</main>
+<script type="module" src="/app.js"></script>
+<script type="module" src="/usage.js"></script>
+</body>
+</html>

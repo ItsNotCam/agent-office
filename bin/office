@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Run the Agent Office.
+
+  office up                 start it, and keep it running after a reboot
+  office down               stop it and don't start it again
+  office status             is it running, and what does it cover
+  office update             run the tests, then install this folder's version
+  office cover PATH         show every chat opened in a folder
+  office uncover PATH       stop showing them
+  office chats              every chat that's open, with its ID
+  office leave [ID]         take one chat out of the office. Without an ID, the chat this runs in
+  office join [ID]          bring it back, or show a chat from a folder that isn't covered
+  office wait TEXT          say what this chat is waiting for, shown until its next turn
+  office wait --clear       stop saying it
+  office pair               one-time links that let a browser control agents
+  office devices            which browsers are paired
+  office unpair N|all       remove one, or all of them
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "server"))
+sys.dont_write_bytecode = True
+import controls  # noqa: E402
+import office  # noqa: E402
+import transcripts  # noqa: E402
+
+APP = os.path.join(office.DATA, "app")
+UNIT = "agent-office.service"
+UNIT_FILE = os.path.join(office.HOME, ".config/systemd/user", UNIT)
+URL = f"http://127.0.0.1:{office.PORT}"
+SERVICE = f"""[Unit]
+Description=Agent Office, a live view of Claude Code agents (port {office.PORT})
+
+[Service]
+ExecStart=/usr/bin/python3 -I -u {APP}/server/office.py
+Restart=on-failure
+RestartSec=1
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def ctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def running():
+    return ctl("is-active", UNIT).stdout.strip() == "active"
+
+
+def answers(tries=1):
+    for n in range(tries):
+        try:
+            with urllib.request.urlopen(URL + "/api/state", timeout=6) as r:
+                return r.status == 200
+        except OSError:
+            if n + 1 < tries:
+                time.sleep(0.25)
+    return False
+
+
+def install():
+    """Copy this folder's version into place. The running office never reads the folder being edited."""
+    tests = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"], cwd=REPO, capture_output=True, text=True)
+    if tests.returncode:
+        sys.exit(tests.stderr + "\nTests failed, so the installed version was left alone.")
+    new, old = APP + ".new", APP + ".old"
+    for folder in (new, old):
+        shutil.rmtree(folder, ignore_errors=True)
+    for part in ("server", "web", "cast", "hooks", "mcp"):
+        shutil.copytree(os.path.join(REPO, part), os.path.join(new, part), ignore=shutil.ignore_patterns("__pycache__", "sheets", "out"))
+    if os.path.exists(APP):
+        os.rename(APP, old)
+    os.rename(new, APP)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def start(verb):
+    r = ctl(*verb, UNIT)
+    if r.returncode or not answers(40):
+        sys.exit((r.stderr or "It started but isn't answering.") + f"\nSee: journalctl --user -u {UNIT} -n 30")
+    print(f"The office is open: {URL}")
+
+
+def up():
+    if running() and answers():
+        return print(f"The office is already open: {URL}")
+    if not os.path.exists(APP):  # the first time. After that only `office update` changes what's installed.
+        db = office.open_db()
+        db.execute("insert or ignore into covers values ('repo', ?)", (REPO,))
+        db.commit()
+        install()
+    os.makedirs(os.path.dirname(UNIT_FILE), exist_ok=True)
+    with open(UNIT_FILE, "w", encoding="utf-8") as f:
+        f.write(SERVICE)
+    ctl("daemon-reload")
+    ctl("enable", UNIT)
+    start(["restart"])
+
+
+def update():
+    install()
+    if running():
+        start(["restart"])
+    else:
+        print("Installed. The office is closed; `office up` opens it.")
+
+
+def down():
+    ctl("disable", "--now", UNIT)
+    print("The office is closed.")
+
+
+def status():
+    print(f"Open: {URL}" if running() and answers() else "Closed")
+    for kind, value in office.covers(office.open_db()):
+        print(f"  {dict(chat='covers chat', repo='covers every chat in', left='left out: chat')[kind]} {value}")
+
+
+def cover(args, add=True):
+    if not args:
+        sys.exit(__doc__)
+    db = office.open_db()
+    if not add:
+        value = args[0] if not os.path.isdir(args[0]) else os.path.realpath(args[0])
+        n = db.execute("delete from covers where value = ?", (value,)).rowcount
+        db.commit()
+        return print("No longer covered." if n else "That wasn't covered.")
+    if not os.path.isdir(args[0]):
+        sys.exit(f"No such folder: {args[0]}")
+    db.execute("insert or ignore into covers values ('repo', ?)", (os.path.realpath(args[0]),))
+    db.commit()
+    print(f"Covered: {os.path.realpath(args[0])}")
+
+
+def this_chat(args):
+    sid = args[0] if args else os.environ.get("CLAUDE_CODE_SESSION_ID")  # set in every command a chat runs
+    if not sid:
+        sys.exit("Which chat? `office chats` lists them.")
+    if not glob.glob(f"{glob.escape(office.HOME)}/.claude/projects/*/{glob.escape(sid)}.jsonl"):
+        sys.exit(f"No such chat: {sid}")
+    return sid
+
+
+def leave(args):
+    db, sid = office.open_db(), this_chat(args)
+    db.execute("delete from covers where kind = 'chat' and value = ?", (sid,))
+    db.execute("insert or ignore into covers values ('left', ?)", (sid,))
+    db.commit()
+    print(f"Out of the office: {sid}")
+
+
+def join(args):
+    db, sid = office.open_db(), this_chat(args)
+    db.execute("delete from covers where kind = 'left' and value = ?", (sid,))
+    rooms = transcripts.Office(office.HOME, lambda: office.covers(db))
+    if sid not in rooms.find(rooms.sessions(), time.time() * 1000):  # its folder isn't covered, so cover the chat itself
+        db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
+    db.commit()
+    print(f"In the office: {sid}")
+
+
+def wait(args):
+    db, sid, text = office.open_db(), this_chat([]), " ".join(args).strip()
+    if not text:
+        sys.exit("Waiting for what? For example: office wait the backlog index")
+    if text == "--clear":
+        db.execute("delete from waits where id = ?", (sid,))
+        db.commit()
+        return print("Not waiting any more.")
+    db.execute("insert or replace into waits values (?, ?, ?)", (sid, text, int(time.time() * 1000)))
+    db.commit()
+    print(f"Once this turn ends, the office shows: Waiting: {text}")
+    rooms = transcripts.Office(office.HOME, lambda: office.covers(db))
+    if sid not in rooms.find(rooms.sessions(), time.time() * 1000):
+        print("But this chat isn't in the office. `office join` adds it.")
+
+
+def chats():
+    db = office.open_db()
+    left = {value for kind, value in office.covers(db) if kind == "left"}
+    rooms = transcripts.Office(office.HOME, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db)])
+    for c in rooms.poll(int(time.time() * 1000)):
+        if c["state"] != "closed":
+            print(f"  {c['id']}  {'left  ' if c['id'] in left else 'shown '}  {c['title']}")
+
+
+def steer():
+    return controls.Controls(office.open_db(), office.DATA)
+
+
+def pair():
+    c = steer()
+    tail = controls.tailnet_ip()
+    print("Each link works once, for 10 minutes.")
+    for where, ip in (("This laptop", "127.0.0.1"), ("Over Tailscale", tail)):
+        if ip:
+            print(f"  {where}: http://{ip}:{office.PORT}/pair#{c.new_code()}")
+
+
+def devices():
+    found = steer().devices()
+    when = lambda ms: time.strftime("%Y-%m-%d %H:%M", time.localtime(ms / 1000))
+    for n, name, paired, used in found:
+        print(f"  {n}  {name}  paired {when(paired)}  last used {when(used)}")
+    if not found:
+        print("No paired devices.")
+
+
+def unpair(args):
+    if len(args) != 1:
+        sys.exit(__doc__)
+    n = steer().unpair(args[0])
+    print(f"Removed {n} device{'s' * (n != 1)}.")
+
+
+if __name__ == "__main__":
+    command, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    actions = {"up": up, "down": down, "status": status, "update": update,
+               "cover": lambda: cover(rest), "uncover": lambda: cover(rest, add=False),
+               "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
+               "wait": lambda: wait(rest),
+               "pair": pair, "devices": devices, "unpair": lambda: unpair(rest)}
+    if command not in actions:
+        sys.exit(__doc__)
+    actions[command]()

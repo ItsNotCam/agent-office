@@ -1,0 +1,118 @@
+// The details panel's controls: a note to an agent, stopping it (always confirmed), and what to say when neither can be used.
+import {LEFT, esc, live} from './common.js';
+
+let paired = null;  // null until the office has said
+let asking = null;  // the agent the open stop dialog is about
+const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
+
+async function me() {
+  try {
+    const r = await fetch('/api/me');
+    if (!r.ok) return;
+    const is = (await r.json()).paired;
+    if (is === paired) return;
+    paired = is;
+    live.draw();
+  } catch { /* coming back to the page asks again */ }
+}
+me();
+addEventListener('focus', me);  // it may have been paired in another tab
+
+async function post(path, body, id) {
+  failed.delete(id);
+  let why = 'Couldn\'t reach the office. Try again.';
+  try {
+    const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify(body)});
+    if (r.ok) return true;
+    const {error} = await r.json().catch(() => ({}));
+    if (r.status === 403 && error === 'pair') return paired = false;  // the panel says how to pair
+    why = error || 'That didn\'t work. Try again.';
+  } catch { /* said above */ }
+  failed.set(id, why);
+  return false;
+}
+
+const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
+
+// Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
+export function controls(a, c) {
+  const left = LEFT.has(a.state) || a.state === 'closed';
+  if (asking && (asking !== a.id || left || !a.can || a.stop)) dialog.close();
+  if (left) return [];
+  if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
+  if (paired === null) return [];
+  if (!paired) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
+  const id = esc(a.id), busy = sending.has(a.id);
+  const when = a.state === 'idle' || a.state === 'failed' ? 'Arrives when you next message that chat' : 'Arrives at its next step';
+  const state = {waiting: 'Waiting to be delivered', delivered: 'Delivered'}[a.note];
+  const stop = a.stop === 'refused' ? 'Stopped, writing its report' : a.stop === 'asked' || stopping.has(a.id) ? 'Stopping' : '';
+  return [
+    [`note:${a.id}`, `<div class="ctl-note"><textarea data-note="${id}" rows="3" maxlength="2000" aria-label="${esc(`Note to ${a.name}`)}" placeholder="Write a note">\n${
+      esc(drafts.get(a.id))}</textarea><button data-send="${id}"${busy ? ' disabled' : ''}>${busy ? 'Sending' : 'Send'}</button></div>`],
+    [`sent:${a.id}`, `<div class="ctl-sent"><p>${when}</p>${state ? `<p role="status"><b>${state}</b></p>` : ''}${
+      failed.has(a.id) ? `<p class="ctl-bad" role="alert">${esc(failed.get(a.id))}</p>` : ''}</div>`],
+    [`stop:${a.id}`, stop ? `<p class="ctl-line" role="status"><b>${stop}</b></p>` : `<div class="ctl-stop"><button data-stop="${id}">Stop</button></div>`],
+  ];
+}
+
+const find = id => live.chats.flatMap(c => c.agents.map(a => ({a, c}))).find(x => x.a.id === id);
+
+async function send(id) {
+  const text = drafts.get(id) ?? '';
+  if (!text.trim() || sending.has(id)) return;
+  sending.add(id);
+  live.draw();
+  const ok = await post('/api/note', {id, text}, id);
+  sending.delete(id);
+  if (ok && drafts.get(id) === text) {  // anything typed since stays
+    drafts.delete(id);
+    const box = document.querySelector(`textarea[data-note="${CSS.escape(id)}"]`);
+    if (box) box.value = '';
+  }
+  live.draw();
+}
+
+const dialog = document.body.appendChild(document.createElement('dialog'));
+dialog.className = 'ctl-ask';
+dialog.setAttribute('aria-labelledby', 'ctl-title');
+dialog.setAttribute('aria-describedby', 'ctl-what');
+dialog.addEventListener('close', () => { if (!dialog.open) asking = null; });
+dialog.addEventListener('keydown', e => e.stopPropagation());  // Escape closes this, not the panel behind it
+
+function ask(id) {
+  const {a, c} = find(id) ?? {};
+  if (!a) return;
+  asking = id;
+  dialog.innerHTML = `<h2 id="ctl-title">Stop ${esc(a.name)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
+    <p id="ctl-what">It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its helpers keep going.' : ''}</p>
+    <div><button data-keep autofocus>Keep going</button><button data-yes>Stop ${esc(a.name)}</button></div>`;
+  dialog.showModal();
+}
+
+async function confirmed() {
+  const id = asking;
+  dialog.close();
+  // Only if the panel still shows the agent that was asked about, and it can still be stopped.
+  const there = id && document.querySelector(`[data-stop="${CSS.escape(id)}"]`)?.offsetParent, a = there && find(id)?.a;
+  if (!a || !a.can || a.stop || LEFT.has(a.state) || a.state === 'closed') return;
+  stopping.add(id);
+  live.draw();
+  await post('/api/stop', {id}, id);
+  stopping.delete(id);
+  live.draw();
+}
+
+addEventListener('input', e => { if (e.target.dataset?.note) drafts.set(e.target.dataset.note, e.target.value); });
+addEventListener('keydown', e => {
+  const id = e.target.dataset?.note;
+  if (!id || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.repeat) return;
+  e.preventDefault();
+  send(id);
+});
+addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.send) send(b.dataset.send);
+  else if (b.dataset.stop) ask(b.dataset.stop);
+  else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();
+});

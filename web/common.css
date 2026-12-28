@@ -1,0 +1,56 @@
+:root{color-scheme:light dark;--ground:light-dark(#d9c7b2,#28201c);--card:light-dark(#fff8ef,#382d27);--tile:light-dark(#f7e8d6,#45372e);--ink:light-dark(#3a281f,#f8ecdd);--soft:light-dark(#6d5848,#cfb8a4);--edge:light-dark(#4b362b,#130e0c);--rule:light-dark(#e6d3bc,#4a3c33);--track:light-dark(#f1dfca,#29211c);--go:light-dark(#a14f18,#f2ab6b);--bad:light-dark(#bb362c,#ff9d90);--head:"M PLUS Rounded 1c",Nunito,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 Nunito,system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+h1,h2{font-family:var(--head);font-weight:800;margin:0}
+h1{font-size:21px;min-width:0;overflow-wrap:anywhere}
+h2{font-size:18px}
+h3{font:800 14px Nunito,sans-serif;margin:8px 0 2px}
+summary{cursor:pointer}
+button{font:700 14px Nunito,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:5px 12px;cursor:pointer}
+button:hover{background:var(--tile)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:2px solid var(--edge)}
+.seg{display:flex;gap:4px}
+.views{margin-left:auto}
+#back{flex:none}
+#count{color:var(--soft);font-weight:700}
+#need{background:#c93b31;color:#fff;border-color:#7d1f18}
+#need:hover{background:#a92f26}
+#lost{color:var(--bad);font-weight:700}
+main{flex:1;min-height:0;display:flex}
+
+.bar{display:block;height:13px;border-radius:9px;background:var(--track);border:2px solid var(--edge);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,light-dark(#f2c18f,#e9ae74),light-dark(#eea79e,#e3958a))}
+.temp{font:800 11px Nunito,sans-serif;letter-spacing:.04em;border:1.5px solid currentColor;border-radius:6px;padding:0 4px;margin-left:5px;vertical-align:1px}
+
+/* Repo, branch, worktree, model and effort. Hover or focus shows the full path or model id. */
+.by{display:flex;flex-wrap:wrap;gap:0 9px;margin:0;position:relative}
+.by:empty{display:none}
+.spot,.ai{font:600 13px/1.45 Nunito,sans-serif;color:var(--soft);min-width:0;max-width:100%}
+.spot{display:flex;flex-wrap:wrap;gap:0 9px}
+.spot>span:not(.full),.ai{display:flex;min-width:0;max-width:100%;white-space:pre}
+.hd{flex:0 1 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis}
+.hd~span:not(.hd){flex:none}
+.spot svg{flex:none;width:12px;height:12px;margin:3.5px 4px 0 0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.full{display:none;position:absolute;left:0;top:calc(100% + 3px);z-index:4;width:max-content;max-width:100%;padding:4px 9px;border-radius:8px;background:var(--ink);color:var(--card);font:600 13px/1.4 Nunito,sans-serif;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+:is(.spot,dd):is(:hover,:focus)>.full,.row:focus-visible .full,.t:focus-visible~.by .full{display:block}
+
+.steps{list-style:none;margin:2px 0 0;padding:0}
+.steps li{display:flex;gap:7px}
+.steps .done{color:var(--soft)}
+.steps .now{font-weight:800}
+.steps span{width:14px;flex:none;text-align:center;color:var(--go)}
+.log{list-style:none;margin:4px 0 0;padding:7px 10px;background:var(--track);border-radius:10px;font-size:13px}
+.log li{display:flex;gap:9px;overflow-wrap:anywhere}
+.log time{flex:none;width:62px;color:var(--soft);font-variant-numeric:tabular-nums}
+.log .no{color:var(--bad)}
+.report{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:420px;overflow:auto;background:var(--track);border-radius:10px;padding:9px 12px;font-size:14px}
+
+@media(max-width:640px){
+  h1{font-size:18px}
+  #back:not([hidden])+h1{flex:1 1 180px}  /* the room's name shares a line with the way back */
+}

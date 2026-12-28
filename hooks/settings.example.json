@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": ["mcp__office__office_steps"]
+  },
+  "enabledMcpjsonServers": ["office"],
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "SubagentStart": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "PreToolUse": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "PostToolUseFailure": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "PermissionRequest": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "Notification": [{"matcher": "permission_prompt", "hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "Elicitation": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}],
+    "ElicitationResult": [{"hooks": [{"type": "command", "timeout": 5, "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"}]}]
+  }
+}

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+
+# Full-size art. The page only needs the small files in web/img.
+cast/sheets/
+cast/out/
+decor/sheets/
+decor/contact.png

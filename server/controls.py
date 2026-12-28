@@ -1,0 +1,201 @@
+"""Controls: notes and stops for agents, and which browsers may send them.
+
+A note or stop waits in SQLite. While one is pending, a marker file <data>/pending/<id>
+tells the hook script to ask the office; without it the script leaves at once.
+"""
+import hashlib
+import hmac
+import ipaddress
+import os
+import re
+import secrets
+import subprocess
+import threading
+import time
+
+ID = re.compile(r"[A-Za-z0-9_-]{1,128}")  # safe as a file name
+GONE = ("done", "stopped", "closed")
+REPORTS = ("SubagentHandback", "StructuredOutput")  # a stopped agent may still deliver its report
+CARRIES = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit")  # events whose answer can hold a note
+SHOWN = 5 * 60_000  # ms "delivered" stays on the page
+LONGEST = 2000  # characters in a note
+CODE_LIFE = 10 * 60_000
+YEAR = 365 * 24 * 3600
+TRIES, MINUTE = 5, 60  # wrong codes allowed, per so many seconds
+STOP = ("The user stopped this agent from Agent Office. Start nothing new and call no more tools: "
+        "report what is finished and what isn't, then end.")
+NOTE = "Note from the user, sent through Agent Office: "
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def digest(secret):
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def label(agent):
+    """A short name for a browser, from its user agent."""
+    system = next((s for s in ("iPhone", "iPad", "Android", "Windows", "Macintosh", "Linux") if s in agent), "Unknown")
+    browser = next((b for b in ("Firefox", "Edg", "Chrome", "Safari") if b in agent), "")
+    return f"{system} {'Edge' if browser == 'Edg' else browser}".strip()
+
+
+def tailnet_ip():
+    """This laptop's Tailscale IPv4 address, or None. Only Tailscale's own range counts, so never 0.0.0.0."""
+    if os.environ.get("OFFICE_TAILNET") == "off":
+        return None
+    try:
+        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5)
+        ip = ipaddress.ip_address(out.stdout.split()[0])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+    return str(ip) if out.returncode == 0 and ip in ipaddress.ip_network("100.64.0.0/10") else None
+
+
+class Controls:
+    def __init__(self, db, data):
+        self.db, self.folder = db, os.path.join(data, "pending")
+        self.lock = threading.RLock()
+        self.wrong = []  # when wrong codes came in
+        db.execute("create table if not exists notes (n integer primary key, agent text, body text, sent int)")
+        db.execute("create table if not exists stops (agent text primary key, lead int, refused int)")
+        db.execute("create table if not exists heard (chat text primary key)")
+        db.execute("create table if not exists codes (hash text primary key, expires int)")
+        db.execute("create table if not exists devices (n integer primary key autoincrement, hash text, label text, paired int, used int)")
+        db.commit()
+        self.heard = {c for c, in db.execute("select chat from heard")}
+
+    def write(self, sql, *args):
+        with self.lock:
+            n = self.db.execute(sql, args).rowcount
+            self.db.commit()
+            return n
+
+    def rows(self, sql, *args):
+        with self.lock:
+            return self.db.execute(sql, args).fetchall()
+
+    # Notes and stops
+
+    def mark(self, agent):
+        """Put or take away the agent's marker, to match what is pending."""
+        if not ID.fullmatch(agent):
+            return
+        with self.lock:
+            path = os.path.join(self.folder, agent)
+            if self.rows("select 1 from notes where agent = ? and sent is null union all select 1 from stops where agent = ?", agent, agent):
+                os.makedirs(self.folder, mode=0o700, exist_ok=True)
+                os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+            elif os.path.exists(path):
+                os.remove(path)
+
+    def mark_all(self):
+        """At start: make the markers agree with the database."""
+        os.makedirs(self.folder, mode=0o700, exist_ok=True)
+        os.chmod(self.folder, 0o700)
+        for agent in {*os.listdir(self.folder), *(a for a, in self.rows("select agent from notes where sent is null union select agent from stops"))}:
+            self.mark(agent)
+
+    def note(self, agent, text):
+        with self.lock:
+            self.write("insert into notes (agent, body) values (?, ?)", agent, text)
+            self.mark(agent)
+
+    def stop(self, agent, lead):
+        with self.lock:
+            self.write("insert or ignore into stops values (?, ?, 0)", agent, int(lead))
+            self.mark(agent)
+
+    def clear(self, agent):
+        with self.lock:
+            if self.write("delete from stops where agent = ?", agent):
+                self.mark(agent)
+
+    def hook(self, d, now):
+        """One hook event. Returns what to tell that agent: {"note": text, "deny": reason}, either or neither."""
+        event, chat, aid, tool = (str(d.get(k) or "") for k in ("hook_event_name", "session_id", "agent_id", "tool_name"))
+        agent, out = aid or chat, {}
+        if not ID.fullmatch(agent):
+            return out
+        with self.lock:
+            if chat and chat not in self.heard:
+                self.write("insert or ignore into heard values (?)", chat)
+                self.heard.add(chat)
+            if event == "UserPromptSubmit" and not aid and not d.get("auto"):
+                self.clear(agent)  # the user is talking to this chat again
+            if event in CARRIES and not (event.startswith("PostToolUse") and tool in REPORTS):
+                notes = self.rows("select body from notes where agent = ? and sent is null order by n", agent)
+                if notes:
+                    self.write("update notes set sent = ? where agent = ? and sent is null", now, agent)
+                    self.mark(agent)
+                    out["note"] = "\n".join(NOTE + body for body, in notes)
+            if event == "PreToolUse" and tool not in REPORTS and self.rows("select 1 from stops where agent = ?", agent):
+                self.write("update stops set refused = 1 where agent = ?", agent)
+                out["deny"] = STOP
+        return out
+
+    def dress(self, chats, now):
+        """Add "can", "note" and "stop" to every agent, and lift the stop of a helper that has ended."""
+        with self.lock:
+            for c in chats:
+                for i, a in enumerate(c["agents"]):
+                    closed = c.get("state") == "closed"
+                    if i and (closed or a["state"] in GONE):
+                        self.clear(a["id"])
+                    ended = closed or a["state"] in GONE or (i > 0 and a["state"] == "failed")
+                    a["can"] = c.get("id") in self.heard and not ended and bool(ID.fullmatch(a["id"]))
+                    last = self.rows("select sent from notes where agent = ? order by sent is null desc, n desc limit 1", a["id"])
+                    sent = last[0][0] if last else 0
+                    a["note"] = "waiting" if sent is None else "delivered" if last and now - sent < SHOWN else None
+                    stop = self.rows("select refused from stops where agent = ?", a["id"])
+                    a["stop"] = ("refused" if stop[0][0] else "asked") if stop else None
+
+    # Pairing
+
+    def new_code(self, now=None):
+        code = secrets.token_urlsafe(24)
+        now = now or now_ms()
+        with self.lock:
+            self.write("delete from codes where expires <= ?", now)
+            self.write("insert into codes values (?, ?)", digest(code), now + CODE_LIFE)
+        return code
+
+    def pair(self, code, agent, now=None):
+        """Spend a code. Returns (cookie value, None), or (None, why not)."""
+        now = now or now_ms()
+        with self.lock:
+            self.wrong = [t for t in self.wrong if t > time.monotonic() - MINUTE]
+            if len(self.wrong) >= TRIES:
+                return None, "too many tries, wait a minute"
+            given = digest(code)
+            live = [h for h, in self.rows("select hash from codes where expires > ?", now) if hmac.compare_digest(h, given)]
+            # the delete decides who got it, should two ask at once
+            if not live or not self.write("delete from codes where hash = ?", live[0]):
+                self.wrong.append(time.monotonic())
+                return None, "that link is used up or expired"
+            cookie = secrets.token_urlsafe(32)
+            self.write("insert into devices (hash, label, paired, used) values (?, ?, ?, ?)", digest(cookie), label(agent), now, now)
+        return cookie, None
+
+    def paired(self, cookie, now=None):
+        if not cookie:
+            return False
+        now, given = now or now_ms(), digest(cookie)
+        with self.lock:
+            for n, kept, paired, used in self.rows("select n, hash, paired, used from devices"):
+                if hmac.compare_digest(kept, given) and now - paired < YEAR * 1000:
+                    if now - used > 60_000:
+                        self.write("update devices set used = ? where n = ?", now, n)
+                    return True
+        return False
+
+    def devices(self):
+        return self.rows("select n, label, paired, used from devices order by n")
+
+    def unpair(self, which):
+        """One device by number, or "all". Returns how many went."""
+        if which == "all":
+            return self.write("delete from devices")
+        return self.write("delete from devices where n = ?", int(which)) if which.isdecimal() else 0

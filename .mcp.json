@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "office": {
+      "command": "/usr/bin/python3",
+      "args": [
+        "-I",
+        "-S",
+        "${HOME}/.local/share/agent-office/app/mcp/office_mcp.py"
+      ],
+      "alwaysLoad": true
+    }
+  }
+}

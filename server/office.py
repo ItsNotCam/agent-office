@@ -1,0 +1,492 @@
+"""Agent Office server: one page about the agents on this laptop.
+
+Standard library only. Reads transcripts through transcripts.py, hands each
+agent a mascot, and streams changes to the page. The hook script may add news
+(POST /api/hook, token needed); the view works without it, just less promptly.
+A paired browser may also send an agent a note or stop it (controls.py).
+"""
+import contextlib
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(APP, "server"))
+import transcripts  # noqa: E402
+from names import Names  # noqa: E402
+import controls  # noqa: E402
+import usage  # noqa: E402
+
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("OFFICE_DATA") or os.path.join(HOME, ".local/share/agent-office")
+PORT = int(os.environ.get("OFFICE_PORT") or 8770)
+WEB = os.path.join(APP, "web")
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp"}
+FILES = re.compile(r"/(?:[a-z0-9-]+\.(?:css|js)|img/[a-z0-9-]+\.webp)")
+POLL = 1.0
+NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminders per agent
+NO_MCP = ("web-fetch", "statusline-setup", "claude-code-guide")  # agent types without MCP tools
+BIGGEST = 256 * 1024  # bytes in one hook message
+SMALL = 8 * 1024  # bytes in one message from a page
+RETRY = 30  # seconds between looks for Tailscale
+CONTROLS = ("/api/note", "/api/stop")
+PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js")  # plus whatever pair.html names
+
+
+def open_db(data=DATA):
+    os.makedirs(data, mode=0o700, exist_ok=True)
+    db = sqlite3.connect(os.path.join(data, "office.db"), check_same_thread=False, timeout=5)
+    db.execute("create table if not exists covers (kind text, value text, primary key (kind, value))")
+    db.execute("create table if not exists mascots (id text primary key, name text, art text, temp int, hue int)")
+    db.execute("create table if not exists reminders (id text primary key, n int)")
+    db.execute("create table if not exists flags (body text)")
+    db.execute("create table if not exists waits (id text primary key, body text, at int)")
+    db.execute("create table if not exists places (id text primary key, body text, at int)")
+    db.commit()
+    return db
+
+
+def token(data=DATA):
+    """The secret the hook script shows. Web pages can't read it, so they can't post."""
+    path = os.path.join(data, "token")
+    try:
+        with open(path, encoding="utf-8") as f:
+            found = f.read().strip()
+        if len(found) >= 32:
+            os.chmod(path, 0o600)
+            return found
+    except OSError:
+        pass
+    new = secrets.token_urlsafe(32)
+    with contextlib.suppress(OSError):
+        os.remove(path + ".new")
+    with os.fdopen(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        f.write(new)
+    os.replace(path + ".new", path)
+    return new
+
+
+def covers(db):
+    return db.execute("select kind, value from covers order by kind, value").fetchall()
+
+
+def waits(db):
+    return {chat: (body, at) for chat, body, at in db.execute("select id, body, at from waits")}
+
+
+class Hooks:
+    """Listens to the hook script: passes on who is waiting for the user, tells agents their names, and decides who gets a reminder about steps."""
+
+    def __init__(self, db, office, names):
+        self.db, self.office, self.names = db, office, names
+        self.lock = threading.Lock()
+        self.calls = {}  # agent id -> tool calls since it last reported steps or was reminded
+        self.asked = dict(db.execute("select id, n from reminders"))
+        self.kept = [body for body, in db.execute("select body from flags")]
+        office.flags = [json.loads(body) for body in self.kept]
+
+    def take(self, d, now):
+        """One hook event. Returns the name of the line to show the agent, or None."""
+        event, chat, aid, kind, tool = (str(d.get(k) or "") for k in ("hook_event_name", "session_id", "agent_id", "agent_type", "tool_name"))
+        if event in ("PermissionRequest", "Notification", "Elicitation", "ElicitationResult"):
+            self.office.inbox.append((now, d))
+            return None
+        if event == "SessionStart":
+            return "hello" if chat else None
+        known = self.office.chats.get(chat)
+        if known and not aid and d.get("helper"):
+            return "helper"
+        if not known or not aid:
+            return None
+        if event == "SubagentStart":
+            self.calls[aid] = 0
+            return "name" if kind in NO_MCP else "start"
+        if kind in NO_MCP:
+            return None
+        sub = known.subs.get(aid)
+        if event not in ("PostToolUse", "PostToolUseFailure") or not sub or tool == "SubagentHandback":
+            return None
+        return self.remind(aid, sub["log"], event == "PostToolUse" and tool.endswith("office_steps"))
+
+    def answer(self, d, now):
+        """What the hook script needs for the line it shows: which one, and the names in it."""
+        say = self.take(d, now)
+        if say not in ("hello", "start", "name", "helper"):
+            return {"say": say}
+        about = d["session_id"] if say == "hello" else d["helper"] if say == "helper" else d["agent_id"]
+        return {"say": say, "name": self.names.name(str(about)), "lead": self.names.name(d["session_id"])}
+
+    def remind(self, aid, log, reported):
+        with self.lock:
+            n = self.calls[aid] = 0 if reported else self.calls.get(aid, max(log.quiet, 1) - 1) + 1
+            asked = self.asked.get(aid, 0)
+            due = min(n, log.quiet) >= NO_TICK if log.steps else n >= NO_STEPS  # the transcript knows of any report a hook missed
+            if not due or asked >= MOST:
+                return None
+            self.calls[aid], self.asked[aid] = 0, asked + 1
+            self.db.execute("insert or replace into reminders values (?, ?)", (aid, asked + 1))
+            self.db.commit()
+            return "tick" if log.steps else "steps"
+
+    def save(self):
+        """Keep the flags, so a restart doesn't hide someone who is still waiting."""
+        now = [json.dumps(f) for f in self.office.flags]
+        if now != self.kept:
+            self.db.execute("delete from flags")
+            self.db.executemany("insert into flags values (?)", [(body,) for body in now])
+            self.db.commit()
+            self.kept = now
+
+
+class Places:
+    """Keeps where each agent worked, so one that has finished still says so after a restart."""
+
+    def __init__(self, db, office):
+        self.db, self.office = db, office
+        office.places = {i: (json.loads(body), at) for i, body, at in db.execute("select id, body, at from places")}
+
+    def save(self):
+        rows = [(i, json.dumps(self.office.places[i][0]), self.office.places[i][1]) for i in self.office.moved]
+        if rows:
+            self.db.executemany("insert or replace into places values (?, ?, ?)", rows)
+            self.db.commit()
+            self.office.moved.clear()
+
+
+def version():
+    """Changes whenever an installed file does, so open pages know to reload."""
+    h = hashlib.sha256()
+    for folder in ("server", "web", "cast"):
+        for root, dirs, files in os.walk(os.path.join(APP, folder)):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for f in sorted(files):
+                with open(os.path.join(root, f), "rb") as src:
+                    h.update(f.encode() + src.read())
+    return h.hexdigest()[:10]
+
+
+class Live:
+    """The latest state, and a way to wait for the next one."""
+
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None):
+        self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
+        self.controls = controls
+        self.chats = []
+        self.keep = [k for k in (hooks, places) if k]
+        self.cond = threading.Condition()
+        self.wake = threading.Event()
+        self.lock = threading.Lock()
+        self.body, self.n, self.error = None, 0, None
+
+    def tick(self):
+        with self.lock:
+            chats = self.office.poll(int(time.time() * 1000))
+            self.names.dress(chats)
+            if self.controls:
+                self.controls.dress(chats, int(time.time() * 1000))
+            self.chats = chats
+            for k in self.keep:
+                k.save()
+        body = json.dumps({"ver": self.ver, "chats": chats}, separators=(",", ":"))
+        if body != self.body:
+            with self.cond:
+                self.body = body
+                self.n += 1
+                self.cond.notify_all()
+
+    def run(self):
+        while True:
+            try:
+                self.tick()
+                self.error = None
+            except Exception as e:  # keep showing the last good state
+                if repr(e) != self.error:
+                    self.error = repr(e)
+                    print(time.strftime("%H:%M:%S"), "poll failed:", self.error, flush=True)
+            self.wake.wait(POLL)
+            self.wake.clear()
+
+    def wait(self, seen, timeout):
+        with self.cond:
+            if self.n == seen:
+                self.cond.wait(timeout)
+            return self.n, self.body
+
+    def detail(self, aid):
+        with self.lock:
+            return self.office.detail(aid)
+
+    def hook(self, d):
+        now = int(time.time() * 1000)
+        answer = self.hooks.answer(d, now)  # no waiting for a poll: an agent is held up meanwhile
+        heard = len(self.controls.heard) if self.controls else 0
+        told = self.controls.hook(d, now) if self.controls else {}
+        answer.update(told)
+        if self.office.inbox or told or (self.controls and len(self.controls.heard) != heard):
+            self.wake.set()
+        return answer
+
+    def who(self, ask):
+        found, others = self.names.find(ask, self.chats)
+        return {"found": found, "others": others}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    live = None
+    port = PORT
+    token = None  # without one, the hook script can't post
+    tailnet = None  # the Tailscale address, once it is listening
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, code, body, kind="text/plain; charset=utf-8", cache="no-store", cookie=None):
+        body = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.guard()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def guard(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+                         "font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+    def hosts(self):
+        """The addresses we answer to."""
+        ips = ("127.0.0.1", "localhost") + ((self.tailnet,) if self.tailnet else ())
+        return tuple(f"{ip}:{self.port}" for ip in ips)
+
+    def ours(self):
+        """A web page elsewhere can point its own name at this laptop; only answer to our own."""
+        if self.headers.get("Host") in self.hosts():
+            return True
+        self.refuse(403, "wrong host")
+
+    def local(self):
+        """From this laptop, to its loopback listener. Anything else is treated as remote."""
+        return self.client_address[0] == "127.0.0.1" and self.server.server_address[0] == "127.0.0.1"
+
+    def paired(self):
+        found = re.search(r"(?:^|;)\s*office=([A-Za-z0-9_-]+)", self.headers.get("Cookie", ""))
+        return bool(found and self.live.controls and self.live.controls.paired(found[1]))
+
+    def refuse(self, code, why):
+        self.reply(code, json.dumps({"error": why}), "application/json")
+
+    def body(self, most):
+        """The request body, or None if its size is missing or too big. A big one is read and dropped, so the answer arrives."""
+        size = self.headers.get("Content-Length", "")
+        if not size.isdecimal():
+            return None
+        if int(size) <= most:
+            return self.rfile.read(int(size))
+        if int(size) <= BIGGEST:
+            self.rfile.read(int(size))
+
+    def do_POST(self):
+        self.close_connection = True
+        self.connection.settimeout(10)
+        if not self.ours():
+            return
+        if self.path == "/api/hook":
+            return self.post_hook()
+        if self.path == "/api/pair" or self.path in CONTROLS:
+            return self.post_page()
+        self.refuse(404, "not found")
+
+    def post_hook(self):
+        if not self.local():
+            return self.refuse(403, "only from this laptop")
+        if not self.token or not hmac.compare_digest(self.headers.get("X-Office-Token", "").encode(), self.token.encode()):
+            return self.refuse(403, "only the hook script can post here")
+        raw = self.body(BIGGEST)
+        if raw is None:
+            return self.refuse(413, "too big")
+        try:
+            news = json.loads(raw)
+        except ValueError:
+            news = None
+        if not isinstance(news, dict):
+            return self.refuse(400, "not a hook message")
+        self.reply(200, json.dumps(self.live.hook(news)), "application/json")
+
+    def post_page(self):
+        """A post from one of our own pages: pairing, or a control."""
+        raw = self.body(SMALL)
+        control = self.path in CONTROLS
+        if self.headers.get("Origin") not in [f"http://{h}" for h in self.hosts()]:
+            return self.refuse(403, "wrong origin")
+        if self.headers.get("X-Office") != "1":
+            return self.refuse(403, "missing header")
+        if self.headers.get_content_type() != "application/json":
+            return self.refuse(400, "not json")
+        if not self.live.controls or (control and not self.paired()):
+            return self.refuse(403, "pair")
+        try:
+            d = json.loads(raw) if raw else None
+        except (ValueError, RecursionError):
+            d = None
+        if not isinstance(d, dict):
+            return self.refuse(400, "bad or too big message")
+        if not control:
+            return self.pair(d)
+        agent, lead = self.find(d.get("id"))
+        if not agent or not agent.get("can"):
+            return self.refuse(400, "can't reach that agent")
+        if self.path == "/api/stop":
+            self.live.controls.stop(agent["id"], lead)
+        else:
+            text = d.get("text")
+            text = text.strip() if isinstance(text, str) else ""
+            if not 1 <= len(text) <= controls.LONGEST:
+                return self.refuse(400, "a note is 1 to 2000 characters")
+            try:
+                text.encode()
+            except UnicodeError:
+                return self.refuse(400, "not text")
+            self.live.controls.note(agent["id"], text)
+        self.live.wake.set()
+        self.reply(200, json.dumps({"ok": True}), "application/json")
+
+    def find(self, aid):
+        """(the agent with this id, whether it leads its chat)"""
+        for c in self.live.chats:
+            for i, a in enumerate(c["agents"]):
+                if a["id"] == aid:
+                    return a, i == 0
+        return None, False
+
+    def pair(self, d):
+        cookie, why = self.live.controls.pair(str(d.get("code") or "")[:200], self.headers.get("User-Agent", ""))
+        if not cookie:
+            return self.refuse(429 if why.startswith("too many") else 403, why)
+        self.reply(200, json.dumps({"ok": True}), "application/json",
+                   cookie=f"office={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age={controls.YEAR}")
+
+    def pairing(self, path):
+        """What a browser that isn't paired yet may fetch from elsewhere."""
+        if path == "/pair":
+            return True
+        try:
+            with open(WEB + "/pair.html", encoding="utf-8") as f:
+                named = {"/" + n.lstrip("./").split("?")[0] for n in re.findall(r'(?:src|href)="([^":]+)"', f.read())}
+        except OSError:
+            named = set()
+        return bool(FILES.fullmatch(path)) and path in named.union(PAIR_FILES)
+
+    def do_GET(self):
+        if not self.ours():
+            return
+        url = urlparse(self.path)
+        if url.path == "/api/me":
+            me = {"paired": self.paired(), "local": self.local()}
+            return self.reply(200, json.dumps(me), "application/json")  # the pairing page asks too
+        if url.path in ("/api/hook", "/api/who") and not self.local():
+            return self.refuse(403, "only from this laptop")
+        if not self.local() and not self.pairing(url.path) and not self.paired():
+            return self.refuse(403, "pair")
+        if url.path == "/api/events":
+            return self.events()
+        if url.path == "/api/state":
+            body = self.live.wait(0, 5)[1]
+            return self.reply(200, body, "application/json") if body else self.reply(503, "Still starting")
+        if url.path == "/api/usage":
+            return self.reply(200, json.dumps(usage.read()), "application/json")
+        if url.path == "/api/who":
+            return self.reply(200, json.dumps(self.live.who(parse_qs(url.query).get("name", [""])[0])), "application/json")
+        if url.path == "/api/agent":
+            found = self.live.detail(parse_qs(url.query).get("id", [""])[0])
+            return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")
+        path = {"/": "/index.html", "/pair": "/pair.html"}.get(url.path, url.path)
+        if url.path != "/pair.html" and path in ("/index.html", "/pair.html") or FILES.fullmatch(path):
+            try:
+                with open(WEB + path, "rb") as f:
+                    keep = path.endswith(".webp") and url.query.startswith("v=")  # its address changes with the version
+                    return self.reply(200, f.read(), TYPES[os.path.splitext(path)[1]], "max-age=31536000, immutable" if keep else "no-cache")
+            except OSError:
+                pass
+        self.reply(404, "Not found")
+
+    def events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.guard()
+        self.end_headers()
+        self.close_connection = True
+        seen = 0
+        try:
+            while self.local() or self.paired():  # unpairing ends an open stream
+                n, body = self.live.wait(seen, 10)
+                self.wfile.write(f"data: {body}\n\n".encode() if n != seen else b": ping\n\n")
+                self.wfile.flush()
+                seen = n
+        except OSError:
+            pass
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exception(), OSError):  # a page closing its connection is normal
+            super().handle_error(request, client_address)
+
+
+def listen_tailnet():
+    """A second listener on the Tailscale address, as soon as there is one."""
+    said = None
+    while True:
+        ip = controls.tailnet_ip()
+        if ip:
+            try:
+                server = Server((ip, PORT), Handler)
+                break
+            except OSError as e:
+                if repr(e) != said:
+                    said = repr(e)
+                    print("can't listen on", ip, said, flush=True)
+        time.sleep(RETRY)
+    Handler.tailnet = ip
+    print(f"Also on http://{ip}:{PORT} for paired devices", flush=True)
+    server.serve_forever()
+
+
+def main():
+    db = open_db()
+    with open(os.path.join(APP, "cast/cast.json"), encoding="utf-8") as f:
+        names = Names(db, json.load(f))
+    # Covers are read on every poll, so `office cover` takes effect without a restart.
+    rooms = transcripts.Office(HOME, lambda: covers(db))
+    rooms.waits = lambda: waits(db)
+    steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
+    steer.mark_all()
+    Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer), token()
+    server = Server(("127.0.0.1", PORT), Handler)
+    threading.Thread(target=Handler.live.run, daemon=True).start()
+    if os.environ.get("OFFICE_TAILNET") != "off":
+        threading.Thread(target=listen_tailnet, daemon=True).start()
+    print(f"Agent Office on http://127.0.0.1:{PORT}", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

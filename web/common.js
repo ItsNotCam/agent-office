@@ -1,0 +1,140 @@
+// Shared by the Board and the Office: the live state, words for it, small bits of HTML, and redrawing only what changed.
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+export const live = {chats: [], ver: null, detail: new Map(), draw() {}};  // detail: agent id -> recent actions and report
+
+export const SAY = {needs: 'Needs you', failed: 'Failed', working: 'Working', thinking: 'Thinking', waiting: 'Waiting', quiet: 'Quiet',
+  idle: 'Your turn', done: 'Finished', stopped: 'Stopped', closed: 'Closed'};
+export const BUSY = {needs: 0, failed: 1, working: 2, thinking: 2, waiting: 2, quiet: 3};
+export const LEFT = new Set(['done', 'stopped']);
+
+export const hot = a => a.state === 'needs' || a.state === 'failed';
+export const rank = a => BUSY[a.state] ?? 4;
+export const pct = a => a.steps.length ? Math.round(100 * a.done / a.steps.length) : null;
+export const isOpen = c => c.state !== 'closed';                        // closed chats have no room
+export const present = c => c.agents.filter(a => !LEFT.has(a.state) && a.state !== 'closed');
+export const job = a => a.lead ? 'Leading this chat' : a.title;
+export const current = a => {  // the step it's on, or the next one up
+  const k = a.steps.findIndex(s => s.s === 'now');
+  return k < 0 ? a.steps.findIndex(s => s.s === 'wait') : k;
+};
+export const line = a => (a.state === 'working' || a.state === 'thinking') && a.steps[current(a)]?.t || a.act;
+
+export const span = ms => {
+  const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60);
+  return s < 60 ? `${s} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+const clock = at => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+
+// Mascots drawn with a pose per state show how it's going; the older drawings have only one.
+const POSE = {needs: 'handup', failed: 'worried', thinking: 'thinking', waiting: 'thinking', done: 'cheering'};
+const picture = (a, pose) => `/img/${esc(a.art)}${a.poses ? `-${pose}` : ''}.webp?v=${esc(live.ver)}`;
+export const running = a => picture(a, 'running');
+export const src = a => picture(a, POSE[a.state] ?? 'typing');
+
+// Fetch everyone's poses ahead of time, so nobody blinks out when their state changes.
+const got = new Map();
+export function warm() {
+  for (const a of live.chats.filter(isOpen).flatMap(present)) if (a.poses) for (const pose of ['typing', 'running', ...new Set(Object.values(POSE))]) {
+    const url = picture(a, pose);
+    if (!got.has(url)) got.set(url, Object.assign(new Image(), {src: url}));
+  }
+}
+export const face = a => `<img src="${src(a)}" alt="" data-hue="${Number(a.hue) || 0}">`;
+export const name = a => esc(a.name) + (a.temp ? '<span class="temp">TEMP</span>' : '');
+
+// Which repo, branch and worktree an agent is on, and the model it runs. Long names lose their middle, because a branch's end tells the most.
+const cut = s => {
+  const c = [...s], end = c.length > 14 ? c.length - 10 : 0;
+  return `${end ? `<span class="hd">${esc(c.slice(0, end).join(''))}</span>` : ''}<span>${esc(c.slice(end).join(''))}</span>`;
+};
+export const full = s => `<span class="full">${esc(s).replaceAll('/', '/<wbr>')}</span>`;  // shows on hover or focus of what it's in
+const FORK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3" r="2"/><circle cx="4" cy="13" r="2"/><circle cx="12" cy="5" r="2"/><path d="M4 5v6M12 7c0 3-8 1-8 4"/></svg>';
+const FOLDER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 2h7v7.5h-13z"/></svg>';
+export const place = a => a.where ? `${a.where.path}\n${a.where.branch}` : '';  // the same for agents on the same branch in the same folder
+export const spot = (w, more = '') => w ? `<span class="spot" role="img" aria-label="${esc(`Repo ${w.repo}${w.branch ? `, branch ${w.branch}` : ''}${w.worktree ? `, worktree ${w.worktree}` : ''}`)}"${more}>
+  <span>${FORK}<span class="hd">${esc(w.repo)}</span>${w.branch ? `<span> · </span>${cut(w.branch)}` : ''}</span>${w.worktree ? `<span>${FOLDER}${cut(w.worktree)}</span>` : ''}${full(w.path)}</span>` : '<span class="spot">no repo found</span>';
+export const brain = a => a.model_name ? `<span class="ai"><span class="hd">${esc(a.model_name)}</span>${a.effort ? `<span> · ${esc(a.effort)}</span>` : ''}</span>` : '';
+export const bar = q => `<span class="bar"><i data-w="${q}"></i></span>`;
+export const steps = a => `<ol class="steps">${a.steps.map(s =>
+  `<li class="${s.s}"><span>${{done: '✓', now: '›', wait: '·'}[s.s]}</span>${esc(s.t)}</li>`).join('')}</ol>`;
+
+export function log(a, most) {
+  const d = live.detail.get(a.id);
+  if (!d) return '<p>Loading</p>';
+  if (!d.acts.length) return '<p>Nothing yet.</p>';
+  return `<ol class="log">${d.acts.slice(-most).reverse().map(x =>
+    `<li><time>${clock(x.at)}</time><span>${esc(x.t)}${x.ok === false ? ' <span class="no">didn\'t work</span>' : ''}</span></li>`).join('')}</ol>`;
+}
+export const report = a => a.report ? `<h3>Report</h3><p class="report">${esc(live.detail.get(a.id)?.report ?? 'Loading')}</p>` : '';
+
+// Get recent actions and reports for these agents, skipping any that haven't changed since last time.
+const seen = new Map();
+export async function load(ids) {
+  const agents = new Map(live.chats.flatMap(c => c.agents.map(a => [a.id, `${a.last} ${a.state}`])));
+  const got = await Promise.all([...ids].filter(id => agents.has(id) && seen.get(id) !== agents.get(id)).map(async id => {
+    seen.set(id, agents.get(id));
+    try {
+      const r = await fetch(`/api/agent?id=${encodeURIComponent(id)}`);
+      if (r.ok) return await r.json();
+    } catch { /* the next state brings another try */ }
+    seen.delete(id);
+  }));
+  for (const d of got) if (d) live.detail.set(d.id, d);
+  if (got.some(Boolean)) live.draw();
+}
+
+// Styles set from data attributes, because the page's security policy blocks inline ones.
+function finish(el) {
+  for (const i of el.querySelectorAll('[data-w]')) i.style.width = `${i.dataset.w}%`;
+  for (const i of el.querySelectorAll('[data-hue]')) i.style.filter = +i.dataset.hue ? `hue-rotate(${i.dataset.hue}deg) saturate(1.5)` : '';
+  for (const i of el.querySelectorAll('[data-since]')) i.textContent = span(Date.now() - i.dataset.since);
+}
+setInterval(() => { for (const e of document.querySelectorAll('[data-since]')) e.textContent = span(Date.now() - e.dataset.since); }, 1000);
+
+function parse(html, svg) {
+  const t = document.createElement('template');
+  t.innerHTML = svg ? `<svg>${html}</svg>` : html;
+  return svg ? t.content.firstElementChild.firstElementChild : t.content.firstElementChild;
+}
+
+// Turn `a` into `b` in place, so a click, hover, focus or animation in progress survives an update.
+function morph(a, b) {
+  if (a.nodeName !== b.nodeName) return a.replaceWith(b);
+  if (a.nodeType === Node.TEXT_NODE) {
+    if (a.data !== b.data) a.data = b.data;
+    return;
+  }
+  for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  for (const {name} of [...a.attributes]) if (name !== 'style' && !b.hasAttribute(name)) a.removeAttribute(name);
+  const was = [...a.childNodes], now = [...b.childNodes];
+  now.forEach((n, i) => was[i] ? morph(was[i], n) : a.append(n));
+  was.slice(now.length).forEach(n => n.remove());
+}
+
+// Make `box` hold exactly these [key, html] items in order, touching only what changed.
+export function sync(box, rows) {
+  const keys = new Set(rows.map(r => r[0])), old = new Map(), focus = document.activeElement;
+  for (const el of [...box.children]) keys.has(el.dataset.key) ? old.set(el.dataset.key, el) : el.remove();
+  let at = box.firstElementChild;
+  for (const [key, html] of rows) {
+    let el = old.get(key);
+    if (el?.html !== html) {
+      const fresh = parse(html, box instanceof SVGElement);
+      fresh.dataset.key = key;
+      if (el?.nodeName === fresh.nodeName) morph(el, fresh);
+      else {
+        if (at === el) at = fresh;
+        el?.replaceWith(fresh);
+        el = fresh;
+      }
+      el.html = html;
+      finish(el);
+    }
+    if (el === at) at = at.nextElementSibling;
+    else box.insertBefore(el, at);
+  }
+  if (focus !== document.activeElement && focus.isConnected) focus.focus({preventScroll: true});  // moving an element drops its focus
+}
