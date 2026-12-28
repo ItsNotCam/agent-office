@@ -1,5 +1,5 @@
 // The Board: one card per open chat, closed ones folded away below, and "In progress" with everyone who is busy.
-import {$, BUSY, LEFT, SAY, bar, brain, esc, files, hot, isOpen, job, live, load, name, nest, pct, place, rank, report, span, spot, steps, story, sync} from './common.js';
+import {$, BUSY, LEFT, SAY, bar, brain, esc, files, hot, isOpen, job, live, load, name, nest, openChat, pct, place, rank, report, span, spot, steps, story, sync} from './common.js';
 import {face} from './cast.js';
 
 let hovered = null;
@@ -55,7 +55,7 @@ function home(agents) {
 }
 
 function drawCards(box, chats) {
-  sync(box, chats.map(([c]) => [c.id, '<section class="bc"><h2><span></span><em></em></h2><p class="from"></p><p class="by"></p><div class="here"></div><details class="fin"><summary><span></span> <span class="by"></span></summary><div class="gone"></div></details></section>']));
+  sync(box, chats.map(([c]) => [c.id, '<section class="bc"><h2><span></span><em></em><i></i></h2><p class="from"></p><p class="by"></p><div class="here"></div><details class="fin"><summary><span></span> <span class="by"></span></summary><div class="gone"></div></details></section>']));
   for (const [k, [c, deep]] of chats.entries()) {
     const card = box.children[k];
     card.dataset.deep = Math.min(deep, 3);
@@ -65,6 +65,7 @@ function drawCards(box, chats) {
     card.querySelector('h2 span').textContent = deep ? `↳ ${c.title}` : c.title;
     card.querySelector('.from').textContent = c.from && !deep ? `from ${c.from.title}` : '';  // nested, it's plain to see
     card.querySelector('h2 em').textContent = lead.steps.length ? `${lead.done} of ${lead.steps.length} steps` : '';
+    sync(card.querySelector('h2 i'), openChat(c) ? [['open', openChat(c)]] : []);
     label(card.querySelector('.by'), known ? now.where : undefined);
     sync(card.querySelector('.here'), here.map(a => [a.id, agentRow(a, c, now)]));
     card.querySelector('.fin').hidden = !gone.length;

@@ -1,5 +1,5 @@
 // The page itself: the live feed, the header, and switching between the Office and the Board.
-import {$, calm, isOpen, live, load, present} from './common.js';
+import {$, appLink, calm, isOpen, live, load, present} from './common.js';
 import * as board from './board.js';
 import {warm} from './cast.js';
 import {up} from './datacenter.js';
@@ -16,6 +16,9 @@ function draw() {
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   $('title').textContent = room ? room.title : center ? 'Data center' : 'Agent Office';
   $('back').hidden = !room && !center;
+  const link = room && appLink(room);
+  $('open').hidden = !link;
+  if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
   $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
@@ -46,6 +49,14 @@ $('need').onclick = () => {  // pressed again, it moves on to the next one waiti
   const all = waiting(), {a, c} = all[(all.findIndex(x => x.a.id === office.opened()) + 1) % all.length];
   visit(c.id, a.id);
 };
+addEventListener('click', async e => {
+  const link = e.target.closest?.('[data-open]');
+  if (!link) return;
+  e.preventDefault();
+  const {href} = link;
+  const r = await fetch('/api/open', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id: link.dataset.open})}).catch(() => null);
+  if (!r?.ok) location.href = href;
+});
 show(view);
 office.start();
 board.start(visit);

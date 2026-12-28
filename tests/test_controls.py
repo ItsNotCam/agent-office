@@ -181,6 +181,21 @@ class GuardTest(Base):
             self.assertEqual(self.control("note", bad)[0], 400, str(bad)[:40])
         self.assertFalse(os.path.isdir(self.data + "/pending") and os.listdir(self.data + "/pending"))
 
+    def test_opening_a_chat_in_the_app(self):
+        opened, was = [], office.launch
+        self.addCleanup(setattr, office, "launch", was)
+        office.launch = lambda url: not opened.append(url)
+        self.assertEqual(self.control("open", {"id": "s1"})[0], 404)  # a chat from a terminal
+        self.live.chats[0]["app"] = "local_x --flag"
+        self.assertEqual(self.control("open", {"id": "s1"})[0], 404)
+        self.live.chats[0]["app"] = "local_1a-2b"
+        self.assertEqual(self.control("open", {"id": "s1"}, ip="127.0.0.2")[0], 403)  # another device, even a paired one
+        self.assertEqual(self.control("open", {"id": "s1"}, Origin="http://evil.example")[0], 403)
+        self.assertEqual(self.control("open", {"id": "nope"})[0], 404)
+        self.assertEqual(opened, [])
+        self.assertEqual(self.control("open", {"id": "s1"}, Cookie=None), (200, {"ok": True}))
+        self.assertEqual(opened, ["claude://claude.ai/epitaxy/local_1a-2b"])
+
     def test_cannot_reach_a_chat_without_hooks(self):
         self.steer.heard.clear()
         self.assertFalse(self.seen()["can"])

@@ -1,5 +1,5 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, esc, files, full, hot, isOpen, job, line, live, load, name, nest, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import {$, SAY, bar, calm, current, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers} from './clockout.js';
 import * as city from './city.js';
@@ -179,7 +179,7 @@ function drawSide() {
   const list = cur ? all.slice(from, next < 0 ? undefined : next).map(([c, deep]) => [c, deep - all[from][1]]) : all;
   sync($('side'), list.flatMap(([c, deep]) => {
     const t = total(c);
-    return [[`h:${c.id}`, `<h2${nested(deep)}><span>${c.id === cur ? 'Working on' : `${deep ? '↳ ' : ''}${esc(c.title)}`}</span><em>${t == null ? '' : `${t}%`}</em></h2>`],
+    return [[`h:${c.id}`, `<h2${nested(deep)}><span>${c.id === cur ? 'Working on' : `${deep ? '↳ ' : ''}${esc(c.title)}`}</span><em>${t == null ? '' : `${t}%`}</em>${c.id === cur ? '' : openChat(c)}</h2>`],
       ...present(c).sort((p, q) => Math.min(rank(p), 2) - Math.min(rank(q), 2)).map(a => [a.id, row(a, c, deep)])];
   }));
 }
@@ -214,6 +214,7 @@ function drawPanel() {
     ['top', `<div class="top">${face(a)}<div><h2>${name(a)}</h2><p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
     ['job', `<p class="job">${esc(job(a))}</p>`],
     ...a.about ? [['about', `<p class="about">${esc(a.about)}</p>`]] : [],
+    ...openChat(c) ? [['open', `<p>${openChat(c)}</p>`]] : [],
     ['facts', facts(a)],
     ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b><p>Answer it in the chat.</p></div>` : doing(a)],
     ...controls(a, c),

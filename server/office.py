@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -251,6 +252,14 @@ class Live:
         return {"found": found, "others": others}
 
 
+def launch(url):
+    """Open a link in its own unit, so that an app it starts isn't part of the office and doesn't stop with it."""
+    try:
+        return subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "xdg-open", url], timeout=10, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     live = None
@@ -318,7 +327,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path == "/api/pair" or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -356,6 +365,8 @@ class Handler(BaseHTTPRequestHandler):
             d = None
         if not isinstance(d, dict):
             return self.refuse(400, "bad or too big message")
+        if self.path == "/api/open":
+            return self.open(d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -374,6 +385,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.refuse(400, "not text")
             self.live.controls.note(agent["id"], text)
         self.live.wake.set()
+        self.reply(200, json.dumps({"ok": True}), "application/json")
+
+    def open(self, d):
+        """Show a chat in the Claude app, which is on this computer, so only for someone at it."""
+        if not self.local():
+            return self.refuse(403, "only from this computer")
+        app = next((c.get("app") for c in self.live.chats if c["id"] == d.get("id")), None)
+        if not app or not re.fullmatch(r"local_[\w-]+", app, re.ASCII):
+            return self.refuse(404, "the Claude app doesn't have that chat")
+        if not launch("claude://claude.ai/epitaxy/" + app):
+            return self.refuse(500, "couldn't open the Claude app")
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
     def find(self, aid):

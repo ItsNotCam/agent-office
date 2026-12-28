@@ -548,7 +548,7 @@ class Office:
         lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
-        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "state": state, "since": log.first, "last": last,
+        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
     def sub_view(self, aid, sub, session, live, need, now):

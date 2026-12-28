@@ -188,3 +188,8 @@ export function sync(box, rows) {
   }
   if (focus !== document.activeElement && focus.isConnected) focus.focus({preventScroll: true});  // moving an element drops its focus
 }
+
+// The chat's own page in the Claude app. Only on the computer the office runs on, where that app has the chat.
+// The office opens it. The link itself is for when that fails.
+export const appLink = c => live.local && c.app ? `claude://claude.ai/epitaxy/${encodeURIComponent(c.app)}` : null;
+export const openChat = c => appLink(c) ? `<a class="open" data-open="${esc(c.id)}" href="${esc(appLink(c))}" aria-label="${esc(`Open ${c.title} in the Claude app`)}">Open chat</a>` : '';

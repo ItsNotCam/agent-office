@@ -289,6 +289,13 @@ class TranscriptTest(Case):
         self.write(f".config/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
             "sessionId": f"local_{key}", "cliSessionId": sid, "title": key.title(), "spawnedFrom": start and {"sessionId": f"local_{start}"}, **more}))
 
+    def test_a_chat_knows_its_page_in_the_app(self):
+        self.chat(prompt())
+        self.chat(prompt(), sid="terminal")
+        self.covers = [("chat", "s1"), ("chat", "terminal")]
+        self.app("mine", "s1")
+        self.assertEqual({c["id"]: c["app"] for c in self.office.poll(NOW)}, {"s1": "local_mine", "terminal": None})
+
     def test_subchats_follow_their_parent(self):
         self.covers = [("chat", "mum")]
         for sid in ("mum", "kid", "baby", "stranger"):

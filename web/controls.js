@@ -9,9 +9,10 @@ async function me() {
   try {
     const r = await fetch('/api/me');
     if (!r.ok) return;
-    const is = (await r.json()).paired;
-    if (is === paired) return;
+    const {paired: is, local} = await r.json();
+    if (is === paired && local === live.local) return;
     paired = is;
+    live.local = local;
     live.draw();
   } catch { /* coming back to the page asks again */ }
 }

@@ -39,6 +39,8 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 
 ## Everyday use
 
+**Open chat**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
+
 In any chat, in any folder, `/office` opens the office, `/office cover this repo` adds a project and `/office leave` takes the chat out.
 
 | Command | What it does |
