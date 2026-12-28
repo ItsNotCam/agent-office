@@ -130,6 +130,35 @@ class TranscriptTest(Case):
         self.sub("a1", prompt("One more thing", ago=0))  # resumed
         self.assertEqual(self.look("a1")["state"], "thinking")
 
+    def test_story(self):
+        self.chat(prompt("Fix the push. Then test it", ago=90),
+                  say("I'll read it **first**:", stop="tool_use"), use("Read", {"file_path": REPO + "/push.py"}, id="r"), result("r"),
+                  say("Found it.", stop="tool_use"), use("Edit", {"file_path": REPO + "/push.py"}, id="e"), result("e"),
+                  use("Edit", {"file_path": REPO + "/no.py"}, id="f"), result("f", error=True),
+                  use("Bash", {"command": "cat > notes.md <<'E'\ncat > fake.md\nE"}, id="c", cwd=REPO), result("c"))
+        self.look()
+        d = self.office.detail("s1")
+        self.assertEqual([c["head"] for c in d["story"]], ["I'll read it first.", "Found it."])
+        self.assertEqual((d["story"][1]["sum"], d["story"][1]["bad"]), ("Changed push.py, notes.md", 1))
+        self.assertEqual([f["name"] for f in d["files"]], ["notes.md", "push.py"])
+
+    def test_story_of_a_quiet_agent(self):
+        rows = [r for k in range(6) for r in (use("Read", {"file_path": f"/r/f{k}.py"}, id=f"r{k}"), result(f"r{k}"))]
+        self.chat(prompt(), *rows, use("Edit", {"file_path": "/r/f1.py"}, id="e"), result("e"))
+        self.look()
+        self.assertEqual([c["head"] for c in self.office.detail("s1")["story"]], ["Looked at f0.py, f1.py, f2.py and 3 more", "Changed f1.py"])
+
+    def test_commands_in_plain_words(self):
+        for cmd, words in {"cd /x && python3 -I - <<'E'\nimport os\nE": "Running a Python script", "ssh -o BatchMode=yes me@box 'ls'": "Working on box",
+                           "A=1; cat src/a.py | head": "Looking at a.py", "git -C /x commit -m hi": "Running git commit", "git status": "Checking git",
+                           "npm run test": "Running the tests", "sleep 5": "Waiting", "": "Running a command", "$PY x": "Running a command"}.items():
+            self.assertEqual(T.story.command(cmd)[1], words, cmd)
+
+    def test_only_files_that_are_sure(self):
+        for cmd, files in {"cat > a.txt <<E\nx\nE": ["/w/a.txt"], "cd sub && cat > a.txt": ["/w/a.txt"], "cd /a; cd /b; cat > c": [], "ssh box 'cat > /etc/x'": [],
+                           "sed -i 's/a/b/' /q/x.py": ["/q/x.py"], "sed -n 5p x.py": [], "ls > /dev/null; cat > $OUT": []}.items():
+            self.assertEqual(T.story.written(cmd, "/w"), files, cmd)
+
     def test_subagent_steps_come_from_its_own_file(self):
         self.chat(prompt())
         self.sub("a1", prompt(), use("mcp__office__office_steps", {"steps": ["A", "B", "C"]}, id="o"), result("o"), meta={})

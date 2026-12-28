@@ -24,10 +24,10 @@
 .ck.hl,.br.hl.row,.br.hl>.row{background:var(--tile)}
 .ck.bad :is(em,.x,.x b){color:var(--bad)}
 .ck.at{background:#c93b31;border:2px solid #7d1f18;border-radius:14px;margin-bottom:6px;color:#fff}
-.ck.at :is(em,.x,.x b,.p,.spot,.ai,summary,li,li span,time){color:#fff}
+.ck.at :is(em,.x,.x b,.p,.spot,.ai,summary,li,li span,time):not(.story *){color:#fff}
 .ck.at .bar{background:#8f2620;border-color:#7d1f18}
 .ck.at .bar i{background:#fff}
-.ck.at .log{background:#8f2620}
+.ck.at .story{color:var(--ink);background:var(--card);border-radius:12px;padding:10px}
 .ck.at.hl{background:#b33027}
 .ck.at :focus-visible{outline-color:#fff}
 .ck.at+.ck:not(.at){border-top:0}

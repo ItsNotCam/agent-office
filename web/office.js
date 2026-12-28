@@ -1,5 +1,5 @@
 // The Office: a floor with one room per chat, the rooms themselves, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, esc, face, full, hot, isOpen, job, line, live, load, log, name, nest, pct, present, rank, report, src, steps, sync} from './common.js';
+import {$, SAY, bar, calm, current, esc, face, files, full, hot, isOpen, job, line, live, load, name, nest, pct, present, rank, report, src, steps, story, sync} from './common.js';
 import {away, clear, leavers, route} from './clockout.js';
 import {controls} from './controls.js';
 import {DESK, GAP, ROOM, U, card, cubicle, floorShell, iso, mat, roomOnFloor, roomShell, tag, timeClock} from './cubicle.js';
@@ -130,7 +130,7 @@ function drawSide() {
 }
 
 const since = a => `<span class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}, <span data-since="${a.state === 'idle' ? a.last : a.since}"></span></span>`;
-const doing = a => `<p class="act ${hot(a) ? 'hot' : ''}">${a.state === 'working' || a.state === 'thinking' ? 'Now: ' : ''}${esc(a.act)}</p>`;
+const doing = a => `<p class="act ${hot(a) ? 'hot' : ''}">${a.state === 'working' || a.state === 'thinking' ? 'Now: ' : ''}${esc(a.act)}${a.state === 'working' && a.at ? ` <span class="ago" data-since="${a.at}"></span>` : ''}</p>`;
 const progress = q => `<div class="big">${bar(q)}<b>${q}%</b></div>`;
 function where(a) {
   const k = current(a);
@@ -158,7 +158,8 @@ function drawPanel() {
     ...controls(a, c),
     ['steps', q == null ? '<p class="act">No steps listed, so no progress bar.</p>' : `<div>${progress(q)}${steps(a)}</div>`],
     ['report', `<div>${report(a)}</div>`],
-    ['log', `<div><h3>Recent actions</h3>${log(a, 40)}</div>`]]);
+    ['files', `<div>${files(a)}</div>`],
+    ['story', `<div><h3>What happened</h3>${story(a, 30)}</div>`]]);
 }
 
 // A room's card lists everyone in it, whoever needs you first. A worker's card is about that worker.

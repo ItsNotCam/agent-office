@@ -13,6 +13,7 @@ from datetime import datetime
 
 import kin
 import repos
+import story
 
 QUIET = 300_000  # ms without news before an agent counts as quiet
 KEEP = 24 * 3600_000  # ms a closed chat stays on the board
@@ -146,6 +147,7 @@ class Log:
         self.steps = []  # [{"t": text, "s": "done" | "now" | "wait"}]
         self.open = {}  # tool call id -> its entry in acts
         self.acts = deque(maxlen=200)
+        self.story = story.Story()
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
 
@@ -182,6 +184,7 @@ class Log:
         for b in blocks:
             if b.get("type") == "text" and str(b.get("text") or "").strip():
                 self.say = b["text"].strip()
+                self.story.said(self.say, at)
             elif b.get("type") == "tool_use":
                 name, args = str(b.get("name")), b.get("input")
                 there = folder(name, args, self.cwd) if isinstance(args, dict) else None
@@ -197,11 +200,17 @@ class Log:
                     texts = [v for v in args.values() if isinstance(v, str)]
                     self.report = max(texts, key=len, default="")
                 act = {"at": at, "end": None, "n": name, "t": describe(name, args), "ok": None, "steps": args if own else None}
+                args = args if isinstance(args, dict) else {}
+                act["k"], plain = story.kind(name, args)
+                act["p"] = plain or act["t"]  # t keeps an undescribed command as it is, for when you're asked to allow it
+                act["own"] = name == "Bash" and bool(args.get("description"))
+                act["files"], act["new"] = self.writes(name, args), name == "Write"
                 self.open[b.get("id")] = act
                 self.calls += 1
                 self.quiet += 1
                 if not name.endswith(("update_plan", "office_steps")):
                     self.acts.append(act)
+                    self.story.act(act, next((s["t"] for s in self.steps if s["s"] == "now"), ""))
         if row.get("isApiErrorMessage"):
             self.phase = "failed"
         elif self.open:
@@ -217,6 +226,8 @@ class Log:
             act = self.open.pop(b.get("tool_use_id"), None)
             if act:
                 act["ok"], act["end"] = not b.get("is_error"), at
+                if act["ok"]:
+                    self.story.wrote(act["files"], at, act["new"] and "created" in str(b.get("content"))[:300])
                 if act["ok"] and isinstance(act["steps"], dict):
                     self.take_steps(act["n"], act["steps"])
                     self.quiet = 0
@@ -233,7 +244,14 @@ class Log:
             self.phase, self.woke = "thinking", at
             if not text.startswith("<"):
                 self.turn = at
+                self.story.turn()
                 self.prompt = self.prompt or text
+
+    def writes(self, name, args):
+        if name == "Bash":
+            return story.written(str(args.get("command") or ""), folder(name, args, self.cwd) or self.cwd)
+        file = str(args.get("file_path") or args.get("notebook_path") or "")
+        return [os.path.normpath(file)] if file and name in ("Edit", "Write", "NotebookEdit") else []
 
     def drop(self, at):
         """Calls still open will never get a result."""
@@ -333,6 +351,7 @@ class Office:
         self.inbox = deque()  # (time, hook input) from the hook script; without hooks it stays empty
         self.flags = []  # who a hook says is waiting for the user: {"chat", "agent", "at", "tool", "t", "act"}
         self.repos = repos.Repos()
+        self.home = home
         self.kin = kin.Kin(home)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
@@ -546,7 +565,7 @@ class Office:
     @staticmethod
     def busy(log, now):
         if log.open:
-            return "working", list(log.open.values())[-1]["t"]
+            return "working", list(log.open.values())[-1]["p"]
         if now - log.last > QUIET:
             return "quiet", "No news for a while"
         return "thinking", "Thinking"
@@ -557,14 +576,17 @@ class Office:
         plan = meta or {}  # what it was started with, which may be just "sonnet": only until its first reply
         model, effort = (log.model, log.effort) if log.model else (str(plan.get(k) or "") for k in ("model", "effort"))
         return {"id": aid, "state": state, "act": act, "steps": [dict(s) for s in log.steps], "done": done,
-                "since": log.first, "last": log.last, "calls": log.calls, "report": bool(log.report),
+                "since": log.first, "last": log.last, "at": list(log.open.values())[-1]["at"] if log.open else log.last, "calls": log.calls, "report": bool(log.report),
                 "model": model, "model_name": model_name(model), "effort": effort, **more}
 
     def detail(self, aid):
-        """Recent actions and the final report of one agent."""
+        """What one agent has been doing, the files it changed, and its final report."""
         for chat in self.chats.values():
             log = chat.log if chat.sid == aid else chat.subs.get(aid, {}).get("log")
             if log:
-                return {"id": aid, "acts": [{"at": a["at"], "t": a["t"], "ok": a["ok"]} for a in list(log.acts)[-40:]],
+                told = log.story.tell()
+                if log.report and told and not told[-1]["acts"] and told[-1]["head"] == story.headline(log.report):
+                    told.pop()  # the report itself, which is shown on its own
+                return {"id": aid, "story": told, "files": log.story.changed(self.home), "changed": len(log.story.files),
                         "report": log.report}
         return None

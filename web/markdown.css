@@ -1,0 +1,24 @@
+/* An agent's report, rendered. The box itself (.report) is styled in common.css. */
+.report{white-space:normal;--md-line:color-mix(in srgb,var(--soft) 35%,transparent)}
+.report>:first-child{margin-top:0}
+.report>:last-child{margin-bottom:0}
+.report :is(p,ul,ol,pre,blockquote,.md-table){margin:6px 0}
+.report :is(h4,h5,h6){font:800 13px/1.35 Nunito,sans-serif;margin:11px 0 4px}
+.report h4{font-size:13.5px;border-bottom:1px solid var(--md-line);padding-bottom:2px}
+.report h6{color:var(--soft)}
+.report :is(ul,ol){padding-left:20px}
+.report li{margin:2px 0}
+.report li>:is(ul,ol){margin:2px 0}
+.report a{color:var(--go)}
+.report hr{border:0;border-top:2px solid var(--md-line);margin:10px 0}
+.report blockquote{border-left:3px solid var(--md-line);padding-left:9px;color:var(--soft)}
+.report code{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card);border-radius:4px;padding:0 3px}
+.report pre{overflow-x:auto;background:var(--card);border-radius:8px;padding:7px 9px;overflow-wrap:normal}
+.report pre code{display:block;width:max-content;background:none;padding:0;white-space:pre}
+.report .md-table{overflow-x:auto}
+.report table{border-collapse:collapse;font-size:13px;overflow-wrap:normal}
+.report :is(th,td){border:1px solid var(--md-line);padding:3px 7px;vertical-align:top;text-align:left;max-width:18em}
+.report .md-wide{width:max-content}  /* from three columns up, scroll rather than squeeze */
+.report th{font-weight:800;background:var(--card)}
+.report .md-r{text-align:right}
+.report .md-c{text-align:center}

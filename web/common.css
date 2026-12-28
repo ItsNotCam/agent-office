@@ -44,10 +44,55 @@ main{flex:1;min-height:0;display:flex}
 .steps .done{color:var(--soft)}
 .steps .now{font-weight:800}
 .steps span{width:14px;flex:none;text-align:center;color:var(--go)}
-.log{list-style:none;margin:4px 0 0;padding:7px 10px;background:var(--track);border-radius:10px;font-size:13px}
-.log li{display:flex;gap:9px;overflow-wrap:anywhere}
-.log time{flex:none;width:62px;color:var(--soft);font-variant-numeric:tabular-nums}
-.log .no{color:var(--bad)}
+/* What happened: a timeline with an icon and a colour per kind of work */
+.story{--k:var(--soft);font-size:14px}
+.story ol,.files{list-style:none;margin:0;padding:0}
+.k-edit{--k:light-dark(#b85c1e,#f0a868)}
+.k-test{--k:light-dark(#2f7d4f,#83cf9d)}
+.k-run{--k:light-dark(#3a68a0,#8fb8e8)}
+.k-web,.k-page{--k:light-dark(#24767d,#7fcdd3)}
+.k-help{--k:light-dark(#7350a0,#c3a3ea)}
+.k-look,.k-wait,.k-tool{--k:var(--soft)}
+.k-say{--k:light-dark(#8a5a2b,#e9c39a)}
+.story .ic{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.line>li{position:relative;padding-bottom:14px}
+.line>.lo{padding-bottom:9px}
+.line>li:last-child{padding-bottom:0}
+.line>li:not(:last-child)::before{content:'';position:absolute;left:12px;top:14px;bottom:-4px;width:2px;background:var(--track)}
+.story .st>summary,.story div.st{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:3px 9px;align-items:start;width:auto;color:inherit;list-style:none}
+.st>summary::-webkit-details-marker{display:none}
+.dot{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--card);background:var(--k)}
+.story .hl{font-weight:800;line-height:1.3;padding-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.story time{color:var(--soft);font-size:12px;font-weight:600;padding-top:5px;white-space:nowrap}
+.meta{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;font-weight:700}
+.meta>span:not(.chip){display:inline-flex;gap:3px;align-items:center;color:var(--k)}
+.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 8px;border-radius:7px;font-weight:700;color:light-dark(#8d4413,#ffc893);background:light-dark(#fbe3cd,#5a3c26)}
+.chip+.chip{margin-left:-5px}
+.meta .bad{padding:1px 8px;border-radius:7px;color:#fff;background:#c93b31}
+.lo .dot{width:18px;height:18px;margin:0 4px;color:var(--k);background:var(--card);box-shadow:inset 0 0 0 2px var(--track)}
+.lo .ic{width:10px;height:10px}
+.lo .hl{font-weight:600;color:var(--soft);font-size:13px;padding-top:0;-webkit-line-clamp:1}
+.small time{padding-top:0}
+.oops .dot{color:#fff;background:#c93b31}
+.st>summary:hover .hl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.in{margin:7px 0 2px 35px;padding:8px 11px;border-radius:10px;background:var(--track);font-size:13px}
+.in p{margin:0 0 7px;line-height:1.45;overflow-wrap:anywhere}
+.in p:last-child{margin:0}
+.in li{padding:2px 0;overflow-wrap:anywhere}
+.in li.no b{color:var(--bad)}
+.in code{color:var(--soft);font-size:11.5px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.earlier{margin-top:12px}
+.story .earlier>summary{width:max-content;color:var(--soft);font-weight:700;font-size:13px}
+.earlier[open]>summary{margin-bottom:12px}
+.files li{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline;padding:2px 0;font-size:14px;overflow-wrap:anywhere}
+.files em{font:800 11px Nunito,sans-serif;color:var(--go)}
+.files span{color:var(--soft);font-size:12px;min-width:0}
+.changed>summary{width:max-content;max-width:100%}
+.changed h3{display:inline}
+.changed h3 span{margin-left:4px;padding:1px 8px;border-radius:7px;font:800 12px Nunito,sans-serif;color:light-dark(#8d4413,#ffc893);background:light-dark(#fbe3cd,#5a3c26)}
+.changed .files{margin:5px 0 0 16px}
+.changed p{margin:2px 0 0 16px;color:var(--soft);font-size:12px}
+#panel .changed{margin-top:14px}
 .report{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:420px;overflow:auto;background:var(--track);border-radius:10px;padding:9px 12px;font-size:14px}
 
 @media(max-width:640px){

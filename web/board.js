@@ -1,5 +1,5 @@
 // The Board: one card per open chat, closed ones folded away below, and "Cooking now" with everyone who is busy.
-import {$, BUSY, LEFT, SAY, bar, brain, esc, face, hot, isOpen, job, live, load, log, name, nest, pct, place, rank, report, span, spot, steps, sync} from './common.js';
+import {$, BUSY, LEFT, SAY, bar, brain, esc, face, files, hot, isOpen, job, live, load, name, nest, pct, place, rank, report, span, spot, steps, story, sync} from './common.js';
 
 let hovered = null;
 const open = new Set();  // folds the reader has open, as "place:agent"
@@ -14,7 +14,7 @@ function cookRow(a, c) {
     <div class="p"${q == null ? ' hidden' : ''}>${bar(q ?? 0)}${q ?? 0}%</div>
     <p class="x"><b>${name(a)}</b>: ${esc(a.act)}</p>
     <p class="by">${a.where ? spot(a.where) : ''}${brain(a)}</p>
-    <div class="fo">${fold(`steps:${a.id}`, `${a.done} of ${a.steps.length} steps`, () => steps(a), !a.steps.length)}${fold(`log:${a.id}`, 'log', () => log(a, 12))}</div>
+    <div class="fo">${fold(`steps:${a.id}`, `${a.done} of ${a.steps.length} steps`, () => steps(a), !a.steps.length)}${fold(`log:${a.id}`, 'what happened', () => story(a, 5))}</div>
   </div>`;
 }
 
@@ -24,7 +24,7 @@ function agentRow(a, c, home) {
   const cells = `${face(a)}<span><span class="nm"><b>${name(a)}</b>${brain(a)}</span><small>${esc(job(a))}${took}</small></span>
     ${LEFT.has(a.state) ? '<span class="ns"></span>' : q == null ? '<small class="ns">No steps listed</small>' : bar(q)}<em class="${hot(a) ? 'hot' : ''}">${SAY[a.state]}</em>${place(a) === place(home) ? '' : spot(a.where)}`;
   if (inRoom(a, c)) return `<button class="br row" ${ids(a, c)}>${cells}</button>`;
-  const more = () => `<div class="more">${report(a)}${a.steps.length ? `<h3>Steps</h3>${steps(a)}` : ''}<h3>Recent actions</h3>${log(a, 40)}</div>`;
+  const more = () => `<div class="more">${report(a)}${a.steps.length ? `<h3>Steps</h3>${steps(a)}` : ''}${files(a)}<h3>What happened</h3>${story(a, 30)}</div>`;
   return `<details class="br" ${ids(a, c)} data-fold="${esc(key)}"${open.has(key) ? ' open' : ''}><summary class="row">${cells}</summary>${open.has(key) ? more() : ''}</details>`;
 }
 

@@ -1,4 +1,5 @@
 // Shared by the Board and the Office: the live state, words for it, small bits of HTML, and redrawing only what changed.
+import {markdown} from './markdown.js';
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -75,14 +76,55 @@ export const bar = q => `<span class="bar"><i data-w="${q}"></i></span>`;
 export const steps = a => `<ol class="steps">${a.steps.map(s =>
   `<li class="${s.s}"><span>${{done: '✓', now: '›', wait: '·'}[s.s]}</span>${esc(s.t)}</li>`).join('')}</ol>`;
 
-export function log(a, most) {
+// What an agent has been doing, as a timeline: newest first, one icon and colour per kind of work, routine steps kept small.
+const ICON = {
+  look: ['Looked at', '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/>'],
+  edit: ['Changes', '<path d="M3 13l.8-3.2L11 2.6l2.4 2.4-7.2 7.2z"/>'],
+  test: ['Tests', '<path d="M6 2h4M7 2v4.5L3.4 13h9.2L9 6.5V2"/>'],
+  run: ['Commands', '<path d="M3 4l4 4-4 4M8.5 12.5H13"/>'],
+  web: ['Web lookups', '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c-3.5 3.5-3.5 7.5 0 11M8 2.5c3.5 3.5 3.5 7.5 0 11"/>'],
+  page: ['Browser', '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.2h12"/>'],
+  help: ['Helpers', '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.500-6 9.5-6 10 0"/>'],
+  wait: ['Waits', '<path d="M4 2.5h8M4 13.5h8M5 2.5c0 5.5 6 5.5 6 11M11 2.5c0 5.5-6 5.5-6 11"/>'],
+  tool: ['Other tools', '<circle cx="8" cy="8" r="2.2"/><path d="M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14"/>'],
+  say: ['Said', '<path d="M2.5 3.5h11v7.5H7l-3 2.5v-2.5H2.5z"/>'],
+};
+const icon = k => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${ICON[k][1]}</svg>`;
+const opened = new Set();  // what the reader has open, as "agent:chapter"
+document.addEventListener('toggle', e => {
+  const key = e.target.dataset?.chapter;
+  if (key) e.target.open ? opened.add(key) : opened.delete(key);
+}, true);
+const unfold = (key, cls, top, body) => `<details class="${cls}" data-chapter="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary>${top}</summary>${body}</details>`;
+const deed = x => `<li class="${x.ok === false ? 'no' : ''}"><span>${esc(x.t)}${x.ok === false ? ' <b>failed</b>' : ''}${x.raw ? `<code>${esc(x.raw)}</code>` : ''}</span></li>`;
+function chapter(a, c, last) {
+  const counts = c.acts.length < 3 ? '' : Object.entries(c.n).filter(([k]) => ICON[k] && k !== 'edit').map(([k, n]) => `<span class="k-${k}" role="img" aria-label="${ICON[k][0]}: ${n}" title="${ICON[k][0]}: ${n}">${icon(k)}${n}</span>`).join('');
+  const chips = c.files.slice(0, 3).map(f => `<span class="chip">${esc(f)}</span>`).join('') + (c.files.length > 3 ? `<span class="chip">+${c.files.length - 3}</span>` : '');
+  const fail = c.bad ? `<b class="bad">${c.bad} failed</b>` : '', when = last === clock(c.at) ? '' : `<time>${clock(c.at)}</time>`;
+  const big = c.big || c.bad, head = !c.said && c.files.length ? `Changed ${c.files.length === 1 ? 'a file' : `${c.files.length} files`}` : c.head;
+  const top = `<span class="dot">${icon(c.k)}</span><span class="hl">${esc(head)}</span>${when}${big && (chips || counts || fail) ? `<span class="meta">${fail}${chips}${counts}</span>` : ''}`;
+  const cls = `k-${c.k} ${big ? 'hi' : 'lo'} ${c.bad ? 'oops' : ''}`;
+  if (!c.acts.length && !c.more) return `<li class="${cls}"><div class="st">${top}</div></li>`;
+  return `<li class="${cls}">${unfold(`${a.id}:${c.id}`, 'st', top, `<div class="in">${c.more ? `<p>${esc(c.more)}</p>` : ''}${c.acts.length ? `<ol>${c.acts.map(deed).join('')}</ol>` : ''}</div>`)}</li>`;
+}
+const RECENT = 8;  // chapters shown before the rest fold away
+export function story(a, most) {
   const d = live.detail.get(a.id);
   if (!d) return '<p>Loading</p>';
-  if (!d.acts.length) return '<p>Nothing yet.</p>';
-  return `<ol class="log">${d.acts.slice(-most).reverse().map(x =>
-    `<li><time>${clock(x.at)}</time><span>${esc(x.t)}${x.ok === false ? ' <span class="no">didn\'t work</span>' : ''}</span></li>`).join('')}</ol>`;
+  if (!d.story.length) return '<p>Nothing yet.</p>';
+  const all = d.story.slice(-most).reverse(), n = all.length > RECENT + 1 ? RECENT : all.length;
+  const line = part => `<ol class="line">${part.map((c, i) => chapter(a, c, i ? clock(part[i - 1].at) : '')).join('')}</ol>`;
+  return `<div class="story">${line(all.slice(0, n))}${n < all.length ? unfold(`${a.id}:earlier`, 'earlier', `${all.length - n} earlier`, line(all.slice(n))) : ''}</div>`;
 }
-export const report = a => a.report ? `<h3>Report</h3><p class="report">${esc(live.detail.get(a.id)?.report ?? 'Loading')}</p>` : '';
+const file = f => `<li><b>${esc(f.name)}</b>${f.new ? ' <em>new</em>' : ''}<span>${esc(f.dir)}</span></li>`;
+export function files(a) {
+  const d = live.detail.get(a.id);
+  if (!d?.files.length) return '';
+  const older = d.changed - d.files.length;
+  return unfold(`${a.id}:files`, 'changed', `<h3>Files changed <span>${d.changed}</span></h3>`,
+    `<ul class="files">${d.files.map(file).join('')}</ul>${older > 0 ? `<p>and ${older} older</p>` : ''}`);
+}
+export const report = a => a.report ? `<h3>Report</h3><div class="report">${markdown(live.detail.get(a.id)?.report ?? 'Loading')}</div>` : '';
 
 // Get recent actions and reports for these agents, skipping any that haven't changed since last time.
 const seen = new Map();
