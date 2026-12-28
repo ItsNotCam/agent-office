@@ -449,10 +449,37 @@ class ScriptTest(Case):
 
 
 class InstallTest(unittest.TestCase):
-    def test_everything_the_example_settings_run_is_installed(self):
+    def cli(self):
         load = importlib.machinery.SourceFileLoader("office_cli", os.path.join(REPO, "bin/office"))
         cli = importlib.util.module_from_spec(importlib.util.spec_from_loader("office_cli", load))
         load.exec_module(cli)
+        return cli
+
+    def test_links(self):
+        cli = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new, path = tmp + "/old", tmp + "/new", tmp + "/skills/office"
+            os.mkdir(old), os.mkdir(new)
+            self.assertTrue(cli.link(path, old))
+            self.assertTrue(cli.link(path, old))
+            self.assertFalse(cli.link(path, new))  # someone else's, so it stays
+            os.rmdir(old)
+            self.assertTrue(cli.link(path, new))  # it led nowhere
+            self.assertEqual(os.readlink(path), new)
+            self.assertFalse(cli.link(new, tmp))
+            self.assertTrue(os.path.isdir(new) and not os.path.islink(new))
+
+    def test_setup_says_what_is_missing(self):
+        cli = self.cli()
+        with mock.patch.object(cli.sys, "platform", "darwin"):
+            self.assertIn("needs Linux", cli.missing())
+        for codes, said in (((1,), "Python 3.11"), ((0, 1), "systemd isn't running"), ((0, 0), None)):
+            with mock.patch.object(cli.subprocess, "run", side_effect=[mock.Mock(returncode=c, stderr="") for c in codes]):
+                got = cli.missing()
+                self.assertTrue(got is None if said is None else said in got, got)
+
+    def test_everything_the_example_settings_run_is_installed(self):
+        cli = self.cli()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=0)):
             cli.APP = tmp + "/.local/share/agent-office/app"
             cli.install()

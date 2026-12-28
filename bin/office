@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the Agent Office.
 
+  office setup              on a new computer: check it has what's needed, start the office, and add the /office skill
   office up                 start it, and keep it running after a reboot
   office down               stop it and don't start it again
   office status             is it running, and what does it cover
@@ -38,6 +39,8 @@ import transcripts  # noqa: E402
 APP = os.path.join(office.DATA, "app")
 UNIT = "agent-office.service"
 UNIT_FILE = os.path.join(office.HOME, ".config/systemd/user", UNIT)
+SHORTCUT = os.path.join(office.DATA, "office")  # this command, at a path that is the same on every computer
+SKILL = os.path.join(office.HOME, ".claude/skills/office")
 URL = f"http://127.0.0.1:{office.PORT}"
 SERVICE = f"""[Unit]
 Description=Agent Office, a live view of Claude Code agents (port {office.PORT})
@@ -95,7 +98,58 @@ def start(verb):
     print(f"The office is open: {URL}")
 
 
+def link(path, to):
+    """Point path at `to`. Returns False, changing nothing, if something else is there."""
+    if os.path.realpath(path) == os.path.realpath(to):
+        return True
+    if os.path.lexists(path) and (not os.path.islink(path) or os.path.exists(path)):
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.islink(path):  # left over from a folder that has moved
+        os.remove(path)
+    os.symlink(to, path)
+    return True
+
+
+def shortcut():
+    os.makedirs(office.DATA, mode=0o700, exist_ok=True)
+    if os.path.islink(SHORTCUT):  # ours, maybe to an older copy of this folder
+        os.remove(SHORTCUT)
+    link(SHORTCUT, os.path.join(REPO, "bin/office"))
+
+
+def missing():
+    """What this computer lacks to run the office, in plain words, or None."""
+    if sys.platform != "linux":
+        return "The office needs Linux: it runs as a systemd service and reads /proc to see which chats are open."
+    try:
+        new = subprocess.run(["/usr/bin/python3", "-c", "import sys; sys.exit(sys.version_info < (3, 11))"], capture_output=True).returncode == 0
+    except OSError:
+        new = False
+    if not new:
+        return "The office needs Python 3.11 or newer at /usr/bin/python3."
+    try:
+        r = ctl("show-environment")
+    except OSError:
+        return "The office needs systemd, and systemctl isn't here."
+    if r.returncode:
+        return f"systemd isn't running for this user, so nothing can keep the office open. {r.stderr.strip()}"
+
+
+def setup():
+    lacks = missing()
+    if lacks:
+        sys.exit(lacks)
+    up()
+    if link(SKILL, os.path.join(REPO, ".claude/skills/office")):
+        print(f"The /office skill works in every new chat, in any folder: {SKILL}")
+    else:
+        print(f"Left alone, because something else is there: {SKILL}")
+    status()
+
+
 def up():
+    shortcut()
     if running() and answers():
         return print(f"The office is already open: {URL}")
     if not os.path.exists(APP):  # the first time. After that only `office update` changes what's installed.
@@ -112,6 +166,7 @@ def up():
 
 
 def update():
+    shortcut()
     install()
     if running():
         start(["restart"])
@@ -243,7 +298,7 @@ def unpair(args):
 
 if __name__ == "__main__":
     command, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
-    actions = {"up": up, "down": down, "status": status, "update": update,
+    actions = {"setup": setup, "up": up, "down": down, "status": status, "update": update,
                "cover": lambda: cover(rest), "uncover": lambda: cover(rest, add=False),
                "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
                "wait": lambda: wait(rest), "notify": lambda: notifications(rest),

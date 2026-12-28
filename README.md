@@ -1,0 +1,76 @@
+# Agent Office
+
+A local web page that shows your Claude Code agents as mascots in an office. Every chat is a room, and every agent in it, helpers included, has a desk.
+
+![A room with twelve agents at their desks, and a sidebar listing what each one is working on](docs/office.jpg)
+
+*Made-up agents, for show.*
+
+- **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
+- **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
+- **Step in.** Send an agent a note, or stop it. Works from your phone too, over Tailscale.
+- **Two views.** The Office is the room above. The Board is a plain list, better for reading and for phones.
+
+It runs on your own computer and uses only Python's standard library: no packages, no build step, no account.
+
+## Set it up
+
+You need Linux with systemd, Python 3.11 or newer, git and Claude Code. macOS and Windows aren't supported.
+
+**With Claude Code.** Give it this repo's link and say "set it up". It should follow [SETUP.md](SETUP.md).
+
+**By hand:**
+
+```bash
+git clone https://github.com/ItsNotCam/agent-office.git ~/src/agent-office
+```
+
+```bash
+~/src/agent-office/bin/office setup
+```
+
+Then open http://127.0.0.1:8770. The office shows only chats opened in folders you choose, so add yours:
+
+```bash
+~/src/agent-office/bin/office cover ~/src/my-project
+```
+
+[SETUP.md](SETUP.md) has the rest: live updates and controls for your own projects, phone access, and what to do when something is wrong.
+
+## Everyday use
+
+In any chat, in any folder, `/office` opens the office, `/office cover this repo` adds a project and `/office leave` takes the chat out.
+
+| Command | What it does |
+|---|---|
+| `office up`, `office down` | Open it, and keep it open after a restart. Or close it |
+| `office status` | Whether it's open, and which folders it covers |
+| `office cover PATH`, `office uncover PATH` | Show a folder's chats, or stop showing them |
+| `office leave`, `office join` | Take one chat out, or put it back |
+| `office wait TEXT` | Show what a chat is waiting for |
+| `office notify on`, `office notify off` | Desktop notifications |
+| `office pair`, `office devices`, `office unpair N` | Browsers that may control agents |
+| `office update` | Run the tests, then install this folder's version |
+
+`office` is short for `bin/office` in this folder. `bin/office` by itself lists everything.
+
+## Privacy
+
+- The page answers on this computer only. If you use Tailscale, it also answers on your Tailscale address, but only to browsers you've paired. It's never open to your local network.
+- What your agents did is read from `~/.claude` and stays on this computer. The page loads its fonts from Google.
+- A paired browser can read everything the office shows and can steer your agents. Pair only your own devices.
+
+## How it's put together
+
+| Folder | What's in it |
+|---|---|
+| `bin/office` | The command |
+| `server/` | The server. Reads Claude Code's logs and streams changes to the page |
+| `web/` | The page: plain JavaScript modules |
+| `hooks/` | One hook script, for instant updates, notes and stop |
+| `mcp/` | Two tools for agents: report steps, and look someone up by name |
+| `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
+| `cast/`, `decor/` | How the mascots and furniture were made |
+| `tests/` | `python3 -m unittest discover -s tests` |
+
+The running office is a copy in `~/.local/share/agent-office/app`, so editing this folder can't break it. `office update` installs your changes.

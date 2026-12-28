@@ -8,7 +8,9 @@ argument-hint: "[start | status | wait <what for> | leave | join | cover <repo> 
 
 Everything goes through one command, which works from any folder:
 
-`/home/cam/src/agent-office/bin/office`
+`~/.local/share/agent-office/office`
+
+Below it's written as `office`. If that file isn't there, the office isn't set up on this computer yet: follow `SETUP.md` in the agent-office repo.
 
 It runs on the user's own computer. In a cloud session, say so instead of trying.
 
