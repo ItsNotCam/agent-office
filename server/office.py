@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(APP, "server"))
 import transcripts  # noqa: E402
 from names import Names  # noqa: E402
 import controls  # noqa: E402
+import notify  # noqa: E402
 import usage  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -51,6 +52,7 @@ def open_db(data=DATA):
     db.execute("create table if not exists flags (body text)")
     db.execute("create table if not exists waits (id text primary key, body text, at int)")
     db.execute("create table if not exists places (id text primary key, body text, at int)")
+    notify.make_table(db)
     db.commit()
     return db
 
@@ -177,9 +179,9 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
-        self.controls = controls
+        self.controls, self.notifier = controls, notifier
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
         self.cond = threading.Condition()
@@ -202,6 +204,10 @@ class Live:
                 self.body = body
                 self.n += 1
                 self.cond.notify_all()
+        if self.notifier:  # after the page has its news, so a fault here can't hold that back
+            with self.lock:
+                logs = {sid: chat.log for sid, chat in self.office.chats.items()}
+                self.notifier.see(chats, int(time.time() * 1000), logs, self.office.waits())
 
     def run(self):
         while True:
@@ -479,7 +485,8 @@ def main():
     rooms.waits = lambda: waits(db)
     steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
     steer.mark_all()
-    Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer), token()
+    Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
+                                      notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}")), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

@@ -142,6 +142,7 @@ class Log:
     def reset(self):
         self.first = self.last = self.turn = None
         self.woke = 0  # when its latest turn began, whatever began it
+        self.woke_itself = False  # that was news from a background task, not the user
         self.title = self.prompt = self.say = self.report = self.model = self.effort = ""
         self.calls = self.quiet = 0  # quiet: calls since it last reported steps
         self.steps = []  # [{"t": text, "s": "done" | "now" | "wait"}]
@@ -242,6 +243,7 @@ class Log:
         elif not row.get("isMeta"):  # a new prompt, or news from a background task
             self.drop(at)
             self.phase, self.woke = "thinking", at
+            self.woke_itself = text.startswith("<task-notification")
             if not text.startswith("<"):
                 self.turn = at
                 self.story.turn()

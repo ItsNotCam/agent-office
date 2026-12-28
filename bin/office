@@ -12,6 +12,9 @@
   office join [ID]          bring it back, or show a chat from a folder that isn't covered
   office wait TEXT          say what this chat is waiting for, shown until its next turn
   office wait --clear       stop saying it
+  office notify             show the desktop notification settings
+  office notify on|off      turn all of them on or off
+  office notify KIND on|off one kind: turn (your turn), needs (needs you), helper (a helper finished), wait (a wait is over)
   office pair               one-time links that let a browser control agents
   office devices            which browsers are paired
   office unpair N|all       remove one, or all of them
@@ -28,6 +31,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "server"))
 sys.dont_write_bytecode = True
 import controls  # noqa: E402
+import notify  # noqa: E402
 import office  # noqa: E402
 import transcripts  # noqa: E402
 
@@ -122,8 +126,10 @@ def down():
 
 def status():
     print(f"Open: {URL}" if running() and answers() else "Closed")
-    for kind, value in office.covers(office.open_db()):
+    db = office.open_db()
+    for kind, value in office.covers(db):
         print(f"  {dict(chat='covers chat', repo='covers every chat in', left='left out: chat')[kind]} {value}")
+    print(notify.describe(db))
 
 
 def cover(args, add=True):
@@ -185,6 +191,16 @@ def wait(args):
         print("But this chat isn't in the office. `office join` adds it.")
 
 
+def notifications(args):
+    db = office.open_db()
+    if args:
+        key = "on" if len(args) == 1 else args[0]
+        if len(args) > 2 or args[-1] not in ("on", "off") or len(args) == 2 and key not in notify.KINDS:
+            sys.exit(__doc__)
+        notify.turn(db, key, args[-1] == "on")
+    print(notify.describe(db))
+
+
 def chats():
     db = office.open_db()
     now = int(time.time() * 1000)
@@ -230,7 +246,7 @@ if __name__ == "__main__":
     actions = {"up": up, "down": down, "status": status, "update": update,
                "cover": lambda: cover(rest), "uncover": lambda: cover(rest, add=False),
                "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
-               "wait": lambda: wait(rest),
+               "wait": lambda: wait(rest), "notify": lambda: notifications(rest),
                "pair": pair, "devices": devices, "unpair": lambda: unpair(rest)}
     if command not in actions:
         sys.exit(__doc__)
