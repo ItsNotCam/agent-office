@@ -182,6 +182,9 @@ class Demo:
     def dismiss(self, aid):
         next(a for c in CHATS for a in c["agents"] if a["id"] == aid)["state"] = "stopped"
 
+    def leave(self, sid):
+        CHATS[:] = [c for c in CHATS if c["id"] != sid]
+
     def rack(self, sid):
         return rack(sid)
 

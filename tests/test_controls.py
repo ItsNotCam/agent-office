@@ -113,6 +113,37 @@ class NoteTest(Base):
         self.assertIn("Use tabs", self.tool("s1", name="PostToolUse")["additionalContext"])
 
 
+class LeaveTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.live.take_out = lambda sid: office.leave(self.db, sid)
+        self.office.covers = lambda: [*self.covers, *office.covers(self.db)]
+
+    def shown(self):
+        self.live.tick()
+        return {c["id"] for c in self.live.chats}
+
+    def test_a_chat_leaves_with_those_nested_under_it(self):
+        self.chat(prompt(), sid="kid")
+        self.chat(prompt(), sid="other")
+        self.office.kin.links = lambda: {"kid": "s1"}
+        self.assertEqual(self.shown(), {"s1", "kid", "other"})
+        self.assertEqual(self.control("leave", {"id": "s1"}, Cookie=None), (200, {"ok": True}))  # no pairing at this computer
+        self.assertEqual(self.shown(), {"other"})
+
+    def test_a_chat_that_was_added_by_itself_leaves_too(self):
+        self.db.execute("insert into covers values ('chat', 's1')")
+        self.assertEqual(self.control("leave", {"id": "s1"})[0], 200)
+        self.assertEqual((self.shown(), office.covers(self.db)), (set(), [("left", "s1")]))
+
+    def test_who_and_what(self):
+        for who in ("a1", "zz", None, ["s1"]):
+            self.assertEqual(self.control("leave", {"id": who})[0], 400, who)
+        self.assertEqual(self.control("leave", {"id": "s1"}, ip="127.0.0.2", Cookie=None)[0], 403)
+        self.assertEqual(self.control("leave", {"id": "s1"}, Origin="http://evil.example")[0], 403)
+        self.assertEqual(self.shown(), {"s1"})
+
+
 class DismissTest(Base):
     def setUp(self):
         super().setUp()

@@ -86,6 +86,13 @@ def covers(db):
     return db.execute("select kind, value from covers order by kind, value").fetchall()
 
 
+def leave(db, sid):
+    """Take a chat out of the office. The chat itself carries on."""
+    db.execute("delete from covers where kind = 'chat' and value = ?", (sid,))
+    db.execute("insert or ignore into covers values ('left', ?)", (sid,))
+    db.commit()
+
+
 def waits(db):
     return {chat: (body, at) for chat, body, at in db.execute("select id, body, at from waits")}
 
@@ -192,9 +199,10 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
+        self.take_out = leave  # takes the chat with this id out of the office
         self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
@@ -265,6 +273,14 @@ class Live:
         if not a or a["state"] != "failed":
             return "Only a subagent that failed can be dismissed."
         self.controls.dismiss(aid, a["last"])
+        self.wake.set()
+
+    def leave(self, sid):
+        """Take an open chat out of the office. Returns why not, or None."""
+        if not any(c["id"] == sid and c["state"] != "closed" for c in self.chats):
+            return "That chat isn't open in the office."
+        with self.lock:  # the poll reads the same database
+            self.take_out(sid)
         self.wake.set()
 
     def rack(self, sid):
@@ -364,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss", "/api/leave") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -410,6 +426,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.easy(lambda sid: self.live.ask(sid, "summary"), d)
         if self.path == "/api/dismiss":
             return self.easy(self.live.dismiss, d)
+        if self.path == "/api/leave":
+            return self.easy(self.live.leave, d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -577,7 +595,7 @@ def main():
     rooms.dismissed = steer.dismissed
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
-                                      reports.Reports(open_db(), DATA)), token()
+                                      reports.Reports(open_db(), DATA), lambda sid: leave(db, sid)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

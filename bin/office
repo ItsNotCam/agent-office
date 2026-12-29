@@ -224,9 +224,7 @@ def look_in(db, covers=None):
 
 def leave(args):
     db, sid = office.open_db(), this_chat(args)
-    db.execute("delete from covers where kind = 'chat' and value = ?", (sid,))
-    db.execute("insert or ignore into covers values ('left', ?)", (sid,))
-    db.commit()
+    office.leave(db, sid)
     print(f"Out of the office: {sid}")
 
 

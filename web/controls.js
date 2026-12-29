@@ -1,8 +1,8 @@
-// The details panel's controls: a note to an agent, stopping it or dismissing one that failed (both always confirmed), and what to say when neither can be used.
+// The details panel's controls: a note to an agent, stopping it, dismissing one that failed or taking its chat out of the office (all confirmed first), and what to say when neither can be used.
 import {LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
-let asking = null;  // what the open dialog is about: {id, what: 'stop' or 'dismiss'}
+let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss' or 'leave'}
 const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
 
 async function me() {
@@ -38,11 +38,11 @@ const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
 // Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
 export function controls(a, c) {
   if (asking && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
-  return [...dismissal(a), ...steering(a, c)];
+  return [...dismissal(a), ...steering(a, c), ...leaving(a, c)];
 }
 
 const gone = a => LEFT.has(a.state) || a.state === 'closed';
-const may = (a, what) => what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
+const may = (a, what) => what === 'leave' ? a.lead && !gone(a) : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
 
 // A helper that failed keeps its desk until it's dismissed. That only tidies the page, so this computer needs no pairing for it.
 function dismissal(a) {
@@ -50,6 +50,24 @@ function dismissal(a) {
   const busy = sending.has(a.id), why = failed.get(a.id);
   return [[`dismiss:${a.id}`, `<div class="ctl-dismiss"><button data-dismiss="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Dismissing' : 'Dismiss'}</button><p>Clears its desk. Its log stays on the Board.</p>${
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
+}
+
+// The chat's lead has the way out for the whole chat. Like dismissing, it only tidies the page.
+function leaving(a, c) {
+  if (!may(a, 'leave') || !(live.local || paired)) return [];
+  const key = `leave ${c.id}`, busy = sending.has(key), why = failed.get(key);
+  return [[`leave:${a.id}`, `<div class="ctl-leave"><button data-leave="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Leaving' : 'Leave'}</button><p>Takes this chat out of the office. The chat keeps running.</p>${
+    why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
+}
+
+async function leave(id) {
+  const key = `leave ${id}`;
+  if (sending.has(key)) return;
+  sending.add(key);
+  live.draw();
+  await post('/api/leave', {id}, key);
+  sending.delete(key);
+  live.draw();
 }
 
 async function dismiss(id) {
@@ -108,11 +126,13 @@ function ask(id, what) {
   const {a, c} = find(id) ?? {};
   if (!a) return;
   asking = {id, what};
-  const [verb, will] = what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
+  const [verb, will, title] = what === 'leave' ? ['Leave', 'The chat keeps running, but it and its subagents no longer show here. Chats started from it leave too, unless you added them yourself. To bring it back, send /office join in that chat.', 'Take this chat out of the office']
+    : what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
     : ['Stop', `It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}`];
-  dialog.innerHTML = `<h2 id="ctl-title">${verb} ${esc(a.name)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
+  const does = `${verb} ${a.name}`;
+  dialog.innerHTML = `<h2 id="ctl-title">${esc(title ?? does)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
     <p id="ctl-what">${will}</p>
-    <div><button data-keep autofocus>Cancel</button><button data-yes>${verb} ${esc(a.name)}</button></div>`;
+    <div><button data-keep autofocus>Cancel</button><button data-yes>${title ? verb : esc(does)}</button></div>`;
   dialog.showModal();
 }
 
@@ -120,9 +140,10 @@ async function confirmed() {
   const {id, what} = asking ?? {};
   dialog.close();
   // Only if the panel still shows the agent that was asked about, and it can still be done.
-  const there = id && document.querySelector(`[data-${what}="${CSS.escape(id)}"]`)?.offsetParent, a = there && find(id)?.a;
+  const there = id && document.querySelector(`[data-${what}="${CSS.escape(id)}"]`)?.offsetParent, {a, c} = there && find(id) || {};
   if (!a || !may(a, what)) return;
   if (what === 'dismiss') return dismiss(id);
+  if (what === 'leave') return leave(c.id);
   stopping.add(id);
   live.draw();
   await post('/api/stop', {id}, id);
@@ -142,6 +163,7 @@ addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.send) send(b.dataset.send);
   else if (b.dataset.dismiss) ask(b.dataset.dismiss, 'dismiss');
+  else if (b.dataset.leave) ask(b.dataset.leave, 'leave');
   else if (b.dataset.stop) ask(b.dataset.stop, 'stop');
   else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();
 });
