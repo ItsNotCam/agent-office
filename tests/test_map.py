@@ -1,0 +1,109 @@
+"""The map of cities, laid out and drawn by the page's own code in a headless browser. Skipped where there's none."""
+import unittest
+
+from test_rooms import CHROME, result
+
+START = """
+import {settle} from '/towns.js';
+import {railway, timetable} from '/railway.js';
+import {rng} from '/ground.js';
+import {build} from '/map.js';
+import {sheet} from '/scene.js';
+const bad = new Set(), say = m => bad.add(m), r = rng('test'), STATES = ['working', 'idle', 'needs', 'dormant', 'failed', 'thinking'];
+if (!sheet.complete) await new Promise(done => sheet.onload = done);
+const repos = (n, name) => Array.from({length: n}, (_, i) => { const k = 1 + Math.floor(r() ** 3 * 12); return {key: `/src/${name}-${i}`, k, states: Array.from({length: k}, () => STATES[Math.floor(r() * 6)]), run: {busy: Math.floor(r() * 9), failed: +(r() < .2)}}; });
+const mids = ({all, dc}) => Object.fromEntries([...all, {...dc, key: 'center'}].map(c => [c.key, [c.sx - c.off[0], c.sy - c.off[1]]]));
+const moved = (a, b) => Object.keys(b).filter(k => a[k] && Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) > .01);
+const ground = c => { const x = (c.sx - c.off[0]) / 16, y = (c.sy - c.off[1]) / 8; return [(y + x) / 2, (y - x) / 2]; };
+const near = (p, q) => Math.min((Math.abs((p.sx - q.sx) / (p.wide + q.wide)) ** 2.6 + Math.abs((p.sy - q.sy) / (p.high + q.high)) ** 2.6) ** (1 / 2.6), Math.hypot(...ground(p).map((v, i) => v - ground(q)[i])) / (p.ext + q.ext + 5));
+const clash = ({all, dc}, name) => [...all, dc].forEach((p, i, list) => list.slice(0, i).forEach(q => { if (!(near(p, q) > .89)) say(`${name}: ${p.key ?? 'the data center'} and ${q.key ?? 'the data center'} are in each other's way`); }));
+"""
+END = """
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
+PLACES = """
+for (let seed = 0; seed < 6; seed++) for (let n = 1; n <= 12; n++) {
+  const name = `${n} repos, ${seed}`, list = repos(n, name);
+  localStorage.removeItem('map');
+  const start = settle(list), was = mids(start);
+  clash(start, name);
+  if (!Object.values(was).flat().every(Number.isFinite)) say(`${name}: a city is nowhere`);
+  if (moved(was, mids(settle(list))).length) say(`${name}: cities move when nothing has changed`);
+  if (seed < 2 && n % 3 !== 2) {
+    const rail = railway(start.all, start.dc), {total, where} = timetable(rail);
+    if (!rail.line.flat().every(Number.isFinite) || rail.stops.length !== n) say(`${name}: the railway is broken`);
+    rail.line.forEach((p, k) => { const q = rail.line[(k + 1) % rail.line.length]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .2) say(`${name}: the railway has a gap`); });
+    for (const c of start.all) for (const q of c.plots) if (rail.line.some(p => Math.hypot(p[0] - c.x - q.x, p[1] - c.y - q.y) < 1.6)) say(`${name}: the railway runs through a house of ${c.key}`);
+    for (let t = 0; t < total; t += total / 50) if (!Number.isFinite(where(t)) || where(t) < rail.stops[0].at - .01) say(`${name}: a train is nowhere`);
+  }
+  if (n < 3) continue;
+  // One closes. The others stay, unless that leaves far too much room.
+  const gone = Math.floor(r() * n), fewer = settle(list.filter((_, i) => i !== gone)), after = mids(fewer);
+  if (n > 5 && moved(was, after).length) say(`${name}: closing one moves ${moved(was, after)}`);
+  // A new one comes, and takes a free spot.
+  localStorage.setItem('map', JSON.stringify({at: was, center: was.center}));
+  const more = settle([...list, ...repos(1, `${name} new`)]);
+  if (moved(was, mids(more)).length) say(`${name}: a new one moves ${moved(was, mids(more))}`);
+  clash(more, `${name} and a new one`);
+  // One grows. Whoever isn't near it stays.
+  localStorage.setItem('map', JSON.stringify({at: was, center: was.center}));
+  const grown = settle(list.map((c, i) => i ? c : {...c, k: c.k + 1}));
+  clash(grown, `${name}, and one has grown`);
+  if (n > 7 && moved(was, mids(grown)).length > n - 2) say(`${name}: one that grows moves them all`);
+}
+// After most have closed the map is laid out again, as small as a new one.
+const list = repos(12, 'many');
+localStorage.removeItem('map');
+settle(list);
+const left = [list[0], list[11]], size = ({edges: [l, t, r, b]}) => (r - l) * (b - t), loose = size(settle(left));
+localStorage.removeItem('map');
+if (loose > 2.01 * size(settle(left))) say('the map stays far too roomy');
+"""
+
+SHOWN = """
+const canvas = document.createElement('canvas'), isTrain = t => t.img && t.moves === undefined;
+const until = (list, name) => new Promise((done, fail) => { setTimeout(() => fail(new Error(`${name} was never painted`)), 20000); build(canvas, list, done); });
+const finite = (s, name) => { for (const t of [...s.things, ...s.moving]) if (![t.x, t.y, t.z ?? 0, t.order].every(Number.isFinite)) say(`${name}: ${t.name ?? 'something carved'} is nowhere`); };
+try {
+  for (const n of [1, 2, 3, 5, 8, 12]) {
+    localStorage.removeItem('map');
+    const name = `${n} repos`, list = repos(n, name), first = n === 1 ? build(canvas, list, () => {}) : null;
+    if (first && (first.moving.length || first.backdrop.reach)) say(`${name}: something runs before there are tracks`);
+    await until(list, name);
+    const s = build(canvas, list, () => say(`${name}: painted again for nothing`)), {moving, backdrop} = s;
+    if (!backdrop.reach || !moving.some(isTrain)) say(`${name}: no train once the tracks are there`);
+    finite(s, name);
+    for (let k = 0; k < 40; k++) s.clock += 3.7, s.tick(.05), finite(s, name);
+    if (Object.keys(s.towns).length !== n || !Object.values(s.towns).flatMap(t => [...t.sign, ...t.hut]).every(Number.isFinite)) say(`${name}: a sign is nowhere`);
+    if (n !== 5) continue;
+    // A finished map stays as it is, trains and all, until the next one is ready.
+    const more = [...list, ...repos(1, 'late')], fewer = list.slice(1);
+    for (const [what, next] of [['a new repo', more], ['one less', fewer]]) {
+      const old = build(canvas, next, () => {});
+      if (old.backdrop !== backdrop || !old.moving.some(isTrain) || Object.keys(old.towns).length !== n) say(`${what}: the old map goes before the new one is there`);
+    }
+    if (build(canvas, list, () => say('going back to what was there paints it again')).backdrop !== backdrop) say('going back to what was there shows another map');
+    await new Promise(done => setTimeout(done, 3000));
+    await until(more, 'a new repo');
+    const now = build(canvas, more, () => {});
+    if (now.backdrop === backdrop || Object.keys(now.towns).length !== n + 1) say('the new map never comes');
+    // Only the streets change when a whole city falls asleep.
+    const rest = more.map((c, i) => i ? c : {...c, states: c.states.map(() => 'dormant')});
+    if (build(canvas, rest, () => {}).backdrop !== now.backdrop) say('the map goes when a city falls asleep');
+  }
+} catch (e) { say(e.stack); }
+"""
+
+
+@unittest.skipUnless(CHROME, "needs Chrome or Chromium")
+class MapTest(unittest.TestCase):
+    def test_cities_stay_where_they_are(self):
+        result(self, START + PLACES + END)
+
+    def test_trains_wait_for_their_tracks(self):
+        result(self, START + SHOWN + END)
+
+
+if __name__ == "__main__":
+    unittest.main()

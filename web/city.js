@@ -25,6 +25,12 @@ export function floors(agents) {
   return out;
 }
 
+// What a building is stacked from, from the ground up: [sprite, how high it is, its place in the order, the same with its lights out].
+export const storeys = (style, floors, from) => [[`${style}-base`, BASE, 0],
+  ...floors.map((f, k) => [`${style}-${lit(f, from + k)}${storey(style, k)}`, FLOOR, k + 1, `${style}-off${storey(style, k)}`]),
+  [`${style}-roof${storey(style, floors.length)}`, 2, 50]];
+export const top = style => ABOVE[style];
+
 // ---------- around the city ----------
 
 // What's on a block nobody's chat is on, when it's not part of a park. It depends only on where the block is, so it stays as chats come and go.
@@ -124,16 +130,12 @@ export function build(canvas, n, dc, blocks, spans) {
   for (const b of blocks) {
     const [x, y] = plot(b.i, b.j), {style} = b;
     let z = 1;
-    const stack = (name, tall, k) => {
-      const t = Object.assign(stand(name, x, y, z), {group: b.group, order: x + y + 3 + k * .001});
+    for (const [name, tall, k, dark] of storeys(style, b.floors, b.i + b.j)) {
+      Object.assign(stand(name, x, y, z), {group: b.group, order: x + y + 3 + k * .001, dark});
       z += tall;
-      return t;
-    };
-    stack(`${style}-base`, BASE, 0);
-    b.floors.forEach((f, k) => { stack(`${style}-${lit(f, b.i + b.j + k)}${storey(style, k)}`, FLOOR, k + 1).dark = `${style}-off${storey(style, k)}`; });
-    stack(`${style}-roof${storey(style, b.floors.length)}`, 2, 50);
-    const top = z + ABOVE[style], up = (b.i + b.j) * PITCH * 8 - top;  // a building's sign goes on its highest roof
-    if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: [x + 1.5, y + 1.5, top]};
+    }
+    const over = z + top(style), up = (b.i + b.j) * PITCH * 8 - over;  // a building's sign goes on its highest roof
+    if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: [x + 1.5, y + 1.5, over]};
   }
   for (const {group, style, a, b, floors: all} of spans) {  // the upper floors carry on over the street, high enough for a bus
     const [i, j] = a[0] + a[1] < b[0] + b[1] ? a : b, [x, y] = plot(i, j), way = a[0] === b[0] ? 'y' : 'x';
