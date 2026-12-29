@@ -8,7 +8,7 @@ import * as center from './datacenter.js';
 import * as exit from './exit.js';
 import {families, lift, settle} from './families.js';
 import * as rack from './rack.js';
-import {OWN, furnish, roomSize, seatOf} from './room.js';
+import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
@@ -188,7 +188,7 @@ let figures = new Map();  // agent id -> their figure in this room
 function drawRoom(c) {
   const here = [...present(c), ...leavers(c)], own = solo(c, here);
   if (own) delete spots[c.id];  // places start again from the first, so the next team room is no bigger than it has to be
-  const spot = own ? {[here[0].id]: OWN} : seat(c.id, here.map(a => a.id));
+  const spot = own ? {[here[0].id]: OWN} : {...seat(c.id, here.filter(a => !a.lead).map(a => a.id)), ...Object.fromEntries(here.filter(a => a.lead).map(a => [a.id, LEAD]))};
   const team = here.map(a => ({n: spot[a.id], off: DARK.has(a.state)}));
   const before = made;
   make(['room', c.id, team], `room ${c.id} ${roomSize(c.id, team)}`, () => exit.place(rack.place(furnish($('picture'), c.id, team))));
@@ -204,7 +204,7 @@ function drawRoom(c) {
   if (made !== before) reroute(scene, scene.people, c.id);
   resize();
   act(scene, figures, c.id);
-  const z = scene.zoom, order = here.filter(a => !away(a.id)).sort((p, q) => spot[p.id] - spot[q.id]);
+  const z = scene.zoom, order = here.filter(a => !away(a.id)).sort((p, q) => q.lead - p.lead || spot[p.id] - spot[q.id]);
   $('tags').className = `room${z < 2.1 ? ' slim' : ''}${z < .8 ? ' tiny' : ''}`;  // labels say less as the room shrinks, to stay off the neighbours' faces
   $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
   $('tags').style.setProperty('--most', `${Math.max(56, Math.min(180, z < 2.1 ? 60 * z : 50 * z))}px`);

@@ -13,17 +13,17 @@ WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 CHROME = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser"))), None)
 
 CHECK = """
-import {furnish, hash, kindOf, roomSize, seatOf, door, KINDS, OWN} from '/room.js';
+import {furnish, hash, kindOf, roomSize, seatOf, door, KINDS, LEAD, OWN} from '/room.js';
 import {WHERE} from '/atlas.js';
 import {place} from '/rack.js';
 import {place as way} from '/exit.js';
 import {PRIVATE} from '/private.js';
 const bad = new Set(), say = m => bad.add(m);
 // What lies on a desk or hangs on a wall takes no floor of its own.
-const flat = /^(wall|corner|window|door(?!mat)|clock|board|chart|picture|print-|sconce|pawsign|toolrack|neonsign|pc($|-)|laptop|book($|-)|tumbler|cup|succulent|headphones|tablet|shelf|diploma|nameplate|desklamp)/;
+const flat = /^(wall|corner|window|door(?!mat)|clock|board|chart|glass|picture|print-|sconce|pawsign|toolrack|neonsign|pc($|-)|laptop|book($|-)|tumbler|cup|succulent|headphones|tablet|shelf|diploma|nameplate|desklamp)/;
 function layout(kind, team, label) {
   const s = way(place(furnish(document.createElement('canvas'), 'chat', team.map(n => ({n})), kind))), used = new Map();
-  if (!s.rack || s.rack.x && s.rack.y || s.things.filter(t => t.name.startsWith('rack-')).length !== 1) say(`${label}: not one server rack by a back wall`);
+  if (!s.rack || s.rack.x && s.rack.y || team[0] !== OWN && s.rack.x < 6 && s.rack.y < 6 || s.things.filter(t => t.name.startsWith('rack-')).length !== 1) say(`${label}: not one server rack by a back wall`);
   const tiles = (t, f) => { const [w, d] = WHERE[t.name].slice(6); for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) f(Math.round(t.x) + i, Math.round(t.y) + j); };
   for (const t of s.things) if (!flat.test(t.name)) tiles(t, (x, y) => {
     if (used.has(`${x},${y}`)) say(`${label}: ${t.name} is on top of ${used.get(`${x},${y}`)}`);
@@ -31,11 +31,14 @@ function layout(kind, team, label) {
   });
   for (const x of [s.wide - 3, s.wide - 2]) if (used.has(`${x},0`)) say(`${label}: ${used.get(`${x},0`)} is in the doorway`);
   for (const t of s.things) if (!flat.test(t.name)) tiles(t, (x, y) => s.floored(x, y) || say(`${label}: ${t.name} is off the floor`));
-  const [px, py, turned] = PRIVATE[kind.key].seat, seats = team.map(n => n === OWN ? {x: px, y: py, turn: !!turned} : kind.seats[n]), labelAt = q => q.turn ? [q.x + 1.6, q.y + 1.2] : [q.x + 1.2, q.y + 1.6];
+  const seats = team.map(n => { const {at: [x, y], turn} = seatOf('chat', n, kind); return {x, y, turn}; }), labelAt = q => q.turn ? [q.x + 1.6, q.y + 1.2] : [q.x + 1.2, q.y + 1.6];
   seats.forEach((q, i) => {
     if (!s.floored(q.x, q.y) || !s.floored(q.x + 1, q.y + 1)) say(`${label}: desk ${team[i]} is off the floor`);
     if (used.has(`${q.x},${q.y}`)) say(`${label}: ${used.get(`${q.x},${q.y}`)} is on chair ${team[i]}`);
-    if (!s.path([q.x, q.y], door(s)).length) say(`${label}: no way out from chair ${team[i]}`);
+    const out = s.path([q.x, q.y], door(s));
+    if (!out.length) say(`${label}: no way out from chair ${team[i]}`);
+    const steps = out.slice(1).map((b, k) => [out[k], b]), into = ([x, y]) => team[0] !== OWN && x < 6 && y < 6;
+    if (steps.filter(([a, b]) => into(a) !== into(b)).length !== +(team[i] === LEAD)) say(`${label}: ${team[i]} walks through the glass`);
     const [a, b] = labelAt(q);
     for (const p of seats.slice(0, i)) {
       const [c, d] = labelAt(p);  // on screen, one label must clear the other sideways or up and down
@@ -50,17 +53,23 @@ for (const kind of KINDS) {
   const own = layout(kind, [OWN], `${kind.key} for one`), [x, y] = PRIVATE[kind.key].seat;
   let size = own.wide * own.deep;
   if (x < 2 || y < 2 || own.wide > 8 || own.deep > 8) say(`${kind.key}: the office for one is a corner of a bigger room`);
-  if (furnish(document.createElement('canvas'), 'chat', [{n: 0}], kind).wide * furnish(document.createElement('canvas'), 'chat', [{n: 0}], kind).deep <= size) say(`${kind.key}: the office for one is no smaller than the team's room`);
+  if (furnish(document.createElement('canvas'), 'chat', [{n: LEAD}, {n: 0}], kind).wide * furnish(document.createElement('canvas'), 'chat', [{n: LEAD}, {n: 0}], kind).deep <= size) say(`${kind.key}: the office for one is no smaller than the team's room`);
   if (!own.floored(own.wide - 1, own.deep - 1)) say(`${kind.key}: a piece of the floor is missing from the office for one`);
   if (!own.things.some(t => /^(visitor|haybale)/.test(t.name))) say(`${kind.key}: nowhere for a visitor to sit`);
   if (!furnish(document.createElement('canvas'), 'chat', [{n: OWN, off: true}], kind).things.some(t => t.name.startsWith(kind.dark ?? 'pc-off'))) say(`${kind.key}: the screen never goes dark`);
+  // In a team's room the leader has a corner of it behind glass, and nobody else sits in there.
+  const team = furnish(document.createElement('canvas'), 'chat', [{n: LEAD, off: true}, {n: 0}], kind), {at} = seatOf('chat', LEAD, kind);
+  if (!(at[0] < 6 && at[1] < 6) || team.things.filter(t => /^glass-/.test(t.name)).length !== 11) say(`${kind.key}: no corner office`);
+  if (kind.places.slice(0, 60).some(p => p.x < 6 && p.y < 6)) say(`${kind.key}: someone else sits in the corner office`);
+  if (!team.things.some(t => t.name.startsWith(kind.dark ?? 'pc-off'))) say(`${kind.key}: the leader's screen never goes dark`);
+  if (team.things.filter(t => !flat.test(t.name) && t.x < 6 && t.y < 6).length < 5) say(`${kind.key}: the corner office is bare`);
   plans.add(own.things.filter(t => !flat.test(t.name)).map(t => [t.x, t.y]).join());
   for (let n = 1; n <= 40; n++) {
-    const s = layout(kind, [...Array(n).keys()], `${kind.key} with ${n}`), now = s.wide * s.deep;
+    const s = layout(kind, [LEAD, ...Array(n).keys()], `${kind.key} with ${n}`), now = s.wide * s.deep;
     if (now < size) say(`${kind.key}: the room shrinks at ${n}`);
     size = now;
   }
-  for (const team of [[5], [0, 7, 19], [1, 2, 3, 30]]) layout(kind, team, `${kind.key} with ${team}`);  // after others left
+  for (const team of [[LEAD, 5], [0, 7, 19], [LEAD, 1, 2, 3, 30], [LEAD]]) layout(kind, team, `${kind.key} with ${team}`);  // after others left
 }
 if (plans.size < KINDS.length) say('two kinds have the same office for one');
 const picked = {};
@@ -104,11 +113,11 @@ if (team === own) say('a second person does not make it a team room');
 if (!tags().includes('lead')) say('the first person has lost their label');
 for (let i = 0; i < 200 && !(tags().includes('a') && tags().includes('b')); i++) await wait(50);
 if (!tags().includes('a')) say('whoever walks in never gets to their desk');
-show(agent('lead', 'done'), agent('a', 'done'), agent('b'));  // the one left has the third place
+show(agent('lead', 'done'), agent('a', 'done'), agent('b'));  // the one left has the second place
 if (area() !== team) say('the room changes while people are still walking out');
 for (let i = 0; i < 200 && tags().length > 3; i++) await wait(50);
 if (area() !== team) say('the room changes the moment someone is alone');
-if (place()?.b !== 2) say(`they moved desks too soon: ${JSON.stringify(place())}`);
+if (place()?.b !== 1) say(`they moved desks too soon: ${JSON.stringify(place())}`);
 pass(20_000);
 show(agent('b'), agent('c'));  // another one comes before the time is up
 if (area() !== team) say('the room flips when the next one comes');

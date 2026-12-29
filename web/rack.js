@@ -9,15 +9,15 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('s') ? 'e
 // Puts the rack by one of the back walls, on the tile with the least in front of it. A room with racks for scenery has it
 // take the place of one; the others become something else, or they'd read as this one. That is all a room layout needs to
 // do for it: call this on the finished scene.
-const SCENERY = {bridge: 'core', moon: 'core', reef: 'coral', neon: 'vend', clinic: 'eggpod'};
+export const SCENERY = {bridge: 'core', moon: 'core', reef: 'coral', neon: 'vend', clinic: 'eggpod'};
 const SMALL = /^(plant|snakeplant|cooler-r|cabinet-[lr]|core|boxes|coral|vend|arcade|candles|cauldron|eggpod|haystack|haybale|barrel)$/;  // what may make way when a wall is full
 export function place(s) {
-  const fake = s.things.filter(t => /^rack-[lr]$/.test(t.name)), wall = t => t.y === 0 && t.x < s.wide - 3 || t.x === 0;
+  const fake = s.things.filter(t => /^rack-[lr]$/.test(t.name)), wall = t => (t.y === 0 && t.x < s.wide - 3 || t.x === 0) && !s.corner?.(t.x, t.y);  // not in the leader's office
   for (const t of fake) t.name = SCENERY[s.kind] ?? 'plant';
   const hidden = ({x, y}) => [[1, 1], [2, 2], y ? [1, 0] : [0, 1]].filter(([i, j]) => s.blocked.has(`${x + i},${y + j}`)).length;
   const best = all => all.sort((p, q) => hidden(p) - hidden(q) || p.x + p.y - q.x - q.y)[0];
   const free = [...Array(s.wide - 3).keys()].map(x => ({x, y: 0})).concat([...Array(s.deep - 1).keys()].map(y => ({x: 0, y: y + 1})))
-    .filter(({x, y}) => !s.blocked.has(`${x},${y}`));
+    .filter(({x, y}) => !s.blocked.has(`${x},${y}`) && !s.corner?.(x, y));
   const was = best(fake.filter(wall)), spot = was ?? best(free) ?? best(s.things.filter(t => SMALL.test(t.name) && wall(t)));
   if (!spot) return s;
   const {x, y} = spot, side = y ? 'l' : 'r', name = `rack-0-0-0-${side}`;

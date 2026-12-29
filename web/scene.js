@@ -28,7 +28,7 @@ function greyed() {
 
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
-    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], moving: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
+    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], moving: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], shut: new Set(), glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
     this.left = deep * TILE + 12;   // where tile 0, 0 sits in the picture. `top` is the room above it for walls or tall buildings.
     this.w = (wide + deep) * TILE + 24;
     this.h = top + (wide + deep) * TILE / 2 + 14;
@@ -49,6 +49,9 @@ export class Scene {
     return t;
   }
 
+  // No way through between these two tiles next to each other.
+  shutOff(a, b) { this.shut.add(`${a}|${b}`).add(`${b}|${a}`); }
+
   // The shortest way between two tiles, around the furniture.
   path(from, to) {
     const key = ([x, y]) => `${x},${y}`, came = new Map([[key(from), null]]), queue = [from];
@@ -61,7 +64,7 @@ export class Scene {
       for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
         const next = [at[0] + dx, at[1] + dy], k = key(next);
         if (next[0] < 0 || next[1] < 0 || next[0] >= this.wide || next[1] >= this.deep || came.has(k)) continue;
-        if (this.blocked.has(k) && k !== key(to)) continue;
+        if (this.blocked.has(k) && k !== key(to) || this.shut.has(`${at}|${next}`)) continue;
         came.set(k, at);
         queue.push(next);
       }

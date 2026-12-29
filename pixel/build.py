@@ -20,6 +20,7 @@ import letters  # noqa: E402
 import ring  # noqa: E402
 import rooms  # noqa: E402, F401, and what tells one office from another
 import private  # noqa: E402, F401, and what makes one somebody's own
+import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
