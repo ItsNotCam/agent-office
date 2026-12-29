@@ -27,6 +27,7 @@ from names import Names  # noqa: E402
 import controls  # noqa: E402
 import notify  # noqa: E402
 import reports  # noqa: E402
+import processes  # noqa: E402
 import usage  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -189,6 +190,7 @@ class Live:
     def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
+        self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
         self.cond = threading.Condition()
@@ -251,6 +253,14 @@ class Live:
                   if o["reach"] and o["state"] in reports.BUSY and (o["from"] or {}).get("id") == sid]
         self.reports.ask(sid, reports.address(sessions[sid]), [o for o in others if o[1]], self.wake.set)
         self.wake.set()
+
+    def rack(self, sid):
+        with self.lock:
+            return self.racks.of(self.office, sid, int(time.time() * 1000))
+
+    def racks_all(self):
+        with self.lock:
+            return self.racks.all(self.office, int(time.time() * 1000))
 
     def hook(self, d):
         now = int(time.time() * 1000)
@@ -473,6 +483,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/reports":
             chat = parse_qs(url.query).get("id", [""])[0]
             return self.reply(200, json.dumps(self.live.reports.list(chat, int(time.time() * 1000))), "application/json")
+        if url.path == "/api/racks":
+            return self.reply(200, json.dumps(self.live.racks_all()), "application/json")
+        if url.path == "/api/rack":
+            found = self.live.rack(parse_qs(url.query).get("id", [""])[0])
+            return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such chat")
         if url.path == "/api/agent":
             found = self.live.detail(parse_qs(url.query).get("id", [""])[0])
             return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")

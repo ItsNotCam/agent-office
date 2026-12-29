@@ -13,6 +13,7 @@ from datetime import datetime
 
 import kin
 import reports
+import processes
 import repos
 import story
 
@@ -151,12 +152,15 @@ class Log:
         self.open = {}  # tool call id -> its entry in acts
         self.acts = deque(maxlen=200)
         self.story = story.Story()
+        self.jobs = processes.Jobs()  # background commands and monitors, for the server rack
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
         self.told = {}  # progress reports: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
 
     def feed(self, row):
         kind = row.get("type")
+        if not (self.main and row.get("isSidechain")):
+            self.jobs.feed(row)
         if kind == "custom-title":
             self.title = str(row.get("customTitle") or "")
         if kind not in ("user", "assistant") or (self.main and row.get("isSidechain")):

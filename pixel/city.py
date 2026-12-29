@@ -331,6 +331,15 @@ for i, (kind, ramp) in enumerate((("cpu", "teal"), ("gpu", "plum"), ("ram", "nav
                 r, k = ("red" if hot else ramp) if on else "black", 1 if on else 0
                 s.box(6.3 + i * 9.7, B + .3, 7.5 + row * 3, 6.4, .2, 2, r, lit=k, line=False).box(B + .3, 39.2 - i * 6, 7.5 + row * 3, .2, 3.8, 2, r, lit=k + 1, line=False)
             keep(s)
+# Storeys added while chats are running things: one light each for up to four of them. `failed` turns the trim red.
+for lit in range(5):
+    for failed in (0, 1):
+        s = Sprite(f"dc-up-{lit}-{failed}", (3, 3)).box(A, A, 0, B - A, B - A, 14, "steel", lambda f, x, y, z: -1 * (np.floor(x if f == LEFT else y) % 4 == 0), 0, line=False)
+        for i in range(4):
+            r, k = ("teal", 1) if i < lit else ("black", 0)
+            s.box(5.5 + i * 9.7, B, 3.5, 8, .3, 6, r, lit=k, line=False).box(B, 38.6 - i * 6, 3.5, .3, 5, 6, r, lit=k + 1 if i < lit else 0, line=False)
+        edge = "red" if failed else "teal"
+        keep(s.box(A, B, 12, B - A, .4, 1.5, edge, lit=1, line=False).box(B, A, 12, .4, B - A, 1.5, edge, lit=2, line=False))
 for turn in (0, 1):  # four big fans
     s = Sprite(f"dc-roof-{turn}", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 2, "steel", lit=-1).box(A + 1, A + 1, 2, B - A - 2, B - A - 2, .1, "floor", lit=0, line=False)
     blades = lambda cx, cy: lambda f, x, y, z: np.where((f == TOP) & (np.floor(np.arctan2(y - cy, x - cx) / (np.pi / 4) + turn) % 2 == 0), 2, 0)
