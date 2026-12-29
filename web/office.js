@@ -6,7 +6,8 @@ import * as city from './city.js';
 import {controls, leaving} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
-import {families, lift, settle} from './families.js';
+import {families, lift} from './families.js';
+import {spread} from './plots.js';
 import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
@@ -61,15 +62,11 @@ function seat(place, ids) {
   return now;
 }
 const within = z => Math.min(limit[1], Math.max(limit[0], z));
+const tallView = () => $('view').offsetHeight > $('view').offsetWidth * .95;
 // How many screen pixels one pixel of the drawing gets.
-const SLIM = 1.3, BOARD = 77, SMALL = 51;  // where the city's labels start to say less, and how high the data center's board is before and after, in pixels of its lettering
-let below = 0;  // room kept under the city for that board
 function measure() {
-  const v = $('view'), high = v.offsetHeight - 12;
-  const fit = board => Math.max(.5, Math.min((v.offsetWidth - 12) / scene.w, high / scene.h, scene.foot ? (high - board * dot.size) / scene.foot : 3, 3));
-  let base = fit(BOARD), slim = scene.foot && base < SLIM;
-  if (slim) base = Math.min(SLIM - .01, fit(SMALL));
-  below = scene.foot ? Math.max(0, (slim ? SMALL : BOARD) * dot.size - (scene.h - scene.foot) * base) : 0;
+  const v = $('view'), wide = v.offsetWidth - 12, high = v.offsetHeight - 12, bars = tallView() ? 128 : Math.min(88, high * .14);  // the city keeps clear of the buttons along the top and bottom
+  const base = scene.tops ? Math.max(.4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
   goal = within(goal);
@@ -81,9 +78,9 @@ function measure() {
 // Once zoomed in, the picture can be moved around, but always covers at least where it lay when fitted. So it can't be
 // lost, and whatever you zoom on can stay under the pointer. The margins are what give it that room to move.
 function resize() {
-  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below;
+  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale;
   const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
-  const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below);
+  const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, h / zoom);
   const size = [w, h, mx, my, v.clientWidth, v.clientHeight].join();
   if (recenter || s.size !== size) {
     const [x, y] = recenter || zoom === 1 ? [.5, .5] : s.middle;  // what was in the middle of the view stays there
@@ -134,37 +131,30 @@ function label(rows, places) {
   });
 }
 
-const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
+const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'}, MARK = {needs: '!', failed: '×', idle: '✓'};
+// Every building has a sign on its roof with its name, in the colour of whoever needs you first. The rest is on its card.
 function drawFloor() {
-  const {n, at, tie, look, free} = settle(fams), stats = center.parts(), tall3 = center.grow(rack.total());
+  const {n, dc, at, tie, look} = spread(fams, tallView()), stats = center.parts(), storeys = center.grow(rack.total());
   for (const place in spots) if (!(place in at)) delete spots[place];
-  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c)), sign: ['working', 'thinking', 'dormant'].includes(hero(c).state) ? '' : hero(c).state})));
-  const block = new Map(blocks.map(b => [b.id, b])), tall = new Map(blocks.map(b => [`${b.i},${b.j}`, b.floors.length]));
+  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c))})));
+  const block = new Map(blocks.map(b => [b.id, b]));
   const spans = fams.flatMap(f => f.slice(1).map(([c]) => {
     const a = block.get(c.id), b = block.get(tie[c.id]);
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
-  const empty = free.map((p, k) => [...p, k]);
-  if (tall3) tall.set(`${n - 1},${n - 1}`, tall3 + 2);  // labels behind the data center make way for it
-  make(['city', n, blocks, spans, empty, tall3], `city ${n} ${empty}`, () => city.build($('picture'), n, blocks, spans, empty));
-  scene.foot = scene.spot(...city.front(n - 1, n - 1), 6)[1] / scene.zoom;  // where the board hangs
+  make(['city', n, dc, blocks, spans, storeys], `city ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans));
   center.dress(scene, stats);
   scene.dim = new Set(fams.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
-  const z = scene.zoom, slim = z < SLIM;
-  $('tags').className = `floor${slim ? ' slim' : ''}`;
-  $('tags').style.setProperty('--most', `${Math.max(64, Math.min(230, (z < .85 ? 128 : 112) * z))}px`);
-  const order = fams.map(f => ({f, c: f[0][0], p: at[f[0][0].id]})).sort((p, q) => p.p[0] + p.p[1] - q.p[0] - q.p[1] || p.p[1] - q.p[1]);
-  const rows = order.map(({f, c}) => {  // one label for the whole building, about whoever needs you first
-    const worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], h = hero(worst), q = total(c), said = f.length > 1 ? sum(f, worst) : say(c);
-    return [`card:${c.id}`, `<button class="tag ${LEVEL[h.state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${said}`)}"><b>${esc(c.title)}</b><small>${esc(said)}</small>${q == null ? '' : bar(q)}</button>`];
+  const wide = 224 * scene.zoom;  // from one building to the next in its row
+  $('tags').className = `floor${wide < 270 ? ' slim' : ''}`;
+  $('tags').style.setProperty('--most', `${Math.round(Math.max(56, Math.min(300, wide - 14)))}px`);
+  const order = [...fams].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
+  const rows = order.map(f => {
+    const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, q = state === 'working' || state === 'thinking' ? total(c) : null;
+    return [`card:${c.id}`, `<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}">${MARK[state] ? `<i>${MARK[state]}</i>` : ''}<b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>`];
   });
-  // A label hangs below its building, but moves up onto it where it would cover the one in front.
-  const places = order.map(({f, p: [i, j]}, k) => {
-    const [x, y] = scene.spot(...city.front(i, j)), high = dot.size * (slim && !/ (needs|failed)"/.test(rows[k][1]) ? 20 : 32);  // one line of lettering, or two
-    return [x, y + 6 - Math.max(0, Math.min(high + 6, high + 6 - city.clearance(tall.get(`${i + 1},${j + 1}`)) * z))];
-  });
-  label([[`card:${center.ID}`, center.board(stats)], ...rows], [scene.spot(...city.front(n - 1, n - 1), 6), ...places]);
+  label([[`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
 }
 // How a building with several chats is doing.
 function sum(fam, worst) {

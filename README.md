@@ -7,9 +7,9 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 *Made-up agents, for show.*
 
 - **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
-- **A city that grows with you.** A chat gets a building, and the chats started from it share that building. The city gets bigger as you open chats and smaller as you close them, with a little traffic and a metro for company.
+- **A city that grows with you.** A chat gets a building, and the chats started from it share that building. The city gets bigger as you open chats and smaller as you close them. Between the buildings are parks, lakes and parking lots, with a little traffic and a metro for company.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and once it has subagents, that becomes a glass corner office in the team's room.
-- **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
+- **See who needs you.** The sign on each building has the chat's name, in a colour that says how it's doing: green while it works, blue when it's your turn, red when it needs you, amber when something failed, and grey when it's quiet. Permission prompts and questions can also send a desktop notification.
 - **Step in.** Send an agent a note, stop it, or dismiss a subagent that failed. **Leave**, next to **Back to city**, takes a chat out of the office. Works from your phone too, over Tailscale.
 - **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
@@ -46,7 +46,7 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 
 In the Office, scroll or pinch to zoom in, and drag to move around. Double-click empty ground or press 0 to fit it to the window again. **Show list** slides out a sidebar with everyone in it.
 
-Click a building to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
+Point at a building to see how its chat is doing. Click it to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 

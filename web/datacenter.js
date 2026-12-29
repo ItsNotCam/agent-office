@@ -52,7 +52,7 @@ const icon = id => `<span class="ic ic-${id}" aria-hidden="true"></span>`;
 
 // ---------- the building ----------
 
-// What's shown on the building itself: a column of lights on its front, and a line on the board below it, in the same colour.
+// What's shown on the building itself: a column of lights on its front for each of these.
 const GAUGES = ['cpu', 'gpu', 'ram', 'disk'], SHORT = {cpu: 'CPU', gpu: 'GPU', ram: 'RAM', disk: 'Disk'};
 function gauges(all) {
   return GAUGES.map(id => {
@@ -60,8 +60,8 @@ function gauges(all) {
     return {id, label: SHORT[id], value: p?.value === 'No reading' ? '–' : p?.value ?? '–', pct: p?.pct ?? 0, hot: !!p?.hot};
   });
 }
-export const board = all => `<button class="tag stats" data-chat="${ID}" aria-label="${esc(['Data center', all.alert, ...gauges(all).map(g => `${g.label} ${g.value}`)].filter(Boolean).join(', '))}"><b${all.alert ? ' class="warn"' : ''}>${esc(all.alert || 'Data center')}</b>${
-  gauges(all).map(g => `<span class="g g-${g.id}${g.hot ? ' warn' : ''}">${icon(g.id)}<i>${g.label}</i>${bar(g.pct)}<em>${g.value}</em></span>`).join('')}${running.busy ? `<small>${count(running.busy, 'task')} running</small>` : ''}</button>`;
+// Its name, for a sign like the others have.
+export const sign = all => `<button class="tag ${all.alert ? 'failed' : 'quiet'}" data-chat="${ID}" aria-label="${esc(['Data center', all.alert, ...gauges(all).map(g => `${g.label} ${g.value}`)].filter(Boolean).join(', '))}"><b>${esc(all.alert || 'Data center')}</b></button>`;
 
 // The building grows a storey for every four things the chats are running, up to three.
 const STOREY = 14;
@@ -73,7 +73,7 @@ export function grow(now) {
 export function hall(s, x, y) {
   const put = (name, z, k) => Object.assign(s.put(name, x, y, {solid: false, z}), {group: ID, order: x + y + 3 + k * .001});
   s.center = {hall: put('dc', 1, 0), ...Object.fromEntries(GAUGES.map((id, k) => [id, put(`dc-${id}-0`, 1, k + 1)])), roof: put('dc-roof-0', 31 + STOREY * storeys, 9),
-    up: Array.from({length: storeys}, (_, k) => put('dc-up-0-0', 31 + STOREY * k, 5 + k))};
+    up: Array.from({length: storeys}, (_, k) => put('dc-up-0-0', 31 + STOREY * k, 5 + k)), sign: [x + 1.5, y + 1.5, 31 + STOREY * storeys + 12]};
 }
 // Shows the latest readings on the building or, inside, on the racks.
 export function dress(s, all) {

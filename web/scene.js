@@ -20,7 +20,7 @@ function greyed() {
   const k = pixels(), all = k.getImageData(0, 0, ...SIZE), d = all.data;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
     const v = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
-    [d[i], d[i + 1], d[i + 2]] = [22 + v * .36, 21 + v * .36, 31 + v * .38];
+    [d[i], d[i + 1], d[i + 2]] = [34 + v * .56, 33 + v * .56, 47 + v * .6];
   }
   k.putImageData(all, 0, 0);
   return grey = k.canvas;
@@ -320,7 +320,7 @@ export class Scene {
       const [sx, sy, w, h, ax, ay] = WHERE.crown;
       c.drawImage(sheet, sx, sy, w, h, Math.round(this.crown[0] - ax), Math.round(this.crown[1] - ay), w, h);
     }
-    for (const p of people) if (p.mark) this.sprite(`mark-${p.mark}`, p.x + .5, p.y + .5, (p.up ?? (p.image ? 32 : 24)) + (p.lead ? 15 : 6) + (Math.floor(this.clock * 2 + p.x) % 2));
+    for (const p of people) if (p.mark) this.sprite(`mark-${p.mark}`, p.x + .5, p.y + .5, (p.image ? 32 : 24) + (p.lead ? 15 : 6) + (Math.floor(this.clock * 2 + p.x) % 2));
     this.over?.(c);
   }
 

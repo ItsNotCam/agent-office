@@ -3,37 +3,42 @@ import unittest
 
 from test_rooms import CHROME, result
 
-CHECK = """
-import {families, settle} from '/families.js';
+PLAN = """
+import {families} from '/families.js';
+import {spread} from '/plots.js';
 const bad = new Set(), say = m => bad.add(m);
 const chat = (id, from) => ({id, title: id, state: 'working', from: from ? {id: from, title: from} : null, agents: [{id, state: 'working', steps: [], name: id}]});
 const far = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
-function run(chats, label) {
-  const fams = families(chats), p = structuredClone(settle(fams)), used = new Set(chats.map(c => `${p.at[c.id]}`));
+const hides = (p, q) => Math.abs((p[0] - p[1]) - (q[0] - q[1])) < 2 && Math.abs((p[0] + p[1]) - (q[0] + q[1])) < 3;
+function run(chats, label, tall = false) {
+  const fams = families(chats), p = structuredClone(spread(fams, tall)), used = new Set(chats.map(c => `${p.at[c.id]}`));
   if (used.size !== chats.length) say(`${label}: two chats share a block`);
-  if (used.has(`${[p.n - 1, p.n - 1]}`)) say(`${label}: someone is on the data center's block`);
-  if (chats.some(c => Math.max(...p.at[c.id]) >= p.n)) say(`${label}: someone is outside the city`);
+  if (chats.some(c => Math.min(...p.at[c.id]) < 0 || Math.max(...p.at[c.id]) >= p.n)) say(`${label}: someone is outside the city`);
   for (const f of fams) for (const [c] of f.slice(1)) if (!p.at[p.tie[c.id]] || far(p.at[c.id], p.at[p.tie[c.id]]) !== 1) say(`${label}: ${c.id} is not joined to its building`);
-  if (fams.every(f => f.length === 1) && p.n !== Math.max(2, Math.ceil(Math.sqrt(chats.length + 1)))) say(`${label}: ${chats.length} single chats take ${p.n} by ${p.n}`);
+  const buildings = [[p.dc], ...fams.map(f => f.map(([c]) => p.at[c.id]))];
+  buildings.forEach((a, k) => { if (buildings.slice(0, k).some(b => a.some(x => b.some(y => hides(x, y))))) say(`${label}: a building hides another one or its sign`); });
   return p;
 }
-const singles = [...Array(24).keys()].map(i => chat(`s${i}`));
-for (const [from, to] of [[8, 3], [15, 3], [24, 8], [24, 1], [8, 0]]) {
-  run(singles.slice(0, from), 'before');
-  run(singles.slice(from - to, from), `${from} to ${to}, the oldest closed`);
+const home = (p, id) => `${p.at[id].map((v, k) => v - p.dc[k])}`, singles = [...Array(120).keys()].map(i => chat(`s${i}`));
+for (const tall of [false, true]) {
+  let was = run(singles.slice(0, 1), 'one', tall);
+  for (let k = 2; k <= 24; k++) {
+    const now = run(singles.slice(0, k), `${k} chats`, tall);
+    if (singles.slice(0, k - 1).filter(c => home(was, c.id) !== home(now, c.id)).length > 1) say(`${k} chats: more than one building moved to make room`);
+    was = now;
+  }
+  const left = run(singles.slice(22, 24), 'two left', tall);
+  if (left.n > 4) say(`two chats take a city of ${left.n} by ${left.n}`);
+  run([], 'nobody', tall);
+  run(singles, 'a hundred and twenty chats', tall);
 }
-const eight = run(singles.slice(0, 8), 'eight'), seven = run(singles.slice(1, 8), 'seven');
-if (singles.slice(1, 8).some(c => `${eight.at[c.id]}` !== `${seven.at[c.id]}`)) say('a building moved though the city stayed the same size');
-const nine = run(singles.slice(0, 9), 'nine'), inside = p => Math.max(...p) < 3 && Math.min(...p) < 2;
-const back = run(singles.slice(1, 9), 'eight again');
-if (singles.slice(1, 9).some(c => inside(nine.at[c.id]) && `${nine.at[c.id]}` !== `${back.at[c.id]}`)) say('a building moved that still fits the smaller city');
 let s = 1, pool = [];
 const dice = () => (s = s * 16807 % 2147483647) / 2147483647, pick = () => pool[Math.floor(dice() * pool.length)];
-for (let k = 0; k < 150; k++) {
+for (let k = 0; k < 120; k++) {
   if (pool.length < 2 || dice() < .55) pool.push(chat(`z${k}`, pool.length && dice() < .5 ? pick().id : null));
   else pool.splice(pool.indexOf(pick()), 1);
-  if (pool.length > 40) pool.splice(0, 30);
-  run(pool, `random ${k}`);
+  if (pool.length > 30) pool.splice(0, 20);
+  run(pool, `random ${k}`, k % 2 === 1);
 }
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
@@ -124,8 +129,8 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class CityTest(unittest.TestCase):
-    def test_the_city_grows_and_shrinks(self):
-        result(self, CHECK)
+    def test_every_building_stands_clear_as_chats_come_and_go(self):
+        result(self, PLAN)
 
     def test_parks_keep_off_the_buildings_and_the_streets(self):
         result(self, PARKS)
