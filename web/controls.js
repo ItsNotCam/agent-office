@@ -1,9 +1,9 @@
 // The details panel's controls: a note to an agent, stopping it or dismissing one that failed, and what to say when neither can be used.
-// Also the room's button that takes its chat out of the office. All but the note are confirmed first.
+// Also the buttons that take a chat, or a whole repo, out of the office. All but the note are confirmed first.
 import {$, LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
-let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss' or 'leave'}
+let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss', 'leave' or 'leave-repo'}
 const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
 
 async function me() {
@@ -38,7 +38,7 @@ const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
 
 // Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
 export function controls(a, c) {
-  if (asking && asking.what !== 'leave' && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
+  if (asking && !asking.what.startsWith('leave') && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
   return [...dismissal(a), ...steering(a, c)];
 }
 
@@ -53,25 +53,31 @@ function dismissal(a) {
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
 }
 
-// The button in the room's corner. Like dismissing, leaving only tidies the page.
-export function leaving(c) {
-  const a = c?.agents[0], can = !!a && may(a, 'leave') && !!(live.local || paired), key = `leave ${c?.id}`, busy = sending.has(key), why = can && failed.get(key);
-  if (asking?.what === 'leave' && (!can || asking.id !== a.id)) dialog.close();
+// A button's attributes when it takes a repo out, {key, repo, chats}, or null when that can't be done: chats elsewhere have no repo.
+const REPO = 'leave repo';
+export const leaveRepo = t => t.key === 'elsewhere' || !(live.local || paired) ? null
+  : `data-leave-repo="${esc(t.key)}" data-repo="${esc(t.repo)}" data-many="${t.chats.length}" title="Takes this repo out of the office. Its chats keep running." aria-label="${esc(`Take ${t.repo} out of the office`)}"${sending.has(REPO) ? ' disabled' : ''}`;
+
+// The button in the corner of a room, or of the city of `t`. Like dismissing, leaving only tidies the page.
+export function leaving(c, t) {
+  const a = c?.agents[0], can = t ? !!leaveRepo(t) : !!a && may(a, 'leave') && !!(live.local || paired), key = c ? `leave ${c.id}` : REPO, busy = sending.has(key), why = (can || !c) && failed.get(key);
+  if (asking?.what === 'leave' && (!can || asking.id !== a?.id)) dialog.close();
   $('leave').hidden = !can;
   $('leave-why').hidden = !why;
+  $('leave-why').textContent = why || '';
   if (!can) return;
-  $('leave').dataset.leave = a.id;
+  for (const k of ['leave', 'leaveRepo']) delete $('leave').dataset[k];
+  Object.assign($('leave').dataset, t ? {leaveRepo: t.key, repo: t.repo, many: t.chats.length} : {leave: a.id});
+  $('leave').title = `Takes this ${t ? 'repo' : 'chat'} out of the office. ${t ? 'Its chats keep' : 'The chat keeps'} running.`;
   $('leave').disabled = busy;
   $('leave').lastElementChild.textContent = busy ? 'LEAVING' : 'LEAVE';
-  $('leave-why').textContent = why || '';
 }
 
-async function leave(id) {
-  const key = `leave ${id}`;
+async function leave(path, id, key) {
   if (sending.has(key)) return;
   sending.add(key);
   live.draw();
-  await post('/api/leave', {id}, key);
+  await post(path, {id}, key);
   sending.delete(key);
   live.draw();
 }
@@ -136,20 +142,30 @@ function ask(id, what) {
     : what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
     : ['Stop', `It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}`];
   const does = `${verb} ${a.name}`;
-  dialog.innerHTML = `<h2 id="ctl-title">${esc(title ?? does)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
+  show(title ?? does, a.lead ? c.title : a.title, will, title ? verb : does);
+}
+function askRepo({leaveRepo: id, repo, many}) {
+  asking = {id, what: 'leave-repo'};
+  show('Are you sure you want to take this repo out of the office', `${repo}, ${many} chat${many === '1' ? '' : 's'}`,
+    'Its chats keep running, but its city and everyone in it no longer show here. New chats in this repo stay out too. To bring it back, send /office cover this repo in any chat there.', 'Leave');
+}
+function show(title, task, will, yes) {
+  dialog.innerHTML = `<h2 id="ctl-title">${esc(title)}?</h2><p class="ctl-task">${esc(task)}</p>
     <p id="ctl-what">${will}</p>
-    <div><button data-keep autofocus>Cancel</button><button data-yes>${title ? verb : esc(does)}</button></div>`;
+    <div><button data-keep autofocus>Cancel</button><button data-yes>${esc(yes)}</button></div>`;
   dialog.showModal();
 }
 
 async function confirmed() {
   const {id, what} = asking ?? {};
   dialog.close();
-  // Only if the panel still shows the agent that was asked about, and it can still be done.
-  const there = id && document.querySelector(`[data-${what}="${CSS.escape(id)}"]`)?.offsetParent, {a, c} = there && find(id) || {};
+  // Only if the page still shows who or what was asked about, and it can still be done.
+  const there = id && document.querySelector(`[data-${what}="${CSS.escape(id)}"]`)?.offsetParent;
+  if (there && what === 'leave-repo') return leave('/api/leave-repo', id, REPO);
+  const {a, c} = there && find(id) || {};
   if (!a || !may(a, what)) return;
   if (what === 'dismiss') return dismiss(id);
-  if (what === 'leave') return leave(c.id);
+  if (what === 'leave') return leave('/api/leave', c.id, `leave ${c.id}`);
   stopping.add(id);
   live.draw();
   await post('/api/stop', {id}, id);
@@ -169,6 +185,7 @@ addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.send) send(b.dataset.send);
   else if (b.dataset.dismiss) ask(b.dataset.dismiss, 'dismiss');
+  else if (b.dataset.leaveRepo) askRepo(b.dataset);
   else if (b.dataset.leave) ask(b.dataset.leave, 'leave');
   else if (b.dataset.stop) ask(b.dataset.stop, 'stop');
   else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();

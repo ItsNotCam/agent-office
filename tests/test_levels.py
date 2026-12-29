@@ -20,6 +20,7 @@ if (signs().some(id => id.startsWith('town:'))) say('repos have cities before an
 $('by-repo').click();
 await until('the map', () => signs().filter(id => id.startsWith('town:')).length === repos.size);
 if (signs().some(id => shop.includes(id))) say('the map shows chats');
+if (sign('town:elsewhere').querySelector('.out') || !sign(`town:${SHOP}`).querySelector('.out')) say('the wrong cities can leave');
 if ($('side').querySelectorAll('.town').length !== repos.size) say('the list has other repos than the map');
 
 sign(`town:${SHOP}`).click();
@@ -41,8 +42,14 @@ const home = all.find(c => c.id === here()[1])?.home.key;
 if (here()[0] !== home) say(`${here()[1]} is of ${home}, and not ${here()[0]}`);
 $('close').click(), $('back').click();
 await until('their repo', () => !here()[1] && here()[0] === home);
-// The repo we're in leaves, and then one by one all the others.
-await away(home);
+// The repo we're in leaves, once we've said yes, and then one by one all the others.
+const asked = () => f.contentDocument.querySelector('dialog[open]');
+$('leave').click();
+await until('the question', asked);
+asked().querySelector('[data-keep]').click();
+if (asked() || !(await chats()).some(c => c.home.key === home)) say('a repo left without a yes');
+$('leave').click();
+asked().querySelector('[data-yes]').click();
 await until('the map once this repo is gone', () => !here()[0] && signs().length > 1 && !signs().includes(`town:${home}`));
 for (let left; (left = await chats()).length;) await away(left[0].home.key);
 await until('an empty office', () => shown('empty') && !signs().some(id => id.startsWith('town:')));
@@ -54,7 +61,7 @@ class LevelsTest(unittest.TestCase):
     check = test_labels.LabelsTest.check
 
     def test_from_the_map_to_a_room_and_back(self):
-        self.check(LEVELS)
+        self.check(LEVELS, 6)
 
 
 if __name__ == "__main__":

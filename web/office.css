@@ -47,6 +47,16 @@
 .floor .runs{align-items:center}
 .runs svg{flex:none;width:calc(8*var(--px));height:calc(7*var(--px))}
 .map .tag{max-width:none}
+/* A city's sign, and the button beside it that takes the repo out of the office */
+.plate{position:absolute;left:0;top:0;margin-top:calc(-20*var(--px))}
+.plate .tag{position:relative;margin:0}
+.plate:is(:hover,:focus-within,.hl){z-index:3}
+.out{--line:#15111d;display:grid;place-items:center;width:calc(15*var(--px));padding:0;background:#545767;box-shadow:var(--frame),inset 0 var(--px) #75798a}
+.out svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
+.out:hover:not(:disabled){background:#75798a}
+.out:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+.plate .out{position:absolute;left:calc(100% + var(--px));top:0;bottom:0;min-height:0;visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .2s}
+.plate:is(:hover,:focus-within,.hl) .out{visibility:visible;opacity:1;transition:opacity .2s}
 .map .runs{margin-top:calc(2*var(--px))}
 .map .runs::after{display:none}
 /* The way back: a button drawn like the rest of the game, twice its size, and the sign over the door */
@@ -58,6 +68,7 @@
 :is(#leave,#to-map){--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
   box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #75798a,inset var(--px) 0 #75798a}
 #to-map{left:14px}
+#to-map:not([hidden])~#leave{left:calc(14px + 88*var(--px))}
 :is(#leave,#to-map) svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
 :is(#leave,#to-map):hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
 :is(#leave,#to-map):active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
@@ -126,7 +137,8 @@
 .wr.at:is(:hover,.hl){background:#a33829;box-shadow:var(--frame),inset 0 var(--px) #e0735a}
 
 /* The repos, while the map is on show */
-.town{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;margin-top:8px;padding:10px 12px;font:var(--label);text-align:left}
+.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(2*var(--px));margin:8px 2px 0}
+.town{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;font:var(--label);text-align:left}
 .town b{font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .town em{font:inherit;color:var(--soft)}
 .town small{grid-column:1/3;font:inherit;color:var(--go)}
@@ -255,6 +267,8 @@
 }
 @media(max-width:640px){
   #leave{left:calc(14px + var(--px));top:66px}
+  #to-map:not([hidden])~#leave{top:calc(14px + var(--px));gap:0}
+  #to-map:not([hidden])~#leave>:last-child{font-size:0}
   .lifted #leave{top:148px}
   #leave-why{top:118px}
   .lifted #leave-why{top:200px}

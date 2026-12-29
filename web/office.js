@@ -3,7 +3,7 @@ import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, lin
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
-import {controls, leaving} from './controls.js';
+import {controls, leaveRepo, leaving} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
 import {dissolve} from './fade.js';
@@ -60,6 +60,9 @@ export function place() {
   const t = town === null ? null : cities().find(t => t.key === town);
   return t ? {repo: t.repo, chats: t.chats} : onMap() ? {cities: cities().length} : null;
 }
+// A small button that takes a repo out of the office, if it can be.
+const EXIT = '<svg viewBox="0 0 8 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v-2h-4v-3h4z"/></svg>';
+const out = t => { const does = leaveRepo(t); return does ? `<button class="out" ${does}>${EXIT}</button>` : ''; };
 // How a repo is doing, in a few words that name no chat.
 function mood({chats}) {
   const n = (...states) => chats.flatMap(present).filter(a => states.includes(a.state)).length, needs = n('needs'), bad = n('failed'), busy = n('working', 'thinking');
@@ -218,7 +221,7 @@ function drawMap() {
   const signs = here.map(t => scene.spot(...scene.towns[t.key].sign));
   label([[`card:${center.ID}`, center.sign(stats)], ...running.map(t => [`runs:${t.key}`, runs(t)]), ...here.map(t => {
     const {look, said} = mood(t);
-    return [`town:${t.key}`, `<button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>`];
+    return [`town:${t.key}`, `<div class="plate" data-chat="${esc(TOWN + t.key)}"><button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>${out(t)}</div>`];
   })], [scene.spot(...scene.center.sign), ...running.map(t => scene.spot(...scene.towns[t.key].hut)), ...signs]);
 }
 // There's more of the map to show than when it was last built. It fades in over what was there.
@@ -303,7 +306,7 @@ function drawSide() {
   if (onMap()) {
     const urgent = ['needs', 'failed', '', 'dormant'];
     return sync($('side'), cities().map(t => ({t, m: mood(t)})).sort((p, q) => urgent.indexOf(p.m.look) - urgent.indexOf(q.m.look) || q.t.chats.length - p.t.chats.length).map(({t, m}) =>
-      [`town:${t.key}`, `<button class="town ${m.look}" data-chat="${esc(TOWN + t.key)}"><b>${esc(t.repo)}</b><em>${count(t.chats.length, 'chat')}</em><small>${m.said}</small></button>`]));
+      [`town:${t.key}`, `<div class="repo"><button class="town ${m.look}" data-chat="${esc(TOWN + t.key)}"><b>${esc(t.repo)}</b><em>${count(t.chats.length, 'chat')}</em><small>${m.said}</small></button>${out(t)}</div>`]));
   }
   // In a room, the chats started from it are listed below its own agents.
   const all = nest(rooms().filter(c => cur || town === null || homeOf(c.id) === town).sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
@@ -388,7 +391,7 @@ function cityCard(t, what) {
 function drawTip() {
   const t = $('tip'), stats = tip?.chat === center.ID, repo = tip && cityOf(tip.chat), c = tip && (stats || repo || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || (repo ? rack.of(repo.chats).lines.length > 0 : agent(tip.agent)));
   const id = tip && (tip.agent ?? tip.chat), same = e => repo ? e.dataset.chat === tip.chat && e.dataset.agent === tip.agent : (e.dataset.agent ?? e.dataset.chat) === id, tagged = tip && [...$('tags').children].find(same), drawn = tip && !repo && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label, and so does a city's
-  const spots = tagged ? [tagged.getBoundingClientRect()] : [];
+  const spots = tagged ? [tagged, ...tagged.querySelectorAll('.out')].map(e => e.getBoundingClientRect()) : [];
   if (drawn) {
     const {left: l, top: u} = corner();
     spots.push({left: l + drawn[0], top: u + drawn[1], right: l + drawn[2], bottom: u + drawn[3]});
@@ -439,7 +442,7 @@ export function draw() {
   $('to-map').hidden = !!cur || town === null;
   $('by-repo').hidden = !!cur || town !== null;
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
-  leaving(c);
+  leaving(c, !cur && town !== null ? cities().find(t => t.key === town) : null);
   const fam = c && family(c.id), tree = fam?.length > 1;
   $('lift').hidden = !tree;
   $('view').parentElement.classList.toggle('lifted', !!tree);  // the room moves over for it
@@ -558,6 +561,7 @@ export function start() {
     const panned = dragged > 5;
     dragged = 0;
     if (e.target.closest('#close')) return closePanel();
+    if (e.target.closest('[data-leave-repo]')) return;  // it asks first, see controls.js
     if (panned && v.contains(e.target)) return;
     const to = e.target.closest('[data-floor]')?.dataset.floor;
     if (to) return to === cur ? undefined : go(to);
