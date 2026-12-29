@@ -232,13 +232,16 @@ def look_in(db, covers=None):
 
 def shows(db, sid):
     """Whether a chat is in the office."""
-    rooms, now = look_in(db), int(time.time() * 1000)
-    if sid not in rooms.find(rooms.sessions(), now):
-        return False
-    if any(kind == "away" for kind, _ in office.covers(db)) and not rooms.home_of(sid):  # only its transcript says which repo it belongs to
-        rooms.poll(now)
-        return sid in rooms.chats
-    return True
+    rooms = look_in(db)
+    found = rooms.find(rooms.sessions(), int(time.time() * 1000))
+    if not any(kind == "away" for kind, _ in office.covers(db)):
+        return sid in found
+    for x in [sid, *rooms.kin.above(sid)]:
+        if x in found and not rooms.home_of(x):  # only its transcript says which repo it belongs to
+            log = transcripts.Log(True)
+            transcripts.Tail(found[x], log).poll()
+            rooms.settle(x, log)
+    return sid in rooms.staying(found)
 
 
 def leave(args):
@@ -253,6 +256,7 @@ def join(args):
     if not shows(db, sid):  # its folder isn't covered or its repo left, so cover the chat itself
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
+    db.commit()  # the office can't write while this is open
     print(f"In the office: {sid}")
     up()  # nobody joins an office that stays closed
 

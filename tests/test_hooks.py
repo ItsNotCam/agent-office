@@ -480,7 +480,8 @@ class InstallTest(unittest.TestCase):
                   mock.patch.object(cli, "up") as up, mock.patch("builtins.print")):
                 cli.leave(["s1"])
                 up.assert_not_called()
-                cli.join(["s1"])
+                with mock.patch.object(cli, "shows", side_effect=lambda *_: self.assertFalse(db.in_transaction, "nothing else can write meanwhile")):
+                    cli.join(["s1"])
                 up.assert_called_once_with()
             self.assertEqual(db.execute("select kind, value from covers").fetchall(), [("chat", "s1")])
 
@@ -518,7 +519,7 @@ class InstallTest(unittest.TestCase):
                 self.assertIn("left out: every chat in " + shop, said())
                 cli.chats()
                 self.assertRegex(said(), "s1  left +Build the shop")
-                with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "s1"}):
+                with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "s1"}), mock.patch.object(real, "poll", side_effect=AssertionError("it read every chat")):
                     cli.wait(["the shop"])
                 self.assertIn("isn't in the office", said())
                 self.assertEqual(rows(), [("away", shop), ("repo", tmp + "/src")])
