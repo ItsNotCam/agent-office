@@ -10,10 +10,12 @@ import {ready, run} from './scene.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
 let sel = null;    // the agent whose details are open
+let list = JSON.parse(localStorage.getItem('list') ?? String(matchMedia('(max-width:820px)').matches));  // whether the sidebar stays out. Details slide it out either way.
 let hover = null;  // {chat, agent} under the pointer or focus. On the floor `agent` is empty.
 let tip = null;    // the same, when it came from the drawing and so gets a hover card
 let scene = null, made = '';  // the drawing on show, and what it was made from
 let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
+let aim = null;  // while zooming: the spot of the drawing {u, v} that stays at {x, y} on the page
 
 const rooms = () => live.chats.filter(isOpen);
 const chat = id => live.chats.find(c => c.id === id);
@@ -62,29 +64,42 @@ function side(spot) {
   return all.includes(n * n - 1) ? n + 1 : n;
 }
 
+const within = z => Math.min(limit[1], Math.max(limit[0], z));
 // How many screen pixels one pixel of the drawing gets. The city stops shrinking before its labels would touch.
 const below = () => cur ? 0 : 74;  // room under the city for the data center's board
 function measure() {
   const v = $('view'), least = cur ? .5 : .85, base = Math.max(least, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12 - below()) / scene.h, 3));
-  limit = [Math.max(.6, least / base), Math.max(1, 6 / base)];
-  zoom = Math.min(limit[1], Math.max(limit[0], zoom));
+  limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
+  zoom = within(zoom);
+  goal = within(goal);
   $('zoom-out').disabled = zoom <= limit[0];
   $('zoom-in').disabled = zoom >= limit[1];
   return base * zoom;
 }
 
+// Once zoomed in, the picture can be moved around, but always covers at least where it lay when fitted. So it can't be
+// lost, and whatever you zoom on can stay under the pointer. The margins are what give it that room to move.
 function resize() {
   const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below();
+  const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
+  const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below());
   scene.size(scale);
-  if (!recenter && s.w === w && s.h === h) return;
-  const middle = (from, seen, all) => recenter || all <= seen ? .5 : (from + seen / 2) / all;
-  const x = middle(v.scrollLeft, v.clientWidth, s.w), y = middle(v.scrollTop, v.clientHeight, s.h);
-  s.style.width = `${w}px`;
-  s.style.height = `${h}px`;
-  Object.assign(s, {w, h});
-  v.scrollLeft = x * w - v.clientWidth / 2;
-  v.scrollTop = y * h - v.clientHeight / 2;
-  recenter = false;
+  if (recenter || s.w !== w || s.h !== h || s.mx !== mx || s.my !== my) {
+    // Keep what was in the middle of the view there.
+    const middle = (from, seen, edge, all) => recenter ? .5 : (from + seen / 2 - edge) / all;
+    const x = middle(v.scrollLeft, v.clientWidth, s.mx, s.w), y = middle(v.scrollTop, v.clientHeight, s.my, s.h);
+    s.style.width = `${w}px`;
+    s.style.height = `${h}px`;
+    s.style.margin = zoom > 1 ? `${my}px ${mx}px` : '';  // fitted, the stylesheet centres it
+    Object.assign(s, {w, h, mx, my});
+    v.scrollLeft = mx + x * w - v.clientWidth / 2;
+    v.scrollTop = my + y * h - v.clientHeight / 2;
+    recenter = false;
+  }
+  if (!aim) return;
+  const {left, top} = $('picture').getBoundingClientRect();
+  v.scrollLeft -= aim.x - left - aim.u * scale;
+  v.scrollTop -= aim.y - top - aim.v * scale;
 }
 
 // Build the drawing again only when what it's made from has changed.
@@ -203,11 +218,17 @@ const enter = (el, from, ms = 220) => calm() || el.animate([{opacity: 0, transfo
 function drawPanel() {
   const c = sel && live.chats.find(x => x.agents.some(a => a.id === sel)), a = c && agent(sel), q = a && pct(a);
   if (!a) sel = null;
+  const out = list || !!a, was = !$('drawer').classList.contains('shut');
+  $('drawer').classList.toggle('shut', !out);
+  $('drawer').inert = !out;
+  $('list').textContent = out ? 'Hide list' : 'Show list';
+  $('list').setAttribute('aria-expanded', out);
+  if (!out) return;  // it slides away with what it showed
   const [show, hide] = a ? [$('panel'), $('side')] : [$('side'), $('panel')], swap = show.hidden;
   hide.hidden = true;
   show.hidden = false;
-  if (swap) enter(show, `translateX(${a ? 28 : -28}px)`);
-  else if (a && a.id !== shown) enter(show, 'translateX(10px)');
+  if (was && swap) enter(show, `translateX(${a ? 28 : -28}px)`);
+  else if (was && a && a.id !== shown) enter(show, 'translateX(10px)');
   shown = a?.id;
   if (!a) return;
   sync($('panel'), [
@@ -297,6 +318,7 @@ function go(id) {
   cur = id;
   sel = hover = tip = null;
   zoom = goal = 1;
+  aim = null;
   recenter = true;
   id ? sessionStorage.setItem('room', id) : sessionStorage.removeItem('room');
   live.draw();
@@ -328,7 +350,7 @@ function closePanel() {
   const was = sel, inside = $('panel').contains(document.activeElement);
   sel = null;
   live.draw();
-  if (inside) focus('side', 'agent', was);
+  if (inside) focus(list ? 'side' : 'tags', 'agent', was);
 }
 export function leave() {
   const was = cur, keys = document.activeElement.matches(':focus-visible');
@@ -381,7 +403,7 @@ export function start() {
     dragged = 0;
     if (e.pointerType === 'touch' || e.button) return;  // fingers scroll by themselves
     const {clientX: x, clientY: y} = e, {scrollLeft: l, scrollTop: t} = v;
-    const move = f => {
+    const drag = f => {
       dragged = Math.max(dragged, Math.abs(f.clientX - x) + Math.abs(f.clientY - y));
       if (dragged <= 5) return;
       v.classList.add('drag');
@@ -390,19 +412,20 @@ export function start() {
       light();
       v.scrollLeft = l - f.clientX + x;
       v.scrollTop = t - f.clientY + y;
+      goal = zoom, aim = null;  // a drag takes over from a zoom still settling
     };
     const up = () => {
       v.classList.remove('drag');
-      removeEventListener('pointermove', move);
+      removeEventListener('pointermove', drag);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
     };
-    addEventListener('pointermove', move);
+    addEventListener('pointermove', drag);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   });
   v.addEventListener('scroll', drawTip);
-  // Zoom eases towards where the buttons have sent it. Pressing again while it moves just sends it further.
+  // Zoom eases towards where it's been sent. Asking again while it moves just sends it further.
   let easing = 0, then = 0;
   const glide = at => {
     const dt = Math.min(.05, Math.max(.008, (at - then) / 1000));
@@ -411,11 +434,55 @@ export function start() {
     if (calm() || Math.abs(left) < .004) zoom = goal, easing = 0;
     else zoom *= Math.exp(left * (1 - Math.exp(-15 * dt))), easing = requestAnimationFrame(glide);
     draw();
+    if (!easing) aim = null;
   };
-  const step = by => () => { goal = by ? Math.min(limit[1], Math.max(limit[0], goal * by)) : 1; easing ||= requestAnimationFrame(glide); };
-  $('zoom-out').onclick = step(1 / 1.3);
-  $('zoom-fit').onclick = step(0);
-  $('zoom-in').onclick = step(1.3);
+  // Zooms to `to`, taking what's at `from` on the page to `at`. With neither, it's going back to fit.
+  const zoomTo = (to, at, from = at) => {
+    if (!scene) return;
+    goal = within(to < 1.001 ? 1 : to);  // rounding can leave it a hair off fit
+    if (goal === zoom && !easing && at === from) return;
+    const {left, top} = $('picture').getBoundingClientRect();
+    aim = at ? {x: at[0], y: at[1], u: (from[0] - left) / scene.zoom, v: (from[1] - top) / scene.zoom} : null;
+    easing ||= requestAnimationFrame(glide);
+  };
+  const fit = () => zoomTo(1);
+  const middle = () => { const r = v.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  $('zoom-out').onclick = () => zoomTo(goal / 1.3, middle());
+  $('zoom-fit').onclick = fit;
+  $('zoom-in').onclick = () => zoomTo(goal * 1.3, middle());
+
+  // The wheel zooms around the pointer. A pinch on a trackpad arrives as a wheel with Ctrl held, in much smaller steps.
+  v.addEventListener('wheel', e => {
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;  // sideways scrolls as usual
+    e.preventDefault();
+    const d = e.deltaY * [1, 33, 300][e.deltaMode], most = e.ctrlKey ? 25 : 200;
+    zoomTo(goal * Math.exp(-Math.max(-most, Math.min(most, d)) * (e.ctrlKey ? .01 : .0018)), [e.clientX, e.clientY]);
+  }, {passive: false});
+  // Two fingers pinch and carry the picture with them. One finger scrolls by itself.
+  let pinch = null;
+  const fingers = e => {
+    if (e.touches.length !== 2) return null;
+    const [a, b] = e.touches;
+    return {apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), at: [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2]};
+  };
+  for (const kind of ['touchstart', 'touchend', 'touchcancel']) v.addEventListener(kind, e => { pinch = fingers(e); }, {passive: true});
+  v.addEventListener('touchmove', e => {
+    const now = fingers(e);
+    if (!now || !pinch) return;
+    e.preventDefault();
+    zoomTo(goal * now.apart / pinch.apart, now.at, pinch.at);
+    pinch = now;
+  }, {passive: false});
+  v.addEventListener('dblclick', e => { if (!under(e)) fit(); });
+  addEventListener('keydown', e => {
+    if (e.key === '0' && !o.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select')) fit();
+  });
+  $('list').onclick = () => {
+    list = $('drawer').classList.contains('shut');
+    localStorage.setItem('list', list);
+    if (!list) sel = null;
+    live.draw();
+  };
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };
