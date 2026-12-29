@@ -18,6 +18,9 @@ for (let n = 0, since = 0, last = now.kind; n < 400; time += 1000) {
   seen.add(last = now.kind), since = time, n++;
 }
 if (seen.size < KINDS.length) say(`in 400 turns there was only ${[...seen]}`);
+pick('hail');
+if (!KINDS.includes(now.kind)) say(`an unknown kind makes the weather ${now.kind}`);
+drift(1);
 
 // Turned off, it stays off, and comes back as it was. What you pick stays.
 const was = now.kind;

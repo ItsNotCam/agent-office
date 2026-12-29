@@ -64,6 +64,7 @@ function chance() {
   become(all[Math.floor(Math.random() * all.length)]);
 }
 export function pick(kind) {
+  if (!SORTS[kind]) kind = 'random';
   until = Infinity;
   if (kind !== 'random') become(kind);
   else calm() ? become('clear') : chance();
