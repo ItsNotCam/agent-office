@@ -1,14 +1,14 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
 import {$, SAY, bar, calm, current, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
-import {act, away, clear, leavers} from './clockout.js';
+import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
 import {controls} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
 import {families, lift, settle} from './families.js';
 import * as rack from './rack.js';
-import {furnish, roomSize, seatOf} from './room.js';
+import {OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
@@ -164,12 +164,25 @@ function sum(fam, worst) {
 }
 
 const DARK = new Set(['idle', 'quiet', 'failed', 'done', 'dormant']);
+// Someone with the room to themselves gets their own office. When a second one arrives it's the team room at once, but the
+// way back takes a while on your own, or the room would flip each time a subagent comes and goes. Coming in, you see it settled.
+const ALONE = 45_000;
+let together = null;  // {chat, at}: when there was last more than one here
+function solo(c, here) {
+  if (here.length > 1) together = {chat: c.id, at: Date.now()};
+  const left = together?.chat === c.id ? together.at + ALONE - Date.now() : 0;
+  clearTimeout(solo.timer);
+  if (here.length === 1 && left > 0) solo.timer = setTimeout(() => live.draw(), left + 20);
+  return here.length === 1 && left <= 0;
+}
 let figures = new Map();  // agent id -> their figure in this room
 function drawRoom(c) {
-  const here = [...present(c), ...leavers(c)], spot = seat(c.id, here.map(a => a.id));
+  const here = [...present(c), ...leavers(c)], own = solo(c, here);
+  if (own) delete spots[c.id];  // places start again from the first, so the next team room is no bigger than it has to be
+  const spot = own ? {[here[0].id]: OWN} : seat(c.id, here.map(a => a.id));
   const team = here.map(a => ({n: spot[a.id], off: DARK.has(a.state)}));
   const before = made;
-  make(['room', c.id, team], `room ${roomSize(c.id, team)}`, () => exit.place(rack.place(furnish($('picture'), c.id, team))));
+  make(['room', c.id, team], `room ${c.id} ${roomSize(c.id, team)}`, () => exit.place(rack.place(furnish($('picture'), c.id, team))));
   const old = figures;
   figures = new Map(here.map(a => {
     const {sit: [x, y], turn} = seatOf(c.id, spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x, y};
@@ -179,7 +192,7 @@ function drawRoom(c) {
   }));
   scene.people = [...figures.values()];
   rack.dress(scene);
-  if (made !== before) for (const p of scene.people) if (p.trip) p.trip.way = p.trip.way.map(([i, j]) => [Math.min(i, scene.wide - 1), Math.min(j, scene.deep - 1)]);
+  if (made !== before) reroute(scene, scene.people, c.id);
   resize();
   act(scene, figures, c.id);
   const z = scene.zoom, order = here.filter(a => !away(a.id)).sort((p, q) => spot[p.id] - spot[q.id]);
@@ -360,6 +373,7 @@ function go(id) {
     Object.assign(ghost.style, {left: `${at.left - stage.left}px`, top: `${at.top - stage.top}px`, width: `${at.width}px`, height: `${at.height}px`});
   }
   clear();
+  together = null;
   figures = new Map();
   cur = id;
   sel = hover = tip = null;

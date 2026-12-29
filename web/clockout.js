@@ -38,6 +38,18 @@ export function leavers(c) {
 }
 export const away = id => !!leaving.get(id)?.away || coming.has(id);  // not at their desk
 
+// The room has changed around them: whoever is walking goes the same part of the way between the door and their desk in the new one.
+export function reroute(s, people, chat) {
+  for (const p of people) {
+    const l = leaving.get(p.seat), out = door(s), desk = seatOf(chat, p.n).at;
+    if (l?.punched) [p.x, p.y] = out;
+    if (!p.trip) continue;
+    const t = p.trip, way = l ? s.path(desk, out) : s.path(out, desk), was = t.way.length - 1;
+    t.along = was ? Math.min(1, t.along / was) * (way.length - 1) : 0;
+    t.way = way;
+  }
+}
+
 const pace = (s, p, to) => Math.max(5, s.path([Math.round(p.x), Math.round(p.y)], to).length / LONGEST);
 
 // Gives everyone who is moving their part in this drawing of the room. `people` is agent id -> their figure, `n` their place.
@@ -46,10 +58,10 @@ export function act(s, people, chat) {
   for (const id of coming) {
     const p = people.get(id);
     if (!p || p.arriving) continue;
-    const [x, y] = seatOf(chat, p.n).at, sit = [p.x, p.y];
+    const [x, y] = seatOf(chat, p.n).at;
     Object.assign(p, {arriving: true, stands: true, x: out[0], y: out[1], image: p.image && picture(p.a, 'running')});
     s.walk(p, [x, y], () => {
-      [p.x, p.y] = sit;
+      [p.x, p.y] = seatOf(chat, p.n).sit;  // which may be another place than when they set out
       Object.assign(p, {arriving: false, stands: false});
       coming.delete(id);
       live.draw();

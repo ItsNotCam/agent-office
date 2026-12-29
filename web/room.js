@@ -1,5 +1,7 @@
 // One chat's office, growing with the team. The chat's id picks which kind of room it is, so it always gets the same
 // one: its shape, where the desks go and which way they face, the floor and walls, and the big furniture.
+// Someone with the room to themselves gets a smaller one of the same kind, laid out as their own office.
+import {PRIVATE} from './private.js';
 import {Scene} from './scene.js';
 
 export const hash = s => [...String(s)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(), 16777619) >>> 0, 2166136261) / 2 ** 32;
@@ -175,51 +177,96 @@ export const KINDS = [
 ];
 
 export const kindOf = id => KINDS[Math.floor(hash(`${id} room`) * KINDS.length)];
+export const OWN = 'own';  // the place of someone who has the room to themselves: their own office, see private.js
+const alone = team => team.length === 1 && team[0].n === OWN;
 const sized = (kind, team) => Math.max(kind.least ?? 10, ...team.map(p => kind.seats[p.n].need));
-export const roomSize = (id, team) => sized(kindOf(id), team);
+export const roomSize = (id, team) => alone(team) ? OWN : sized(kindOf(id), team);
 
 // Where place `n` is: the chair's tile, where its person sits and which way they face, and where their label hangs.
 export function seatOf(id, n) {
-  const {x, y, turn} = kindOf(id).seats[n];
+  const kind = kindOf(id), [a, b, c] = n === OWN ? PRIVATE[kind.key].seat : [], {x, y, turn} = n === OWN ? {x: a, y: b, turn: !!c} : kind.seats[n];
   const swap = ([a, b]) => turn ? [x + b, y + a] : [x + a, y + b];
   return {at: [x, y], turn, sit: swap([.45, -.02]), tag: swap([1.2, 1.6])};
 }
 
-function walls(s, h, kind) {
+const hang = (s, name, side, u, order) => { s.put(name, side === 'r' ? u : 0, side === 'r' ? 0 : u, {solid: false}).order = order; };
+// The two back walls with their corner, the door and the windows at `windows`.
+function shell(s, kind, windows) {
   const look = kind.wall ? `-${kind.wall}` : '';
-  const hang = (name, side, u, order) => { s.put(name, side === 'r' ? u : 0, side === 'r' ? 0 : u, {solid: false}).order = order; };
-  hang(`corner${look}`, 'r', 0, -10);
-  for (const [side, from, to, long] of [['r', 1, s.wide - 3, s.wide], ['l', 2, s.deep, s.deep]]) {
-    const taken = new Set(), glass = kind.glass === side;
-    const wide = (name, u) => { hang(`${name}${look}-${side}`, side, u, -10); taken.add(u).add(u + 1); };
-    if (side === 'r') {
-      wide('door', s.wide - 3);
-      if (!kind.bays) hang('clock-r', 'r', s.wide - 1, -5);
-    }
-    for (let u = from, k = h; u < to; u += glass ? 2 : 6, k++) {
-      if (u + 2 <= to) wide('window', u), s.lights.push({kind: 'window', where: 'floor', side, u});
-      if (!glass) for (const [name, at] of (kind.bays ?? BAYS)[side][k % (kind.bays ?? BAYS)[side].length]) {
+  hang(s, `corner${look}`, 'r', 0, -10);
+  for (const [side, long] of [['r', s.wide], ['l', s.deep]]) {
+    const taken = new Set(), wide = (name, u) => { hang(s, `${name}${look}-${side}`, side, u, -10); taken.add(u).add(u + 1); };
+    if (side === 'r') wide('door', s.wide - 3);
+    for (const u of windows[side]) wide('window', u), s.lights.push({kind: 'window', where: 'floor', side, u});
+    for (let u = 0; u < long; u++) if (!taken.has(u)) hang(s, `wall${look}-${side}`, side, u, -10);
+  }
+}
+function walls(s, h, kind) {
+  const sides = [['r', 1, s.wide - 3], ['l', 2, s.deep]], windows = {r: [], l: []};
+  for (const [side, from, to] of sides) for (let u = from; u + 2 <= to; u += kind.glass === side ? 2 : 6) windows[side].push(u);
+  shell(s, kind, windows);
+  if (!kind.bays) hang(s, 'clock-r', 'r', s.wide - 1, -5);
+  for (const [side, from, to] of sides) if (kind.glass !== side) {
+    for (let u = from, k = h; u < to; u += 6, k++) {
+      for (const [name, at] of (kind.bays ?? BAYS)[side][k % (kind.bays ?? BAYS)[side].length]) {
         const flat = name[0] === '+', bare = name.replace('+', ''), x = u + 2 + at;
         if (x + (LONG[bare.split('-')[0]] ?? 1) > to) continue;
         const spot = side === 'r' ? [x, 0] : [0, x];
         if (!flat && s.blocked.has(spot.map(Math.round).join())) continue;
-        flat ? hang(bare, side, x, -5) : s.put(bare, ...spot);
+        flat ? hang(s, bare, side, x, -5) : s.put(bare, ...spot);
         if (bare.startsWith('sconce')) s.lights.push({kind: 'lamp', where: 'air', x: .3, y: x + .5, z: 38, r: 34});
       }
     }
-    for (let u = 0; u < long; u++) if (!taken.has(u)) hang(`wall${look}-${side}`, side, u, -10);
   }
 }
 
-// `team` is [{n: place, off: screen dark}].
-export function furnish(canvas, id, team, kind = kindOf(id)) {
-  const S = sized(kind, team), [W, D] = (kind.size ?? SQUARE)(S), gone = kind.cut?.(S) ?? 0;
-  const s = new Scene(canvas, W, D), h = Math.floor(hash(id) * 997);
+// An empty room `W` by `D`, with a square `gone` from its front corner.
+function empty(canvas, kind, W, D, gone) {
+  const s = new Scene(canvas, W, D);
   s.kind = kind.key;
   s.floored = (x, y) => x >= 0 && y >= 0 && x < W && y < D && !(x >= W - gone && y >= D - gone);
   for (let x = 0; x < W; x++) for (let y = 0; y < D; y++) s.floored(x, y) ? s.lay(`${kind.floor}-${Math.floor(hash(x * 31 + y * 17) * 4)}`, x, y) : s.blocked.add(`${x},${y}`);
   for (let x = 0; x < W; x++) s.lay('lip-r', x, (x < W - gone ? D : D - gone) + .06);
   for (let y = 0; y < D; y++) s.lay('lip-l', (y < D - gone ? W : W - gone) + .06, y);
+  return s;
+}
+
+// Someone's desk with what's on it, and their chair. `k` varies the desk and the things.
+function desk(s, kind, {x, y, turn}, k, off, extra) {
+  const put = (name, opts) => s.put(name + (turn ? '-t' : ''), x + (turn ? .95 : 0), y + (turn ? 0 : .95), opts);
+  put(kind.desks[k % kind.desks.length]);
+  put(off ? kind.dark ?? 'pc-off' : kind.screen ?? (k % 5 === 3 ? 'laptop' : 'pc'), {solid: false, on: 1});
+  put(['tumbler', 'cup', 'succulent', 'headphones', 'tablet'][(k * 3 + 1) % 5], {solid: false, on: 2});
+  if (extra) put(extra, {solid: false, on: 3});
+  s.blocked.add(`${x},${y}`);
+}
+
+// One person's own office.
+function office(canvas, kind, h, off) {
+  const plan = PRIVATE[kind.key], [x, y, t] = plan.seat, turn = !!t, s = empty(canvas, kind, ...plan.size, 0);
+  shell(s, kind, plan.windows);
+  if (plan.rug) rug(s, ...plan.rug.slice(1), plan.rug[0]);
+  if (plan.round) s.lay(`roundrug-${plan.round[0]}`, plan.round[1] - 2.5, plan.round[2] - 2.5);
+  for (const [name, a, b] of plan.things) {
+    if (name[0] === '+') { hang(s, name.slice(1), name.at(-1), a, -5); continue; }
+    s.put(name, a, b);
+    if (LAMPS[name]) s.lights.push({kind: 'lamp', where: 'air', x: a + .5, y: b + .5, z: LAMPS[name], r: 30});
+  }
+  desk(s, kind, {x, y, turn}, h, off, plan.extra);
+  // More desk at one end of it, or both, at a right angle to it.
+  const at = (i, j) => turn ? [x + j, y + i] : [x + i, y + j], end = turn ? '' : '-t';
+  const more = (i, ...on) => { s.put(kind.desks[h % kind.desks.length] + end, ...at(i, 0)); on.forEach((name, k) => s.put(name + end, ...at(i, 0), {solid: false, on: k + 1})); };
+  if (plan.side) more(2, ...kind.screen ? [off ? kind.dark ?? 'pc-off' : kind.screen] : ['desklamp', 'tablet']);
+  if (plan.side === 'both') more(-1, off ? 'pc-off' : kind.screen);
+  return s;
+}
+const LAMPS = {floorlamp: 34, candles: 30};
+
+// `team` is [{n: place, off: screen dark}].
+export function furnish(canvas, id, team, kind = kindOf(id)) {
+  const h = Math.floor(hash(id) * 997);
+  if (alone(team)) return office(canvas, kind, h, team[0].off);
+  const S = sized(kind, team), [W, D] = (kind.size ?? SQUARE)(S), s = empty(canvas, kind, W, D, kind.cut?.(S) ?? 0);
   // Where the desks and their chairs are comes first, so nothing against a wall is put on top of one.
   const taken = kind.seats.filter(q => q.need <= S);
   for (const {x, y} of taken) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) s.blocked.add(`${x + i},${y + j}`);
@@ -228,14 +275,7 @@ export function furnish(canvas, id, team, kind = kindOf(id)) {
   kind.ground(s, S);
 
   const full = new Set(team.map(p => p.n));
-  for (const {n, off} of team) {
-    const {x, y, turn} = kind.seats[n], k = n + h, end = turn ? '-t' : '';
-    const put = (name, opts) => s.put(name + end, x + (turn ? .95 : 0), y + (turn ? 0 : .95), opts);
-    put(kind.desks[k % kind.desks.length]);
-    put(off ? kind.dark ?? 'pc-off' : kind.screen ?? (k % 5 === 3 ? 'laptop' : 'pc'), {solid: false, on: 1});
-    put(['tumbler', 'cup', 'succulent', 'headphones', 'tablet'][(k * 3 + 1) % 5], {solid: false, on: 2});
-    s.blocked.add(`${x},${y}`);  // their chair
-  }
+  for (const {n, off} of team) desk(s, kind, kind.seats[n], n + h, off);
   taken.forEach(({x, y}, n) => {  // something to look at instead of an empty desk
     if (!full.has(n) && !kind.centre?.(x, y)) kind.fill[(n + h) % kind.fill.length](s, x, y);
   });
