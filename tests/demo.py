@@ -1,4 +1,4 @@
-"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port]
+"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port] [how many repos, 0 to 12]
 
 It reads nothing about this computer's chats or its load, and nothing sent from the page leaves it. The page reloads when a file in
 web/ changes. A small box in the corner switches between light and dark.
@@ -37,7 +37,9 @@ def agent(aid, title, state, act, steps, done, ago, repo, about="", report=False
 
 def chat(cid, title, state, agents, parent=None):
     agents[0].update(lead=True, kind="chat", title=title)
-    return {"id": cid, "title": title, "from": parent and {"id": parent[0], "title": parent[1]}, "reach": state != "closed", "app": "local_demo-" + cid, "state": state,
+    at = agents[0]["where"]
+    home = {"key": f"/home/you/projects/{at['repo']}", "repo": at["repo"]} if at else office.transcripts.ELSEWHERE
+    return {"id": cid, "title": title, "home": home, "from": parent and {"id": parent[0], "title": parent[1]}, "reach": state != "closed", "app": "local_demo-" + cid, "state": state,
             "since": agents[0]["since"], "last": max(a["last"] for a in agents), "agents": agents}
 
 
@@ -72,6 +74,28 @@ CHATS = [
         agent("a-photos", "", "dormant", "Not used for a while", ["Find copies", "Sort by year"], 1, 400, "photos")]),
     chat("c-old", "Pick a name for the newsletter", "closed", [agent("a-old", "", "closed", "This chat is closed", [], 0, 700, "docs")]),
 ]
+LIVELY = CHATS[0]["agents"][1]  # gets on with its list, so there is something to see moving
+MORE = {"phone-app": 5, None: 1, "payments": 2, "design-system": 10, "handbook": 1, "data-pipeline": 3, "build-tools": 1, "newsletter": 2}  # further repos, and how many chats each has. None: outside any repo
+TODO = [("Fix a slow page", "working", "Editing list.ts"), ("Write the release notes", "idle", "Finished its turn"), ("Update the packages", "working", "Running the tests"),
+        ("Try a new layout", "needs", "Which of these two do you want?"), ("Clean up old files", "dormant", "Not used for a while")]
+
+
+def resize(repos):
+    """Keeps the chats of the first so many repos, and makes up more when there aren't enough."""
+    for r, (repo, many) in enumerate(MORE.items()):
+        if repo:
+            WHERE[repo] = (repo, "main", "")
+        for n in range(many):
+            title, state, act = TODO[(r + n) % len(TODO)]
+            made = agent(f"a-{r}-{n}", "", state, act, ["Look around", "Do it", "Check it"], n % 3, 7 + 11 * n + r, repo or "docs")
+            made["where"] = made["where"] if repo else None
+            CHATS.append(chat(f"c-{r}-{n}", title, state, [made]))
+    first = list(dict.fromkeys(c["home"]["key"] for c in CHATS))[:repos]
+    CHATS[:] = [c for c in CHATS if c["home"]["key"] in first]
+
+
+if __name__ == "__main__" and len(sys.argv) > 2:
+    resize(int(sys.argv[2]))
 
 REPORT = """Progress is good: **3 of 6 steps** are done and nothing is stuck.
 
@@ -158,8 +182,7 @@ class Demo:
             if r and r["state"] == "asked" and now - r["at"] > 7000:
                 r.update(state="complete", body=SUMMARY if r["kind"] == "summary" else REPORT, got=now)
             c["asks"] = r and {"n": r["n"], "kind": r["kind"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
-        # One agent gets on with its list, so there is something to see moving
-        a = CHATS[0]["agents"][1]
+        a = LIVELY
         a["done"] = 1 + int((now - START) / 15000) % 4
         for k, s in enumerate(a["steps"]):
             s["s"] = "done" if k < a["done"] else "now" if k == a["done"] else "wait"
@@ -184,6 +207,9 @@ class Demo:
 
     def leave(self, sid):
         CHATS[:] = [c for c in CHATS if c["id"] != sid]
+
+    def leave_repo(self, key):
+        CHATS[:] = [c for c in CHATS if c["home"]["key"] != key]
 
     def rack(self, sid):
         return rack(sid)
