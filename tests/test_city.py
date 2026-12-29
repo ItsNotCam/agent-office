@@ -38,11 +38,37 @@ for (let k = 0; k < 150; k++) {
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 
+METRO = """
+import {Metro} from '/metro.js';
+const bad = new Set(), say = m => bad.add(m);
+for (const n of [2, 3, 7]) {
+  const m = new Metro(n), calls = {1: 0, '-1': 0}, aboard = new Set();
+  let was = m.called, x = m.x, crowd = 0;
+  for (let t = 0; t < 900; t += .05) {
+    m.step(.05);
+    if (m.called && !was) calls[m.dir]++, m.x === m.stop || say(`${n}: it stops at ${m.x}, not at the platform`);
+    if (m.rest <= 0 && Math.abs(m.x - x) > .1 && m.x !== m.from && m.x !== m.to) say(`${n}: the train jumps`);
+    if (m.dwell <= 0 && m.people.some(p => p.boards)) say(`${n}: it leaves while someone is getting on`);
+    for (const p of m.people) if (p.boards) aboard.add(p);
+    crowd = Math.max(crowd, m.people.length);
+    if (m.people.some(p => !Object.values(m.where(p)).every(Number.isFinite))) say(`${n}: someone is nowhere`);
+    was = m.called, x = m.x;
+  }
+  if (calls[1] < 3 || calls['-1'] < 3) say(`${n}: too few trains, ${JSON.stringify(calls)}`);
+  if (aboard.size < 8) say(`${n}: only ${aboard.size} people ever get on`);
+  if (crowd > 6) say(`${n}: ${crowd} people at the station`);
+}
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class CityTest(unittest.TestCase):
     def test_the_city_grows_and_shrinks(self):
         result(self, CHECK)
+
+    def test_the_metro_calls_both_ways(self):
+        result(self, METRO)
 
 
 if __name__ == "__main__":

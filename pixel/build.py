@@ -13,6 +13,7 @@ from PIL import Image  # noqa: E402
 import city  # noqa: E402, F401, adds the city to the tiles
 import people  # noqa: E402, F401, and the people
 import rack  # noqa: E402, F401, and the server rack
+import metro  # noqa: E402, F401, and the metro
 import icons  # noqa: E402
 import rooms  # noqa: E402, F401, and what tells one office from another
 from engine import pack  # noqa: E402

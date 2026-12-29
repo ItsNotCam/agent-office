@@ -1,6 +1,7 @@
 // The main floor as a city: every chat is an office building, with a floor for its main agent and one for each subagent.
 import {Scene} from './scene.js';
 import {hall, turn} from './datacenter.js';
+import * as metro from './metro.js';
 import {PITCH, Traffic, clear, dice, reach} from './traffic.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
@@ -56,11 +57,15 @@ function outside(i, j) {
   return {ground: 'grass', put};
 }
 
+// The block with the metro station is always the same: an open square, where the stairs come down.
+const SQUARE = (i, j) => ({ground: 'pave', put: [['tree', .6, 3.5], ['bench-r', 1.7, 3.7], ['tree', 2.8, 3.5]].map(([name, x, y]) => ({name, x: i * PITCH + x, y: j * PITCH + y, z: 1}))});
+
 // What a tile of street or pavement is called.
 const street = (x, y) => road(x) && road(y) ? 'road' : road(y) ? (near(x) ? 'zebra-y' : inside(y) === 5 ? 'road-x' : 'road') : road(x) ? (near(y) ? 'zebra-x' : inside(x) === 5 ? 'road-y' : 'road') : 'pave';
 
 // Everything past the city that shows within [l, t, r, b] of the drawing: first what's flat, then what stands on it, back to front.
 const land = (s, n) => (l, t, r, b) => {
+  const stop = `${metro.station(n)}`;
   const {mid, to} = reach(n), tiles = [], put = [], blocks = new Map(), W = PITCH * n;
   const [x0, x1, y0, y1] = [(l - s.left) / 16 - 3, (r - s.left) / 16 + 3, (t - s.top) / 8 - 3, (b - s.top) / 8 + 8];  // the least and most of x - y, then of x + y
   for (let x = Math.floor((x0 + y0) / 2); x <= (x1 + y1) / 2; x++) for (let y = Math.floor(Math.max(y0 - x, x - x1)); y <= Math.min(y1 - x, x - x0); y++) {
@@ -68,7 +73,7 @@ const land = (s, n) => (l, t, r, b) => {
     let name = street(x, y);
     if (!road(x) && !road(y)) {
       const i = Math.floor(x / PITCH), j = Math.floor(y / PITCH), key = `${i},${j}`;
-      if (!blocks.has(key)) blocks.set(key, outside(i, j)), put.push(...blocks.get(key).put);
+      if (!blocks.has(key)) blocks.set(key, key === stop ? SQUARE(i, j) : outside(i, j)), put.push(...blocks.get(key).put);
       const {lake, ground} = blocks.get(key);
       name = lake && inner(x) && inner(y) ? 'water' : ground;
     }
@@ -79,12 +84,12 @@ const land = (s, n) => (l, t, r, b) => {
 
 // ---------- the city ----------
 
-let traffic = null;  // kept when the city is redrawn, so nothing jumps
+let traffic = null, train = null;  // kept when the city is redrawn, so nothing jumps
 
 // `blocks` is [{group, style, i, j, floors, sign}] on an n by n grid, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building. The nearest plot is always the data center's, so nothing hides it. `free` is the plots nobody has, as [i, j, which].
 export function build(canvas, n, blocks, spans, free) {
   const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), ground = new Map(free.map(([i, j, k]) => [`${i},${j}`, k % 3 === 1 ? 'dirt' : 'grass']));
-  if (traffic?.n !== n) traffic = new Traffic(n);
+  if (traffic?.n !== n) traffic = new Traffic(n), train = new metro.Metro(n);
   const sim = traffic, {mid, to} = reach(n), wide = to * 16 * Math.SQRT2;
   for (let x = -2; x < W + 2; x++) for (let y = -2; y < W + 2; y++) {  // up to and with the streets around it
     const g = ground.get(`${Math.floor(x / PITCH)},${Math.floor(y / PITCH)}`), name = street(x, y);
@@ -139,6 +144,7 @@ export function build(canvas, n, blocks, spans, free) {
     s.lay(`bay-${way}`, ...at(way === 'x' ? 2 : 1, 5));
     stand(`shelter-${way}`, x, y).order = (b + k) * PITCH + 5.1;  // against the building, with everyone in front of it
   }
+  metro.build(s, n);
   const lamps = [];
   for (const j of sim.junctions.values()) for (const [way, x, y] of [['x', 4.3, 6.75], ['y', 6.75, 4.3]]) {
     const u = j.i * PITCH + x, v = j.j * PITCH + y;
@@ -159,11 +165,12 @@ export function build(canvas, n, blocks, spans, free) {
       const u = b * PITCH + (way === 'x' ? 2.5 : 1.6) + p.spot * .5, v = k * PITCH + 4.1 + Math.min(1, p.out) * .35 + Math.max(0, p.out - 1) * .85;
       walker(p.who, ...way === 'x' ? [u, v] : [v, u], p.out !== 1, Math.min(1, p.out * 2));
     }
+    metro.show(train, s.clock, add);
     return out;
   };
   s.tick = dt => {
     s.center.roof.name = `dc-roof-${turn(s)}`;
-    if (dt) sim.step(dt);
+    if (dt) sim.step(dt), train.step(dt);
     for (const [j, way, t] of lamps) t.name = `signal-${sim.shows(j, way)}`;
     s.moving = move();
   };
