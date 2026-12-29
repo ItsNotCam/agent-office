@@ -5,7 +5,7 @@ from test_rooms import CHROME, result
 
 PLAN = """
 import {families} from '/families.js';
-import {spread} from '/plots.js';
+import {forget, spread} from '/plots.js';
 const bad = new Set(), say = m => bad.add(m);
 const chat = (id, from) => ({id, title: id, state: 'working', from: from ? {id: from, title: from} : null, agents: [{id, state: 'working', steps: [], name: id}]});
 const far = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
@@ -40,6 +40,12 @@ for (let k = 0; k < 120; k++) {
   if (pool.length > 30) pool.splice(0, 20);
   run(pool, `random ${k}`, k % 2 === 1);
 }
+// Every repo's city keeps its own plan and looks while another one is on show.
+const fams = from => families(singles.slice(from, from + 6)), seen = (from, town) => { const {n, dc, at, look} = spread(fams(from), false, town); return JSON.stringify([n, dc, at, Object.entries(look).sort()]); };
+const first = seen(0, '/a'), second = seen(3, '/b'), whole = seen(0, null);
+if (seen(0, '/a') !== first || seen(3, '/b') !== second || seen(0, null) !== whole) say('a city has changed while another one was on show');
+forget(['/b']);
+if (localStorage.getItem('city:/a') || !localStorage.getItem('city:/b') || !localStorage.getItem('city')) say('the plans of the wrong cities are gone');
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 

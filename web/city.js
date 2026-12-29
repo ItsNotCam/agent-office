@@ -1,6 +1,6 @@
 // The main floor as a city: every chat is an office building, with a floor for its main agent and one for each subagent.
 import {Scene} from './scene.js';
-import {hall, turn} from './datacenter.js';
+import {hall, small, turn} from './datacenter.js';
 import * as metro from './metro.js';
 import {CARS, furnish, join} from './parks.js';
 import {PITCH, Traffic, clear, dice, reach} from './traffic.js';
@@ -109,8 +109,9 @@ function crop(s, blocks, dc) {
 let traffic = null, train = null;  // kept when the city is redrawn, so nothing jumps
 
 // `blocks` is [{group, style, i, j, floors}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
-// Everything else is parks, and the scene is cut to where the buildings are.
-export function build(canvas, n, dc, blocks, spans) {
+// Everything else is parks, and the scene is cut to where the buildings are. `own` is for the city of one repo, whose data center only shows
+// what its chats run: {group, busy, failed}.
+export function build(canvas, n, dc, blocks, spans, own = null) {
   const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), from = -dc[0];
   const used = new Set([dc, ...blocks.map(b => [b.i, b.j])].map(String)), stop = `${metro.station(n)}`;
   const parks = join(n, from, (i, j) => used.has(`${i},${j}`) || `${i},${j}` === stop), key = `${n} ${parks.key}`;
@@ -126,7 +127,9 @@ export function build(canvas, n, dc, blocks, spans) {
   s.fade = {x: s.left, y: s.top + mid * 16, r: wide, at: f => clear(n, mid + f * to, mid)};
 
   const stand = (name, x, y, z = 1) => s.put(name, x, y, {solid: false, z});
-  hall(s, ...plot(...dc));
+  const hut = own && small(s, ...plot(...dc), 1, own.group, own);
+  if (own) s.own = hut.sign;
+  else hall(s, ...plot(...dc));
   for (const b of blocks) {
     const [x, y] = plot(b.i, b.j), {style} = b;
     let z = 1;
@@ -185,7 +188,8 @@ export function build(canvas, n, dc, blocks, spans) {
     return out;
   };
   s.tick = dt => {
-    s.center.roof.name = `dc-roof-${turn(s)}`;
+    if (hut) hut.spin();
+    else s.center.roof.name = `dc-roof-${turn(s)}`;
     if (dt) sim.step(dt), train.step(dt);
     for (const [j, way, t] of lamps) t.name = `signal-${sim.shows(j, way)}`;
     s.moving = move();

@@ -76,13 +76,13 @@ export function hall(s, x, y) {
     up: Array.from({length: storeys}, (_, k) => put('dc-up-0-0', 31 + STOREY * k, 5 + k)), sign: [x + 1.5, y + 1.5, 31 + STOREY * storeys + 12]};
 }
 // A small one that belongs to one city: a lit window for each thing its chats are running, and a storey for every four.
-// `sign` is the spot above it, and `spin` turns the fan on its roof while anything runs.
+// `sign` is the spot above it, `foot` the one in front of it, and `spin` turns the fan on its roof while anything runs.
 export function small(s, x, y, z, group, {busy, failed}) {
   const tall = Math.max(1, Math.min(3, Math.ceil(busy / 4))), put = (name, up, k) => Object.assign(s.put(name, x, y, {solid: false, z: z + up}), {group, order: x + y + 3 + k * .001});
   put('dc', 0, 0);
   for (let k = 0; k < tall; k++) put(`dc-up-${Math.max(0, Math.min(4, busy - 4 * k))}-${+(failed > 0)}`, 30 + STOREY * k, 1 + k);
   const roof = put('dc-roof-0', 30 + STOREY * tall, 9);
-  return {sign: [x + 1.5, y + 1.5, z + 42 + STOREY * tall], spin: () => { roof.name = `dc-roof-${busy ? turn(s) : 0}`; }};
+  return {sign: [x + 1.5, y + 1.5, z + 42 + STOREY * tall], foot: [x + 3, y + 3, z], spin: () => { roof.name = `dc-roof-${busy ? turn(s) : 0}`; }};
 }
 // Shows the latest readings on the building or, inside, on the racks.
 export function dress(s, all) {

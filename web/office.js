@@ -6,16 +6,20 @@ import * as city from './city.js';
 import {controls, leaving} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
+import {dissolve} from './fade.js';
 import {families, lift} from './families.js';
-import {spread} from './plots.js';
+import * as map from './map.js';
+import {forget, spread} from './plots.js';
 import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
+let grouped = localStorage.getItem('by-repo') === 'true';  // whether every repo is a city of its own, on a map of them all
+let town = grouped ? sessionStorage.getItem('town') : null;  // the repo whose city we're in, or null on the map and when they're not grouped
 let sel = null;    // the agent whose details are open
 let list = JSON.parse(localStorage.getItem('list') ?? String(matchMedia('(max-width:820px)').matches));  // whether the sidebar stays out. Details slide it out either way.
-let hover = null;  // {chat, agent} under the pointer or focus. On the floor `agent` is empty.
+let hover = null;  // {chat, agent} under the pointer or focus. On the floor `agent` is empty, and on the map `chat` is a city.
 let tip = null;    // the same, when it came from the drawing and so gets a hover card
 let scene = null, made = '';  // the drawing on show, and what it was made from
 let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
@@ -32,6 +36,39 @@ const hero = c => c.state === 'dormant' ? c.agents[0] : c.agents.find(a => a.sta
 export const room = () => cur && chat(cur);
 export const opened = () => sel;
 export const inCenter = () => cur === center.ID;
+
+// ---------- repos ----------
+
+const TOWN = 'town:', homeOf = id => family(id)?.[0][0].home.key ?? null;  // a city goes by `town:` and its repo's key where a chat would go by its id
+// Every repo with an open chat, as {key, repo: its name, chats}, always in the same order.
+function cities() {
+  const all = new Map();
+  for (const f of fams) {
+    const {home} = f[0][0];
+    if (!all.has(home.key)) all.set(home.key, {...home, chats: []});
+    all.get(home.key).chats.push(...f.map(([c]) => c));
+  }
+  for (const t of all.values()) t.chats.sort((p, q) => p.id < q.id ? -1 : 1);
+  return [...all.values()].sort((p, q) => p.key < q.key ? -1 : 1);
+}
+const cityOf = id => id?.startsWith(TOWN) ? cities().find(t => TOWN + t.key === id) : null;
+const onMap = () => grouped && !cur && town === null && fams.length > 0;
+// What the page is about while grouped: how many repos there are, or which one this is and its chats.
+export function place() {
+  fams = families(rooms());
+  if (cur) return null;
+  const t = town === null ? null : cities().find(t => t.key === town);
+  return t ? {repo: t.repo, chats: t.chats} : onMap() ? {cities: cities().length} : null;
+}
+// How a repo is doing, in a few words that name no chat.
+function mood({chats}) {
+  const n = (...states) => chats.flatMap(present).filter(a => states.includes(a.state)).length, needs = n('needs'), bad = n('failed'), busy = n('working', 'thinking');
+  if (needs) return {look: 'needs', said: `${needs} need${needs === 1 ? 's' : ''} you`};
+  if (bad) return {look: 'failed', said: `${bad} failed`};
+  if (chats.every(c => c.state === 'dormant')) return {look: 'dormant', said: 'Dormant'};
+  return {look: '', said: busy ? `${busy} working` : 'Your turn'};
+}
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // A room's progress is its lead's own list. Without one, everyone's steps together.
 function total(c) {
@@ -66,7 +103,7 @@ const tallView = () => $('view').offsetHeight > $('view').offsetWidth * .95;
 // How many screen pixels one pixel of the drawing gets.
 function measure() {
   const v = $('view'), wide = v.offsetWidth - 12, high = v.offsetHeight - 12, bars = tallView() ? 128 : Math.min(88, high * .14);  // the city keeps clear of the buttons along the top and bottom
-  const base = scene.tops ? Math.max(.4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
+  const base = scene.tops || scene.towns ? Math.max(scene.towns ? .3 : .4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
   goal = within(goal);
@@ -116,7 +153,7 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   const {clock = 0, glow = new Map(), dusk = new Map(), lit, ground, under} = scene ?? {};
   made = key;
   scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
-  if (under === floor) scene.ground = ground;
+  if (under === floor && !scene.backdrop) scene.ground = ground;
 }
 
 const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"` : ''}`;
@@ -134,27 +171,64 @@ function label(rows, places) {
 const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'}, MARK = {needs: '!', failed: '×', idle: '✓'};
 // Every building has a sign on its roof with its name, in the colour of whoever needs you first. The rest is on its card.
 function drawFloor() {
-  const {n, dc, at, tie, look} = spread(fams, tallView()), stats = center.parts(), storeys = center.grow(rack.total());
-  for (const place in spots) if (!(place in at)) delete spots[place];
-  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c))})));
+  const t = town === null ? null : cities().find(t => t.key === town), all = t ? fams.filter(f => f[0][0].home.key === town) : fams;
+  const {n, dc, at, tie, look} = spread(all, tallView(), town), stats = center.parts(), storeys = center.grow(rack.total());
+  for (const place in spots) if (!family(place)) delete spots[place];
+  const blocks = all.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c))})));
   const block = new Map(blocks.map(b => [b.id, b]));
-  const spans = fams.flatMap(f => f.slice(1).map(([c]) => {
+  const spans = all.flatMap(f => f.slice(1).map(([c]) => {
     const a = block.get(c.id), b = block.get(tie[c.id]);
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
-  make(['city', n, dc, blocks, spans, storeys], `city ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans));
+  const {busy, failed} = t ? rack.of(t.chats) : {}, own = t && {group: TOWN + town, busy, failed};
+  make(['city', town, n, dc, blocks, spans, own ?? storeys], `city ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own));
   center.dress(scene, stats);
-  scene.dim = new Set(fams.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
+  scene.dim = new Set(all.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
   const wide = 224 * scene.zoom;  // from one building to the next in its row
   $('tags').className = `floor${wide < 270 ? ' slim' : ''}`;
   $('tags').style.setProperty('--most', `${Math.round(Math.max(56, Math.min(300, wide - 14)))}px`);
-  const order = [...fams].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
+  const order = [...all].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
   const rows = order.map(f => {
     const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, q = state === 'working' || state === 'thinking' ? total(c) : null;
     return [`card:${c.id}`, `<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}">${MARK[state] ? `<i>${MARK[state]}</i>` : ''}<b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>`];
   });
-  label([[`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
+  label([t ? [`runs:${t.key}`, runs(t)] : [`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...t ? scene.own : scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
+}
+// What a repo's own data center is running, as the sign on it.
+function runs(t) {
+  const {busy, failed, said} = rack.of(t.chats);
+  return `<button class="tag runs ${failed ? 'failed' : 'quiet'}" data-chat="${esc(TOWN + t.key)}" data-agent="${RUNS}" aria-label="${esc(`${t.repo} data center, ${said}`)}">${SERVER}<b>${onMap() ? busy : esc(said)}</b></button>`;
+}
+const RUNS = 'runs', SERVER = '<svg viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="#767b8d" d="M0 0h8v3H0zM0 4h8v3H0z"/><path fill="#7fd6bd" d="M1 1h2v1H1zM1 5h2v1H1z"/><path fill="#2c2a38" d="M4 1h3v1H4zM4 5h3v1H4z"/></svg>';
+
+// The map of all the cities. Which chats are in one is for inside.
+function drawMap() {
+  const all = cities(), stats = center.parts(), {busy, failed} = rack.total();
+  center.grow({busy, failed});
+  forget(all.map(t => t.key));
+  const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
+  make(['map', from, busy, failed], 'map', () => map.build($('picture'), from, painted));
+  center.dress(scene, stats);
+  scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
+  resize();
+  const z = scene.zoom, here = all.filter(t => scene.towns[t.key]), running = here.filter(t => { const {busy, failed} = rack.of(t.chats); return busy || failed; });  // a new city shows once it's painted
+  $('tags').className = `floor map${z < .42 ? ' afar' : ''}`;
+  $('tags').style.setProperty('--most', `${Math.round(Math.max(64, Math.min(230, 150 * z)))}px`);
+  const signs = here.map(t => scene.spot(...scene.towns[t.key].sign));
+  label([[`card:${center.ID}`, center.sign(stats)], ...running.map(t => [`runs:${t.key}`, runs(t)]), ...here.map(t => {
+    const {look, said} = mood(t);
+    return [`town:${t.key}`, `<button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>`];
+  })], [scene.spot(...scene.center.sign), ...running.map(t => scene.spot(...scene.towns[t.key].hut)), ...signs]);
+}
+// There's more of the map to show than when it was last built. It fades in over what was there.
+function painted() {
+  if (!scene?.towns) return;
+  made = '';
+  if ($('office').hidden) return;
+  const fade = dissolve($('picture'));
+  draw();
+  fade();
 }
 // How a building with several chats is doing.
 function sum(fam, worst) {
@@ -226,8 +300,13 @@ function row(a, c, deep) {
 }
 function drawSide() {
   if (inCenter()) return sync($('side'), [...rack.everyone(rooms()), ...center.parts().map(p => [`st:${p.id}`, center.section(p)])]);
+  if (onMap()) {
+    const urgent = ['needs', 'failed', '', 'dormant'];
+    return sync($('side'), cities().map(t => ({t, m: mood(t)})).sort((p, q) => urgent.indexOf(p.m.look) - urgent.indexOf(q.m.look) || q.t.chats.length - p.t.chats.length).map(({t, m}) =>
+      [`town:${t.key}`, `<button class="town ${m.look}" data-chat="${esc(TOWN + t.key)}"><b>${esc(t.repo)}</b><em>${count(t.chats.length, 'chat')}</em><small>${m.said}</small></button>`]));
+  }
   // In a room, the chats started from it are listed below its own agents.
-  const all = nest(rooms().sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
+  const all = nest(rooms().filter(c => cur || town === null || homeOf(c.id) === town).sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
   const from = all.findIndex(([c]) => c.id === cur), next = all.findIndex(([, deep], i) => i > from && deep <= all[from]?.[1]);
   const list = cur ? all.slice(from, next < 0 ? undefined : next).map(([c, deep]) => [c, deep - all[from][1]]) : all;
   sync($('side'), list.flatMap(([c, deep]) => {
@@ -297,9 +376,18 @@ function tipFor(c, a) {
   }
   return `<div><h3>${esc(c.title)}</h3>${here.slice(0, 6).map(mini).join('')}${here.length > 6 ? `<p class="act">and ${here.length - 6} more, click to see all</p>` : ''}</div>`;
 }
+// A repo's card: how many chats it has, and whoever needs you. Or, for its data center, what's running.
+function cityCard(t, what) {
+  if (what === RUNS) {
+    const {said, failed, lines} = rack.of(t.chats), more = lines.length - 5;
+    return `<div><p${failed ? ' class="failed"' : ''}>${esc(said)}</p>${lines.slice(0, 5).map(r => `<p class="why">${esc(r.title || 'A command')}${r.state === 'failed' ? ' (failed)' : ''}</p>`).join('')}${more > 0 ? `<p class="why">and ${more} more</p>` : ''}</div>`;
+  }
+  const {look, said} = mood(t), waits = t.chats.flatMap(present).filter(a => a.state === 'needs');
+  return `<div><p>${count(t.chats.length, 'chat')}</p><p class="${look}">${look === 'needs' ? said : look === 'dormant' ? 'All dormant' : look === 'failed' ? `${said}, none need you` : 'None need you'}</p>${waits.slice(0, 3).map(a => `<p class="why">${name(a)}: ${esc(a.act)}</p>`).join('')}</div>`;
+}
 function drawTip() {
-  const t = $('tip'), stats = tip?.chat === center.ID, c = tip && (stats || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || agent(tip.agent));
-  const id = tip && (tip.agent ?? tip.chat), tagged = tip && [...$('tags').children].find(e => (e.dataset.agent ?? e.dataset.chat) === id), drawn = tip && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label
+  const t = $('tip'), stats = tip?.chat === center.ID, repo = tip && cityOf(tip.chat), c = tip && (stats || repo || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || (repo ? rack.of(repo.chats).lines.length > 0 : agent(tip.agent)));
+  const id = tip && (tip.agent ?? tip.chat), same = e => repo ? e.dataset.chat === tip.chat && e.dataset.agent === tip.agent : (e.dataset.agent ?? e.dataset.chat) === id, tagged = tip && [...$('tags').children].find(same), drawn = tip && !repo && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label, and so does a city's
   const spots = tagged ? [tagged.getBoundingClientRect()] : [];
   if (drawn) {
     const {left: l, top: u} = corner();
@@ -308,7 +396,8 @@ function drawTip() {
   const was = t.classList.contains('on'), on = !!c && spots.length > 0 && !(tip.agent && !a);
   t.classList.toggle('on', on);
   if (!on) return;  // it fades out with what it said
-  sync(t, [['tip', stats ? tip.agent?.startsWith('run:') ? rack.serverCard(rooms(), tip.agent.slice(4)) : center.card(center.parts(), tip.agent) : rk ? rack.card(c) : tipFor(c, a)]]);
+  t.classList.toggle('brief', !!repo);
+  sync(t, [['tip', repo ? cityCard(repo, tip.agent) : stats ? tip.agent?.startsWith('run:') ? rack.serverCard(rooms(), tip.agent.slice(4)) : center.card(center.parts(), tip.agent) : rk ? rack.card(c) : tipFor(c, a)]]);
   const b = spots, all = $('office').getBoundingClientRect(), edge = $('view').getBoundingClientRect().right - all.left, w = t.offsetWidth, h = t.offsetHeight;
   const left = Math.min(...b.map(r => r.left)) - all.left, right = Math.max(...b.map(r => r.right)) - all.left;
   const top = Math.min(...b.map(r => r.top)) - all.top, bottom = Math.max(...b.map(r => r.bottom)) - all.top;
@@ -338,10 +427,18 @@ export function draw() {
   fams = families(rooms());
   const c = room();
   if (cur && !inCenter() && !(c && isOpen(c))) return go(null);  // the chat closed while we were in its room
+  if (grouped && c) moveTo(homeOf(c.id));  // however we got to its room, it's in its own repo's city
+  if (!cur && town !== null && !cities().some(t => t.key === town)) {  // the last chat of this repo closed
+    if (!moving) return go(null, null);
+    moveTo(null);
+  }
   rack.watch(c?.id ?? rack.ALL);
   const had = $('scene').contains(document.activeElement);
   $('view').classList.toggle('inside', !!cur);
   $('back').hidden = !cur;
+  $('to-map').hidden = !!cur || town === null;
+  $('by-repo').hidden = !!cur || town !== null;
+  for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
   leaving(c);
   const fam = c && family(c.id), tree = fam?.length > 1;
   $('lift').hidden = !tree;
@@ -351,7 +448,7 @@ export function draw() {
     if (floorAt !== cur) $('lift').querySelector('[aria-current]').scrollIntoView({block: 'nearest', inline: 'center'});
   }
   floorAt = cur;
-  c ? drawRoom(c) : inCenter() ? drawCenter() : drawFloor();
+  c ? drawRoom(c) : inCenter() ? drawCenter() : onMap() ? drawMap() : drawFloor();
   if (had && document.activeElement === document.body) $('view').focus({preventScroll: true});  // the focused desk has left
   $('empty').hidden = rooms().length > 0 || inCenter();
   drawSide();
@@ -361,11 +458,18 @@ export function draw() {
   scene.draw();
 }
 
-// Going in, the city grows and fades around the building you picked. Coming out, the room shrinks back into it.
-function go(id) {
-  const was = cur, v = $('view'), old = $('picture'), at = old.getBoundingClientRect(), from = corner(), stage = v.parentElement.getBoundingClientRect(), smooth = !calm() && scene && was !== id && at.width && !v.parentElement.closest('[hidden]');
+function moveTo(key) {
+  town = key;
+  key === null ? sessionStorage.removeItem('town') : sessionStorage.setItem('town', key);
+}
+// Going in, the map or the city grows and fades around what you picked. Coming out, the city or the room shrinks back into it.
+// `id` is the room to go to, or null for the city of `into`, or for the map when that's null too.
+let moving = false;
+function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : null) {
+  const level = (room, t) => +(t !== null) + +!!room, inward = level(id, into) > level(cur, town), left = town, mark = (room, t, map) => !map ? main(room) : room === center.ID ? room : TOWN + t;
+  const was = cur, v = $('view'), old = $('picture'), at = old.getBoundingClientRect(), from = corner(), stage = v.parentElement.getBoundingClientRect(), smooth = !calm() && scene && (was !== id || into !== town) && at.width && !v.parentElement.closest('[hidden]');
   const floor = f => f.findIndex(([c]) => c.id === id) - f.findIndex(([c]) => c.id === was), ride = id && was && main(id) === main(was) ? Math.sign(floor(family(id))) : 0;  // by lift: 1 is down
-  let ghost, middle = id && !was && scene?.box(id);
+  let ghost, middle = inward && scene?.box(mark(id, into, !!scene.towns));
   if (smooth) {
     ghost = Object.assign(document.createElement('canvas'), {width: old.width, height: old.height, className: 'ghost'});
     ghost.getContext('2d').drawImage(old, 0, 0);
@@ -375,22 +479,25 @@ function go(id) {
   together = null;
   figures = new Map();
   cur = id;
+  moveTo(into);
   sel = hover = tip = null;
   zoom = goal = 1;
   aim = null;
   recenter = true;
   id ? sessionStorage.setItem('room', id) : sessionStorage.removeItem('room');
+  moving = true;
   live.draw();
+  moving = false;
   if (!smooth) return;
   v.after(ghost);
   const slide = {duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)'}, centre = b => b && [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
-  const now = corner(), home = !id && centre(scene.box(main(was)));
+  const now = corner(), home = !id && !inward && centre(scene.box(mark(was, left, !!scene.towns)));
   middle = centre(middle);
   if (middle) ghost.style.transformOrigin = `${middle[0] + from.left - at.left}px ${middle[1] + from.top - at.top}px`;
   // Where the building is on screen, so the room can shrink towards it.
   const to = home ? [now.left + home[0] - (at.left + at.width / 2), now.top + home[1] - (at.top + at.height / 2)] : [0, 0];
-  ghost.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: ride ? `translateY(${-90 * ride}px)` : id ? `scale(${was ? 1 : 2.4})` : `translate(${to[0]}px,${to[1]}px) scale(.25)`}], slide).onfinish = () => ghost.remove();
-  const scale = ride ? `translateY(${90 * ride}px)` : id ? 'scale(.8)' : 'scale(1.15)';
+  ghost.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: ride ? `translateY(${-90 * ride}px)` : id || inward ? `scale(${inward ? 2.4 : 1})` : `translate(${to[0]}px,${to[1]}px) scale(.25)`}], slide).onfinish = () => ghost.remove();
+  const scale = ride ? `translateY(${90 * ride}px)` : id || inward ? 'scale(.8)' : 'scale(1.15)';
   $('scene').style.transformOrigin = home ? `${home[0]}px ${home[1]}px` : '';
   $('scene').animate([{opacity: 0, transform: scale}, {opacity: 1, transform: 'none'}], slide);
 }
@@ -412,9 +519,9 @@ function closePanel() {
   if (inside) focus(list ? 'side' : 'tags', 'agent', was);
 }
 export function leave() {
-  const was = cur, keys = document.activeElement.matches(':focus-visible');
-  go(null);
-  if (keys) focus('tags', 'chat', main(was));
+  const was = cur ? main(cur) : TOWN + town, keys = document.activeElement.matches(':focus-visible');
+  go(null, cur ? town : null);
+  if (keys) focus('tags', 'chat', was);
 }
 
 // What an event is about: a label or a row, or else whatever is drawn under the pointer.
@@ -423,7 +530,7 @@ function under(e) {
   if (el) return {chat: el.dataset.chat || cur, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
   const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
-  return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, drawn: true};
+  return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, agent: id === TOWN + town ? RUNS : undefined, drawn: true};
 }
 function point(e) {
   if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return;  // a mouse click, already covered by the pointer
@@ -438,6 +545,7 @@ function point(e) {
 }
 function pick({chat: c, agent: a}) {
   if (a === exit.ID) return leave();
+  if (c.startsWith(TOWN)) return c === TOWN + town ? undefined : go(null, c.slice(TOWN.length));
   if (a?.startsWith('run:') && c === center.ID) return a.length > 4 ? visit(a.slice(4), rack.ID) : undefined;  // a task server: that chat's own rack
   if (a && c === center.ID) return;  // a gauge: all there is to know is in the list already
   a ? visit(c, a) : go(c);
@@ -461,7 +569,7 @@ export function start() {
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || o.hidden) return;
     if (sel) closePanel();
-    else if (cur) leave();
+    else if (cur || town !== null) leave();
   });
   v.addEventListener('pointerdown', e => {
     dragged = 0;
@@ -549,6 +657,17 @@ export function start() {
     localStorage.setItem('list', list);
     if (!list) sel = null;
     live.draw();
+  };
+  $('to-map').onclick = leave;
+  const pressed = () => $('by-repo').setAttribute('aria-pressed', grouped);
+  pressed();
+  $('by-repo').onclick = () => {
+    const fade = dissolve($('picture'));
+    grouped = !grouped;
+    localStorage.setItem('by-repo', grouped);
+    pressed();
+    go(null, null);
+    fade();
   };
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();

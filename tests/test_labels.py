@@ -15,18 +15,21 @@ import demo  # noqa: E402
 CHROME = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser"))), None)
 START = """
 const bad = new Set(), wait = ms => new Promise(r => setTimeout(r, ms));
+for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, e => fetch(`/done?${encodeURIComponent(`the check broke: ${e.message ?? e.reason?.stack}`)}`));
 const SIZES = [[1920, 1080], [1440, 900], [1300, 820], [900, 760], [600, 800], [390, 800]];
 const busy = new Set();
 // Opens the office at some size and place, and hands over its page once the labels are there.
-async function at([w, h], place, open, look) {
+async function at([w, h], place, open, look, town = null) {  // `town` is a repo's city, or 'map' for the map of them all
   if (busy.size === 4) await Promise.race(busy);  // each keeps a connection, and a browser allows six
   localStorage.setItem('view', 'office');
   localStorage.setItem('list', open);
+  localStorage.setItem('by-repo', !!town);
   place ? sessionStorage.setItem('room', place) : sessionStorage.removeItem('room');
+  town && town !== 'map' ? sessionStorage.setItem('town', town) : sessionStorage.removeItem('town');
   const f = Object.assign(document.createElement('iframe'), {width: w, height: h, src: '/'});
   f.style.border = 0;
   document.body.append(f);
-  const said = `${place || 'the city'} at ${w} x ${h}, list ${open ? 'open' : 'closed'}`, $ = id => f.contentDocument.getElementById(id);
+  const said = `${place || town || 'the city'} at ${w} x ${h}, list ${open ? 'open' : 'closed'}`, $ = id => f.contentDocument.getElementById(id);
   while (!$('tags')?.children.length) await wait(25);  // by now it has read where to go, so the next one can open
   const settled = async () => {
     let last = '';
@@ -67,6 +70,22 @@ for (const size of SIZES) {
   });
 }
 """
+REPOS = """
+const many = new Set((await (await fetch('/api/state')).json()).chats.map(c => c.home.key)).size;
+for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v, $) => {
+  const signs = tags.filter(t => t.id.startsWith('town:'));
+  if (signs.length !== many) say(`${signs.length} of ${many} cities have a sign`);
+  const button = $('by-repo').getBoundingClientRect();
+  for (const id of ['zoom', 'cast', 'list', 'theme']) { const r = $(id)?.getBoundingClientRect(); if (r?.width && Math.min(r.right, button.right) > Math.max(r.left, button.left) && Math.min(r.bottom, button.bottom) > Math.max(r.top, button.top)) say(`the Group by repo button covers ${id}`); }
+  if (v.width >= 800) inside(say, tags, v), apart(say, signs);  // with less room only a part of the map shows
+}, 'map');
+"""
+TOWN = """
+for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v) => {
+  inside(say, tags, v);
+  apart(say, tags);
+}, '/home/you/projects/web-shop');
+"""
 ROOMS = """
 for (const size of SIZES) {
   for (const open of [true, false]) await at(size, 'c-sales', open, (say, tags, v) => inside(say, tags.filter(t => t.id === 'rack'), v));
@@ -83,7 +102,12 @@ await fetch(`/done?${encodeURIComponent([...bad].join('|'))}`);
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class LabelsTest(unittest.TestCase):
-    def check(self, script):
+    def check(self, script, repos=None):
+        for kept, put in ((demo.CHATS, demo.CHATS.extend), (demo.WHERE, demo.WHERE.update)):
+            self.addCleanup(put, kept.copy())
+            self.addCleanup(kept.clear)
+        if repos:
+            demo.resize(repos)
         done, found, many = threading.Event(), [], []
 
         class Page(demo.Page):
@@ -126,6 +150,15 @@ class LabelsTest(unittest.TestCase):
 
     def test_every_sign_in_the_city_can_be_read_at_every_size(self):
         self.check(CITY)
+
+    def test_six_cities_on_the_map_have_a_sign_at_every_size(self):
+        self.check(REPOS, 6)
+
+    def test_twelve_cities_on_the_map_have_a_sign_at_every_size(self):
+        self.check(REPOS, 12)
+
+    def test_every_sign_in_the_city_of_one_repo_can_be_read_at_every_size(self):
+        self.check(TOWN)
 
     def test_labels_in_the_data_center_fit_at_every_size(self):
         self.check(CENTER)

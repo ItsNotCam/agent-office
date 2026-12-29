@@ -43,18 +43,25 @@
 .floor .tag:is(.hl,:focus-visible){--line:#ffab2e}
 .floor .done{position:absolute;inset:auto var(--px) var(--px);height:var(--px);background:#173527}
 .floor .done i{display:block;height:100%;background:#a5dc8e}
+/* A repo's own data center: how much its chats are running. On the map the sign stands in front of it, so it never covers the city's name. */
+.floor .runs{align-items:center}
+.runs svg{flex:none;width:calc(8*var(--px));height:calc(7*var(--px))}
+.map .tag{max-width:none}
+.map .runs{margin-top:calc(2*var(--px))}
+.map .runs::after{display:none}
 /* The way back: a button drawn like the rest of the game, twice its size, and the sign over the door */
 #back{position:absolute;left:14px;top:14px;z-index:2;width:calc(107*var(--px));height:calc(22*var(--px));background:url(/img/back.webp) 0 0/100% 300% no-repeat;image-rendering:pixelated;transition:none}
 #back:is(:hover,.hl){background-position-y:50%}
 #back:active{background-position-y:100%}
 #back:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
-/* Beside it, the chat's way out of the office, made to look the same */
-#leave{--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
+/* Beside it, the chat's way out of the office, and in a repo's city the way back to the map, made to look the same */
+:is(#leave,#to-map){--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
   box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #75798a,inset var(--px) 0 #75798a}
-#leave svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
-#leave:hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
-#leave:active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
-#leave:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+#to-map{left:14px}
+:is(#leave,#to-map) svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
+:is(#leave,#to-map):hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
+:is(#leave,#to-map):active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
+:is(#leave,#to-map):focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
 #leave-why{position:absolute;left:14px;top:66px;z-index:3;margin:0;padding:6px 10px;max-width:calc(100% - 28px);font-size:13px;font-weight:600;color:#fff;background:#b8402f}
 #back:not([hidden])~#lift{top:68px;max-height:calc(100% - 132px)}
 #tags .tag.way{max-width:none;padding:var(--px) calc(3*var(--px));translate:0 -100%;background:#25503a;box-shadow:var(--frame),inset 0 0 0 var(--px) #5d9a63;color:#f3f8e6;cursor:pointer}
@@ -83,6 +90,7 @@
 .icons .tag>i{display:block}
 #zoom{position:absolute;left:14px;bottom:14px}
 #cast{position:absolute;right:14px;bottom:14px}
+#by-repo{position:absolute;right:168px;bottom:14px}
 #empty{position:absolute;inset:0;margin:28px auto auto;width:min(320px,90%);height:max-content;text-align:center;padding:18px 20px}
 #empty img{width:96px;height:96px;image-rendering:pixelated}
 #empty p{margin:4px 0 0;color:var(--soft);font-weight:600}
@@ -116,6 +124,17 @@
 .wr.at .bar{background:#7c2a22}
 .wr.at .bar i{background:#fff}
 .wr.at:is(:hover,.hl){background:#a33829;box-shadow:var(--frame),inset 0 var(--px) #e0735a}
+
+/* The repos, while the map is on show */
+.town{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;margin-top:8px;padding:10px 12px;font:var(--label);text-align:left}
+.town b{font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.town em{font:inherit;color:var(--soft)}
+.town small{grid-column:1/3;font:inherit;color:var(--go)}
+.town.hl{box-shadow:var(--frame),inset calc(1.5*var(--px)) 0 var(--fill)}
+.town.failed small{color:var(--bad)}
+.town.dormant :is(b,small){color:var(--soft)}
+#side .town.needs{color:#fff;background:#b8402f;box-shadow:var(--frame),inset 0 var(--px) #e0735a}
+#side .town.needs :is(em,small){color:#fff}
 
 /* The data center's readings, in the sidebar and on hover cards */
 #side .st{padding:9px 10px 11px;margin:4px 0;transition:background .16s}
@@ -154,6 +173,13 @@
 /* Hover cards */
 #tip{position:absolute;left:0;top:0;opacity:0;visibility:hidden;translate:0 6px;transition:opacity .16s,translate .16s,visibility 0s .16s;pointer-events:none;width:330px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;padding:13px 15px;z-index:3}
 #tip p{margin:5px 0 0;overflow-wrap:anywhere}
+/* A repo's card says little, and looks like the signs on the map */
+#tip.brief{--line:#15111d;width:auto;max-width:calc(150*var(--px));padding:calc(2.5*var(--px)) calc(5*var(--px)) calc(3*var(--px));background:#252430;color:#f3f1ea;box-shadow:var(--frame),inset 0 0 0 var(--px) #545363}
+#tip.brief p{margin:0;font:var(--label);color:inherit}
+#tip.brief p+p{margin-top:var(--px)}
+#tip.brief .needs{color:#ff9d82}
+#tip.brief .failed{color:#f0b95a}
+#tip.brief :is(.dormant,.why){color:#a9a3b0}
 #tip h3{margin:0;overflow-wrap:anywhere}
 #tip span:not(.face,.temp){color:var(--soft);font-weight:600;font-size:14px}
 .tt{display:flex;gap:11px;align-items:center}
@@ -207,6 +233,7 @@
 
 /* The lift along the top, where the room would be left with too little beside it */
 @media(max-width:1100px){
+  #by-repo{right:14px;bottom:60px}
   .lifted #view{left:0;top:82px}
   #lift{left:0;top:0;right:0;width:auto;height:82px;max-height:none;padding:7px 8px;overflow:auto hidden;scrollbar-width:none}
   .lifted :is(#list,#back,#leave){top:96px}

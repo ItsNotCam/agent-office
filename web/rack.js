@@ -50,11 +50,12 @@ export function watch(id) {
 }
 document.addEventListener('visibilitychange', () => document.hidden || ask());
 
+const words = (busy, failed) => [busy && `${busy} running`, failed && `${failed} failed`].filter(Boolean).join(' · ') || 'Nothing running';
 function counts(d) {
   const tasks = d?.tasks ?? [], running = tasks.filter(t => t.state === 'running');
   const busy = running.length + (d?.now.length ?? 0) + (d?.other.length ?? 0);
   const failed = tasks.filter(t => t.state === 'failed' && Date.now() - t.end < RECENT).length;
-  return {busy, failed, said: [busy && `${busy} running`, failed && `${failed} failed`].filter(Boolean).join(' · ') || 'Nothing running'};
+  return {busy, failed, said: words(busy, failed)};
 }
 const sums = () => seen ? counts(seen) : {busy: 0, failed: 0, said: 'Looking…'};
 // What's running and failed in one line each: [{title, state, since}], the running first.
@@ -67,6 +68,11 @@ function lines(d) {
 
 export function total() {
   return (whole?.chats ?? []).map(counts).reduce((a, c) => ({busy: a.busy + c.busy, failed: a.failed + c.failed}), {busy: 0, failed: 0});
+}
+// The same for some of the chats, with everything they're running in one line each.
+export function of(chats) {
+  const all = (whole?.chats ?? []).filter(d => chats.some(c => c.id === d.id)), {busy, failed} = all.map(counts).reduce((a, c) => ({busy: a.busy + c.busy, failed: a.failed + c.failed}), {busy: 0, failed: 0});
+  return {busy, failed, said: words(busy, failed), lines: all.flatMap(lines).sort((p, q) => (q.state === 'failed') - (p.state === 'failed') || q.since - p.since)};
 }
 // One server for each open chat that is running something or had a failure, the busiest first.
 export function servers(open) {

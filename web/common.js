@@ -165,6 +165,7 @@ export function sync(box, rows) {
   // When rows come, go or swap places, the ones that stay slide to where they end up and new ones fade in.
   const before = [...box.children].map(e => e.dataset.key), moves = box.dataset.slide !== undefined && before.length && before.join('\n') !== rows.map(r => r[0]).join('\n') && box.offsetParent && !calm();
   const tops = moves && new Map([...box.children].map(e => [e, e.offsetTop]));
+  const fades = box.dataset.fade !== undefined && !moves && !calm(), added = [];
   const keys = new Set(rows.map(r => r[0])), old = new Map(), focus = document.activeElement;
   for (const el of [...box.children]) keys.has(el.dataset.key) ? old.set(el.dataset.key, el) : el.remove();
   let at = box.firstElementChild;
@@ -178,6 +179,7 @@ export function sync(box, rows) {
         if (at === el) at = fresh;
         el?.replaceWith(fresh);
         el = fresh;
+        if (fades) added.push(el);
       }
       el.html = html;
       finish(el);
@@ -185,6 +187,7 @@ export function sync(box, rows) {
     if (el === at) at = at.nextElementSibling;
     else box.insertBefore(el, at);
   }
+  for (const e of added) e.animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: 'ease-out'});
   if (moves) for (const e of box.children) {
     const by = tops.has(e) ? tops.get(e) - e.offsetTop : null, slide = {duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)'};
     if (by === null) e.animate([{opacity: 0}, {opacity: 1}], slide);

@@ -12,14 +12,14 @@ const waiting = () => live.chats.filter(isOpen).flatMap(c => c.agents.filter(a =
 
 function draw() {
   if (!live.ver) return;  // nothing has arrived yet
-  const room = view === 'office' && office.room(), center = view === 'office' && office.inCenter(), need = waiting().length;
-  const chats = live.chats.filter(isOpen), here = (room ? [room] : chats).flatMap(present).length;
+  const room = view === 'office' && office.room(), center = view === 'office' && office.inCenter(), place = view === 'office' && office.place(), need = waiting().length;
+  const chats = place?.chats ?? live.chats.filter(isOpen), here = (room ? [room] : chats).flatMap(present).length;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  $('title').textContent = room ? room.title : center ? 'Data center' : 'Agent Office';
+  $('title').textContent = room ? room.title : center ? 'Data center' : place?.repo ?? 'Agent Office';
   const link = room && appLink(room);
   $('open').hidden = !link;
   if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
-  $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent');
+  $('count').textContent = center ? up() : (place?.cities ? `${count(place.cities, 'repo')}, ` : '') + (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent');
   $('from').hidden = !room?.from;
   $('from').textContent = room?.from ? `from ${room.from.title}` : '';
   reports.draw(room);

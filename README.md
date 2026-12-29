@@ -8,6 +8,7 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 
 - **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
 - **A city that grows with you.** A chat gets a building, and the chats started from it share that building. The city gets bigger as you open chats and smaller as you close them. Between the buildings are parks, lakes and parking lots, with a little traffic and a metro for company.
+- **Or a city for every repo.** **Group by repo** turns the office into a map: each repo is a city, as big as it has chats, and a railway joins them all. Click a city to see its chats.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and once it has subagents, that becomes a glass corner office in the team's room.
 - **See who needs you.** The sign on each building has the chat's name, in a colour that says how it's doing: green while it works, blue when it's your turn, red when it needs you, amber when something failed, and grey when it's quiet. Permission prompts and questions can also send a desktop notification.
 - **Step in.** Send an agent a note, stop it, or dismiss a subagent that failed. **Leave**, next to **Back to city**, takes a chat out of the office. Works from your phone too, over Tailscale.
@@ -47,6 +48,8 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 In the Office, scroll or pinch to zoom in, and drag to move around. Double-click empty ground or press 0 to fit it to the window again. **Show list** slides out a sidebar with everyone in it.
 
 Point at a building to see how its chat is doing. Click it to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
+
+**Group by repo**, at the bottom right, shows a map with a city for every repo, and your browser remembers it. A city's sign has the repo's name, in the colour of whoever needs you first, and its own small data center counts what its chats are running. Click a city to go in, and **Back to map** or Escape to come out. Cities keep their place as chats open and close. A chat is in the city of the repo it was started in, or else of the first one it works in, and until then it's in **Elsewhere**.
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 

@@ -1,0 +1,61 @@
+"""Going between the map of repos, a repo's city and a room, clicked through on the made-up office in a headless browser. Skipped where there's none."""
+import unittest
+
+import test_labels
+
+LEVELS = """
+localStorage.clear(), sessionStorage.clear();
+localStorage.setItem('view', 'office');
+const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 820, src: '/'});
+document.body.append(f);
+const $ = id => f.contentDocument.getElementById(id), shown = id => $(id).checkVisibility(), say = m => bad.add(m);
+const until = async (what, test) => { for (let n = 0; n < 200; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
+const signs = () => [...$('tags').children].filter(e => e.dataset.chat && !e.dataset.agent).map(e => e.dataset.chat), sign = id => [...$('tags').children].find(e => e.dataset.chat === id && !e.dataset.agent);
+const title = () => $('title').textContent, here = () => [sessionStorage.getItem('town'), sessionStorage.getItem('room')], key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: k}));
+const chats = async () => (await (await fetch('/api/state')).json()).chats.filter(c => c.state !== 'closed'), away = id => f.contentWindow.fetch('/api/leave-repo', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
+const SHOP = '/home/you/projects/web-shop', all = await chats(), shop = all.filter(c => c.home.key === SHOP).map(c => c.id), repos = new Set(all.map(c => c.home.key));
+
+await until('the city', () => $('tags')?.children.length > 2);
+if (signs().some(id => id.startsWith('town:'))) say('repos have cities before anyone asked for it');
+$('by-repo').click();
+await until('the map', () => signs().filter(id => id.startsWith('town:')).length === repos.size);
+if (signs().some(id => shop.includes(id))) say('the map shows chats');
+if ($('side').querySelectorAll('.town').length !== repos.size) say('the list has other repos than the map');
+
+sign(`town:${SHOP}`).click();
+await until('the city of a repo', () => title() === 'web-shop');
+if (signs().some(id => !shop.includes(id)) || !signs().length) say(`its city has the signs of ${signs()}`);
+if ([...$('side').querySelectorAll('[data-chat]')].some(e => !shop.includes(e.dataset.chat))) say('its list has chats of another repo');
+if (!shown('to-map') || shown('back') || shown('by-repo')) say('its city has the wrong buttons');
+sign(signs()[0]).click();
+await until('a room', () => shown('back') && !shown('to-map') && here()[1]);
+key('Escape');
+await until('the city again', () => title() === 'web-shop' && !here()[1] && here()[0] === SHOP);
+key('Escape');
+await until('the map again', () => title() === 'Agent Office' && !here()[0]);
+
+// Straight to someone who needs you: the way back is through their own repo.
+$('need').click();
+await until('who needs you', () => here()[1]);
+const home = all.find(c => c.id === here()[1])?.home.key;
+if (here()[0] !== home) say(`${here()[1]} is of ${home}, and not ${here()[0]}`);
+$('close').click(), $('back').click();
+await until('their repo', () => !here()[1] && here()[0] === home);
+// The repo we're in leaves, and then one by one all the others.
+await away(home);
+await until('the map once this repo is gone', () => !here()[0] && signs().length > 1 && !signs().includes(`town:${home}`));
+for (let left; (left = await chats()).length;) await away(left[0].home.key);
+await until('an empty office', () => shown('empty') && !signs().some(id => id.startsWith('town:')));
+"""
+
+
+@unittest.skipUnless(test_labels.CHROME, "needs Chrome or Chromium")
+class LevelsTest(unittest.TestCase):
+    check = test_labels.LabelsTest.check
+
+    def test_from_the_map_to_a_room_and_back(self):
+        self.check(LEVELS)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -125,7 +125,7 @@ export function build(canvas, cities, again) {
     const now = cities.find(q => q.key === c.key) ?? map.cities.find(q => q.key === c.key);
     const {hut, sign} = town(s, c, now, map, drives);
     fans.push(hut.spin);
-    s.towns[c.key] = {sign, hut: hut.sign};
+    s.towns[c.key] = {sign, hut: hut.foot};
   }
 
   // The data center is four halls, two by two. The one in front has the readings on it, and the others follow it.
