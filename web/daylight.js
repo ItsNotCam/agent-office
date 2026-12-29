@@ -41,7 +41,7 @@ export function step(dt) {
   now.veil = day ? null : `rgba(${rgb.map((v, k) => Math.round((255 * (v - least) + STAGE[k] * (1 - v)) / (1 - least)))},${(1 - least).toFixed(3)})`;
   now.haze = `rgb(${STAGE.map((v, k) => Math.round(v * (1 - rgb[k])))})`;  // nothing gets darker than the stage
   inks = day ? null : rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
-  if (day || pictures.size > 500) pictures.clear(), Object.assign(coat, {width: 0, height: 0, of: null});
+  if (day || pictures.size > 500) pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
 }
 // How far something is on that comes on when `at` of the lamps are.
 const lit = (at, wide = .2) => cap((state[3] - at * (1 - wide)) / wide);
@@ -95,12 +95,13 @@ function lights(key, all, w) {
 }
 // A picture in the light of the hour, without its own lights (`dark`) and with them (`bright`): a sprite by its name, or a picture that isn't from the sheet.
 const pictures = new Map();
+let others = new WeakMap();  // the ones not from the sheet, for as long as anything still uses them
 function shaded(key, asleep = false) {
-  const id = asleep ? `${key} asleep` : key;
-  let p = pictures.get(id);
+  const id = asleep ? `${key} asleep` : key, all = typeof key === 'string' ? pictures : others;
+  let p = all.get(id);
   if (!p) {
-    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), all = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed() : sheet), shine = asleep ? null : lights(key, all, w);
-    pictures.set(id, p = {w, h, all, shine, dark: blank(w, h), bright: shine && blank(w, h)});
+    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed() : sheet), shine = asleep ? null : lights(key, from, w);
+    all.set(id, p = {w, h, all: from, shine, dark: blank(w, h), bright: shine && blank(w, h)});
   }
   if (p.stamp === hour.stamp) return p;
   const [r, g, b] = inks, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
