@@ -66,7 +66,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 ## Privacy
 
 - The page answers on this computer only. If you use Tailscale, it also answers on your Tailscale address, but only to browsers you've paired. It's never open to your local network.
-- What your agents did is read from `~/.claude` and stays on this computer. The page loads its fonts from Google.
+- What your agents did is read from `~/.claude` and stays on this computer. The page loads nothing from other sites.
 - A paired browser can read everything the office shows and can steer your agents. Pair only your own devices.
 
 ## How it's put together
@@ -80,6 +80,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/`, `decor/` | How the mascots and furniture were made |
-| `tests/` | `python3 -m unittest discover -s tests` |
+| `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py` |
+| `tests/` | `python3 -m unittest discover -s tests`. `python3 tests/demo.py` opens an office of made-up chats to try things in |
 
 The running office is a copy in `~/.local/share/agent-office/app`, so editing this folder can't break it. `office update` installs your changes.

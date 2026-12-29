@@ -1,0 +1,251 @@
+"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port]
+
+It reads nothing about this computer's chats or its load, and nothing sent from the page leaves it. The page reloads when a file in
+web/ changes. A small box in the corner switches between light and dark.
+"""
+import json
+import os
+import random
+import sqlite3
+import sys
+import threading
+import time
+from collections import Counter
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server"))
+sys.dont_write_bytecode = True
+import office  # noqa: E402
+import usage  # noqa: E402
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8871
+MIN, GB = 60_000, 2 ** 30
+START = int(time.time() * 1000)
+WHERE = {"shop": ("web-shop", "sign-in-redesign", "sign-in"), "sales": ("sales-reports", "main", ""), "docs": ("docs-site", "move-to-new-site", ""),
+         "photos": ("photo-library", "main", ""), "search": ("web-shop", "faster-search", "faster-search")}
+
+
+def where(k):
+    repo, branch, tree = WHERE[k]
+    return {"repo": repo, "branch": branch, "worktree": tree, "path": f"~/projects/{repo}" + (f"/.worktrees/{tree}" if tree else "")}
+
+
+def agent(aid, title, state, act, steps, done, ago, repo, about="", report=False, model="Opus 5.6", effort="high"):
+    rows = [{"t": t, "s": "done" if k < done else "now" if k == done and state in ("working", "thinking", "needs") else "wait"} for k, t in enumerate(steps)]
+    return {"id": aid, "title": title, "state": state, "act": act, "steps": rows, "done": done, "since": START - ago * MIN, "last": START - 4000, "at": START - 4000, "calls": 12,
+            "report": report, "model": model, "model_name": model, "effort": effort, "about": about, "kind": "general-purpose", "where": where(repo), "lead": False}
+
+
+def chat(cid, title, state, agents, parent=None):
+    agents[0].update(lead=True, kind="chat", title=title)
+    return {"id": cid, "title": title, "from": parent and {"id": parent[0], "title": parent[1]}, "reach": state != "closed", "app": "local_demo-" + cid, "state": state,
+            "since": agents[0]["since"], "last": max(a["last"] for a in agents), "agents": agents}
+
+
+SIGN = ["Look at how sign-in works today", "Draw the new form", "Add sign-in with a passkey", "Write the error messages", "Test on a phone", "Update the help page"]
+SALES = ["Collect the numbers from each region", "Check them against last quarter", "Draw the charts", "Write the summary"]
+CHATS = [
+    chat("c-sign", "Sign-in page redesign", "working", [
+        agent("a-sign", "", "working", "Editing SignInForm.tsx", SIGN, 3, 42, "shop"),
+        agent("a-pass", "Add passkey support to the server", "working", "Running the server's tests", ["Read the sign-in code", "Store passkeys", "Check a passkey at sign-in", "Write tests"], 2, 18, "shop",
+              "Add passkeys as a second way to sign in. Keep passwords working, and store one row for each device.", model="Sonnet 5.6", effort="medium"),
+        agent("a-words", "Check every error message for plain wording", "needs", "Needs your OK: send a test email to the sample account", ["List the messages", "Rewrite the unclear ones"], 1, 9, "shop",
+              "Go through each message a person can see while signing in and make it say what to do next.", model="Haiku 5.5", effort=""),
+        agent("a-look", "Find where the old form is still used", "done", "Finished", ["Search the pages", "List what's left"], 2, 30, "shop", report=True, model="Haiku 5.5", effort="")]),
+    chat("c-sales", "Quarterly sales report", "working", [
+        agent("a-sales", "", "waiting", "Waiting for 3 subagents", SALES, 2, 65, "sales"),
+        agent("a-north", "Collect the northern region's numbers", "working", "Reading north-q4.csv", ["Open the export", "Clean the dates", "Add up each month"], 1, 12, "sales"),
+        agent("a-south", "Collect the southern region's numbers", "thinking", "Thinking", ["Open the export", "Clean the dates", "Add up each month"], 2, 12, "sales"),
+        agent("a-check", "Compare with last quarter", "quiet", "No recent activity", [], 0, 11, "sales", effort="")]),
+    chat("c-chart", "Chart colours that print well", "working", [
+        agent("a-chart", "", "working", "Drawing the monthly chart", ["Pick six colours", "Test them in grey", "Redraw the charts"], 1, 25, "sales")], ("c-sales", "Quarterly sales report")),
+    chat("c-table", "Tables for the appendix", "idle", [
+        agent("a-table", "", "idle", "Finished its turn", ["Lay out the tables", "Number them"], 2, 38, "sales")], ("c-chart", "Chart colours that print well")),
+    chat("c-search", "Make search faster", "working", [
+        agent("a-search", "", "working", "Measuring 1,000 searches", ["Measure it now", "Add an index", "Measure again"], 1, 15, "search")]),
+    chat("c-docs", "Move the docs to the new site", "failed", [
+        agent("a-docs", "", "failed", "Hit an API error: overloaded, try again in a minute", ["Copy the pages", "Fix the links", "Redirect the old addresses"], 1, 95, "docs"),
+        agent("a-links", "Fix links that moved", "working", "Checking 214 links", ["Find broken links", "Fix them"], 1, 20, "docs")]),
+    chat("c-flaky", "Fix the upload test that sometimes fails", "idle", [
+        agent("a-flaky", "", "idle", "Finished its turn", ["Run it 50 times", "Find the cause", "Fix it"], 3, 130, "shop")]),
+    chat("c-photos", "Tidy the photo library", "dormant", [
+        agent("a-photos", "", "dormant", "Not used for a while", ["Find copies", "Sort by year"], 1, 400, "photos")]),
+    chat("c-old", "Pick a name for the newsletter", "closed", [agent("a-old", "", "closed", "This chat is closed", [], 0, 700, "docs")]),
+]
+
+REPORT = """Progress is good: **3 of 6 steps** are done and nothing is stuck.
+
+#### Done
+- The new form is drawn and works with a keyboard and a screen reader.
+- Passwords still work the way they did before.
+
+#### Still to do
+1. Finish passkeys. The server side has two tests left.
+2. Try it on a phone.
+
+| Page | Before | Now |
+|---|---|---|
+| Sign in | 1.9 s | 0.8 s |
+| Reset password | 2.4 s | 1.1 s |
+
+One question for you: should the *Remember me* box start ticked? It is in `SignInForm.tsx`."""
+
+
+def chapter(n, ago, k, head, acts=(), files=(), more="", bad=0, said=True):
+    return {"id": n, "at": START - ago * MIN, "said": said, "head": head, "more": more, "big": bool(files or more or bad), "k": k, "n": Counter(a[0] for a in acts), "files": list(files), "sum": "", "bad": bad,
+            "acts": [{"at": 0, "t": t, "raw": raw, "ok": ok} for _, t, raw, ok in acts]}
+
+
+STORY = [
+    chapter(1, 40, "look", "Reading the sign-in code before changing anything", [("look", "Read auth.py", "", True)], said=False),
+    chapter(2, 33, "edit", "The form now has one field at a time, with the password on its own step", [("edit", "Changed SignInForm.tsx", "", True), ("edit", "Changed sign-in.css", "", True), ("look", "Read theme.css", "", True)],
+            ["SignInForm.tsx", "sign-in.css"], "It keeps the same address, so links people have saved still open the right page."),
+    chapter(3, 21, "test", "Two of the tests failed because they looked for the old button", [("test", "Ran the tests", "npm test -- sign-in", False), ("edit", "Changed sign-in.test.ts", "", True), ("test", "Ran the tests", "npm test -- sign-in", True)],
+            ["sign-in.test.ts"], bad=1),
+    chapter(4, 12, "help", "Asked a subagent to add passkeys on the server", [("help", "Started a subagent", "", True)]),
+    chapter(5, 5, "web", "Looked up how browsers ask for a passkey", [("web", "Searched the web", "", True)], said=False),
+    chapter(6, 1, "edit", "Writing the error messages next to the field they are about", [("edit", "Changed errors.ts", "", True)], ["errors.ts"])]
+FILES = [{"name": n, "dir": d, "n": 2, "new": new, "at": START, "tmp": False} for n, d, new in
+         (("errors.ts", "~/projects/web-shop/src/sign-in", True), ("sign-in.test.ts", "~/projects/web-shop/tests", False), ("SignInForm.tsx", "~/projects/web-shop/src/sign-in", False), ("sign-in.css", "~/projects/web-shop/src/sign-in", False))]
+
+
+def rack(sid):
+    ran = lambda name, ports, cpu, mem, ago: {"pid": 100 + ago, "name": name, "cpu": cpu, "mem": mem * 2 ** 20, "since": START - ago * MIN, "ports": ports, "away": False}
+    if sid == "c-sign":
+        tasks = [{"id": "t1", "kind": "command", "title": "Preview of the shop", "by": "a-sign", "state": "running", "since": START - 40 * MIN, "end": None, "code": None, "procs": [ran("vite", [5173], 3, 210, 40)]},
+                 {"id": "t2", "kind": "command", "title": "Watch the tests", "by": "a-pass", "state": "failed", "since": START - 20 * MIN, "end": START - 6 * MIN, "code": 1, "procs": []}]
+        return {"id": sid, "open": True, "tasks": tasks, "now": [{"id": "n1", "title": "Run the server's tests", "by": "a-pass", "since": START - MIN, "procs": [ran("pytest", [], 88, 340, 1)]}], "other": [], "helpers": {"n": 3, "mem": 180 * 2 ** 20}}
+    if sid == "c-search":
+        return {"id": sid, "open": True, "tasks": [{"id": "t3", "kind": "command", "title": "Search server", "by": "a-search", "state": "running", "since": START - 14 * MIN, "end": None, "code": None,
+                                                    "procs": [ran("python3", [9200], 41, 620, 14)]}], "now": [], "other": [], "helpers": {"n": 1, "mem": 60 * 2 ** 20}}
+    return {"id": sid, "open": True, "tasks": [], "now": [], "other": [], "helpers": {"n": 0, "mem": 0}}
+
+
+class Demo:
+    """Stands in for the parts of the office that read chats, keep reports and reach agents."""
+
+    def __init__(self):
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        db.execute("create table mascots (id text primary key, name text, art text, temp int, hue int)")
+        random.seed(7)
+        with open(os.path.join(office.APP, "cast/cast.json"), encoding="utf-8") as f:
+            office.Names(db, json.load(f)).dress(CHATS)
+        self.reports = self.controls = self
+        self.asked, self.notes, self.stops, self.wake, self.n = {}, {}, {}, threading.Event(), 0
+        self.asked["c-sign"] = [{"n": 1, "at": START - 8 * MIN, "state": "complete", "why": None, "body": REPORT, "got": START - 7 * MIN, "late": False}]
+
+    def state(self):
+        now = int(time.time() * 1000)
+        for c in CHATS:
+            for a in c["agents"]:
+                sent, stop = self.notes.get(a["id"], 0), self.stops.get(a["id"], 0)
+                a.update(can=c["state"] != "closed" and a["state"] != "done", note="waiting" if now - sent < 4000 else "delivered" if now - sent < 20000 else None,
+                         stop="asked" if now - stop < 15000 else None)
+            r = self.asked.get(c["id"], [None])[-1]
+            if r and r["state"] == "sending" and now - r["at"] > 2500:
+                r["state"] = "asked"
+            if r and r["state"] == "asked" and now - r["at"] > 7000:
+                r.update(state="complete", body=REPORT, got=now)
+            c["asks"] = r and {"n": r["n"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
+        # One agent gets on with its list, so there is something to see moving
+        a = CHATS[0]["agents"][1]
+        a["done"] = 1 + int((now - START) / 15000) % 4
+        for k, s in enumerate(a["steps"]):
+            s["s"] = "done" if k < a["done"] else "now" if k == a["done"] else "wait"
+        body = json.dumps({"ver": office.version(), "chats": CHATS})
+        self.n += body != getattr(self, "body", None)
+        self.body, self.chats = body, CHATS
+        return self.n, body
+
+    def wait(self, seen, timeout):
+        for _ in range(int(timeout)):
+            n, body = self.state()
+            if n != seen:
+                break
+            time.sleep(1)
+        return n, body
+
+    def detail(self, aid):
+        return {"id": aid, "story": STORY, "files": FILES, "changed": 4, "report": REPORT if aid == "a-look" else None}
+
+    def rack(self, sid):
+        return rack(sid)
+
+    def racks_all(self):
+        return {"chats": [rack("c-sign"), rack("c-search")]}
+
+    def ask(self, sid):
+        had = self.asked.setdefault(sid, [])
+        had.append({"n": len(had) + 1, "at": int(time.time() * 1000), "state": "sending", "why": None, "body": None, "got": None, "late": False})
+
+    def list(self, sid, now):
+        return self.asked.get(sid, [])
+
+    def paired(self, _):
+        return True
+
+    def note(self, aid, text):
+        self.notes[aid] = int(time.time() * 1000)
+
+    def stop(self, aid, lead):
+        self.stops[aid] = int(time.time() * 1000)
+
+    def pair(self, code, browser):
+        return "demo", None
+
+
+def load():
+    t = time.time()
+    wave = lambda a, b, s: round((a + b) / 2 + (b - a) / 2 * __import__("math").sin(t / s))
+    drive = lambda name, pct, total: {"name": name, "pct": pct, "used": total * pct * GB // 100, "free": total * (100 - pct) * GB // 100, "total": total * GB}
+    return {"cpu": {"state": "ok", "pct": wave(22, 64, 9), "threads": 16, "top": wave(60, 97, 7)}, "gpu": {"state": "ok", "name": "Example graphics card", "pct": wave(5, 96, 21), "used": 5 * GB, "total": 16 * GB, "temp": 61},
+            "ram": {"state": "ok", "pct": 58, "used": 18 * GB, "total": 32 * GB, "swap": 0, "swap_total": 8 * GB}, "igpu": {"state": "none"},
+            "temps": {"state": "ok", "all": [{"name": "CPU", "temp": 67}, {"name": "SSD", "temp": 44}]}, "fans": {"state": "ok", "all": [{"name": "Fan 1", "rpm": 2300}]},
+            "battery": {"state": "ok", "pct": 81, "status": "Charging", "watts": 42.0}, "up": {"state": "ok", "seconds": 187000},
+            "moved": {"state": "ok", "down": 2.4 * 2 ** 20, "up": 310 * 1024, "read": 12 * 2 ** 20, "write": 3 * 2 ** 20},
+            "disks": {"state": "ok", "all": [drive("Main drive", 71, 1000), drive("Archive", 48, 4000)]}, "shares": {"state": "ok", "all": []}}
+
+
+SWITCH = """
+// Added by tests/demo.py only: light or dark.
+const root = document.documentElement, box = document.createElement('div');
+box.className = 'demo';
+for (const [key, all] of [['theme', {auto: 'Auto', light: 'Light', dark: 'Dark'}]]) {
+  const pick = document.createElement('select');
+  pick.setAttribute('aria-label', key);
+  for (const [v, t] of Object.entries(all)) pick.add(new Option(t, v));
+  const asked = new URLSearchParams(location.search).get(key);
+  if (asked) localStorage.setItem('demo-' + key, asked);
+  pick.value = localStorage.getItem('demo-' + key) ?? Object.keys(all)[0];
+  const set = () => { root.dataset[key] = pick.value; localStorage.setItem('demo-' + key, pick.value); dispatchEvent(new Event('resize')); };
+  pick.onchange = set;
+  set();
+  box.append(pick);
+}
+document.body.append(box);
+"""
+
+
+class Page(office.Handler):
+    live, port = Demo(), PORT
+
+    def paired(self):
+        return True
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/demo.js":
+            return self.reply(200, SWITCH, "text/javascript; charset=utf-8")
+        if path == "/demo.css":
+            return self.reply(200, ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}"
+                              ".demo{position:fixed;left:190px;bottom:14px;z-index:4;display:flex;gap:8px}@media(max-width:820px){.demo{left:4px;bottom:4px}}", "text/css; charset=utf-8")
+        if path == "/" and self.ours() is True:
+            with open(office.WEB + "/index.html", encoding="utf-8") as f:
+                return self.reply(200, f.read().replace("</head>", '<link rel="stylesheet" href="/demo.css"></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")
+        super().do_GET()
+
+
+office.launch = lambda url: True
+usage.read = load
+if __name__ == "__main__":
+    print(f"A made-up office on http://127.0.0.1:{PORT}", flush=True)
+    office.Server(("127.0.0.1", PORT), Page).serve_forever()

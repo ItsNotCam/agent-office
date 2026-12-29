@@ -42,7 +42,11 @@ export const span = ms => {
 };
 const clock = at => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 
-const CROWN = '<svg class="crown" viewBox="0 0 28 20" role="img" aria-label="Lead"><path d="M4 18L2 5L9 11L14 2L19 11L26 5L24 18Z"/></svg>';
+// A small picture drawn in rows of pixels, in the colour of the text around it.
+const path = rows => rows.split(' ').map((row, y) => [...row.matchAll(/#+/g)].map(m => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('');
+const pixels = (rows, cls = 'mark') => `<svg class="${cls}" viewBox="0 0 7 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${path(rows)}"/></svg>`;
+const CROWN = `<svg class="crown" viewBox="0 0 9 7" fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="Lead"><path d="${
+  path('#...#...# ##.#.#.## #.#...#.# #.......# #.......# #.......# #########')}"/><path d="${path('......... ....#.... .#.###.#. .#######. .#######. .#######.')}"/></svg>`;
 export const short = a => a.name.replace(/ ([A-Z])[a-z]+$/, ' $1.');  // "Fennel B.", for the office, where room is tight
 export const name = (a, said = a.name) => (a.lead ? CROWN : '') + esc(said) + (a.temp ? '<span class="temp">TEMP</span>' : '');
 
@@ -52,8 +56,8 @@ const cut = s => {
   return `${end ? `<span class="hd">${esc(c.slice(0, end).join(''))}</span>` : ''}<span>${esc(c.slice(end).join(''))}</span>`;
 };
 export const full = s => `<span class="full">${esc(s).replaceAll('/', '/<wbr>')}</span>`;  // shows on hover or focus of what it's in
-const FORK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3" r="2"/><circle cx="4" cy="13" r="2"/><circle cx="12" cy="5" r="2"/><path d="M4 5v6M12 7c0 3-8 1-8 4"/></svg>';
-const FOLDER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 2h7v7.5h-13z"/></svg>';
+const FORK = pixels('##...## ##...## .#...#. .#..#.. .###... ##..... ##.....');
+const FOLDER = pixels('###.... #..#### #.....# #.....# #.....# #######');
 export const place = a => a.where ? `${a.where.path}\n${a.where.branch}` : '';  // the same for agents on the same branch in the same folder
 export const spot = (w, more = '') => w ? `<span class="spot" role="img" aria-label="${esc(`Repo ${w.repo}${w.branch ? `, branch ${w.branch}` : ''}${w.worktree ? `, worktree ${w.worktree}` : ''}`)}"${more}>
   <span>${FORK}<span class="hd">${esc(w.repo)}</span>${w.branch ? `<span> · </span>${cut(w.branch)}` : ''}</span>${w.worktree ? `<span>${FOLDER}${cut(w.worktree)}</span>` : ''}${full(w.path)}</span>` : '<span class="spot">no repo found</span>';
@@ -64,18 +68,18 @@ export const steps = a => `<ol class="steps">${a.steps.map(s =>
 
 // What an agent has been doing, as a timeline: newest first, one icon and colour per kind of work, routine steps kept small.
 const ICON = {
-  look: ['Looked at', '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/>'],
-  edit: ['Changes', '<path d="M3 13l.8-3.2L11 2.6l2.4 2.4-7.2 7.2z"/>'],
-  test: ['Tests', '<path d="M6 2h4M7 2v4.5L3.4 13h9.2L9 6.5V2"/>'],
-  run: ['Commands', '<path d="M3 4l4 4-4 4M8.5 12.5H13"/>'],
-  web: ['Web lookups', '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c-3.5 3.5-3.5 7.5 0 11M8 2.5c3.5 3.5 3.5 7.5 0 11"/>'],
-  page: ['Browser', '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.2h12"/>'],
-  help: ['Subagents', '<circle cx="8" cy="5" r="2.5"/><path d="M3 13.5c.500-6 9.5-6 10 0"/>'],
-  wait: ['Waits', '<path d="M4 2.5h8M4 13.5h8M5 2.5c0 5.5 6 5.5 6 11M11 2.5c0 5.5-6 5.5-6 11"/>'],
-  tool: ['Other tools', '<circle cx="8" cy="8" r="2.2"/><path d="M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14"/>'],
-  say: ['Said', '<path d="M2.5 3.5h11v7.5H7l-3 2.5v-2.5H2.5z"/>'],
+  look: ['Looked at', '.###... #...#.. #...#.. #...#.. .####.. ....##. .....##'],
+  edit: ['Changes', '.....#. ....### ...###. ..###.. .###... ##..... #......'],
+  test: ['Tests', '.#####. ..#.#.. ..#.#.. .#...#. .#####. ####### .#####.'],
+  run: ['Commands', '#...... .#..... ..#.... .#..... #...... ....... ...####'],
+  web: ['Web lookups', '..###.. .#.#.#. ####### #..#..# ####### .#.#.#. ..###..'],
+  page: ['Browser', '####### ####### #.....# #.....# #.....# #.....# #######'],
+  help: ['Subagents', '..###.. ..###.. ..###.. ....... .#####. ####### #######'],
+  wait: ['Waits', '####### .#...#. ..###.. ...#... ..#.#.. .#####. #######'],
+  tool: ['Other tools', '...#... .#####. .#...#. ##...## .#...#. .#####. ...#...'],
+  say: ['Said', '####### #.....# #.....# ####### .##.... .#.....'],
 };
-const icon = k => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${ICON[k][1]}</svg>`;
+const icon = k => pixels(ICON[k][1]);
 const opened = new Set();  // what the reader has open, as "agent:chapter"
 document.addEventListener('toggle', e => {
   const key = e.target.dataset?.chapter;
@@ -193,3 +197,14 @@ export function sync(box, rows) {
 // The office opens it. The link itself is for when that fails.
 export const appLink = c => live.local && c.app ? `claude://claude.ai/epitaxy/${encodeURIComponent(c.app)}` : null;
 export const openChat = c => appLink(c) ? `<a class="open" data-open="${esc(c.id)}" href="${esc(appLink(c))}" aria-label="${esc(`Open ${c.title} in the Claude app`)}">Open chat</a>` : '';
+
+// One pixel of the page's drawing, in whole pixels of the screen: two, or as near as a scaled or zoomed screen gets.
+export const dot = {size: 2};
+function pixel() {
+  const d = devicePixelRatio || 1;
+  dot.size = Math.max(1, Math.ceil(2 * d - .5)) / d;
+  document.documentElement.style.setProperty('--px', `${dot.size}px`);
+  document.documentElement.style.setProperty('--n', dot.size);
+}
+pixel();
+addEventListener('resize', pixel);

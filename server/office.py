@@ -34,8 +34,8 @@ HOME = os.path.expanduser("~")
 DATA = os.environ.get("OFFICE_DATA") or os.path.join(HOME, ".local/share/agent-office")
 PORT = int(os.environ.get("OFFICE_PORT") or 8770)
 WEB = os.path.join(APP, "web")
-TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp"}
-FILES = re.compile(r"/(?:[a-z0-9-]+\.(?:css|js)|img/[a-z0-9-]+\.webp)")
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".ttf": "font/ttf"}
+FILES = re.compile(r"/(?:[a-z0-9-]+\.(?:css|js)|img/[a-z0-9-]+\.(?:webp|ttf))")
 POLL = 1.0
 NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminders per agent
 NO_MCP = ("web-fetch", "statusline-setup", "claude-code-guide")  # agent types without MCP tools
@@ -43,7 +43,7 @@ BIGGEST = 256 * 1024  # bytes in one hook message
 SMALL = 8 * 1024  # bytes in one message from a page
 RETRY = 30  # seconds between looks for Tailscale
 CONTROLS = ("/api/note", "/api/stop")
-PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js", "/markdown.js")  # and what pair.html names. common.js imports markdown.js
+PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js", "/markdown.js", "/img/letters.ttf")  # and what pair.html names. common.js imports markdown.js
 
 
 def open_db(data=DATA):
@@ -310,8 +310,7 @@ class Handler(BaseHTTPRequestHandler):
     def guard(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-                         "font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
     def hosts(self):
         """The addresses we answer to."""

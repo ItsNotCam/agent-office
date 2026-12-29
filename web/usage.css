@@ -1,38 +1,42 @@
 /* CPU, GPU and RAM rings in the header */
 .usage{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:-5px 0 -5px auto}
 .usage+.views{margin-left:0}
-.u{display:flex;align-items:center;gap:5px;border-radius:3px;cursor:default}
-.u svg{display:block;width:42px;height:42px}
-.u span{min-width:33px;font-size:13px;font-weight:650}
-.u circle{fill:none;stroke-width:5}
-.u .u-track{stroke:var(--track)}
-.u .u-arc{stroke:var(--go);transition:stroke-dashoffset .9s ease-out}
+.u{display:flex;align-items:center;gap:5px;cursor:default}
+.u svg{display:block;width:calc(21*var(--px));height:calc(21*var(--px));mask:url(/img/ring.webp) 0 0/100% 100%;image-rendering:pixelated}  /* a stepped ring to see it through */
+.u span{min-width:calc(17*var(--px));font:var(--label)}
+.u circle{fill:none;stroke-width:9}
+.u .u-track{stroke:light-dark(#9ca1b0,#454455)}
+.u .u-arc{stroke:var(--fill);transition:stroke-dashoffset .9s ease-out}
 .u .u-mid{stroke:none}
-.u text{font:650 12px system-ui,sans-serif;fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
-.u.full text{font-size:11px}
-.u.high .u-mid{fill:var(--go)}  /* red is kept for agents that need you */
-.u.high text{fill:var(--card)}
+.u text{font:var(--tiny);font-size:20px;translate:0 -1px;fill:var(--ink);text-anchor:middle}  /* sized like the drawing around it */
+.u.high .u-mid{fill:var(--warm)}
+.u.high .u-arc{stroke:var(--warm)}  /* red is kept for agents that need you */
+.u.high text{fill:#15111d}
 .u:not(.ok) .u-arc{display:none}
 .u:not(.ok) text{fill:var(--soft)}
-.u.unavailable text{font-size:16px}
-.u.unavailable .u-track{stroke:var(--soft);stroke-width:2;stroke-dasharray:4 4.33}
-.u-old{color:var(--bad);font-weight:600;font-size:13px}
+.u.unavailable .u-track{stroke-dasharray:4 4.33}
+.u-old{color:var(--bad);font:var(--label)}
 .usage.old .u{opacity:.5;filter:grayscale(1)}
-#u-tip{position:fixed;left:0;top:0;width:max-content;max-width:min(290px,calc(100vw - 16px));pointer-events:none;background:var(--card);border:1px solid var(--edge);border-radius:4px;padding:8px 12px;font-size:14px;z-index:9}
-#u-tip b{font:650 16px system-ui,sans-serif}
+#u-tip{position:fixed;left:0;top:0;width:max-content;max-width:min(290px,calc(100vw - 16px));pointer-events:none;padding:9px 13px;font-size:14px;z-index:9}
+#u-tip b{font:var(--label)}
 #u-tip p{margin:2px 0 0;color:var(--soft);font-weight:600}
 
-@media(max-width:820px){
-  .usage{gap:2px 10px;margin-left:0;max-width:140px}
-  .usage+.views{margin-left:auto}
+@media(max-width:1300px){
+  body>header{gap:8px 10px}
+  body>header :is(button,.open){padding-inline:calc(4*var(--px))}
+  .usage{column-gap:8px}
   .u{flex-direction:column;gap:0}
-  .u svg{width:38px;height:38px}
-  .u span{min-width:0;font-size:12px;line-height:13px}
-  .u-old{order:1;flex-basis:100%;font-size:12px;line-height:14px;text-align:center}
+  .u span{min-width:0;line-height:1}
+}
+@media(max-width:820px){
+  body>header{gap:4px 12px}
+  body>header :is(button,.open){padding-block:calc(1.5*var(--px)) calc(2.5*var(--px))}
+  .usage{gap:2px 10px;margin-left:0;max-width:150px}
+  .usage+.views{margin-left:auto}
+  .u-old{order:1;flex-basis:100%;text-align:center}
 }
 @media(max-width:480px){
   .usage{column-gap:3px}
-  .u svg{width:36px;height:36px}
 }
 @media(prefers-reduced-motion:reduce){.u .u-arc{transition:none}}
 #u-tip:not([hidden]){animation:u-tip .16s ease-out}

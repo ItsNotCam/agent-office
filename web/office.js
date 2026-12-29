@@ -1,5 +1,5 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers} from './clockout.js';
 import * as city from './city.js';
@@ -141,9 +141,8 @@ function drawFloor() {
   center.dress(scene, stats);
   scene.dim = new Set(fams.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
-  const z = scene.zoom, slim = z < 1.3, size = Math.max(12.5, Math.min(15, 9 + 2.4 * z));
+  const z = scene.zoom, slim = z < 1.3;
   $('tags').className = `floor${slim ? ' slim' : ''}`;
-  $('tags').style.fontSize = `${size}px`;
   $('tags').style.setProperty('--most', `${Math.max(64, Math.min(230, (z < .85 ? 128 : 112) * z))}px`);
   const order = fams.map(f => ({f, c: f[0][0], p: at[f[0][0].id]})).sort((p, q) => p.p[0] + p.p[1] - q.p[0] - q.p[1] || p.p[1] - q.p[1]);
   const rows = order.map(({f, c}) => {  // one label for the whole building, about whoever needs you first
@@ -152,7 +151,7 @@ function drawFloor() {
   });
   // A label hangs below its building, but moves up onto it where it would cover the one in front.
   const places = order.map(({f, p: [i, j]}, k) => {
-    const [x, y] = scene.spot(...city.front(i, j)), high = size * (slim && !/ (needs|failed)"/.test(rows[k][1]) ? 1.35 : 2.6) + 12;
+    const [x, y] = scene.spot(...city.front(i, j)), high = dot.size * (slim && !/ (needs|failed)"/.test(rows[k][1]) ? 20 : 32);  // one line of lettering, or two
     return [x, y + 6 - Math.max(0, Math.min(high + 6, high + 6 - city.clearance(tall.get(`${i + 1},${j + 1}`)) * z))];
   });
   label([[`card:${center.ID}`, center.board(stats)], ...rows], [scene.spot(...city.front(n - 1, n - 1), 6), ...places]);
@@ -202,7 +201,7 @@ function drawCenter() {
   const z = scene.zoom;
   $('tags').className = `room${z < 1.5 ? ' slim' : ''}`;
   $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
-  $('tags').style.setProperty('--most', `${Math.max(90, Math.min(180, 62 * z))}px`);
+  $('tags').style.setProperty('--most', `${Math.max(90, Math.min(150, 66 * z))}px`);
   label([...stats.map(p => [`tag:${p.id}`, center.tag(p)]), ...(work.length ? work : [null]).map((v, k) => [`run:${v?.c.id ?? ''}`, rack.serverTag(v)]), ['exit', exit.tag]],
     [...stats.map(p => scene.spot(...center.front(p.id), 4)), ...scene.servers.map((_, k) => scene.spot(...center.serverFront(k), 4)), exit.spot(scene)]);
 }

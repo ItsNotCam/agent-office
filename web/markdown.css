@@ -12,8 +12,8 @@
 .report a{color:var(--go)}
 .report hr{border:0;border-top:2px solid var(--md-line);margin:10px 0}
 .report blockquote{border-left:3px solid var(--md-line);padding-left:9px;color:var(--soft)}
-.report code{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card);border-radius:2px;padding:0 3px}
-.report pre{overflow-x:auto;background:var(--card);border-radius:3px;padding:7px 9px;overflow-wrap:normal}
+.report code{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--tile);padding:0 3px}
+.report pre{overflow-x:auto;background:var(--tile);padding:7px 9px;overflow-wrap:normal}
 .report pre code{display:block;width:max-content;background:none;padding:0;white-space:pre}
 .report .md-table{overflow-x:auto}
 .report table{border-collapse:collapse;font-size:13px;overflow-wrap:normal}

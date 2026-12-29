@@ -1,34 +1,68 @@
-:root{color-scheme:light dark;--stage:#15111d;--ground:light-dark(#e9e7ec,#15111d);--card:light-dark(#fff,#1c1b25);--tile:light-dark(#f1eff4,#2a2935);--ink:light-dark(#23202b,#efe7d9);--soft:light-dark(#625d6d,#a9a3b0);--edge:light-dark(#cbc7d2,#3f3e4d);--rule:light-dark(#e3e0e8,#302f3c);--track:light-dark(#eceaf0,#282734);--go:light-dark(#9a5a10,#eba349);--fill:light-dark(#d98a26,#eba349);--bad:light-dark(#b0392a,#f0907c)}
-*{box-sizing:border-box}
+/* The page is drawn like the city and rooms it surrounds. This file has the colours, the lettering and the shared pieces: button, panel, bar, chip, badge.
+   --px is one pixel of that drawing, and --n the same without its unit. common.js keeps it a whole number of the screen's own, so nothing blurs.
+   Titles, names, buttons and short labels use the drawn letters (--label). Sentences keep the plain font, which reads better at length. */
+@font-face{font-family:"Office Pixel";src:url(/img/letters.ttf)}
+@font-face{font-family:"Office Small";src:url(/img/letters-small.ttf)}
+:root{color-scheme:light dark;--stage:#15111d;--px:2px;--n:2;--t:calc(10*var(--px));--label:400 var(--t)/1.2 "Office Pixel",system-ui,sans-serif;--tiny:400 var(--t)/1 "Office Small","Office Pixel",sans-serif;
+  --line:light-dark(#383a49,#0f0d16);--ground:light-dark(#c9ced8,#15111d);--card:light-dark(#eef0f4,#252430);--tile:light-dark(#dde1e8,#343341);--ink:light-dark(#22232f,#efe7d9);--soft:light-dark(#505364,#b5adb8);
+  --edge:light-dark(#9ca1b0,#545363);--rule:light-dark(#c9ced8,#3f3e4d);--track:light-dark(#dde1e8,#1c1b25);--well:light-dark(#fff,#15111d);--sunk:light-dark(#c9ced8,#0f0d16);
+  --go:light-dark(#256666,#64b5a4);--fill:light-dark(#3b8d86,#64b5a4);--warm:light-dark(#c5742e,#eba349);--bad:light-dark(#953030,#f3a88a)}
+*{box-sizing:border-box;font-synthesis:none;
+  /* The line around a box: four copies of it, each moved by a pixel, which leaves its corner pixels out */
+  --frame:0 calc(-1*var(--px)) var(--line),0 var(--px) var(--line),calc(-1*var(--px)) 0 var(--line),var(--px) 0 var(--line);
+  /* What a button is made of: its face, that face pointed at, the light along its top and the shade along its bottom */
+  --face:light-dark(#c9ced8,#545767);--face2:light-dark(#dde1e8,#62667a);--lit:light-dark(#fff,#75798a);--dim:light-dark(#9ca1b0,#383a49)}
+.report :is(em,i){font-synthesis:style}
 [hidden]{display:none!important}
 body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-h1,h2{font-weight:650;margin:0}
-h1{font-size:21px;min-width:0;overflow-wrap:anywhere}
-h2{font-size:18px}
-h3{font:650 14px system-ui,sans-serif;margin:8px 0 2px}
+h1,h2,h3{font:var(--label);margin:0}
+h1{min-width:0;overflow-wrap:anywhere}
+h3{margin:12px 0 4px}
 summary{cursor:pointer}
-button{font:600 14px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:3px;padding:5px 12px;cursor:pointer}
-button:hover{background:var(--tile)}
-.open{flex:none;font:600 14px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:3px;padding:5px 12px;text-decoration:none;white-space:nowrap}
-.open:hover{background:var(--tile)}
-h2 .open{font-size:12px;padding:3px 8px;align-self:flex-start;color:var(--soft)}
-h2 .open:is(:hover,:focus-visible){color:var(--ink)}
-button:disabled{opacity:.45;cursor:default}
-button[aria-pressed=true]{background:var(--ink);color:var(--card)}
-:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+summary::marker{font:var(--label);content:'\25b8  '}
+details[open]>summary::marker{content:'\25be  '}
 
-header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--edge)}
-.seg{display:flex;gap:4px}
+/* Boxes: a panel, one that needs you, and one that text sits in. Their lines are shadows, so they need a pixel of room around them. */
+.bc,#tip,#u-tip,#empty,#reports,.ctl-ask,.pair,#panel .rki{background:var(--card);box-shadow:var(--frame),inset 0 0 0 var(--px) var(--edge)}
+.ask,.ck.at,.wr.at{color:#fff;background:#b8402f;box-shadow:var(--frame),inset 0 var(--px) #e0735a}
+.report,.in,.ctl-note textarea{border:0;border-radius:0;background:var(--well);box-shadow:var(--frame),inset 0 var(--px) var(--sunk)}
+
+/* The button. No weight of its own, so anything can say otherwise. Rows and labels that can be clicked are not drawn as one. */
+:where(button){font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;cursor:pointer}
+:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button),.open,select){font:var(--label);color:var(--ink);background:var(--face);border:0;border-radius:0;padding:calc(2.5*var(--px)) calc(6*var(--px)) calc(3.5*var(--px));text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;
+  box-shadow:var(--frame),inset 0 var(--px) var(--lit),inset 0 calc(-2*var(--px)) var(--dim)}
+:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button),.open,select):where(:hover:not(:disabled)){background:var(--face2)}
+:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button,[aria-pressed=true]),.open):where(:active:not(:disabled)){box-shadow:var(--frame),inset 0 var(--px) var(--dim);translate:0 var(--px)}
+.open{flex:none}
+h2 .open{padding:var(--px) calc(4*var(--px)) calc(2*var(--px));align-self:flex-start}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{--lit:#64b5a4;--dim:#10292f;--face:#256666;--face2:#256666;color:#fff}
+#need,.ctl-ask [data-yes]{--lit:#e0735a;--dim:#641f29;--face:#b8402f;--face2:#c24a3b;color:#fff}
+#ask{--lit:#8bb0cf;--dim:#26344e;--face:#385070;--face2:#46648a;color:#fff}
+select{appearance:none;text-align:left;padding-right:calc(14*var(--px));--dot:linear-gradient(var(--ink) 0 0) no-repeat right;
+  background:var(--dot) calc(5*var(--px)) top calc(50% - var(--px))/calc(5*var(--px)) var(--px),var(--dot) calc(6*var(--px)) top 50%/calc(3*var(--px)) var(--px),var(--dot) calc(7*var(--px)) top calc(50% + var(--px))/var(--px) var(--px),var(--face)}
+select:hover{background-color:var(--face2)}
+option{font:15px system-ui,sans-serif;color:var(--ink);background:var(--card)}
+:focus-visible{outline:var(--px) solid var(--go);outline-offset:calc(2*var(--px))}
+
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px}
+body>header{position:relative;z-index:6;background:var(--card);box-shadow:0 var(--px) var(--line),inset 0 var(--px) var(--lit),inset 0 calc(-1*var(--px)) var(--rule)}
+.seg{display:flex;gap:calc(4*var(--px))}
 .views{margin-left:auto}
-#count{color:var(--soft);font-weight:600}
-#need{background:#b8402f;color:#fff;border-color:#953030}
-#need:hover{background:#9c3426}
-#lost{color:var(--bad);font-weight:600}
+#count,#lost{font:var(--label)}
+#count{color:var(--soft)}
+#lost{color:var(--bad)}
 main{flex:1;min-height:0;display:flex}
 
-.bar{display:block;height:8px;background:light-dark(#dcd8e3,#3f3e4d);overflow:hidden}
-.bar i{display:block;height:100%;background:var(--fill)}
-.temp{font:650 11px system-ui,sans-serif;letter-spacing:.04em;border:1.5px solid currentColor;border-radius:2px;padding:0 4px;margin-left:5px;vertical-align:1px}
+.bar{display:block;height:calc(4*var(--px));margin-inline:var(--px);background:var(--well);box-shadow:var(--frame);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fill);box-shadow:inset 0 var(--px) #ffffff59,inset 0 calc(-1*var(--px)) #0003}
+.temp{font:var(--tiny);border:var(--px) solid currentColor;padding:0 var(--px);margin-left:5px}
+
+::-webkit-scrollbar{width:calc(7*var(--px));height:calc(7*var(--px))}
+::-webkit-scrollbar-track{background:var(--track)}
+::-webkit-scrollbar-corner{background:var(--track)}
+::-webkit-scrollbar-thumb{background:var(--face);border:var(--px) solid var(--line);box-shadow:inset var(--px) var(--px) var(--lit),inset calc(-1*var(--px)) calc(-1*var(--px)) var(--dim)}
+::-webkit-scrollbar-thumb:hover{background:var(--face2)}
 
 /* Repo, branch, worktree, model and effort. Hover or focus shows the full path or model id. */
 .by{display:flex;flex-wrap:wrap;gap:0 9px;margin:0;position:relative}
@@ -38,15 +72,15 @@ main{flex:1;min-height:0;display:flex}
 .spot>span:not(.full),.ai{display:flex;min-width:0;max-width:100%;white-space:pre}
 .hd{flex:0 1 auto;min-width:1.5em;overflow:hidden;text-overflow:ellipsis}
 .hd~span:not(.hd){flex:none}
-.spot svg{flex:none;width:12px;height:12px;margin:3.5px 4px 0 0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
-.full{display:none;position:absolute;left:0;top:calc(100% + 3px);z-index:4;width:max-content;max-width:100%;padding:4px 9px;border-radius:3px;background:var(--ink);color:var(--card);font:600 13px/1.4 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+.spot svg{flex:none;width:calc(7*var(--px));height:calc(7*var(--px));margin:2px 5px 0 0}
+.full{display:none;position:absolute;left:0;top:calc(100% + 3px);z-index:4;width:max-content;max-width:100%;padding:4px 9px;background:var(--ink);color:var(--card);font:600 13px/1.4 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
 :is(.spot,dd):is(:hover,:focus)>.full,.row:focus-visible .full,.t:focus-visible~.by .full{display:block}
 
 .steps{list-style:none;margin:2px 0 0;padding:0}
 .steps li{display:flex;gap:7px}
 .steps .done{color:var(--soft)}
 .steps .now{font-weight:650}
-.steps span{width:14px;flex:none;text-align:center;color:var(--go)}
+.steps span{width:14px;flex:none;text-align:center;font:var(--label);color:var(--go)}
 /* What happened: a timeline with an icon and a colour per kind of work */
 .story{--k:var(--soft);font-size:14px}
 .story ol,.files{list-style:none;margin:0;padding:0}
@@ -57,28 +91,27 @@ main{flex:1;min-height:0;display:flex}
 .k-help{--k:light-dark(#7350a0,#c3a3ea)}
 .k-look,.k-wait,.k-tool{--k:var(--soft)}
 .k-say{--k:light-dark(#8a5a2b,#e9c39a)}
-.story .ic{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .line>li{position:relative;padding-bottom:14px}
 .line>.lo{padding-bottom:9px}
 .line>li:last-child{padding-bottom:0}
 .line>li:not(:last-child)::before{content:'';position:absolute;left:12px;top:14px;bottom:-4px;width:2px;background:var(--track)}
 .story .st>summary,.story div.st{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:3px 9px;align-items:start;width:auto;color:inherit;list-style:none}
+.story .st>summary{font:14px/1.45 system-ui,sans-serif}
 .st>summary::-webkit-details-marker{display:none}
-.dot{position:relative;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--card);background:var(--k)}
+.dot{position:relative;display:grid;place-items:center;width:26px;height:26px;color:var(--card);background:var(--k);clip-path:polygon(0 var(--px),var(--px) var(--px),var(--px) 0,calc(100% - var(--px)) 0,calc(100% - var(--px)) var(--px),100% var(--px),100% calc(100% - var(--px)),calc(100% - var(--px)) calc(100% - var(--px)),calc(100% - var(--px)) 100%,var(--px) 100%,var(--px) calc(100% - var(--px)),0 calc(100% - var(--px)))}
 .story .hl{font-weight:650;line-height:1.3;padding-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .story time{color:var(--soft);font-size:12px;font-weight:600;padding-top:5px;white-space:nowrap}
 .meta{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;font-weight:600}
-.meta>span:not(.chip){display:inline-flex;gap:3px;align-items:center;color:var(--k)}
-.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 8px;border-radius:2px;font-weight:600;color:light-dark(#8d4413,#ffc893);background:light-dark(#fbe3cd,#5a3c26)}
+.meta>span:not(.chip){display:inline-flex;gap:4px;align-items:center;font:var(--label);color:var(--k)}
+.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 calc(3*var(--px)) var(--px);font:var(--label);color:var(--ink);background:light-dark(#c9ced8,#383a49)}
 .chip+.chip{margin-left:-5px}
-.meta .bad{padding:1px 8px;border-radius:2px;color:#fff;background:#b8402f}
-.lo .dot{width:18px;height:18px;margin:0 4px;color:var(--k);background:var(--card);box-shadow:inset 0 0 0 2px var(--track)}
-.lo .ic{width:10px;height:10px}
+.meta .bad{padding:0 calc(3*var(--px)) var(--px);font:var(--label);color:#fff;background:#b8402f}
+.lo .dot{width:18px;height:18px;margin:0 4px;color:var(--k);background:var(--track)}
 .lo .hl{font-weight:600;color:var(--soft);font-size:13px;padding-top:0;-webkit-line-clamp:1}
-.small time{padding-top:0}
+.story .lo time{padding-top:0}
 .oops .dot{color:#fff;background:#b8402f}
 .st>summary:hover .hl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-.in{margin:7px 0 2px 35px;padding:8px 11px;border-radius:3px;background:var(--track);font-size:13px}
+.in{margin:9px var(--px) 4px 37px;padding:8px 11px;font-size:13px}
 .in p{margin:0 0 7px;line-height:1.45;overflow-wrap:anywhere}
 .in p:last-child{margin:0}
 .in li{padding:2px 0;overflow-wrap:anywhere}
@@ -87,27 +120,26 @@ main{flex:1;min-height:0;display:flex}
 .earlier{margin-top:12px}
 .story .earlier>summary{width:max-content;color:var(--soft);font-weight:600;font-size:13px}
 .earlier[open]>summary{margin-bottom:12px}
+.mark{flex:none;width:calc(7*var(--px));height:calc(7*var(--px))}
 .files li{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline;padding:2px 0;font-size:14px;overflow-wrap:anywhere}
-.files em{font:650 11px system-ui,sans-serif;color:var(--go)}
+.files em{font:var(--tiny);color:var(--go)}
 .files span{color:var(--soft);font-size:12px;min-width:0}
 .changed>summary{width:max-content;max-width:100%}
 .changed h3{display:inline}
-.changed h3 span{margin-left:4px;padding:1px 8px;border-radius:2px;font:650 12px system-ui,sans-serif;color:light-dark(#8d4413,#ffc893);background:light-dark(#fbe3cd,#5a3c26)}
+.changed h3 span{margin-left:4px;padding:0 calc(3*var(--px)) var(--px);background:light-dark(#c9ced8,#383a49)}
 .changed .files{margin:5px 0 0 16px}
 .changed p{margin:2px 0 0 16px;color:var(--soft);font-size:12px}
 #panel .changed{margin-top:14px}
-.report{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:420px;overflow:auto;background:var(--track);border-radius:3px;padding:9px 12px;font-size:14px}
+.report{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 var(--px);max-height:420px;overflow:auto;padding:9px 12px;font-size:14px}
 
-@media(max-width:640px){
-  h1{font-size:18px}
-}
-.crown{width:17px;height:12px;margin-right:5px;fill:#f6c445;stroke:#7a4a12;stroke-width:2.2;stroke-linejoin:round;overflow:visible}
+.crown{width:calc(9*var(--px));height:calc(7*var(--px));margin-right:calc(3*var(--px));color:#7a4a12;vertical-align:-1px}
+.crown path+path{fill:#f6c445}
 
 /* A pixel portrait. The size is a whole number of times the drawing's 18 by 18. */
-.face{--s:2;display:block;flex:none;width:calc(18px*var(--s));height:calc(18px*var(--s));image-rendering:pixelated}
+.face{--s:var(--n);display:block;flex:none;width:calc(18px*var(--s));height:calc(18px*var(--s));image-rendering:pixelated}
 
 /* Easing. Anyone who asked for less motion gets none of it. */
-button,select{transition:background .16s,border-color .16s,color .16s}
+button,select,.open{transition:background .16s,color .16s}
 .bar i{transition:width .5s cubic-bezier(.2,.8,.3,1)}
 :root{interpolate-size:allow-keywords}
 :is(.story details,.changed)::details-content{height:0;overflow:clip;transition:height .22s cubic-bezier(.2,.8,.3,1),content-visibility .22s allow-discrete}
