@@ -35,6 +35,14 @@
 #back:is(:hover,.hl){background-position-y:50%}
 #back:active{background-position-y:100%}
 #back:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+/* Beside it, the chat's way out of the office, made to look the same */
+#leave{--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
+  box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #75798a,inset var(--px) 0 #75798a}
+#leave svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
+#leave:hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
+#leave:active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
+#leave:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+#leave-why{position:absolute;left:14px;top:66px;z-index:3;margin:0;padding:6px 10px;max-width:calc(100% - 28px);font-size:13px;font-weight:600;color:#fff;background:#b8402f}
 #back:not([hidden])~#lift{top:68px;max-height:calc(100% - 132px)}
 #tags .tag.way{max-width:none;padding:var(--px) calc(3*var(--px));translate:0 -100%;background:#25503a;box-shadow:var(--frame),inset 0 0 0 var(--px) #5d9a63;color:#f3f8e6;cursor:pointer}
 #tags .tag.way:is(:hover,.hl){background:#2f6a49}
@@ -205,7 +213,8 @@
 @media(max-width:1100px){
   .lifted #view{left:0;top:82px}
   #lift{left:0;top:0;right:0;width:auto;height:82px;max-height:none;padding:7px 8px;overflow:auto hidden;scrollbar-width:none}
-  .lifted :is(#list,#back){top:96px}
+  .lifted :is(#list,#back,#leave){top:96px}
+  .lifted #leave-why{top:148px}
   #back:not([hidden])~#lift{top:0;max-height:none}
   #lift :is(h2,p,li>i){display:none}
   #lift ol{display:flex;gap:6px}
@@ -222,6 +231,10 @@
   #cast{padding-inline:calc(3*var(--px)) calc(11*var(--px))}
 }
 @media(max-width:640px){
+  #leave{left:calc(14px + var(--px));top:66px}
+  .lifted #leave{top:148px}
+  #leave-why{top:118px}
+  .lifted #leave-why{top:200px}
   .slim .stats .g{grid-template-columns:calc(20*var(--px)) calc(24*var(--px))}  /* between the buttons */
   .slim .stats .ic{display:none}
   .stage:has(+#drawer:not(.shut)) .room:not(.dc) .tag:not(.way){display:none}  /* the list has their names */

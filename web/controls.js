@@ -1,5 +1,6 @@
-// The details panel's controls: a note to an agent, stopping it, dismissing one that failed or taking its chat out of the office (all confirmed first), and what to say when neither can be used.
-import {LEFT, esc, live} from './common.js';
+// The details panel's controls: a note to an agent, stopping it or dismissing one that failed, and what to say when neither can be used.
+// Also the room's button that takes its chat out of the office. All but the note are confirmed first.
+import {$, LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
 let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss' or 'leave'}
@@ -37,8 +38,8 @@ const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
 
 // Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
 export function controls(a, c) {
-  if (asking && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
-  return [...dismissal(a), ...steering(a, c), ...leaving(a, c)];
+  if (asking && asking.what !== 'leave' && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
+  return [...dismissal(a), ...steering(a, c)];
 }
 
 const gone = a => LEFT.has(a.state) || a.state === 'closed';
@@ -52,12 +53,17 @@ function dismissal(a) {
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
 }
 
-// The chat's lead has the way out for the whole chat. Like dismissing, it only tidies the page.
-function leaving(a, c) {
-  if (!may(a, 'leave') || !(live.local || paired)) return [];
-  const key = `leave ${c.id}`, busy = sending.has(key), why = failed.get(key);
-  return [[`leave:${a.id}`, `<div class="ctl-leave"><button data-leave="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Leaving' : 'Leave'}</button><p>Takes this chat out of the office. The chat keeps running.</p>${
-    why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
+// The button in the room's corner. Like dismissing, leaving only tidies the page.
+export function leaving(c) {
+  const a = c?.agents[0], can = !!a && may(a, 'leave') && !!(live.local || paired), key = `leave ${c?.id}`, busy = sending.has(key), why = can && failed.get(key);
+  if (asking?.what === 'leave' && (!can || asking.id !== a.id)) dialog.close();
+  $('leave').hidden = !can;
+  $('leave-why').hidden = !why;
+  if (!can) return;
+  $('leave').dataset.leave = a.id;
+  $('leave').disabled = busy;
+  $('leave').lastElementChild.textContent = busy ? 'LEAVING' : 'LEAVE';
+  $('leave-why').textContent = why || '';
 }
 
 async function leave(id) {
@@ -126,7 +132,7 @@ function ask(id, what) {
   const {a, c} = find(id) ?? {};
   if (!a) return;
   asking = {id, what};
-  const [verb, will, title] = what === 'leave' ? ['Leave', 'The chat keeps running, but it and its subagents no longer show here. Chats started from it leave too, unless you added them yourself. To bring it back, send /office join in that chat.', 'Take this chat out of the office']
+  const [verb, will, title] = what === 'leave' ? ['Leave', 'The chat keeps running, but it and its subagents no longer show here. Chats started from it leave too, unless you added them yourself. To bring it back, send /office join in that chat.', 'Are you sure you want to take this chat out of the office']
     : what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
     : ['Stop', `It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}`];
   const does = `${verb} ${a.name}`;

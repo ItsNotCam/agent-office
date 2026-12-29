@@ -3,7 +3,7 @@ import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, lin
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
-import {controls} from './controls.js';
+import {controls, leaving} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
 import {families, lift, settle} from './families.js';
@@ -352,6 +352,7 @@ export function draw() {
   const had = $('scene').contains(document.activeElement);
   $('view').classList.toggle('inside', !!cur);
   $('back').hidden = !cur;
+  leaving(c);
   const fam = c && family(c.id), tree = fam?.length > 1;
   $('lift').hidden = !tree;
   $('view').parentElement.classList.toggle('lifted', !!tree);  // the room moves over for it
