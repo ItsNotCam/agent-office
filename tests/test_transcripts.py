@@ -688,7 +688,7 @@ class PlaceTest(Case):
         self.office.kin.links = lambda: {"kid": "s1"}
         self.covers = [("repo", self.home + "/src")]  # covered through a folder above it
         for n, (sid, cwd) in enumerate({"s1": self.shop, "tree": self.tree("src/shop-fix", "fix"), "kid": self.home + "/src/other", "other": self.home + "/src/other"}.items()):
-            self.session(sid, pid=20 + n, cwd=cwd)
+            self.session(sid, pid=20 + n, cwd=cwd, updatedAt=2)  # newer than the one every test starts with
             self.chat(prompt(cwd=cwd), sid=sid, folder=T.slug(cwd))
         self.assertEqual(self.homes(), {"s1": "shop", "tree": "shop", "kid": "shop", "other": "other"})
         self.covers.append(("away", self.shop))
