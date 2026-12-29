@@ -292,9 +292,9 @@ class Live:
         self.wake.set()
 
     def leave(self, sid):
-        """Take an open chat out of the office. Returns why not, or None."""
-        if not any(c["id"] == sid and c["state"] != "closed" for c in self.chats):
-            return "That chat isn't open in the office."
+        """Take a chat out of the office. Returns why not, or None."""
+        if not any(c["id"] == sid for c in self.chats):
+            return "That chat isn't in the office."
         with self.lock:  # the poll reads the same database
             self.take_out(sid)
         self.wake.set()

@@ -43,7 +43,7 @@ export function controls(a, c) {
 }
 
 const gone = a => LEFT.has(a.state) || a.state === 'closed';
-const may = (a, what) => what === 'leave' ? a.lead && !gone(a) : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
+const may = (a, what) => what === 'leave' ? a.lead : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
 
 // A helper that failed keeps its desk until it's dismissed. That only tidies the page, so this computer needs no pairing for it.
 function dismissal(a) {
@@ -95,7 +95,7 @@ async function dismiss(id) {
 }
 
 function steering(a, c) {
-  if (gone(a)) return [];
+  if (gone(a) || a.asleep) return [];
   if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
   if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
   if (paired === null) return [];

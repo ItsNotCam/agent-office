@@ -137,6 +137,13 @@ class LeaveTest(Base):
         self.assertEqual(self.control("leave", {"id": "s1"})[0], 200)
         self.assertEqual((self.shown(), office.covers(self.db)), (set(), [("left", "s1")]))
 
+    def test_a_chat_whose_program_has_stopped_leaves_too(self):
+        os.remove(self.proc + "/11/stat")
+        self.live.tick()
+        self.assertEqual([(c["id"], c["state"]) for c in self.live.chats], [("s1", "closed")])
+        self.assertEqual(self.control("leave", {"id": "s1"}), (200, {"ok": True}))
+        self.assertEqual(self.shown(), set())
+
     def test_who_and_what(self):
         for who in ("a1", "zz", None, ["s1"]):
             self.assertEqual(self.control("leave", {"id": who})[0], 400, who)
@@ -160,13 +167,6 @@ class LeaveTest(Base):
         self.assertEqual(self.control("leave-repo", {"id": shop}, Cookie=None), (200, {"ok": True}))
         self.assertEqual((self.shown(), office.covers(self.db)), ({"s1"}, [("away", shop), ("chat", "s1")]))
 
-
-class DismissTest(Base):
-    def setUp(self):
-        super().setUp()
-        self.office.dismissed = self.steer.dismissed
-
-    def fail(self, ago=0):
     def test_a_repo_leaves_for_chats_off_the_page_but_not_for_those_in_another_city(self):
         shop = self.home + "/shop"
         self.write("shop/.git/HEAD", "ref: refs/heads/main")
@@ -182,6 +182,13 @@ class DismissTest(Base):
         self.office.kin.links = dict  # s1 is no longer known
         self.assertEqual(self.shown(), {"s1", "guest"})
 
+
+class DismissTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.office.dismissed = self.steer.dismissed
+
+    def fail(self, ago=0):
         self.sub("a1", {**say("API Error: overloaded", ago=ago), "isApiErrorMessage": True})
         self.assertEqual(self.seen()["state"], "failed")
 

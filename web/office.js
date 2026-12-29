@@ -32,12 +32,14 @@ let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
 let aim = null;  // while zooming: the spot of the drawing {u, v} that stays at {x, y} on the page
 
 let floorAt;       // the floor the lift last showed as ours
-let fams = [];     // the open chats, those in one building together
+let fams = [];     // the chats, those in one building together
 const family = id => fams.find(f => f.some(([c]) => c.id === id));
 const main = id => family(id)?.[0][0].id ?? id;  // the chat a building is named after
-const rooms = () => live.chats.filter(isOpen);
-const chat = id => live.chats.find(c => c.id === id);
-const agent = id => live.chats.flatMap(c => c.agents).find(a => a.id === id);
+// A chat whose program has stopped, as the office shows it: its lead alone in a dark building.
+const asleep = c => ({...c, state: 'dormant', agents: [{...c.agents[0], state: 'dormant', act: 'Asleep until its next message', asleep: true}]});
+const rooms = () => live.chats.map(c => isOpen(c) ? c : asleep(c));
+const chat = id => rooms().find(c => c.id === id);
+const agent = id => rooms().flatMap(c => c.agents).find(a => a.id === id);
 const hero = c => c.state === 'dormant' ? c.agents[0] : c.agents.find(a => a.state === 'needs') ?? c.agents.find(a => a.state === 'failed') ?? c.agents[0];
 export const room = () => cur && chat(cur);
 export const opened = () => sel;
@@ -46,7 +48,7 @@ export const inCenter = () => cur === center.ID;
 // ---------- repos ----------
 
 const TOWN = 'town:', homeOf = id => family(id)?.[0][0].home.key ?? null;  // a city goes by `town:` and its repo's key where a chat would go by its id
-// Every repo with an open chat, as {key, repo: its name, chats}, always in the same order.
+// Every repo with a chat, as {key, repo: its name, chats}, always in the same order.
 function cities() {
   const all = new Map();
   for (const f of fams) {
@@ -60,12 +62,12 @@ function cities() {
 const cityOf = id => id?.startsWith(TOWN) ? cities().find(t => TOWN + t.key === id) : null;
 const onMap = () => grouped && !cur && town === null && fams.length > 0;
 const outside = () => grouped && !cur && fams.length > 0;  // where there's weather
-// What the page is about while grouped: how many repos there are, or which one this is and its chats.
+// What the page is about outside a room: its chats, and while grouped how many repos there are, or which one this is.
 export function place() {
   fams = families(rooms());
   if (cur) return null;
   const t = town === null ? null : cities().find(t => t.key === town);
-  return t ? {repo: t.repo, chats: t.chats} : onMap() ? {cities: cities().length} : null;
+  return t ? {repo: t.repo, chats: t.chats} : {chats: rooms(), cities: onMap() && cities().length};
 }
 // A small button that takes a repo out of the office, if it can be.
 const EXIT = '<svg viewBox="0 0 8 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v-2h-4v-3h4z"/></svg>';
@@ -346,7 +348,7 @@ let shown;  // whose details were last drawn
 const enter = (el, from, ms = 220) => calm() || el.animate([{opacity: 0, transform: from}, {opacity: 1, transform: 'none'}], {duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)'});
 function drawPanel() {
   const rk = sel === rack.ID && !!room();  // the rack's list takes the place of an agent's details
-  const c = sel && live.chats.find(x => x.agents.some(a => a.id === sel)), a = c && agent(sel), q = a && pct(a);
+  const c = sel && rooms().find(x => x.agents.some(a => a.id === sel)), a = c && agent(sel), q = a && pct(a);
   if (!a && !rk) sel = null;
   const out = list || !!a || rk, was = !$('drawer').classList.contains('shut');
   $('drawer').classList.toggle('shut', !out);
@@ -438,9 +440,9 @@ function light() {
 export function draw() {
   fams = families(rooms());
   const c = room();
-  if (cur && !inCenter() && !(c && isOpen(c))) return go(null);  // the chat closed while we were in its room
+  if (cur && !inCenter() && !c) return go(null);  // the chat left while we were in its room
   if (grouped && c) moveTo(homeOf(c.id));  // however we got to its room, it's in its own repo's city
-  if (!cur && town !== null && !cities().some(t => t.key === town)) {  // the last chat of this repo closed
+  if (!cur && town !== null && !cities().some(t => t.key === town)) {  // the last chat of this repo left
     if (!moving) return go(null, null);
     moveTo(null);
   }
@@ -492,9 +494,9 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
     Object.assign(ghost.style, {left: `${at.left - stage.left}px`, top: `${at.top - stage.top}px`, width: `${at.width}px`, height: `${at.height}px`});
   }
   clear();
+  settled();
   together = null;
   figures = new Map();
-  settled();
   cur = id;
   moveTo(into);
   sel = hover = tip = null;

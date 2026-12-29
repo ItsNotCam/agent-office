@@ -47,6 +47,7 @@ There's no need to change a task list or leave a step open for this.
 - `office dormant --clear` undoes it.
 - Run it last, and keep the reply to one line: the chat stays in the office, and a new message wakes it.
 - A chat nobody has used for 5 minutes goes dormant by itself, but not while it's working, needs the user, failed, or is waiting for something.
+- A chat whose program has stopped stays as a dark building for a day after its last activity. `office leave ID` takes it out sooner.
 
 ## Put a chat in another chat's building
 

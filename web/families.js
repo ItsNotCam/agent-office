@@ -3,7 +3,7 @@
 import {esc, hot, nest, present} from './common.js';
 import {face} from './cast.js';
 
-// The open chats as families: [[chat, how deep]...] each, the chat that started it all first.
+// The chats as families: [[chat, how deep]...] each, the chat that started it all first.
 export function families(chats) {
   const out = [];
   for (const [c, deep] of nest(chats)) deep ? out.at(-1).push([c, deep]) : out.push([[c, 0]]);

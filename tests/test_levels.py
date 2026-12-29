@@ -12,7 +12,7 @@ const $ = id => f.contentDocument.getElementById(id), shown = id => $(id).checkV
 const until = async (what, test) => { for (let n = 0; n < 200; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
 const signs = () => [...$('tags').children].filter(e => e.dataset.chat && !e.dataset.agent).map(e => e.dataset.chat), sign = id => [...$('tags').children].find(e => e.dataset.chat === id && !e.dataset.agent);
 const title = () => $('title').textContent, here = () => [sessionStorage.getItem('town'), sessionStorage.getItem('room')], key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: k}));
-const chats = async () => (await (await fetch('/api/state')).json()).chats.filter(c => c.state !== 'closed'), away = id => f.contentWindow.fetch('/api/leave-repo', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
+const chats = async () => (await (await fetch('/api/state')).json()).chats, away = id => f.contentWindow.fetch('/api/leave-repo', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
 const SHOP = '/home/you/projects/web-shop', all = await chats(), shop = all.filter(c => c.home.key === SHOP).map(c => c.id), repos = new Set(all.map(c => c.home.key));
 
 await until('the city', () => $('tags')?.children.length > 2);
@@ -40,6 +40,21 @@ $('weather').dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: 'E
 if (here()[0] !== SHOP) say('closing the menu leaves the city');
 key('Escape');
 await until('the map again', () => title() === 'Agent Office' && !here()[0]);
+
+// A chat whose program has stopped sleeps in its own city, where you can go in and take it out.
+const old = all.find(c => c.state === 'closed');
+sign(`town:${old.home.key}`).click();
+await until('the city of a stopped chat', () => sign(old.id));
+if (!sign(old.id).classList.contains('dormant')) say('a stopped chat looks awake');
+sign(old.id).click();
+await until('its room', () => here()[1] === old.id && shown('leave'));
+if ([...$('tags').children].filter(e => e.dataset.agent && e.dataset.chat === old.id).length < 1) say('nobody is asleep in the room of a stopped chat');
+$('leave').click();
+await until('the question about the chat', () => f.contentDocument.querySelector('dialog[open]'));
+f.contentDocument.querySelector('dialog[open] [data-yes]').click();
+await until('its city without it', () => !here()[1] && signs().length && !sign(old.id));
+key('Escape');
+await until('the map once more', () => !here()[0]);
 
 // Straight to someone who needs you: the way back is through their own repo.
 $('need').click();
