@@ -19,6 +19,10 @@ for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, e => 
 const SIZES = [[1920, 1080], [1440, 900], [1300, 820], [900, 760], [600, 800], [390, 800]];
 const busy = new Set();
 // Opens the office at some size and place, and hands over its page once the labels are there.
+// No button may lie over another.
+const buttons = (say, $) => ['clock', 'daylight', 'zoom', 'weather', 'weather-on', 'by-repo', 'cast', 'list', 'to-map', 'leave'].map(id => ({id, r: $(id).getBoundingClientRect()})).forEach(({id, r}, k, all) => {
+  for (const {id: other, r: q} of all.slice(k + 1)) if (Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top)) say(`${id} covers ${other}`);
+});
 async function at([w, h], place, open, look, town = null) {  // `town` is a repo's city, or 'map' for the map of them all
   if (busy.size === 4) await Promise.race(busy);  // each keeps a connection, and a browser allows six
   localStorage.setItem('view', 'office');
@@ -75,13 +79,13 @@ const many = new Set((await (await fetch('/api/state')).json()).chats.map(c => c
 for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v, $) => {
   const signs = tags.filter(t => t.id.startsWith('town:'));
   if (signs.length !== many) say(`${signs.length} of ${many} cities have a sign`);
-  const buttons = ['zoom', 'weather', 'weather-on', 'by-repo', 'cast', 'list'].map(id => ({id, r: $(id).getBoundingClientRect()}));
-  buttons.forEach(({id, r}, k) => { for (const {id: other, r: q} of buttons.slice(k + 1)) if (Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top)) say(`${id} covers ${other}`); });
+  buttons(say, $);
   if (v.width >= 800) inside(say, tags, v), apart(say, signs);  // with less room only a part of the map shows
 }, 'map');
 """
 TOWN = """
-for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v) => {
+for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v, $) => {
+  buttons(say, $);
   inside(say, tags, v);
   apart(say, tags);
 }, '/home/you/projects/web-shop');

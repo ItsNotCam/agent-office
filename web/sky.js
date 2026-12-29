@@ -1,6 +1,7 @@
 // Clouds and weather, on a canvas of their own above the drawing. It's drawn at the screen's own pace, so they move smoothly while the drawing is made less often.
 import * as clouds from './clouds.js';
 import {$, calm} from './common.js';
+import * as daylight from './daylight.js';
 import * as weather from './weather.js';
 
 const DOT = 1.4;  // how large a pixel of the weather is on the page, unless the drawing's own are larger
@@ -18,14 +19,14 @@ function tick(at) {
   const canvas = $('sky');
   if (!scene || !canvas.offsetParent) return;
   going = requestAnimationFrame(tick);
-  const dt = Math.max(0, Math.min(.1, (at - last) / 1000)), still = calm(), clouded = !!scene.site;
+  const dt = Math.max(0, Math.min(.1, (at - last) / 1000)), still = calm(), clouded = !!scene.site, veil = clouded ? daylight.now.veil : null;
   last = at;
   if (!still) weather.drift(dt);
   const {kind, cloud, wind, gloomy} = weather.now;
   clouds.step(still ? 9 : dt, {cloud: kind === 'off' ? null : cloud, wind: still ? [0, 0] : wind, gloomy});  // with nothing moving, they're all there at once
   clouds.aim(scene);
   const {style} = scene.canvas, sharp = Math.min(2, window.devicePixelRatio || 1), k = scene.zoom * sharp, [l, t, r, b] = scene.part, [w, h] = [r - l, b - t].map(v => Math.round(v * k));
-  const box = [style.left, style.top, style.width, style.height], key = [...box, w, h, clouded && clouds.mark(k), weather.look()].join();
+  const box = [style.left, style.top, style.width, style.height], key = [...box, w, h, clouded && clouds.mark(k), weather.look(), veil].join();
   if (key === drawn) return;  // nothing has moved by enough to see
   drawn = key;
   [canvas.style.left, canvas.style.top, canvas.style.width, canvas.style.height] = box;
@@ -36,5 +37,6 @@ function tick(at) {
   const [x, y] = [Math.round(l * k), Math.round(t * k)], part = [x, y, x + w, y + h], unit = Math.max(DOT, scene.zoom) * sharp;
   c.setTransform(1, 0, 0, 1, -x, -y);
   weather.draw(c, part, unit);
+  if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
   weather.glow(c, part);
 }

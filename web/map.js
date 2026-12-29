@@ -187,7 +187,7 @@ const along = ({line, long}, d) => {
 function works({rail, land: {high, track}, hills}) {
   const still = [], platforms = rail.stops.map(t => {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
-    still.push(figure(station(Math.atan2(v, u), side), x, y, z, order));
+    still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
     for (let n = 0; n < 3; n++) {  // people who wait
       const d = -1.1 + n * .95 + dice(`${t.key} waits ${n}`) * .5, who = Math.floor(dice(`${t.key} who ${n}`) * 4);
       still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3, order: order + .05 * front, moves: true, fade: 1});
@@ -226,14 +226,15 @@ function moving(s, map, drives) {
       if (u <= HALF) hi = -u * 16, order = ends[0];
       if (u >= deep - HALF) lo = Math.max(lo, (deep - u) * 16), order = ends[1];
     }
-    return [figure(art(Math.atan2(b[1] - a[1], b[0] - a[0]), lo, hi), x, y, track(d) + 1, order)];
+    const way = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return [figure({...art(way, lo, hi), way, beam: art === train.front && hi === 99 ? 1.5 : 0}, x, y, track(d) + 1, order)];
   };
   // A car goes there and back, keeping right.
   const car = ({line, art, pace, from}) => {
     const all = line.length - 4, d = (from + s.clock * pace) / .2 % (2 * all), on = d < all, u = on ? d : 2 * all - d, k = 2 + Math.floor(u), f = u % 1, last = line.length - 1;
     const p = line[k], q = line[Math.min(last, k + 1)], a = line[k - 2], b = line[Math.min(last, k + 2)], way = Math.atan2(b[1] - a[1], b[0] - a[0]) + (on ? 0 : Math.PI);
     const x = p[0] + (q[0] - p[0]) * f - Math.sin(way) * .26, y = p[1] + (q[1] - p[1]) * f + Math.cos(way) * .26;
-    return figure(art(way), x, y, high(x, y) + 1, x + y);
+    return figure({...art(way), way, beam: .75}, x, y, high(x, y) + 1, x + y);
   };
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   return () => {

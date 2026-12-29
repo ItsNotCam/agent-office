@@ -1,0 +1,196 @@
+// Day and night on the map: the light of the hour, and the lamps and windows that come on after sunset.
+import {WHERE} from './atlas.js';
+import {calm} from './common.js';
+import {BAYER, STAGE} from './ground.js';
+import {greyed, sheet} from './scene.js';
+import {light} from './sun.js';
+import {dice} from './traffic.js';
+
+export const TIMES = [['real', 'Real time'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night'], ['dawn', 'Dawn']];
+const HOLD = {day: {up: 1, rising: true}, dusk: {up: .46, rising: false}, night: {up: 0, rising: false}, dawn: {up: .5, rising: true}};
+const cap = v => Math.max(0, Math.min(1, v)), soft = t => t * t * (3 - 2 * t);
+const blank = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
+
+// ---------- the light ----------
+
+// What each amount of red, green and blue is multiplied by, from night to day in even steps.
+const NIGHT = [.30, .45, .80], DAY = [1, 1, 1];
+const HUES = {dusk: [NIGHT, [.56, .43, .70], [.92, .58, .56], [1, .82, .62], DAY], dawn: [NIGHT, [.50, .50, .76], [.92, .72, .78], [1, .90, .86], DAY]};
+let kind = 'real';
+// The light there should be now, as [red, green, blue, how many of the lamps are on].
+function goal() {
+  const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = HUES[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
+  return [...all[n].map((v, k) => v + (all[n + 1][k] - v) * (at - n)), cap((.74 - up) / .62)];
+}
+let state = [...DAY, 0], was = state, gone = 1, made = 0;  // the light there is, what it's easing from, how far that is, and when pictures were last made for it
+let inks = null;  // for each amount of red, green and blue what's left of it, or null by day
+export const now = {tint: '', veil: null, haze: ''};  // the colour to multiply a picture by, and a see-through one that does about the same to something pale and is quicker to lay over it, or null by day
+
+export function pick(to) { kind = HOLD[to] ? to : 'real', was = state, gone = 0; }
+// Moves the light on. A change of more than a little takes two seconds.
+export function step(dt) {
+  const to = goal();
+  if (gone >= 1 && to.some((v, k) => Math.abs(v - state[k]) > .05)) was = state, gone = 0;
+  gone = calm() ? 1 : Math.min(1, gone + dt / 2);
+  state = gone < 1 ? to.map((v, k) => was[k] + (v - was[k]) * soft(gone)) : to;
+  const rgb = state.slice(0, 3).map(v => Math.round(v * 100) / 100), day = rgb.every(v => v === 1), stamp = day ? '' : [...rgb, Math.round(state[3] * 50)].join(), t = performance.now();
+  if (hour.stamp === stamp || gone < 1 && t - made < 100) return;
+  hour.stamp = stamp, made = t;
+  now.tint = `rgb(${rgb.map(v => Math.round(v * 255))})`;
+  const least = Math.min(...rgb);
+  now.veil = day ? null : `rgba(${rgb.map((v, k) => Math.round((255 * (v - least) + STAGE[k] * (1 - v)) / (1 - least)))},${(1 - least).toFixed(3)})`;
+  now.haze = `rgb(${STAGE.map((v, k) => Math.round(v * (1 - rgb[k])))})`;  // nothing gets darker than the stage
+  inks = day ? null : rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
+  if (day || pictures.size > 500) pictures.clear(), Object.assign(coat, {width: 0, height: 0, of: null});
+}
+// How far something is on that comes on when `at` of the lamps are.
+const lit = (at, wide = .2) => cap((state[3] - at * (1 - wide)) / wide);
+
+// ---------- what gives light ----------
+
+const hex = s => { const v = parseInt(s, 16); return (255 << 24 | (v & 255) << 16 | v & 0xff00 | v >> 16) >>> 0; }, set = s => new Set(s.split(' ').map(hex));
+const WARM = ['e89a45', 'ffc765', 'ffe6a0', 'fff4cf'].map(hex);
+const warm = v => { const b = (v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11; return WARM[b < 100 ? 0 : b < 150 ? 1 : b < 215 ? 2 : 3]; };
+const strong = v => (255 << 24 | [16, 8, 0].reduce((all, s) => all | Math.min(255, (v >> s & 255) * 1.3 + 14) << s, 0)) >>> 0;
+const FLOOR = /^(round|facet|twist|curve|fan|glass|sand|brick|stone|white)(-over-[xy])?-(on|on2|on3|calm|red)(-\d)?$/;
+const LOBBY = set('d8f6fb cbe4e9 a9cbd8 83aabf fbd07d eba349 3f8cba c5742e'), LAMP = set('fbd07d fff1c4 eba349'), HALL = set('64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 53769b 8bb0cf');
+const SHINE = set('ffce78 fff0be ffecb4 ff5442 e65040');  // the lights of trains, cars and stations
+// The small houses: the ink of their left wall, of the windows in it, and of those in the right wall.
+const HOUSES = {'low-shops': ['6d3d2d', '4a2a27', '2b1a20'], 'low-flats': ['256666', '194449', '10292f'], 'low-school': ['644029', '3d2622', '18231f'], 'low-houses': ['', 'eba349', 'c5742e'], 'low-depot': ['', '8bb0cf', '']};
+
+const pad = document.createElement('canvas');
+// The pixels of a part of a picture, as one number each.
+function dots(from, x, y, w, h) {
+  Object.assign(pad, {width: w, height: h});
+  const c = pad.getContext('2d', {willReadFrequently: true});
+  c.drawImage(from, x, y, w, h, 0, 0, w, h);
+  return new Uint32Array(c.getImageData(0, 0, w, h).data.buffer);
+}
+const sprite = (name, from = sheet) => dots(from, ...WHERE[name].slice(0, 4));
+// The windows of a small house, two out of three of them lit.
+function windows(name, all, w) {
+  const [wall, left, right] = HOUSES[name].map(s => s && hex(s)), out = new Uint32Array(all.length), seen = new Uint8Array(all.length);
+  const pane = k => all[k] === right || all[k] === left && (!wall || [1, 2, 3].some(n => all[k - n] === wall) && [1, 2, 3].some(n => all[k + n] === wall));
+  for (let k = 0; k < all.length; k++) if (!seen[k] && pane(k)) {
+    const one = [k];
+    seen[k] = 1;
+    for (const q of one) for (const n of [q - 1, q + 1, q - w, q + w]) if (!seen[n] && pane(n)) seen[n] = 1, one.push(n);
+    if (!wall || one.length > 5 && one.length < 25 && dice(`${name} ${k}`) < .66) one.forEach((q, n) => { out[q] = n < 4 ? WARM[2] : WARM[1]; });  // anything smaller or larger is the shade under a roof
+  }
+  return out;
+}
+// Only what gives light in a picture, or null.
+function lights(key, all, w) {
+  const only = ink => { const out = all.map(ink); return out.some(Boolean) ? out : null; };
+  if (typeof key !== 'string') return only(v => SHINE.has(v) ? v : 0);
+  if (HOUSES[key]) return windows(key, all, w);
+  const [, style, over = '', look, turn = ''] = key.match(FLOOR) ?? [];
+  if (look) {  // its windows are what's different with everyone out
+    const off = sprite(`${style}${over}-off${turn}`);
+    return all.map((v, k) => v === off[k] ? 0 : look.startsWith('on') ? warm(v) : strong(v));
+  }
+  if (key.startsWith('dc')) return only(v => !HALL.has(v) ? 0 : key === 'dc' || key === 'dc-hot' ? v : strong(v));
+  if (key.endsWith('-base')) return only(v => LOBBY.has(v) ? warm(v) : 0);
+  return key.startsWith('fan-roof') ? only(v => LAMP.has(v) ? v : 0) : null;
+}
+// A picture in the light of the hour, without its own lights (`dark`) and with them (`bright`): a sprite by its name, or a picture that isn't from the sheet.
+const pictures = new Map();
+function shaded(key, asleep = false) {
+  const id = asleep ? `${key} asleep` : key;
+  let p = pictures.get(id);
+  if (!p) {
+    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), all = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed() : sheet), shine = asleep ? null : lights(key, all, w);
+    pictures.set(id, p = {w, h, all, shine, dark: blank(w, h), bright: shine && blank(w, h)});
+  }
+  if (p.stamp === hour.stamp) return p;
+  const [r, g, b] = inks, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
+  p.all.forEach((v, k) => { if (v) out[k] = v & 0xff000000 | b[v >> 16 & 255] << 16 | g[v >> 8 & 255] << 8 | r[v & 255]; });
+  p.dark.getContext('2d').putImageData(image, 0, 0);
+  if (p.shine) p.shine.forEach((v, k) => { if (v) out[k] = v; }), p.bright.getContext('2d').putImageData(image, 0, 0);
+  p.stamp = hour.stamp;
+  return p;
+}
+
+// ---------- on the ground ----------
+
+const DOT = 2, pools = {};
+// Light on the ground: rings with dithered edges, twice as wide as high.
+function pool(r, much) {
+  const id = `${r} ${much}`;
+  if (pools[id]) return pools[id];
+  const w = Math.ceil(r / DOT) * 2, h = w / 2, small = blank(w, h), c = small.getContext('2d'), image = c.createImageData(w, h), out = blank(w * DOT, h * DOT), k = out.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = Math.min(3, Math.floor((1 - Math.hypot((x + .5) / w * 2 - 1, (y + .5) / h * 2 - 1)) * 3.4 + BAYER[(y & 3) * 4 + (x & 3)] * .9));
+    if (v > 0) image.data.set([255, 176 + v * 6, 84 + v * 8, 255 * much * [0, .3, .62, 1][v]], (y * w + x) * 4);
+  }
+  c.putImageData(image, 0, 0);
+  k.imageSmoothingEnabled = false;
+  k.drawImage(small, 0, 0, w * DOT, h * DOT);
+  return pools[id] = out;
+}
+// Every lamp of the cities that are awake, as {x, y, img, at}, where `at` is when it comes on: street by street, from one end to the other.
+const lamps = new WeakMap();
+function lampsOf({left, top, site: {all: cities, rail, land}}) {
+  if (lamps.has(land)) return lamps.get(land);
+  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much), at});
+  for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
+  streets.forEach((s, n) => {
+    if (!awake.has(s.key)) return;
+    const line = s.points.filter(p => Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until), first = dice(`${s.key} street ${n}`) * .7;
+    for (let k = 5; k < line.length - 1; k += 13) {  // by turns on either side of the street
+      const [x, y] = line[k], [u, v] = [line[k + 1][0] - x, line[k + 1][1] - y], far = (Math.hypot(u, v) || 1) * (k % 2 ? 1.5 : -1.5);
+      add(x - v / far, y + u / far, 26, .62, first + k / line.length * .3);
+    }
+  });
+  for (const {key, x, y, dir, along} of rail.stops) if (awake.has(key)) for (const u of [-1.1, 0, 1.1]) add(x - dir[0] * .7 + along[0] * u, y - dir[1] * .7 + along[1] * u, 24, .5, .2);
+  lamps.set(land, all);
+  return all;
+}
+
+// ---------- what a scene asks for as it's drawn ----------
+
+const coat = document.createElement('canvas');
+export const hour = {
+  stamp: '',  // changes with the light, and is empty by day
+  // Puts the light of the hour over the ground on `k`, and the pools of light of all lamps on it.
+  ground(k, scene, l, t) {
+    const {width: w, height: h} = k.canvas, z = scene.times;
+    for (const [how, colour] of [['multiply', now.tint], ['lighter', now.haze]]) k.globalCompositeOperation = how, k.fillStyle = colour, k.fillRect(0, 0, w, h);
+    k.setTransform(z, 0, 0, z, -l * z, -t * z);
+    if (state[3]) for (const {x, y, img, at} of lampsOf(scene)) {
+      k.globalAlpha = lit(at);
+      if (k.globalAlpha) k.drawImage(img, x - img.width / 2, y - img.height / 2);
+    }
+    k.globalAlpha = 1, k.globalCompositeOperation = 'source-over';
+  },
+  // The light in front of whatever drives: `beam` tiles ahead of it, the way it goes.
+  beams(c, scene) {
+    const on = lit(.25);
+    if (!on) return;
+    c.globalCompositeOperation = 'lighter', c.globalAlpha = on;
+    for (const t of scene.moving) if (t.beam) {
+      const img = pool(t.beam > 1 ? 22 : 12, .7), x = t.x + Math.cos(t.way) * t.beam, y = t.y + Math.sin(t.way) * t.beam;
+      c.drawImage(img, Math.round(scene.left + (x - y) * 16 - img.width / 2), Math.round(scene.top + (x + y) * 8 - t.z - img.height / 2));
+    }
+    c.globalCompositeOperation = 'source-over', c.globalAlpha = 1;
+  },
+  // Draws a thing with its corner at u, v. Buildings light up one by one, and not at all in a city that's asleep.
+  paint(c, scene, t, u, v) {
+    const asleep = scene.dusk.get(t.group ?? t.town) ?? 0, {dark, bright} = shaded(t.img ?? t.name), on = bright ? lit(t.img ? .25 : t.wake ??= dice(`${t.x} ${t.y}`)) * (1 - asleep) : 0;
+    if (on < 1 && (asleep < 1 || t.img)) c.drawImage(dark, u, v);
+    if (on) c.globalAlpha = on, c.drawImage(bright, u, v);
+    if (asleep && !t.img) c.globalAlpha = asleep, c.drawImage(shaded(t.dark ?? t.name, true).dark, u, v);
+    c.globalAlpha = 1;
+  },
+  // The snow on what stands, in the same light.
+  coat(caps) {
+    const key = `${hour.stamp} ${caps.stamp}`, {width: w, height: h} = caps.canvas;
+    if (coat.key === key && coat.of === caps.canvas) return coat;
+    Object.assign(coat, {width: w, height: h, of: caps.canvas, key});
+    const k = coat.getContext('2d');
+    k.fillStyle = now.tint, k.fillRect(0, 0, w, h);
+    k.globalCompositeOperation = 'multiply', k.drawImage(caps.canvas, 0, 0);
+    k.globalCompositeOperation = 'destination-in', k.drawImage(caps.canvas, 0, 0);
+    return coat;
+  },
+};

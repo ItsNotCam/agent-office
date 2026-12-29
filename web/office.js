@@ -3,9 +3,11 @@ import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, lin
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
+import * as clock from './clock.js';
 import * as clouds from './clouds.js';
 import {controls, leaveRepo, leaving} from './controls.js';
 import * as center from './datacenter.js';
+import * as daylight from './daylight.js';
 import * as exit from './exit.js';
 import {dissolve} from './fade.js';
 import {families, lift} from './families.js';
@@ -162,7 +164,8 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   made = key;
   scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
   if (under === floor && !scene.backdrop) scene.ground = ground;
-  if (outside()) { const s = scene; s.air = dt => snow.step(s, dt); }
+  if (outside()) { const s = scene; s.air = dt => { snow.step(s, dt); if (s.site) daylight.step(dt); }; }
+  if (scene.site) scene.hour = daylight.hour;
 }
 
 const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"` : ''}`;
@@ -447,6 +450,7 @@ export function draw() {
   $('back').hidden = !cur;
   $('to-map').hidden = !!cur || town === null;
   $('by-repo').hidden = !!cur || town !== null;
+  $('hour').hidden = !onMap();
   $('weather').hidden = $('weather-on').hidden = !outside();
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
   leaving(c, !cur && town !== null ? cities().find(t => t.key === town) : null);
@@ -685,7 +689,8 @@ export function start() {
     go(null, null);
     fade();
   };
-  $('weather').innerHTML = `<button><selectedcontent></selectedcontent></button>${weather.KINDS.map(([k, said]) => `<option value="${k}">${weather.icon(k)}<span>${said}</span></option>`).join('')}`;
+  const menu = (id, all, icon) => { $(id).innerHTML = `<button><selectedcontent></selectedcontent></button>${all.map(([k, said]) => `<option value="${k}">${icon(k)}<span>${said}</span></option>`).join('')}`; };
+  menu('weather', weather.KINDS, weather.icon);
   $('weather').value = localStorage.getItem('weather') ?? 'random';
   weather.pick($('weather').value);
   const play = on => {
@@ -698,6 +703,11 @@ export function start() {
   play(localStorage.getItem('weather-on') !== 'false');
   $('weather-on').onclick = () => play($('weather-on').getAttribute('aria-pressed') !== 'true');
   $('weather').onchange = e => { localStorage.setItem('weather', e.target.value); weather.pick(e.target.value); play(true); };
+  menu('daylight', daylight.TIMES, clock.icon);
+  $('daylight').value = localStorage.getItem('daylight') ?? 'real';
+  daylight.pick($('daylight').value);
+  $('daylight').onchange = e => { localStorage.setItem('daylight', e.target.value); daylight.pick(e.target.value); };
+  clock.start();
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };

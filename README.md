@@ -51,7 +51,7 @@ Point at a building to see how its chat is doing. Click it to go in, and an agen
 
 **Group by repo**, at the bottom right, shows a map with a city for every repo, and your browser remembers it. A city's sign has the repo's name, in the colour of whoever needs you first, and its own small data center counts what its chats are running. Click a city to go in, and **Back to map** or Escape to come out. The arrow beside a city's sign takes the repo out of the office, after asking. `office cover` brings it back. Cities keep their place as chats open and close. A chat is in the city of the repo it was started in, or else of the first one it works in, and until then it's in **Elsewhere**.
 
-The map and its cities have weather, for show. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts.
+The map and its cities have weather, for show. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts. On the map it's also day or night, by your own clock: sunrise and sunset are worked out for the main city of your time zone. The menu beside the clock holds it at one time of day.
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 

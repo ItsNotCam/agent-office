@@ -1,4 +1,4 @@
-"""The weather over the map and the cities: how it changes by chance, and snow that lies and melts, in a headless browser. Skipped where there's none."""
+"""The sky over the map: weather that changes by chance, snow that lies and melts, and the real sun, in a headless browser. Skipped where there's none."""
 import unittest
 
 import test_labels
@@ -59,6 +59,41 @@ $('to-map').click();
 await until('a map without snow', () => !$('by-repo').hidden && Math.abs(white() - bare) < .03);
 """
 
+SUN = """
+const {sunOn} = await import('/sun.js');
+const say = m => bad.add(m), when = t => Date.parse(t + 'Z');
+for (const [name, lat, lon, day, rise, set] of [
+  ['New York', 40.7, -74, [2024, 5, 20], '2024-06-20T09:25', '2024-06-21T00:31'], ['London', 51.5, -.1, [2024, 11, 21], '2024-12-21T08:04', '2024-12-21T15:53'],
+  ['Sydney', -33.9, 151.2, [2024, 11, 21], '2024-12-20T18:41', '2024-12-21T09:05'], ['Tokyo', 35.7, 139.7, [2025, 2, 20], '2025-03-19T20:45', '2025-03-20T08:53'],
+]) {
+  const sun = sunOn({lat, lon}, ...day);
+  for (const [what, got, real] of [['rises', sun.rise, when(rise)], ['sets', sun.set, when(set)]]) if (!(Math.abs(got - real) < 180_000)) say(`in ${name} the sun ${what} at ${new Date(got)}, and it should be ${new Date(real)}`);
+}
+for (const [month, stays] of [[11, 0], [5, 1]]) if (sunOn({lat: 69.6, lon: 19}, 2024, month, 21).stays !== stays) say(`in month ${month} the sun should ${stays ? 'stay up' : 'not come up'} in the far north`);
+"""
+OUTSIDE = """
+const say = m => bad.add(m);
+localStorage.clear(), sessionStorage.clear();
+localStorage.setItem('view', 'office'), localStorage.setItem('by-repo', 'true');
+const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 820, src: '/'});
+document.body.append(f);
+await new Promise(r => f.addEventListener('load', r));
+f.contentDocument.addEventListener('securitypolicyviolation', e => say(`it wanted ${e.blockedURI}`));
+const $ = id => f.contentDocument.getElementById(id), until = async (what, test) => { for (let n = 0; n < 400; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
+await until('the map', () => $('tags').querySelector('.plate') && !$('sky').hidden);
+for (const id of ['daylight', 'weather']) for (const {value} of $(id).options) {
+  $(id).value = value, $(id).dispatchEvent(new f.contentWindow.Event('change'));
+  await wait(150);
+}
+if ($('hour').hidden || !/[0-9]:[0-9][0-9]/.test($('clock').textContent) || !/sun/i.test($('clock').title)) say(`the clock says ${$('clock').textContent}, ${$('clock').title}`);
+for (const {name} of f.contentWindow.performance.getEntriesByType('resource')) if (new URL(name).origin !== location.origin) say(`it asked for ${name}`);
+$('tags').querySelector('.plate .tag').click();
+await until('a city', () => !$('to-map').hidden);
+if (!$('hour').hidden || $('weather').hidden) say('a city has the wrong buttons');
+$('by-repo').click();
+await until('the office as one city', () => $('to-map').hidden && $('sky').hidden && $('weather').hidden && $('weather-on').hidden && $('hour').hidden);
+"""
+
 
 @unittest.skipUnless(test_labels.CHROME, "needs Chrome or Chromium")
 class WeatherTest(unittest.TestCase):
@@ -69,6 +104,12 @@ class WeatherTest(unittest.TestCase):
 
     def test_snow_lies_on_the_map_and_in_a_city_and_melts_again(self):
         self.check(SNOW, 6)
+
+    def test_the_sun_rises_and_sets_when_it_really_does(self):
+        self.check(SUN)
+
+    def test_nothing_is_asked_of_other_sites_and_one_city_has_no_sky(self):
+        self.check(OUTSIDE, 6)
 
 
 if __name__ == "__main__":

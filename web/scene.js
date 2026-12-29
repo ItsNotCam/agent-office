@@ -15,7 +15,7 @@ const pixels = () => {
   return k;
 };
 let grey = null;  // the sheet again with its colours and lights gone, for what's dormant. Made when first needed.
-function greyed() {
+export function greyed() {
   if (grey || !sheet.complete || !sheet.naturalWidth) return grey;
   const k = pixels(), all = k.getImageData(0, 0, ...SIZE), d = all.data;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
@@ -133,10 +133,17 @@ export class Scene {
     this.c.drawImage(img, this.snap(this.left + a - ax, true), this.snap(this.top + b - ay, true));
   }
 
+  // A thing in the light of the hour, where it shows.
+  lighted(hour, t) {
+    const [w, h, ax, ay] = t.img ? [t.img.width, t.img.height, t.ax, t.ay] : WHERE[t.name].slice(2, 6), [a, b] = px(t.x, t.y, t.z ?? 0), [l, top, r, d] = this.part, free = !!t.img || !!t.moves;
+    const u = this.snap(this.left + a - ax, free), v = this.snap(this.top + b - ay, free);
+    if (u < r && v < d && u + w > l && v + h > top) hour.paint(this.c, this, t, u, v);
+  }
+
   // The snow on top of a thing, from the canvas of all of them.
   cap({img, x, y, z = 0}, [left, top, w, h, ax, ay]) {
     const [a, b] = px(x, y, z);
-    this.c.drawImage(this.caps.canvas, left, top, w, h, this.snap(this.left + a - ax, !!img), this.snap(this.top + b - ay, !!img), w, h);
+    this.c.drawImage(this.hour?.stamp ? this.hour.coat(this.caps) : this.caps.canvas, left, top, w, h, this.snap(this.left + a - ax, !!img), this.snap(this.top + b - ay, !!img), w, h);
   }
 
   // The bright edge around a picture `w` by `h`, `r` thick, drawn once and kept.
@@ -301,7 +308,7 @@ export class Scene {
 
   // Puts the floor on the canvas, in place of what was there. Enlarging it takes a while, so once the view holds still an enlarged copy is kept.
   underlay(l, t, w, h) {
-    const {c, ground, canvas, times} = this, key = [l, t, w, h, times, this.frost?.stamp].join(), size = [w * times, h * times];
+    const {c, ground, canvas, times} = this, key = [l, t, w, h, times, this.frost?.stamp, this.hour?.stamp].join(), size = [w * times, h * times];
     if (!ground) return c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, ...size);
     const paint = k => {
       k.setTransform(1, 0, 0, 1, 0, 0);
@@ -310,6 +317,7 @@ export class Scene {
       k.drawImage(ground, l - ground.reach[0], t - ground.reach[1], w, h, 0, 0, ...size);
       k.globalCompositeOperation = 'source-over';
       if (this.frost) k.drawImage(this.frost.canvas, (l - ground.reach[0]) / 2, (t - ground.reach[1]) / 2, w / 2, h / 2, 0, 0, ...size);  // the snow that lies on it, at half the size
+      if (this.hour?.stamp) this.hour.ground(k, this, l, t);
     };
     const kept = canvas.kept ??= document.createElement('canvas');
     if (kept.of !== ground || kept.key !== key) {
@@ -337,14 +345,16 @@ export class Scene {
     c.imageSmoothingEnabled = false;
     const people = this.people.map(p => ({...p, name: p.look ?? this.look(p), order: p.x + p.y + 1 + (p.trip || p.stands ? .02 : 0)}));
     const all = [...this.things, ...this.moving, ...people].sort((a, b) => a.order - b.order);
-    const edged = new Set();
+    const edged = new Set(), hour = this.hour?.stamp ? this.hour : null;  // the light of the hour, when it isn't plain day
+    hour?.beams(c, this);
     for (const t of all) {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       if (t.moves) c.globalAlpha = t.fade;
-      if (t.img) this.figure(t);
+      if (hour) this.lighted(hour, t);
+      else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
-      const dusk = this.dusk.get(t.group);
+      const dusk = !hour && this.dusk.get(t.group);
       if (dusk && greyed()) {
         c.globalAlpha = dusk;
         this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, grey);
