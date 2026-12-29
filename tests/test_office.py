@@ -31,18 +31,20 @@ class PlacesTest(unittest.TestCase):
     def test_a_restart_keeps_where_agents_worked_and_the_home_of_each_chat(self):
         with tempfile.TemporaryDirectory() as tmp:
             place, home = [{"repo": "shop", "branch": "main", "worktree": None, "path": "/src/shop"}, 5], {"key": "/src/shop", "repo": "shop"}
-            before, after = (SimpleNamespace(places={}, moved=set(), homes={}, settled=set()) for _ in range(2))
+            before, after = (SimpleNamespace(places={}, moved=set(), homes={}, guessed=set(), settled=set()) for _ in range(2))
             db = office.open_db(tmp)
             keeper = office.Places(db, before)
             before.places["a"], before.homes["c"], before.homes["d"] = place, home, home
             before.moved.add("a")
-            before.settled.add("c")
+            before.settled.update("ce")
+            before.homes["e"], before.guessed = home, {"e"}
             keeper.save()
             db.close()
             db = office.open_db(tmp)
             self.addCleanup(db.close)
             office.Places(db, after)
-            self.assertEqual((after.places, after.homes, before.moved, before.settled), ({"a": tuple(place)}, {"c": home}, set(), set()))
+            self.assertEqual((after.places, after.homes, before.moved, before.settled), ({"a": tuple(place)}, {"c": home, "e": home}, set(), set()))
+            self.assertEqual(after.guessed, {"e"})
 
 
 class ServerTest(unittest.TestCase):

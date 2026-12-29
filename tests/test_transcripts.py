@@ -499,9 +499,10 @@ class PlaceTest(Case):
         return w and (w["repo"], w["branch"], w["worktree"])
 
     def restart(self):
-        places, homes = self.office.places, self.office.homes
+        places, homes, guessed = self.office.places, self.office.homes, self.office.guessed
         self.office = T.Office(self.home, lambda: self.covers, self.proc)
         self.office.places, self.office.homes = json.loads(json.dumps([places, homes]))
+        self.office.guessed = guessed
 
     def homes(self, later=0):
         """Chat id -> the repo it's shown under."""
@@ -657,6 +658,19 @@ class PlaceTest(Case):
         self.app("s1", "s2", priorCliSessionIds=["s1"])  # resumed under a new id
         self.chat(prompt(cwd=self.home + "/src/other"), sid="s2")
         self.assertEqual(self.homes(30)["s2"], "shop")
+
+    def test_a_guessed_home_changes_once_the_chat_moves_to_a_repo(self):
+        self.head("src/other/.git", "main")
+        os.makedirs(self.home + "/notes")
+        self.chat(prompt(cwd=self.home + "/notes"), use("Bash", {"command": f"cd {self.shop} && ls"}))
+        self.assertEqual((self.homes(), self.office.guessed), ({"s1": "shop"}, {"s1"}))
+        self.restart()
+        self.office.settled.clear()
+        self.assertEqual((self.homes(9), self.office.settled), ({"s1": "shop"}, set()))
+        self.chat(prompt(cwd=self.home + "/src/other"))
+        self.assertEqual((self.homes(18), self.office.guessed, self.office.settled), ({"s1": "other"}, set(), {"s1"}))
+        self.chat(prompt(cwd=self.shop))
+        self.assertEqual(self.homes(27), {"s1": "other"})
 
     def test_a_family_has_one_home(self):
         links = {"kid": "mum", "baby": "kid"}

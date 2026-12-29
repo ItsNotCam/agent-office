@@ -157,7 +157,7 @@ class Log:
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
         self.told = {}  # progress reports and summaries: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
-        self.been = {}  # every folder it worked in, once each, oldest first
+        self.opened, self.been = {}, {}  # every folder it was open in, and every one it worked in, once each, oldest first
         self.entry = None  # what it was last used from, such as "cli" or "claude-desktop"
 
     def feed(self, row):
@@ -182,7 +182,7 @@ class Log:
         cwd = row.get("cwd")
         if isinstance(cwd, str) and cwd != self.cwd:
             self.cwd = cwd
-            self.been.setdefault(cwd)
+            self.opened.setdefault(cwd)
             if not self.moves or self.moves[-1] != cwd:  # a `cd` already counted
                 self.moves.append(cwd)
         if kind == "assistant":
@@ -378,6 +378,7 @@ class Office:
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
         self.homes = {}  # chat id -> {"key", "repo"} of the repo it belongs to, once it has one
+        self.guessed = set()  # chats whose home is only the first repo they worked in
         self.settled = set()  # chats whose home isn't saved yet
         self.entries = {}  # chat id -> what it was last used from
 
@@ -464,8 +465,18 @@ class Office:
         return next((self.homes[x] for x in self.kin.ids(sid) if x in self.homes), None)
 
     def settle(self, sid, log):
-        """Finds the repo a chat was started in, or else the first one it worked in. Once it has one, it stays."""
-        home = None if self.home_of(sid) else next(filter(None, map(self.repos.home, log.been)), None)
+        """Finds the first repo a chat was open in, and it stays there. Until then the first one it worked in is a guess."""
+        known = next((x for x in self.kin.ids(sid) if x in self.homes), None)
+        if known and known not in self.guessed:
+            return
+        sid, first = known or sid, lambda folders: next(filter(None, map(self.repos.home, folders)), None)
+        home = first(log.opened)
+        if home:
+            self.guessed.discard(sid)
+        elif not known:
+            home = first(log.been)
+            if home:
+                self.guessed.add(sid)
         if home:
             self.homes[sid] = home
             self.settled.add(sid)
