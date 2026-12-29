@@ -62,19 +62,25 @@ def ram(proc):
 
 
 SHARES = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
+WINDOWS = re.compile(r"([A-Z]:)\\?")  # a whole Windows drive under WSL, not a folder on one
 
 
 def mounts(proc, shares):
-    """The drives in use as [(name, folder)], or the network drives. Each one once, and not the small ones for starting up."""
-    out, seen = [], set()
+    """The drives in use as [(name, folder)], or the network drives. Each one once, and not the small ones for starting up.
+    Under WSL the Windows drives come first, because the Linux one is a file on one of them and can't outgrow it."""
+    windows, out, seen = [], [], set()
     for line in text(f"{proc}/mounts").splitlines():
         device, folder, kind = (re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), x) for x in line.split()[:3])
-        ours = kind in SHARES if shares else device.startswith("/dev/") and kind not in ("squashfs", "iso9660", "udf")
-        if not ours or device in seen or folder == "/boot" or folder.startswith(("/boot/", "/efi", "/var/lib/docker/")):
+        drive = kind in ("9p", "drvfs") and WINDOWS.fullmatch(device)
+        ours = kind in SHARES if shares else drive or device.startswith("/dev/") and kind not in ("squashfs", "iso9660", "udf")
+        if not ours or device in seen or folder == "/boot" or folder.startswith(("/boot/", "/efi", "/var/lib/docker/", "/usr/src/")):
             continue
         seen.add(device)
-        out.append(("Main drive" if folder == "/" else os.path.basename(folder), folder))
-    return out
+        if drive:
+            windows.append((drive[1], folder))
+        else:
+            out.append(("Main drive" if folder == "/" else os.path.basename(folder), folder))
+    return windows + [("WSL disk" if windows and folder == "/" else name, folder) for name, folder in out]
 
 
 def space(found):

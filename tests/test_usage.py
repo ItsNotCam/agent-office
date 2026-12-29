@@ -84,6 +84,13 @@ class UsageTest(unittest.TestCase):
         self.assertTrue(all(0 <= d["pct"] <= 100 and d["used"] + d["free"] <= d["total"] for d in got["disks"]["all"]))
         self.assertEqual(got["shares"]["all"], [{"name": "gone"}])  # can't be reached, so no figures
 
+    def test_drives_under_wsl(self):
+        self.put("proc/mounts", "/dev/sdb /usr/src/linux-headers-6.18-microsoft-standard-WSL2 ext4 ro 0 0\ndrivers /usr/lib/wsl/drivers 9p ro 0 0\n"
+                                "/dev/sdf / ext4 rw 0 0\n/dev/sdf /mnt/wslg/distro ext4 ro 0 0\nC:\\134 /mnt/c 9p rw 0 0\n"
+                                "C:\\134Program\\040Files\\134Docker /Docker/host 9p rw 0 0\n")
+        self.assertEqual(usage.mounts(f"{self.root}/proc", False), [("C:", "/mnt/c"), ("WSL disk", "/")])
+        self.assertEqual(usage.mounts(f"{self.root}/proc", True), [])
+
     def test_a_stuck_share_holds_up_nothing(self):
         self.put("proc/mounts", "/dev/a / ext4 rw 0 0\n//nas/files /nas cifs ro 0 0\n")
         go, real = threading.Event(), os.statvfs
