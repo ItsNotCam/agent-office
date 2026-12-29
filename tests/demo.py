@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 import office  # noqa: E402
 import usage  # noqa: E402
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8871
+PORT = int(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else 8871
 MIN, GB = 60_000, 2 ** 30
 START = int(time.time() * 1000)
 WHERE = {"shop": ("web-shop", "sign-in-redesign", "sign-in"), "sales": ("sales-reports", "main", ""), "docs": ("docs-site", "move-to-new-site", ""),
@@ -244,8 +244,8 @@ class Page(office.Handler):
         super().do_GET()
 
 
-office.launch = lambda url: True
-usage.read = load
 if __name__ == "__main__":
+    office.launch = lambda url: True
+    usage.read = load
     print(f"A made-up office on http://127.0.0.1:{PORT}", flush=True)
     office.Server(("127.0.0.1", PORT), Page).serve_forever()

@@ -49,8 +49,9 @@ header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 
 body>header{position:relative;z-index:6;background:var(--card);box-shadow:0 var(--px) var(--line),inset 0 var(--px) var(--lit),inset 0 calc(-1*var(--px)) var(--rule)}
 .seg{display:flex;gap:calc(4*var(--px))}
 .views{margin-left:auto}
-#count,#lost{font:var(--label)}
-#count{color:var(--soft)}
+#count,#from,#lost{font:var(--label)}
+:is(#count,#from){color:var(--soft)}
+#from{flex:1 1 40px;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* takes what's left of the line */
 #lost{color:var(--bad)}
 main{flex:1;min-height:0;display:flex}
 

@@ -19,7 +19,9 @@ function draw() {
   const link = room && appLink(room);
   $('open').hidden = !link;
   if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
-  $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
+  $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent');
+  $('from').hidden = !room?.from;
+  $('from').textContent = room?.from ? `from ${room.from.title}` : '';
   reports.draw(room);
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;

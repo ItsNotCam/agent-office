@@ -139,7 +139,7 @@ export function card(c) {
 const inCenter = id => `data-chat="datacenter" data-agent="run:${esc(id)}"`;
 export function serverTag(v) {
   if (!v) return `<div class="tag" ${inCenter('')}><b>Task server</b><small>Nothing running</small></div>`;
-  return `<button class="tag${v.failed ? ' failed' : ''}" ${inCenter(v.c.id)} aria-label="${esc(`${v.c.title}, ${v.said}. Open its server rack`)}"><b>${esc(v.c.title)}</b><small>${esc(v.said)}</small></button>`;
+  return `<button class="tag${v.failed ? ' failed' : ''}" ${inCenter(v.c.id)} aria-label="${esc(`${v.c.title}, ${v.said}. Open its server rack`)}"><b>${esc(v.c.title)}</b><small>${esc(v.said)}</small><i>${v.busy || '!'}</i></button>`;
 }
 export function serverCard(open, id) {
   const v = servers(open).find(x => x.c.id === id);

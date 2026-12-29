@@ -30,6 +30,7 @@
 }
 @media(max-width:820px){
   body>header{gap:4px 12px}
+  #from{display:none}  /* the lift shows it */
   body>header :is(button,.open){padding-block:calc(1.5*var(--px)) calc(2.5*var(--px))}
   .usage{gap:2px 10px;margin-left:0;max-width:150px}
   .usage+.views{margin-left:auto}

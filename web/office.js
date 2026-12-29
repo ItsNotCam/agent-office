@@ -62,9 +62,14 @@ function seat(place, ids) {
 }
 const within = z => Math.min(limit[1], Math.max(limit[0], z));
 // How many screen pixels one pixel of the drawing gets.
-const below = () => cur ? 0 : 74;  // room under the city for the data center's board
+const SLIM = 1.3, BOARD = 77, SMALL = 51;  // where the city's labels start to say less, and how high the data center's board is before and after, in pixels of its lettering
+let below = 0;  // room kept under the city for that board
 function measure() {
-  const v = $('view'), base = Math.max(.5, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12 - below()) / scene.h, 3));
+  const v = $('view'), high = v.offsetHeight - 12;
+  const fit = board => Math.max(.5, Math.min((v.offsetWidth - 12) / scene.w, high / scene.h, scene.foot ? (high - board * dot.size) / scene.foot : 3, 3));
+  let base = fit(BOARD), slim = scene.foot && base < SLIM;
+  if (slim) base = Math.min(SLIM - .01, fit(SMALL));
+  below = scene.foot ? Math.max(0, (slim ? SMALL : BOARD) * dot.size - (scene.h - scene.foot) * base) : 0;
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
   goal = within(goal);
@@ -76,9 +81,9 @@ function measure() {
 // Once zoomed in, the picture can be moved around, but always covers at least where it lay when fitted. So it can't be
 // lost, and whatever you zoom on can stay under the pointer. The margins are what give it that room to move.
 function resize() {
-  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below();
+  const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below;
   const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
-  const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below());
+  const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below);
   const size = [w, h, mx, my, v.clientWidth, v.clientHeight].join();
   if (recenter || s.size !== size) {
     const [x, y] = recenter || zoom === 1 ? [.5, .5] : s.middle;  // what was in the middle of the view stays there
@@ -122,7 +127,11 @@ const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"
 // Labels are ordinary text over the drawing, so they stay sharp. They're also what the keyboard moves between.
 function label(rows, places) {
   sync($('tags'), rows);
-  [...$('tags').children].forEach((el, k) => { el.style.transform = `translate(${places[k].map(Math.round).join('px,')}px) translateX(-50%)`; });
+  const all = [...$('tags').children], half = all.map(el => el.offsetWidth / 2 + 6), wide = scene.w * scene.zoom, side = zoom > 1 ? Infinity : Math.max(0, ($('view').clientWidth - wide) / 2);
+  all.forEach((el, k) => {  // with everything in view, none hangs over the edge
+    const [x, y] = places[k];
+    el.style.transform = `translate(${Math.round(Math.max(half[k] - side, Math.min(wide + side - half[k], x)))}px,${Math.round(y)}px) translateX(-50%)`;
+  });
 }
 
 const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
@@ -138,10 +147,11 @@ function drawFloor() {
   const empty = free.map((p, k) => [...p, k]);
   if (tall3) tall.set(`${n - 1},${n - 1}`, tall3 + 2);  // labels behind the data center make way for it
   make(['city', n, blocks, spans, empty, tall3], `city ${n} ${empty}`, () => city.build($('picture'), n, blocks, spans, empty));
+  scene.foot = scene.spot(...city.front(n - 1, n - 1), 6)[1] / scene.zoom;  // where the board hangs
   center.dress(scene, stats);
   scene.dim = new Set(fams.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
-  const z = scene.zoom, slim = z < 1.3;
+  const z = scene.zoom, slim = z < SLIM;
   $('tags').className = `floor${slim ? ' slim' : ''}`;
   $('tags').style.setProperty('--most', `${Math.max(64, Math.min(230, (z < .85 ? 128 : 112) * z))}px`);
   const order = fams.map(f => ({f, c: f[0][0], p: at[f[0][0].id]})).sort((p, q) => p.p[0] + p.p[1] - q.p[0] - q.p[1] || p.p[1] - q.p[1]);
@@ -212,9 +222,8 @@ function drawCenter() {
   scene.tick(0);
   resize();
   const z = scene.zoom;
-  $('tags').className = `room${z < 1.5 ? ' slim' : ''}`;
-  $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
-  $('tags').style.setProperty('--most', `${Math.max(90, Math.min(150, 66 * z))}px`);
+  $('tags').className = `room dc ${center.detail(z, dot.size)}`;
+  $('tags').style.setProperty('--most', `${Math.min(150, 66 * z)}px`);
   label([...stats.map(p => [`tag:${p.id}`, center.tag(p)]), ...(work.length ? work : [null]).map((v, k) => [`run:${v?.c.id ?? ''}`, rack.serverTag(v)]), ['exit', exit.tag]],
     [...stats.map(p => scene.spot(...center.front(p.id), 4)), ...scene.servers.map((_, k) => scene.spot(...center.serverFront(k), 4)), exit.spot(scene)]);
 }

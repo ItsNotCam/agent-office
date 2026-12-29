@@ -125,6 +125,10 @@ export function room(canvas, ids, chats) {
   };
   return s;
 }
+// How much the labels say, so that no two ever overlap at `z` screen pixels to one of the drawing's. Neighbours are 48 of those
+// apart sideways and 24 down, and each kind of label is so many pixels high in its own lettering, `px` on the screen.
+const ROOM = [[34, ''], [21, 'slim'], [17, 'slim bare']];  // everything, one line and a bar, one line. After that, just the icon.
+export const detail = (z, px) => ROOM.find(([high]) => 24 * z >= high * px)?.[1] ?? 'slim icons';
 export const serverFront = k => { const [x, y] = server(k); return [x + .5, y + 1.6]; };
 export const front = id => [SPOTS[id][0] + 1, SPOTS[id][1] + 1.7];
 

@@ -1,0 +1,115 @@
+"""Labels that must stay readable at every window size, checked on the made-up office in a headless browser. Skipped where there's none."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+from urllib.parse import unquote
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import demo  # noqa: E402
+
+CHROME = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser"))), None)
+CHECK = """
+const bad = new Set(), wait = ms => new Promise(r => setTimeout(r, ms));
+const SIZES = [[1920, 1080], [1440, 900], [1300, 820], [900, 760], [600, 800], [390, 800]];
+const busy = new Set();
+// Opens the office at some size and place, and hands over its page once the labels are there.
+async function at([w, h], place, open, look) {
+  if (busy.size === 4) await Promise.race(busy);  // each keeps a connection, and a browser allows six
+  localStorage.setItem('view', 'office');
+  localStorage.setItem('list', open);
+  place ? sessionStorage.setItem('room', place) : sessionStorage.removeItem('room');
+  const f = Object.assign(document.createElement('iframe'), {width: w, height: h, src: '/'});
+  f.style.border = 0;
+  document.body.append(f);
+  const said = `${place || 'the city'} at ${w} x ${h}, list ${open ? 'open' : 'closed'}`, $ = id => f.contentDocument.getElementById(id);
+  while (!$('tags')?.children.length) await wait(25);  // by now it has read where to go, so the next one can open
+  const settled = async () => {
+    let last = '';
+    for (let n = 0; n < 100; n++) {  // until nothing moves any more
+      await wait(100);
+      const now = [...$('tags')?.children ?? []].map(e => e.className + e.style.transform).join() + $('tags')?.className;
+      if (n > 5 && now === last && $('tags').children.length > 2 && f.contentDocument.fonts.status === 'loaded') break;
+      last = now;
+    }
+    const tags = [...$('tags').children].map(e => ({e, r: e.getBoundingClientRect(), id: e.dataset.agent || e.dataset.chat})).filter(t => t.r.width);
+    look(m => bad.add(`${said}: ${m}`), tags, $('view').getBoundingClientRect(), $);
+    f.remove();
+    busy.delete(done);
+  };
+  const done = settled();
+  busy.add(done);
+}
+const inside = (say, tags, v) => { for (const {r, id} of tags) if (r.left < v.left || r.right > v.right || r.top < v.top || r.bottom > v.bottom) say(`the label of ${id} runs off the edge`); };
+for (const many of [0, 1]) {
+  await Promise.all(busy);
+  await fetch(`/many?${many}`);
+  for (const size of SIZES) for (const open of [true, false]) await at(size, 'datacenter', open, (say, tags, v) => {
+    inside(say, tags, v);
+    for (const id of ['cpu', 'gpu', 'ram', 'disk', 'net', 'cooling', 'battery']) if (!tags.some(t => t.id === id && t.e.querySelector('.ic')?.getBoundingClientRect().width)) say(`${id} has no icon`);
+    if (tags.filter(t => t.id.startsWith('run:')).length !== (many ? 8 : 2)) say('a task server has no label');
+    tags.forEach(({r: a, id}, k) => { for (const {r: b, id: other} of tags.slice(0, k)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > -2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -2) say(`the labels of ${id} and ${other} overlap`); });
+  });
+}
+for (const size of SIZES) {
+  await at(size, '', true, (say, tags, v) => inside(say, tags.filter(t => t.id === 'datacenter'), v));
+  for (const open of [true, false]) await at(size, 'c-sales', open, (say, tags, v) => inside(say, tags.filter(t => t.id === 'rack'), v));
+  if (size[0] >= 1300) await at(size, 'c-chart', true, (say, tags, v, $) => {
+    if ($('show-board').getBoundingClientRect().top > $('title').getBoundingClientRect().bottom) say('the Board button is on a second line');
+  });
+}
+await Promise.all(busy);
+await fetch(`/done?${encodeURIComponent([...bad].join('|'))}`);
+"""
+
+
+@unittest.skipUnless(CHROME, "needs Chrome or Chromium")
+class LabelsTest(unittest.TestCase):
+    def test_labels_fit_at_every_size(self):
+        done, found, many = threading.Event(), [], []
+
+        class Page(demo.Page):
+            live = demo.Demo()
+
+            def guard(self):  # the check looks at the page from a frame around it
+                pass
+
+            def do_GET(self):
+                path, _, said = self.path.partition("?")
+                if path == "/check.html":
+                    return self.reply(200, '<!DOCTYPE html><meta charset="utf-8"><body><script type="module" src="/check.js"></script>', "text/html; charset=utf-8")
+                if path == "/check.js":
+                    return self.reply(200, CHECK, "text/javascript; charset=utf-8")
+                if path == "/many":
+                    many[:] = [c["id"] for c in demo.CHATS if c["state"] != "closed"] if said == "1" else []
+                    return self.reply(200, "")
+                if path == "/done":
+                    found.extend(filter(None, unquote(said).split("|")))
+                    done.set()
+                    return self.reply(200, "")
+                super().do_GET()
+
+        few = Page.live.racks_all()
+        Page.live.racks_all = lambda: {"chats": [{**few["chats"][0], "id": c} for c in many]} if many else few
+        server = demo.office.Server(("127.0.0.1", 0), Page)
+        Page.port = server.server_address[1]
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+        with mock.patch.object(demo.usage, "read", demo.load), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            browser = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--window-size=2000,1200", f"--user-data-dir={profile}", "--remote-debugging-port=0", f"http://127.0.0.1:{Page.port}/check.html"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                self.assertTrue(done.wait(90), "the check never finished")
+            finally:
+                browser.terminate()
+                browser.wait()
+        self.assertEqual(found, [], "\n" + "\n".join(found))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,7 @@
 
 A local web page that shows your Claude Code agents as mascots in an office. Every chat is a room, and every agent in it, helpers included, has a desk.
 
-![A room with twelve agents at their desks, and a sidebar listing what each one is working on](docs/office.jpg)
+![A pixel art city with a building for each chat, and a sidebar listing what each agent is working on](docs/office.jpg)
 
 *Made-up agents, for show.*
 
