@@ -75,8 +75,8 @@ const many = new Set((await (await fetch('/api/state')).json()).chats.map(c => c
 for (const size of SIZES) for (const open of [true, false]) await at(size, '', open, (say, tags, v, $) => {
   const signs = tags.filter(t => t.id.startsWith('town:'));
   if (signs.length !== many) say(`${signs.length} of ${many} cities have a sign`);
-  const button = $('by-repo').getBoundingClientRect();
-  for (const id of ['zoom', 'cast', 'list', 'theme']) { const r = $(id)?.getBoundingClientRect(); if (r?.width && Math.min(r.right, button.right) > Math.max(r.left, button.left) && Math.min(r.bottom, button.bottom) > Math.max(r.top, button.top)) say(`the Group by repo button covers ${id}`); }
+  const buttons = ['zoom', 'weather', 'weather-on', 'by-repo', 'cast', 'list'].map(id => ({id, r: $(id).getBoundingClientRect()}));
+  buttons.forEach(({id, r}, k) => { for (const {id: other, r: q} of buttons.slice(k + 1)) if (Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top)) say(`${id} covers ${other}`); });
   if (v.width >= 800) inside(say, tags, v), apart(say, signs);  // with less room only a part of the map shows
 }, 'map');
 """

@@ -1,11 +1,12 @@
-// What's over the map, on a canvas of its own above the drawing. It's drawn at the screen's own pace, so it moves smoothly while the drawing is made less often.
+// Clouds and weather, on a canvas of their own above the drawing. It's drawn at the screen's own pace, so they move smoothly while the drawing is made less often.
 import * as clouds from './clouds.js';
 import {$, calm} from './common.js';
+import * as weather from './weather.js';
 
-const FAIR = {cloud: .12, wind: [8, 2], gloomy: false}, STILL = [0, 0];
+const DOT = 1.4;  // how large a pixel of the weather is on the page, unless the drawing's own are larger
 let scene = null, going = 0, last = 0, drawn = '';
 
-// Goes over this scene, or away when it's null.
+// Goes over this scene, or away when it's null. Only the map, which has a `site`, has clouds over it.
 export function over(s) {
   scene = s;
   $('sky').hidden = !s;
@@ -17,18 +18,23 @@ function tick(at) {
   const canvas = $('sky');
   if (!scene || !canvas.offsetParent) return;
   going = requestAnimationFrame(tick);
-  const dt = Math.max(0, Math.min(.1, (at - last) / 1000)), still = calm();
+  const dt = Math.max(0, Math.min(.1, (at - last) / 1000)), still = calm(), clouded = !!scene.site;
   last = at;
-  clouds.step(still ? 9 : dt, still ? {...FAIR, wind: STILL} : FAIR);  // with nothing moving, they're all there at once
+  if (!still) weather.drift(dt);
+  const {kind, cloud, wind, gloomy} = weather.now;
+  clouds.step(still ? 9 : dt, {cloud: kind === 'off' ? null : cloud, wind: still ? [0, 0] : wind, gloomy});  // with nothing moving, they're all there at once
   clouds.aim(scene);
-  const {style} = scene.canvas, k = scene.zoom * Math.min(2, window.devicePixelRatio || 1), [l, t, r, b] = scene.part, [w, h] = [r - l, b - t].map(v => Math.round(v * k));
-  const box = [style.left, style.top, style.width, style.height], key = [...box, w, h, clouds.mark(k)].join();
+  const {style} = scene.canvas, sharp = Math.min(2, window.devicePixelRatio || 1), k = scene.zoom * sharp, [l, t, r, b] = scene.part, [w, h] = [r - l, b - t].map(v => Math.round(v * k));
+  const box = [style.left, style.top, style.width, style.height], key = [...box, w, h, clouded && clouds.mark(k), weather.look()].join();
   if (key === drawn) return;  // nothing has moved by enough to see
   drawn = key;
   [canvas.style.left, canvas.style.top, canvas.style.width, canvas.style.height] = box;
   const c = canvas.getContext('2d');
   if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, {width: w, height: h});
   else c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, w, h);
-  c.setTransform(k, 0, 0, k, -l * k, -t * k);
-  clouds.draw(c, scene, k);
+  if (clouded) c.setTransform(k, 0, 0, k, -l * k, -t * k), clouds.draw(c, scene, k);
+  const [x, y] = [Math.round(l * k), Math.round(t * k)], part = [x, y, x + w, y + h], unit = Math.max(DOT, scene.zoom) * sharp;
+  c.setTransform(1, 0, 0, 1, -x, -y);
+  weather.draw(c, part, unit);
+  weather.glow(c, part);
 }

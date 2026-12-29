@@ -15,6 +15,8 @@ import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 import * as sky from './sky.js';
+import * as snow from './snow.js';
+import * as weather from './weather.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
 let grouped = localStorage.getItem('by-repo') === 'true';  // whether every repo is a city of its own, on a map of them all
@@ -55,6 +57,7 @@ function cities() {
 }
 const cityOf = id => id?.startsWith(TOWN) ? cities().find(t => TOWN + t.key === id) : null;
 const onMap = () => grouped && !cur && town === null && fams.length > 0;
+const outside = () => grouped && !cur && fams.length > 0;  // where there's weather
 // What the page is about while grouped: how many repos there are, or which one this is and its chats.
 export function place() {
   fams = families(rooms());
@@ -159,6 +162,7 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   made = key;
   scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
   if (under === floor && !scene.backdrop) scene.ground = ground;
+  if (outside()) { const s = scene; s.air = dt => snow.step(s, dt); }
 }
 
 const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"` : ''}`;
@@ -443,6 +447,7 @@ export function draw() {
   $('back').hidden = !cur;
   $('to-map').hidden = !!cur || town === null;
   $('by-repo').hidden = !!cur || town !== null;
+  $('weather').hidden = $('weather-on').hidden = !outside();
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
   leaving(c, !cur && town !== null ? cities().find(t => t.key === town) : null);
   const fam = c && family(c.id), tree = fam?.length > 1;
@@ -461,7 +466,7 @@ export function draw() {
   drawTip();
   light();
   scene.draw();
-  sky.over(onMap() ? scene : null);
+  sky.over(outside() ? scene : null);
 }
 
 function moveTo(key) {
@@ -680,6 +685,19 @@ export function start() {
     go(null, null);
     fade();
   };
+  $('weather').innerHTML = `<button><selectedcontent></selectedcontent></button>${weather.KINDS.map(([k, said]) => `<option value="${k}">${weather.icon(k)}<span>${said}</span></option>`).join('')}`;
+  $('weather').value = localStorage.getItem('weather') ?? 'random';
+  weather.pick($('weather').value);
+  const play = on => {
+    localStorage.setItem('weather-on', on);
+    $('weather-on').setAttribute('aria-pressed', on);
+    $('weather-on').title = on ? 'Turn the weather off' : 'Turn the weather on';
+    $('weather').classList.toggle('off', !on);
+    weather.play(on);
+  };
+  play(localStorage.getItem('weather-on') !== 'false');
+  $('weather-on').onclick = () => play($('weather-on').getAttribute('aria-pressed') !== 'true');
+  $('weather').onchange = e => { localStorage.setItem('weather', e.target.value); weather.pick(e.target.value); play(true); };
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };

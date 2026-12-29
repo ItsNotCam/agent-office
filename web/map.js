@@ -6,6 +6,7 @@ import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
 import {STEP, band, even, railway, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
+import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
 import {far, settle, toTile} from './towns.js';
 import {CAR, autos, mouth, station, train} from './voxel.js';
@@ -74,10 +75,9 @@ function* make(map, awake) {
   if (!map.land) Object.assign(map, yield* lay(map.cities));
   map.land = wake(map.land, awake);
   yield;
-  const picture = yield* paint(sheet, map.land);
-  yield;
   map.works ??= works(map);
-  return Object.assign(picture, {reach: map.area});
+  yield;
+  return Object.assign(yield* cover(paint(sheet, map.land), map.land), {reach: map.area});
 }
 // Does it while the page goes on, and then has the map shown.
 function work(map, job) {
@@ -105,7 +105,7 @@ function current(cities) {
     if (!kept?.picture) {  // nothing to look at yet, so at least a coarse one right away
       kept = next;
       while (!kept.land || kept.land.awake !== awake) job.next();
-      kept.rough = sketch(kept.land);
+      kept.rough = dust(sketch(kept.land), kept.land);
     }
     work(next, job);
   }
@@ -119,7 +119,7 @@ function current(cities) {
 export function build(canvas, cities, again) {
   show = again;
   const map = current(cities), {all, dc, rail, origin, size, area, land, picture} = map, {high} = land, s = new Scene(canvas, 1, 1);
-  Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}});
+  Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}, site: map});
   const drives = [], fans = [];
   for (const c of all) {
     const now = cities.find(q => q.key === c.key) ?? map.cities.find(q => q.key === c.key);
@@ -205,6 +205,7 @@ function works({rail, land: {high, track}, hills}) {
     });
     return {from, deep: to - from, ends};
   });
+  for (const f of still) f.stays = true;  // so snow can lie on it
   return {still, platforms, holes};
 }
 

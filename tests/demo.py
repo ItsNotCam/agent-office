@@ -281,7 +281,7 @@ class Page(office.Handler):
             return self.reply(200, SWITCH, "text/javascript; charset=utf-8")
         if path == "/demo.css":
             return self.reply(200, ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}"
-                              ".demo{position:fixed;left:190px;bottom:14px;z-index:4;display:flex;gap:8px}@media(max-width:820px){.demo{left:4px;bottom:4px}}", "text/css; charset=utf-8")
+                              ".demo{position:fixed;left:420px;bottom:14px;z-index:4;display:flex;gap:8px}@media(max-width:820px){.demo{left:4px;bottom:4px}}", "text/css; charset=utf-8")
         if path == "/" and self.ours() is True:
             with open(office.WEB + "/index.html", encoding="utf-8") as f:
                 return self.reply(200, f.read().replace("</head>", '<link rel="stylesheet" href="/demo.css"></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")

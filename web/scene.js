@@ -113,6 +113,7 @@ export class Scene {
     }
     this.tick?.(dt);  // what moves by itself, such as traffic
     this.each?.(dt);  // whoever is coming or going
+    this.air?.(dt);  // the weather
   }
 
   // Things stand on whole pixels of the drawing. Whoever is moving may stop in between, or they'd jerk along.
@@ -130,6 +131,12 @@ export class Scene {
   figure({img, ax, ay, x, y, z = 0}) {
     const [a, b] = px(x, y, z);
     this.c.drawImage(img, this.snap(this.left + a - ax, true), this.snap(this.top + b - ay, true));
+  }
+
+  // The snow on top of a thing, from the canvas of all of them.
+  cap({img, x, y, z = 0}, [left, top, w, h, ax, ay]) {
+    const [a, b] = px(x, y, z);
+    this.c.drawImage(this.caps.canvas, left, top, w, h, this.snap(this.left + a - ax, !!img), this.snap(this.top + b - ay, !!img), w, h);
   }
 
   // The bright edge around a picture `w` by `h`, `r` thick, drawn once and kept.
@@ -294,7 +301,7 @@ export class Scene {
 
   // Puts the floor on the canvas, in place of what was there. Enlarging it takes a while, so once the view holds still an enlarged copy is kept.
   underlay(l, t, w, h) {
-    const {c, ground, canvas, times} = this, key = [l, t, w, h, times].join(), size = [w * times, h * times];
+    const {c, ground, canvas, times} = this, key = [l, t, w, h, times, this.frost?.stamp].join(), size = [w * times, h * times];
     if (!ground) return c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, ...size);
     const paint = k => {
       k.setTransform(1, 0, 0, 1, 0, 0);
@@ -302,6 +309,7 @@ export class Scene {
       k.globalCompositeOperation = 'copy';
       k.drawImage(ground, l - ground.reach[0], t - ground.reach[1], w, h, 0, 0, ...size);
       k.globalCompositeOperation = 'source-over';
+      if (this.frost) k.drawImage(this.frost.canvas, (l - ground.reach[0]) / 2, (t - ground.reach[1]) / 2, w / 2, h / 2, 0, 0, ...size);  // the snow that lies on it, at half the size
     };
     const kept = canvas.kept ??= document.createElement('canvas');
     if (kept.of !== ground || kept.key !== key) {
@@ -323,6 +331,7 @@ export class Scene {
     this.sitters = [];
     this.crown = null;
     this.paint();
+    this.air?.(0);  // a new scene has its snow from the start
     this.underlay(l, t, r - l, b - t);
     c.setTransform(this.times, 0, 0, this.times, -l * this.times, -t * this.times);
     c.imageSmoothingEnabled = false;
@@ -336,10 +345,13 @@ export class Scene {
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
       const dusk = this.dusk.get(t.group);
-      if (!dusk || !greyed()) continue;
-      c.globalAlpha = dusk;
-      this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, grey);
-      c.globalAlpha = 1;
+      if (dusk && greyed()) {
+        c.globalAlpha = dusk;
+        this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, grey);
+        c.globalAlpha = 1;
+      }
+      const cap = !t.moves && this.caps?.where.get(t.img ?? t.name);
+      if (cap) this.cap(t, cap);
     }
     this.shine('air');
     if (this.crown) {  // whoever leads the chat

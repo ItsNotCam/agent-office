@@ -15,6 +15,11 @@ const [ASLEEP, AWAKE] = [[0x34333f, 0x393945, 0x474755, 0x23222b, 0x4b4840], [0x
 const [TRACK, SLEEPER, RAIL, COPE] = packed([0x4a4234, 0x64503f, 0xaab0c0, 0xaaa190]), BALLAST = packed([0x3b3841, 0x45414a]);
 const STONE = packed([0x8d8577, 0x7b7468, 0x69635a]), DIM = packed([0x4a4640, 0x3f3b37]);  // a bridge's wall in front, and the one behind it
 
+// What's at a spot of the finished picture, for snow to lie on: CLEAR stays bare, which is water, track, and the sides of trees and mountains. TOP is the top
+// of a tree or a mountain. BUSY streets have traffic, and QUIET ones are in a city that's asleep.
+export const CLEAR = 0, BUSY = 1, QUIET = 2, PAVED = 3, LAND = 4, TOP = 5;
+const KINDS = new Map([[ASLEEP, QUIET], [AWAKE, BUSY]].flatMap(([{pave, curb, road, line}, busy]) => [[road, busy], [line, busy], ...[curb, ...pave].map(ink => [ink, PAVED])]));
+
 const ARCH = 20;  // points of the line that an arch of a bridge spans, at most
 const grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 const sheetOf = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
@@ -34,20 +39,21 @@ export function sketch({cols, rows, cells, pond, green, edge, W, H}) {
 }
 
 // Paints the real one a slice at a time, so that the page stays quick: step through it until it hands over the picture.
+// Its `spots` say what's where, at half its size: {kind, wide, high}.
 export function* paint(sheet, land) {
   const {W, H} = land, out = sheetOf(W, H), c = out.getContext('2d'), light = relief(land);
   c.imageSmoothingEnabled = false;
   c.fillStyle = `rgb(${STAGE})`;
   c.fillRect(0, 0, W, H);
-  const {picture, from} = yield* wild(land, light);
+  const wide = W / 2, high = H / 2, kind = new Uint8Array(wide * high), {picture, from} = yield* wild(land, light, kind);
   c.drawImage(picture, 0, 0, W, H);
   yield;
-  const works = yield* built(land, light, from);
+  const works = yield* built(land, light, from, kind);
   c.drawImage(works, 0, 0);
   picture.width = works.width = 0;  // their memory goes back right away
   yield;
-  yield* grow(c, sheet, land, from);
-  return out;
+  yield* grow(c, sheet, land, from, kind);
+  return Object.assign(out, {spots: {kind, wide, high}});
 }
 
 // How steep every cell is to the right and to the front, and how much it has faded into the dark.
@@ -66,7 +72,7 @@ const lit = (east, south, b) => 1 + Math.max(-.46, Math.min(.45, Math.round((eas
 // ---------- wild land, lifted to its height ----------
 
 // Each of its pixels is two by two of the map's. `from` says which row of the flat map each of them shows, so that later on it's known what's behind a hill.
-function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green}, {east, south, glow}) {
+function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green}, {east, south, glow}, kind) {
   const w = W / 2, h = H / 2, crops = new Map(), shadow = new Uint8Array(w * h);
   for (const q of fields) {
     const [u, v] = dot(q.x, q.y), wide = q.near * 23, high = wide / 2, [furrow, ridge] = CROPS[q.crop];
@@ -97,7 +103,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
         const bright = (deep > 0 ? 1 : lit(e, s, b)) * (shadow[k] ? .66 : 1);
         for (let q = 0; q < 3; q++) d[m + q] = STAGE[q] + (Math.min(255, ink[q] * bright) - STAGE[q]) * f;
         d[m + 3] = 255;
-        from[v * w + i] = j;
+        from[v * w + i] = j, kind[v * w + i] = deep > 0 ? CLEAR : LAND;
       }
       last = Math.max(last, row);
     }
@@ -150,7 +156,7 @@ function* streetsOf({W, H, dot, yards, streets}) {
 }
 
 // The streets lifted to the height of the land, and the railway on top.
-function* built(land, {east, south, glow}, from) {
+function* built(land, {east, south, glow}, from, kind) {
   const {W, H, cols, rise, field, over, run, natural, bored, bridge, spans, line} = land, N = line.length, flat = yield* streetsOf(land);
   yield;
   const works = sheetOf(W, H), c = works.getContext('2d'), image = c.createImageData(W, H), d = new Uint32Array(image.data.buffer);
@@ -167,12 +173,12 @@ function* built(land, {east, south, glow}, from) {
       const here = f => f[q] * w0 + f[q + 1] * w1 + f[q + cols] * w2 + f[q + cols + 1] * w3, v = Math.round(j - here(rise));
       if (v < 0 || v >= H || from[(v >> 1) * (W / 2) + (i >> 1)] * 2 > j + 9) continue;  // a hill is in front of it
       const ink = blend(flat[k], lit(here(east), here(south), grain(i >> 1, v >> 1)), here(glow));
-      d[v * W + i] = ink;
+      d[v * W + i] = ink, kind[(v >> 1) * (W / 2) + (i >> 1)] = KINDS.get(flat[k]) ?? LAND;
       if (v + 1 < H && flat[k + W]) d[(v + 1) * W + i] = ink;  // so a slope has no gaps
     }
   }
 
-  const spot = (u, v, p, f) => { if (u >= 0 && v >= 0 && u < W && v < H) d[v * W + u] = blend(p, 1, f); };
+  const spot = (u, v, p, f) => { if (u >= 0 && v >= 0 && u < W && v < H) d[v * W + u] = blend(p, 1, f), kind[(v >> 1) * (W / 2) + (u >> 1)] = CLEAR; };
   // Bridges: stone arches down to the ground or the water. `t` is how far along its arch a spot is.
   for (const [a, b] of spans) {
     const arches = Math.max(1, Math.round((b - a) / ARCH));
@@ -221,7 +227,7 @@ function* built(land, {east, south, glow}, from) {
 
 // ---------- woods, sheep, and mountains at the back and the sides ----------
 
-function* grow(c, sheet, land, from) {
+function* grow(c, sheet, land, from, kind) {
   const {W, H, tile, rim, edge, field, rise, pond, clear, wet, fields} = land, r = rng('trees'), woods = hills('woods', 9), dry = (u, v) => field(pond, u, v) < -.3;
   const all = [];  // [u, v, sprite or picture, height]
   for (let py = 0; py < H; py += 11) for (let px = 0; px < W; px += 20) {
@@ -259,6 +265,32 @@ function* grow(c, sheet, land, from) {
     c.drawImage(dim[what], Math.round(u - ax), Math.round(v - z - 8 - ay));
   }
   c.globalAlpha = 1;
+  yield;
+
+  // Snow lies on the top of each tree and mountain, and on the grass at a mountain's foot.
+  const w = W / 2, h = H / 2, shape = sheetOf(w, h), k = shape.getContext('2d', {willReadFrequently: true}), tops = new Map();
+  k.imageSmoothingEnabled = false;
+  for (const [u, v, what, z] of all) {
+    const own = !!what.width, img = own ? what : dim[what], [ax, ay] = own ? [img.width / 2, img.height - 16] : WHERE[what].slice(4);
+    if (!tops.has(what)) tops.set(what, own ? outline(img, .3, 15) : outline(img, .42, 0));
+    k.drawImage(tops.get(what), Math.round(u - ax) / 2, Math.round(v - z - (own ? 0 : 8) - ay) / 2, img.width / 2, img.height / 2);
+  }
+  const d = k.getImageData(0, 0, w, h).data;
+  for (let n = 0; n < kind.length; n++) if (d[n * 4 + 3] > 127) kind[n] = d[n * 4] > 127 ? TOP : d[n * 4 + 1] > 127 ? LAND : CLEAR;
+  shape.width = 0;
+}
+// A picture's shape: red on the upper `part` of each column, green on its lowest `foot` rows, and black in between.
+function outline(img, part, foot) {
+  const {width: w, height: h} = img, out = sheetOf(w, h), c = out.getContext('2d', {willReadFrequently: true});
+  c.drawImage(img, 0, 0);
+  const image = c.getImageData(0, 0, w, h), d = image.data;
+  for (let i = 0; i < w; i++) {
+    const solid = [...Array(h).keys()].filter(j => d[(j * w + i) * 4 + 3] > 127), top = solid[0], low = solid.at(-1);
+    for (let j = 0; j < h; j++) d.fill(0, (j * w + i) * 4, (j * w + i) * 4 + 4);
+    for (const j of solid) d.set([j - top < (low - top) * part ? 255 : 0, low - j < foot ? 255 : 0, 0, 255], (j * w + i) * 4);
+  }
+  c.putImageData(image, 0, 0);
+  return out;
 }
 
 // A few sprites, a bit darker than they are in the city.

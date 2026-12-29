@@ -24,6 +24,25 @@ export function hills(seed, size) {
   return (x, y) => one(x / size + 9.3, y / size + 4.1) * .66 + one(x / size * 2.3, y / size * 2.3) * .34;
 }
 
+// Smooth random patches in a square of 256 that fits against itself on all sides, with every value from 0 to 1 as common as any other. `tiled` says where in it x, y is.
+export const tiled = (x, y) => (y & 255) << 8 | x & 255;
+let kept = null;
+export function patches() {
+  if (kept) return kept;
+  const N = 256, r = rng('patches'), sum = new Float32Array(N * N), soft = t => t * t * (3 - 2 * t);
+  for (const [n, weight] of [[4, .42], [9, .3], [21, .18], [48, .1]]) {
+    const at = Float32Array.from({length: n * n}, r);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x * n / N, v = y * n / N, i = Math.floor(u), j = Math.floor(v), a = soft(u - i), b = soft(v - j), c = (i + 1) % n, d = (j + 1) % n;
+      sum[y * N + x] += weight * ((at[j * n + i] * (1 - a) + at[j * n + c] * a) * (1 - b) + (at[d * n + i] * (1 - a) + at[d * n + c] * a) * b);
+    }
+  }
+  const below = new Uint32Array(4097);  // how many are lower than each value, in 4096 steps
+  for (const v of sum) below[Math.floor(v * 4096) + 1]++;
+  for (let n = 1; n < 4097; n++) below[n] += below[n - 1];
+  return kept = sum.map(v => below[Math.floor(v * 4096)] / N / N);
+}
+
 // The cells, and the ways between tiles, pixels and cells.
 function grid([left, top, right, bottom], [ox, oy]) {
   const W = right - left & ~1, H = bottom - top & ~1, cols = Math.ceil(W / CELL) + 2, rows = Math.ceil(H / CELL) + 2, cells = cols * rows;
