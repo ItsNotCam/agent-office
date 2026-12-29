@@ -166,18 +166,18 @@ function drawRoom(c) {
   const here = [...present(c), ...leavers(c)], spot = seat(c.id, here.map(a => a.id));
   const team = here.map(a => ({n: spot[a.id], off: DARK.has(a.state)}));
   const before = made;
-  make(['room', c.id, team], `room ${roomSize(team)}`, () => furnish($('picture'), c.id, team));
+  make(['room', c.id, team], `room ${roomSize(c.id, team)}`, () => furnish($('picture'), c.id, team));
   const old = figures;
   figures = new Map(here.map(a => {
-    const [x, y] = seatOf(spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x: x + .45, y: y - .02};
-    Object.assign(p, {a, n: spot[a.id], seat: a.id, art: who(a), lead: a.lead, hue: Number(a.hue) || 0});
+    const {sit: [x, y], turn} = seatOf(c.id, spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x, y};
+    Object.assign(p, {turn, a, n: spot[a.id], seat: a.id, art: who(a), lead: a.lead, hue: Number(a.hue) || 0});
     if (!p.stands) Object.assign(p, {image: picture(a), mark: a.state === 'working' ? '' : a.state === 'dormant' ? 'quiet' : a.state, pose: a.state === 'needs' || a.state === 'done' ? 'up' : ['idle', 'quiet', 'dormant'].includes(a.state) ? 'rest' : 'type'});
     return [a.id, p];
   }));
   scene.people = [...figures.values()];
-  if (made !== before) for (const p of scene.people) if (p.trip) p.trip.way = p.trip.way.map(([i, j]) => [Math.min(i, scene.wide - 1), j]);
+  if (made !== before) for (const p of scene.people) if (p.trip) p.trip.way = p.trip.way.map(([i, j]) => [Math.min(i, scene.wide - 1), Math.min(j, scene.deep - 1)]);
   resize();
-  act(scene, figures);
+  act(scene, figures, c.id);
   const z = scene.zoom, order = here.filter(a => !away(a.id)).sort((p, q) => spot[p.id] - spot[q.id]);
   $('tags').className = `room${z < 2.1 ? ' slim' : ''}${z < .8 ? ' tiny' : ''}`;  // labels say less as the room shrinks, to stay off the neighbours' faces
   $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
@@ -185,7 +185,7 @@ function drawRoom(c) {
   label(order.map(a => {
     const q = pct(a), said = [a.name, SAY[a.state], q == null ? '' : `${q}%`, line(a)].filter(Boolean).join(', ');
     return [`tag:${a.id}`, `<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, short(a))}</b><small>${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`];
-  }), order.map(a => { const [x, y] = seatOf(spot[a.id]); return scene.spot(x + 1.2, y + 1.6, 6); }));
+  }), order.map(a => scene.spot(...seatOf(c.id, spot[a.id]).tag, 6)));
 }
 
 function drawCenter() {

@@ -41,12 +41,12 @@ export const away = id => !!leaving.get(id)?.away || coming.has(id);  // not at 
 const pace = (s, p, to) => Math.max(5, s.path([Math.round(p.x), Math.round(p.y)], to).length / LONGEST);
 
 // Gives everyone who is moving their part in this drawing of the room. `people` is agent id -> their figure, `n` their place.
-export function act(s, people) {
+export function act(s, people, chat) {
   const out = door(s);
   for (const id of coming) {
     const p = people.get(id);
     if (!p || p.arriving) continue;
-    const [x, y] = seatOf(p.n), sit = [p.x, p.y];
+    const [x, y] = seatOf(chat, p.n).at, sit = [p.x, p.y];
     Object.assign(p, {arriving: true, stands: true, x: out[0], y: out[1], image: p.image && picture(p.a, 'running')});
     s.walk(p, [x, y], () => {
       [p.x, p.y] = sit;
@@ -70,7 +70,7 @@ export function act(s, people) {
       if (!l.away) {
         l.away = changed = true;
         Object.assign(p, {stands: true, mark: '', pose: '', image: p.image && picture(p.a, 'running')});
-        [p.x, p.y] = seatOf(p.n);
+        [p.x, p.y] = seatOf(chat, p.n).at;
         s.walk(p, out, () => { l.punched = l.t; p.dir = 'ur'; p.mark = 'done'; }, pace(s, p, out));
       }
       const gone = l.punched ? (l.t - l.punched - PUNCH) / OUT : 0;

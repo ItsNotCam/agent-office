@@ -154,9 +154,11 @@ export class Scene {
     } else {
       const [sx, sy, sw, sh, ax, ay] = WHERE[p.name];
       from = [sheet, sx, sy, sw, sh];
-      w = sw, h = sh, x = this.snap(this.left + a - ax, p.trip), y = this.snap(this.top + b - ay, p.trip);
+      w = sw, h = sh, x = this.snap(this.left + a - (p.turn && !p.stands ? sw - ax : ax), p.trip), y = this.snap(this.top + b - ay, p.trip);
     }
     this.sitters.push({seat: p.seat, x, y, w, h});
+    c.save();
+    if (p.turn && !p.stands) c.translate(2 * x + w, 0), c.scale(-1, 1);
     c.imageSmoothingEnabled = !!p.image;
     c.imageSmoothingQuality = 'high';
     const glow = this.glow.get(p.seat);
@@ -170,7 +172,7 @@ export class Scene {
     if (p.image && p.trip && 'd' !== p.dir?.[0]) c.save(), c.translate(2 * x + w, 0), c.scale(-1, 1), c.drawImage(...from, x, y, w, h), c.restore();
     else c.drawImage(...from, x, y, w, h);
     c.filter = 'none';
-    c.globalAlpha = 1;
+    c.restore();
     if (p.lead) this.crown = [this.left + a, p.pose === 'up' && !p.image ? this.top + b - 20 : y + 1];
     c.imageSmoothingEnabled = false;
   }
