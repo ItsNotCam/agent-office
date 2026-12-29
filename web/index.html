@@ -16,7 +16,6 @@
 </head>
 <body>
 <header>
-  <button id="back" hidden>← All chats</button>
   <h1 id="title">Agent Office</h1>
   <a id="open" class="open" hidden>Open chat</a>
   <button id="ask" hidden>Progress report</button>
@@ -33,6 +32,7 @@
     </div>
     <div id="empty" hidden><img src="/img/icon.webp" alt=""><h2>No active chats</h2><p>Open a chat in a covered folder and it appears here automatically.</p></div>
     <div id="zoom" class="seg"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+    <button id="back" data-chat="" data-agent="exit" aria-label="Back to city" hidden></button>
     <nav id="lift" aria-label="Chats in this building" hidden></nav>
     <button id="list" aria-controls="drawer" aria-expanded="false">Show list</button>
     <select id="cast" aria-label="Character style"></select>

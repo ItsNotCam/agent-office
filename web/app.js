@@ -16,7 +16,6 @@ function draw() {
   const chats = live.chats.filter(isOpen), here = (room ? [room] : chats).flatMap(present).length;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   $('title').textContent = room ? room.title : center ? 'Data center' : 'Agent Office';
-  $('back').hidden = !room && !center;
   const link = room && appLink(room);
   $('open').hidden = !link;
   if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
@@ -46,7 +45,6 @@ function visit(chat, agent) {
 live.draw = draw;
 $('show-office').onclick = () => show('office');
 $('show-board').onclick = () => show('board');
-$('back').onclick = office.leave;
 $('need').onclick = () => {  // pressed again, it moves on to the next one waiting
   const all = waiting(), {a, c} = all[(all.findIndex(x => x.a.id === office.opened()) + 1) % all.length];
   visit(c.id, a.id);

@@ -10,12 +10,14 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 from PIL import Image  # noqa: E402
 
+import button  # noqa: E402
 import city  # noqa: E402, F401, adds the city to the tiles
 import people  # noqa: E402, F401, and the people
 import rack  # noqa: E402, F401, and the server rack
 import metro  # noqa: E402, F401, and the metro
 import icons  # noqa: E402
 import rooms  # noqa: E402, F401, and what tells one office from another
+import exit  # noqa: E402, F401, and the way out of each
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 
@@ -33,6 +35,7 @@ with open(WEB + "/atlas.js", "w", encoding="utf-8") as f:
     f.write(f"export const CAST = {json.dumps(cast)};\nexport const WHERE = {json.dumps(where, separators=(',', ':'))};\n")
 x, y, w, h = where["icon"][:4]
 sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
+button.sheet().save(WEB + "/img/back.webp", "WEBP", lossless=True)
 icons.strip().save(WEB + "/img/stats.webp", "WEBP", lossless=True)
 colours = len(sheet.getcolors(1 << 24))
 print(f"{len(ALL)} sprites, {sheet.width}x{sheet.height}, {colours - 1} colours, {os.path.getsize(WEB + '/img/atlas.webp') // 1024} KB")

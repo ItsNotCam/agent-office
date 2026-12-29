@@ -5,6 +5,7 @@ import {act, away, clear, leavers} from './clockout.js';
 import * as city from './city.js';
 import {controls} from './controls.js';
 import * as center from './datacenter.js';
+import * as exit from './exit.js';
 import {families, lift, settle} from './families.js';
 import * as rack from './rack.js';
 import {furnish, roomSize, seatOf} from './room.js';
@@ -168,7 +169,7 @@ function drawRoom(c) {
   const here = [...present(c), ...leavers(c)], spot = seat(c.id, here.map(a => a.id));
   const team = here.map(a => ({n: spot[a.id], off: DARK.has(a.state)}));
   const before = made;
-  make(['room', c.id, team], `room ${roomSize(c.id, team)}`, () => rack.place(furnish($('picture'), c.id, team)));
+  make(['room', c.id, team], `room ${roomSize(c.id, team)}`, () => exit.place(rack.place(furnish($('picture'), c.id, team))));
   const old = figures;
   figures = new Map(here.map(a => {
     const {sit: [x, y], turn} = seatOf(c.id, spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x, y};
@@ -188,12 +189,12 @@ function drawRoom(c) {
   label(order.map(a => {
     const q = pct(a), said = [a.name, SAY[a.state], q == null ? '' : `${q}%`, line(a)].filter(Boolean).join(', ');
     return [`tag:${a.id}`, `<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, short(a))}</b><small>${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`];
-  }).concat(scene.rack ? [[`tag:${rack.ID}`, rack.tag(c)]] : []), order.map(a => scene.spot(...seatOf(c.id, spot[a.id]).tag, 6)).concat(scene.rack ? [rack.top(scene)] : []));
+  }).concat(scene.rack ? [[`tag:${rack.ID}`, rack.tag(c)]] : [], [['exit', exit.tag]]), order.map(a => scene.spot(...seatOf(c.id, spot[a.id]).tag, 6)).concat(scene.rack ? [rack.top(scene)] : [], [exit.spot(scene)]));
 }
 
 function drawCenter() {
   const stats = center.parts(), ids = stats.map(p => p.id), work = rack.servers(rooms()), chats = work.map(v => v.c.id);
-  make(['center', ids, chats], `center ${Math.ceil(chats.length / 4)}`, () => center.room($('picture'), ids, chats));
+  make(['center', ids, chats], `center ${Math.ceil(chats.length / 4)}`, () => exit.place(center.room($('picture'), ids, chats)));
   scene.work = work.length ? work : [{busy: 0, failed: 0}];
   center.dress(scene, stats);
   scene.tick(0);
@@ -202,8 +203,8 @@ function drawCenter() {
   $('tags').className = `room${z < 1.5 ? ' slim' : ''}`;
   $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
   $('tags').style.setProperty('--most', `${Math.max(90, Math.min(180, 62 * z))}px`);
-  label([...stats.map(p => [`tag:${p.id}`, center.tag(p)]), ...(work.length ? work : [null]).map((v, k) => [`run:${v?.c.id ?? ''}`, rack.serverTag(v)])],
-    [...stats.map(p => scene.spot(...center.front(p.id), 4)), ...scene.servers.map((_, k) => scene.spot(...center.serverFront(k), 4))]);
+  label([...stats.map(p => [`tag:${p.id}`, center.tag(p)]), ...(work.length ? work : [null]).map((v, k) => [`run:${v?.c.id ?? ''}`, rack.serverTag(v)]), ['exit', exit.tag]],
+    [...stats.map(p => scene.spot(...center.front(p.id), 4)), ...scene.servers.map((_, k) => scene.spot(...center.serverFront(k), 4)), exit.spot(scene)]);
 }
 
 const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
@@ -314,10 +315,11 @@ function drawTip() {
 function light() {
   for (const e of $('office').querySelectorAll('[data-chat]')) {
     const {chat: c, agent: a} = e.dataset;
-    e.classList.toggle('hl', !!hover && (cur ? c === hover.chat : main(c) === main(hover.chat)) && (!a || !hover.agent || a === hover.agent) || !!a && a === sel);
+    e.classList.toggle('hl', !!hover && (cur ? (c || cur) === hover.chat : main(c) === main(hover.chat)) && (!a || !hover.agent || a === hover.agent) || !!a && a === sel);
   }
   const lit = (cur ? hover?.agent ?? sel : hover && main(hover.chat)) ?? undefined;
   if (!scene || scene.lit === lit) return;
+  exit.open(scene, lit === exit.ID);
   scene.lit = lit;  // the drawing brings the light up and down by itself
 }
 
@@ -328,6 +330,7 @@ export function draw() {
   rack.watch(c?.id ?? rack.ALL);
   const had = $('scene').contains(document.activeElement);
   $('view').classList.toggle('inside', !!cur);
+  $('back').hidden = !cur;
   const fam = c && family(c.id), tree = fam?.length > 1;
   $('lift').hidden = !tree;
   $('view').parentElement.classList.toggle('lifted', !!tree);  // the room moves over for it
@@ -404,7 +407,7 @@ export function leave() {
 // What an event is about: a label or a row, or else whatever is drawn under the pointer.
 function under(e) {
   const el = e.target.closest?.('[data-chat]');
-  if (el) return {chat: el.dataset.chat, agent: el.dataset.agent, drawn: $('scene').contains(el)};
+  if (el) return {chat: el.dataset.chat || cur, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
   const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, drawn: true};
@@ -413,13 +416,15 @@ function point(e) {
   if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return;  // a mouse click, already covered by the pointer
   const on = /out|leave/.test(e.type) ? null : under(e), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === !!on?.drawn;
   $('view').classList.toggle('on', !!on?.drawn);
+  $('view').classList.toggle('out', on?.agent === exit.ID);
   if (same) return;
   hover = on;
-  tip = on?.drawn && e.pointerType !== 'touch' && !$('view').classList.contains('drag') ? on : null;
+  tip = on?.drawn && on.agent !== exit.ID && e.pointerType !== 'touch' && !$('view').classList.contains('drag') ? on : null;
   drawTip();
   light();
 }
 function pick({chat: c, agent: a}) {
+  if (a === exit.ID) return leave();
   if (a?.startsWith('run:') && c === center.ID) return a.length > 4 ? visit(a.slice(4), rack.ID) : undefined;  // a task server: that chat's own rack
   if (a && c === center.ID) return;  // a gauge: all there is to know is in the list already
   a ? visit(c, a) : go(c);

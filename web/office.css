@@ -3,6 +3,7 @@
 #view{position:absolute;inset:0;overflow:auto;display:flex;cursor:grab;outline:0;background:var(--stage);touch-action:pan-x pan-y;scrollbar-width:none}
 #view.on:not(.inside){cursor:pointer}
 #view.on.inside{cursor:default}
+#view.out{cursor:pointer}
 #view.drag{cursor:grabbing!important}
 #scene{position:relative;isolation:isolate;flex:none;margin:auto;user-select:none}
 #world{position:absolute;overflow:hidden}  /* as far as you can scroll, past the scene's own edges */
@@ -33,13 +34,21 @@
 .tag.quiet .bar i{background:#a9a3b0}
 .tag.dormant{background:#17161ff2;color:#a9a3b0;box-shadow:inset 0 1px #33323f}
 .tag.dormant .bar i{background:#6d6a7a}
+/* The way back: a button drawn like the rest of the game, twice its size, and the sign over the door */
+#back{position:absolute;left:14px;top:14px;z-index:2;width:214px;height:44px;padding:0;border:0;border-radius:0;background:url(/img/back.webp) 0 0/214px 132px no-repeat;image-rendering:pixelated;transition:none}
+#back:is(:hover,.hl){background-position-y:-44px}
+#back:active{background-position-y:-88px}
+#back:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+#back:not([hidden])~#lift{top:68px;max-height:calc(100% - 132px)}
+#tags .tag.way{max-width:none;padding:0 6px 1px;translate:0 -100%;background:#25503a;box-shadow:inset 0 0 0 1px #5d9a63;color:#f3f8e6;cursor:pointer}
+#tags .tag.way:is(:hover,.hl){background:#2f6a49}
 .slim .tag{padding:0 4px 3px}
 .room.slim .tag:has(.crown){max-width:calc(var(--most) + 22px)}
 .room.slim .tag small,.floor.slim .tag:not(.needs,.failed) small,.floor.slim :is(.needs,.failed) .bar{display:none}
 .floor.slim .tag:not(.stats).hl{max-width:none}
 .floor.slim .tag:not(.stats).hl small{display:block}
 .slim .tag .bar{height:3px}
-.tiny .tag:not(.needs,.failed,.hl){visibility:hidden}
+.tiny .tag:not(.needs,.failed,.hl,.way){visibility:hidden}
 /* The board under the data center. Its colours are those of the lights on the building. */
 .stats{width:calc(var(--most) + 34px);max-width:none;padding:4px 9px 7px;gap:2px;z-index:1;font-size:1.14em}
 .stats .g{display:grid;grid-template-columns:16px 2.6em minmax(0,1fr) 2.7em;gap:6px;align-items:center;line-height:1.35}
@@ -197,14 +206,15 @@
   #drawer.shut{flex-grow:0;margin-right:0}
   .lifted #view{left:0;top:78px}
   #lift{left:0;top:0;right:0;width:auto;height:78px;max-height:none;padding:7px 8px;overflow:auto hidden;scrollbar-width:none}
-  .lifted #list{top:90px}
+  .lifted :is(#list,#back){top:90px}
+  #back:not([hidden])~#lift{top:0;max-height:none}
   #lift :is(h2,p,li>i){display:none}
   #lift ol{display:flex;gap:6px}
   #lift button{width:210px}
   #side,#panel{border-left:0;border-top:1px solid var(--edge)}
 }
 @media(max-width:640px){
-  .stage:has(+#drawer:not(.shut)) .room .tag{display:none}  /* the list has their names */
+  .stage:has(+#drawer:not(.shut)) .room .tag:not(.way){display:none}  /* the list has their names */
 }
 
 /* Easing */
@@ -212,6 +222,7 @@
 #tip.on.glide{transition:opacity .16s,translate .2s,transform .22s cubic-bezier(.2,.8,.3,1)}
 .tag{outline:1px solid transparent;transition:background .16s,border-color .16s,outline-color .16s,translate .18s cubic-bezier(.2,.8,.3,1)}
 .tag.hl{translate:0 -2px}
+#tags .tag.way.hl{translate:0 calc(-100% - 2px)}
 .wr{transition:background .16s,border-color .16s}
 .ghost{position:absolute;pointer-events:none}
 .stage{overflow:hidden}
