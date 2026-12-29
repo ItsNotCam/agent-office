@@ -7,6 +7,7 @@ A local web page that shows your Claude Code agents as mascots in an office. Eve
 *Made-up agents, for show.*
 
 - **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
+- **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more.
 - **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
 - **Step in.** Send an agent a note, or stop it. Works from your phone too, over Tailscale.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.

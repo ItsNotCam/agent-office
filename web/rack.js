@@ -6,14 +6,23 @@ export const ID = 'rack';
 const SLOTS = 6, RECENT = 30 * 60_000;  // how long a failure keeps the red light on
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('s') ? 'es' : 's'}`;
 
-// Puts the rack on a free tile by a back wall, under the first window where nobody stands in front of it.
-// That is all a room layout needs to do for it: call this on the finished scene.
+// Puts the rack by one of the back walls, on the tile with the least in front of it. A room with racks for scenery has it
+// take the place of one; the others become something else, or they'd read as this one. That is all a room layout needs to
+// do for it: call this on the finished scene.
+const SCENERY = {bridge: 'core', moon: 'core', reef: 'coral', neon: 'vend', clinic: 'eggpod'};
+const SMALL = /^(plant|snakeplant|cooler-r|cabinet-[lr]|core|boxes|coral|vend|arcade|candles|cauldron|eggpod|haystack|haybale|barrel)$/;  // what may make way when a wall is full
 export function place(s) {
-  for (const t of s.things) if (/^rack-[lr]$/.test(t.name)) t.name = 'plant';  // a second, decorative rack would read as this one
-  const spot = [[2, 0, 'r'], [0, 2, 'l'], [1, 0, 'r'], [0, 0, 'r']].find(([x, y]) => !s.blocked.has(`${x},${y}`));
+  const fake = s.things.filter(t => /^rack-[lr]$/.test(t.name)), wall = t => t.y === 0 && t.x < s.wide - 3 || t.x === 0;
+  for (const t of fake) t.name = SCENERY[s.kind] ?? 'plant';
+  const hidden = ({x, y}) => [[1, 1], [2, 2], y ? [1, 0] : [0, 1]].filter(([i, j]) => s.blocked.has(`${x + i},${y + j}`)).length;
+  const best = all => all.sort((p, q) => hidden(p) - hidden(q) || p.x + p.y - q.x - q.y)[0];
+  const free = [...Array(s.wide - 3).keys()].map(x => ({x, y: 0})).concat([...Array(s.deep - 1).keys()].map(y => ({x: 0, y: y + 1})))
+    .filter(({x, y}) => !s.blocked.has(`${x},${y}`));
+  const was = best(fake.filter(wall)), spot = was ?? best(free) ?? best(s.things.filter(t => SMALL.test(t.name) && wall(t)));
   if (!spot) return s;
-  const [x, y, side] = spot;
-  s.rack = {thing: Object.assign(s.put(`rack-0-0-0-${side}`, x, y), {group: ID}), x, y, side};
+  const {x, y} = spot, side = y ? 'l' : 'r', name = `rack-0-0-0-${side}`;
+  const thing = s.things.includes(spot) ? Object.assign(spot, {name}) : s.put(name, x, y);
+  s.rack = {thing: Object.assign(thing, {group: ID}), x, y, side};
   return s;
 }
 
