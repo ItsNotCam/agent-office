@@ -335,7 +335,10 @@ class Live:
 
 
 def launch(url):
-    """Open a link in its own unit, so that an app it starts isn't part of the office and doesn't stop with it."""
+    """Open a link in its own unit, so that an app it starts isn't part of the office and doesn't stop with it.
+    Under WSL only the browser can, as it runs in Windows like the app."""
+    if usage.windows():
+        return False
     try:
         return subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "xdg-open", url], timeout=10, stdin=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):

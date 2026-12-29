@@ -295,6 +295,10 @@ class GuardTest(Base):
         self.assertEqual(opened, [])
         self.assertEqual(self.control("open", {"id": "s1"}, Cookie=None), (200, {"ok": True}))
         self.assertEqual(opened, ["claude://claude.ai/epitaxy/local_1a-2b"])
+        office.launch = was
+        with mock.patch.object(office.usage, "windows", return_value="/mnt/c"), mock.patch.object(office.subprocess, "run") as run:
+            self.assertEqual(self.control("open", {"id": "s1"})[0], 500)  # so the page opens it itself
+            run.assert_not_called()
 
     def test_cannot_reach_a_chat_without_hooks(self):
         self.steer.heard.clear()
