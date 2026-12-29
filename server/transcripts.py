@@ -12,6 +12,7 @@ from collections import Counter, deque
 from datetime import datetime
 
 import kin
+import reports
 import repos
 import story
 
@@ -151,6 +152,7 @@ class Log:
         self.acts = deque(maxlen=200)
         self.story = story.Story()
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
+        self.told = {}  # progress reports: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
 
     def feed(self, row):
@@ -187,6 +189,9 @@ class Log:
             if b.get("type") == "text" and str(b.get("text") or "").strip():
                 self.say = b["text"].strip()
                 self.story.said(self.say, at)
+                news = reports.read(self.say)
+                if news:
+                    self.told[news[0]] = (*news[1:], at)
             elif b.get("type") == "tool_use":
                 name, args = str(b.get("name")), b.get("input")
                 there = folder(name, args, self.cwd) if isinstance(args, dict) else None
@@ -548,7 +553,7 @@ class Office:
         lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
-        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
+        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
     def sub_view(self, aid, sub, session, live, need, now):

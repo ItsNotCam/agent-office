@@ -11,12 +11,15 @@
 <link rel="stylesheet" href="/office.css">
 <link rel="stylesheet" href="/usage.css">
 <link rel="stylesheet" href="/controls.css">
+<link rel="stylesheet" href="/reports.css">
 </head>
 <body>
 <header>
   <button id="back" hidden>← All chats</button>
   <h1 id="title">Agent Office</h1>
   <a id="open" class="open" hidden>Open chat</a>
+  <button id="ask" hidden>Progress report</button>
+  <button id="asked" aria-controls="reports" hidden></button>
   <span id="count">Loading</span>
   <button id="need" hidden></button>
   <span id="lost" role="status" hidden>Connection lost. Reconnecting.</span>
@@ -32,6 +35,10 @@
     <nav id="lift" aria-label="Chats in this building" hidden></nav>
     <button id="list" aria-controls="drawer" aria-expanded="false">Show list</button>
     <select id="cast" aria-label="Character style"></select>
+    <section id="reports" aria-labelledby="reports-name" hidden>
+      <header><div><h2 id="reports-name">Progress reports</h2><p id="reports-title"></p></div><button id="reports-close" aria-label="Close progress reports">×</button></header>
+      <div id="reports-log" tabindex="0"></div>
+    </section>
   </div>
   <div id="drawer" class="shut" inert>
     <nav id="side" data-slide aria-label="What is being worked on"></nav>

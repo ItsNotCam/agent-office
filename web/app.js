@@ -4,6 +4,7 @@ import * as board from './board.js';
 import {warm} from './cast.js';
 import {up} from './datacenter.js';
 import * as office from './office.js';
+import * as reports from './reports.js';
 
 let view = localStorage.getItem('view') ?? (matchMedia('(max-width:640px)').matches ? 'board' : 'office');
 
@@ -20,6 +21,7 @@ function draw() {
   $('open').hidden = !link;
   if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
   $('count').textContent = center ? up() : (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent') + (room?.from ? `, from ${room.from.title}` : '');
+  reports.draw(room);
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
   document.title = need ? `(${need}) Agent Office` : 'Agent Office';

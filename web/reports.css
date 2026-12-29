@@ -1,0 +1,29 @@
+/* Progress reports: the header's buttons, and the window over the room */
+#ask{background:var(--ink);color:var(--card);border-color:var(--ink)}
+#ask:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 85%,var(--card))}
+#ask.busy::before,.rp-state.on::before{content:'';display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fill);animation:rp 1.2s ease-in-out infinite alternate}
+@keyframes rp{from{opacity:.25}to{opacity:1}}
+#asked{color:var(--soft)}
+#reports{position:absolute;right:14px;bottom:58px;z-index:3;display:flex;flex-direction:column;width:min(440px,calc(100% - 28px));max-height:min(640px,calc(100% - 72px));background:var(--card);border:1px solid var(--edge);border-radius:4px;box-shadow:0 10px 30px #0006}
+#reports header{flex:none;flex-wrap:nowrap;padding:10px 12px}
+#reports header div{flex:1;min-width:0}
+#reports h2{font-size:16px}
+#reports header p{margin:0;font-size:13px;color:var(--soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#reports-close{flex:none;padding:2px 9px}
+#reports-log{position:relative;flex:1;min-height:0;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+#reports time{font-size:12px;font-weight:600;color:var(--soft);white-space:nowrap}
+.rp-ask{align-self:flex-end;text-align:right}
+.rp-ask p{margin:0 0 2px;padding:7px 11px;border-radius:4px;background:var(--ink);color:var(--card);font-weight:600;font-size:14px}
+.rp-say{align-self:stretch}
+.rp-who{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:14px}
+.rp-who :is(img,.face){--s:1.5;width:27px;height:27px;object-fit:contain}
+.rp-who b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#reports .report{max-height:none}
+.rp-state{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--soft);overflow-wrap:anywhere}
+.rp-state.bad{color:var(--bad)}
+@media(min-width:1000px){.stage:has(#reports:not([hidden])){background:var(--stage)}.stage:has(#reports:not([hidden])) #view{right:462px}}  /* the room moves over for it */
+@media(max-width:820px){
+  #reports{position:fixed;inset:0;width:auto;height:auto;max-height:none;border:0;border-radius:0;z-index:5}
+  #reports-close{min-width:44px;min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){#ask.busy::before,.rp-state.on::before{animation:none}}

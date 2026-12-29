@@ -9,6 +9,7 @@ A local web page that shows your Claude Code agents as mascots in an office. Eve
 - **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
 - **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
 - **Step in.** Send an agent a note, or stop it. Works from your phone too, over Tailscale.
+- **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
 - **Two views.** The Office is the room above. The Board is a plain list, better for reading and for phones.
 
 It runs on your own computer and uses only Python's standard library: no packages, no build step, no account.

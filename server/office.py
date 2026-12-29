@@ -26,6 +26,7 @@ import transcripts  # noqa: E402
 from names import Names  # noqa: E402
 import controls  # noqa: E402
 import notify  # noqa: E402
+import reports  # noqa: E402
 import usage  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -185,9 +186,9 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
-        self.controls, self.notifier = controls, notifier
+        self.controls, self.notifier, self.reports = controls, notifier, reports
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
         self.cond = threading.Condition()
@@ -201,6 +202,8 @@ class Live:
             self.names.dress(chats)
             if self.controls:
                 self.controls.dress(chats, int(time.time() * 1000))
+            if self.reports:
+                self.reports.dress(chats, {sid: chat.log.told for sid, chat in self.office.chats.items()}, int(time.time() * 1000))
             self.chats = chats
             for k in self.keep:
                 k.save()
@@ -236,6 +239,18 @@ class Live:
     def detail(self, aid):
         with self.lock:
             return self.office.detail(aid)
+
+    def ask(self, sid):
+        """Ask an open chat for a progress report. Returns why not, or None."""
+        with self.lock:
+            sessions, chats = self.office.sessions(), self.chats
+        c = next((c for c in chats if c["id"] == sid), None)
+        if not c or not c["reach"] or not reports.address(sessions.get(sid) or {}):
+            return "That chat can't be reached right now."
+        others = [(o["title"], reports.address(sessions.get(o["id"]) or {})) for o in chats
+                  if o["reach"] and o["state"] in reports.BUSY and (o["from"] or {}).get("id") == sid]
+        self.reports.ask(sid, reports.address(sessions[sid]), [o for o in others if o[1]], self.wake.set)
+        self.wake.set()
 
     def hook(self, d):
         now = int(time.time() * 1000)
@@ -327,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/report") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -367,6 +382,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(400, "bad or too big message")
         if self.path == "/api/open":
             return self.open(d)
+        if self.path == "/api/report":
+            return self.ask(d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -396,6 +413,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(404, "the Claude app doesn't have that chat")
         if not launch("claude://claude.ai/epitaxy/" + app):
             return self.refuse(500, "couldn't open the Claude app")
+        self.reply(200, json.dumps({"ok": True}), "application/json")
+
+    def ask(self, d):
+        """A fixed question, not words of the sender's, so someone at this computer needs no pairing for it."""
+        if not self.local() and not self.paired():
+            return self.refuse(403, "pair")
+        why = self.live.ask(d.get("id"))
+        if why:
+            return self.refuse(400, why)
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
     def find(self, aid):
@@ -444,6 +470,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, json.dumps(usage.read()), "application/json")
         if url.path == "/api/who":
             return self.reply(200, json.dumps(self.live.who(parse_qs(url.query).get("name", [""])[0])), "application/json")
+        if url.path == "/api/reports":
+            chat = parse_qs(url.query).get("id", [""])[0]
+            return self.reply(200, json.dumps(self.live.reports.list(chat, int(time.time() * 1000))), "application/json")
         if url.path == "/api/agent":
             found = self.live.detail(parse_qs(url.query).get("id", [""])[0])
             return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")
@@ -514,7 +543,8 @@ def main():
     steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
     steer.mark_all()
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
-                                      notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}")), token()
+                                      notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
+                                      reports.Reports(open_db(), DATA)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":
