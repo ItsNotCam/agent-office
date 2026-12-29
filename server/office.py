@@ -26,6 +26,7 @@ import transcripts  # noqa: E402
 from names import Names  # noqa: E402
 import controls  # noqa: E402
 import notify  # noqa: E402
+import processes  # noqa: E402
 import usage  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -188,6 +189,7 @@ class Live:
     def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier = controls, notifier
+        self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
         self.cond = threading.Condition()
@@ -236,6 +238,14 @@ class Live:
     def detail(self, aid):
         with self.lock:
             return self.office.detail(aid)
+
+    def rack(self, sid):
+        with self.lock:
+            return self.racks.of(self.office, sid, int(time.time() * 1000))
+
+    def racks_all(self):
+        with self.lock:
+            return self.racks.all(self.office, int(time.time() * 1000))
 
     def hook(self, d):
         now = int(time.time() * 1000)
@@ -444,6 +454,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, json.dumps(usage.read()), "application/json")
         if url.path == "/api/who":
             return self.reply(200, json.dumps(self.live.who(parse_qs(url.query).get("name", [""])[0])), "application/json")
+        if url.path == "/api/racks":
+            return self.reply(200, json.dumps(self.live.racks_all()), "application/json")
+        if url.path == "/api/rack":
+            found = self.live.rack(parse_qs(url.query).get("id", [""])[0])
+            return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such chat")
         if url.path == "/api/agent":
             found = self.live.detail(parse_qs(url.query).get("id", [""])[0])
             return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")

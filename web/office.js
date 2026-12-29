@@ -6,6 +6,7 @@ import * as city from './city.js';
 import {controls} from './controls.js';
 import * as center from './datacenter.js';
 import {families, lift, settle} from './families.js';
+import * as rack from './rack.js';
 import {furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 
@@ -125,7 +126,7 @@ function label(rows, places) {
 
 const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
 function drawFloor() {
-  const {n, at, tie, look, free} = settle(fams), stats = center.parts();
+  const {n, at, tie, look, free} = settle(fams), stats = center.parts(), tall3 = center.grow(rack.total());
   for (const place in spots) if (!(place in at)) delete spots[place];
   const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c)), sign: ['working', 'thinking', 'dormant'].includes(hero(c).state) ? '' : hero(c).state})));
   const block = new Map(blocks.map(b => [b.id, b])), tall = new Map(blocks.map(b => [`${b.i},${b.j}`, b.floors.length]));
@@ -134,7 +135,8 @@ function drawFloor() {
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
   const empty = free.map((p, k) => [...p, k]);
-  make(['city', n, blocks, spans, empty], `city ${n} ${empty}`, () => city.build($('picture'), n, blocks, spans, empty));
+  if (tall3) tall.set(`${n - 1},${n - 1}`, tall3 + 2);  // labels behind the data center make way for it
+  make(['city', n, blocks, spans, empty, tall3], `city ${n} ${empty}`, () => city.build($('picture'), n, blocks, spans, empty));
   center.dress(scene, stats);
   scene.dim = new Set(fams.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
@@ -166,7 +168,7 @@ function drawRoom(c) {
   const here = [...present(c), ...leavers(c)], spot = seat(c.id, here.map(a => a.id));
   const team = here.map(a => ({n: spot[a.id], off: DARK.has(a.state)}));
   const before = made;
-  make(['room', c.id, team], `room ${roomSize(team)}`, () => furnish($('picture'), c.id, team));
+  make(['room', c.id, team], `room ${roomSize(team)}`, () => rack.place(furnish($('picture'), c.id, team)));
   const old = figures;
   figures = new Map(here.map(a => {
     const [x, y] = seatOf(spot[a.id]), was = old.get(a.id), p = was?.stands ? was : {x: x + .45, y: y - .02};
@@ -175,6 +177,7 @@ function drawRoom(c) {
     return [a.id, p];
   }));
   scene.people = [...figures.values()];
+  rack.dress(scene);
   if (made !== before) for (const p of scene.people) if (p.trip) p.trip.way = p.trip.way.map(([i, j]) => [Math.min(i, scene.wide - 1), j]);
   resize();
   act(scene, figures);
@@ -185,19 +188,22 @@ function drawRoom(c) {
   label(order.map(a => {
     const q = pct(a), said = [a.name, SAY[a.state], q == null ? '' : `${q}%`, line(a)].filter(Boolean).join(', ');
     return [`tag:${a.id}`, `<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, short(a))}</b><small>${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`];
-  }), order.map(a => { const [x, y] = seatOf(spot[a.id]); return scene.spot(x + 1.2, y + 1.6, 6); }));
+  }).concat(scene.rack ? [[`tag:${rack.ID}`, rack.tag(c)]] : []), order.map(a => { const [x, y] = seatOf(spot[a.id]); return scene.spot(x + 1.2, y + 1.6, 6); }).concat(scene.rack ? [rack.top(scene)] : []));
 }
 
 function drawCenter() {
-  const stats = center.parts(), ids = stats.map(p => p.id);
-  make(['center', ids], 'center', () => center.room($('picture'), ids));
+  const stats = center.parts(), ids = stats.map(p => p.id), work = rack.servers(rooms()), chats = work.map(v => v.c.id);
+  make(['center', ids, chats], `center ${Math.ceil(chats.length / 4)}`, () => center.room($('picture'), ids, chats));
+  scene.work = work.length ? work : [{busy: 0, failed: 0}];
   center.dress(scene, stats);
+  scene.tick(0);
   resize();
   const z = scene.zoom;
   $('tags').className = `room${z < 1.5 ? ' slim' : ''}`;
   $('tags').style.fontSize = `${Math.max(10.5, Math.min(14, 8.6 + 1.9 * z))}px`;
   $('tags').style.setProperty('--most', `${Math.max(90, Math.min(180, 62 * z))}px`);
-  label(stats.map(p => [`tag:${p.id}`, center.tag(p)]), stats.map(p => scene.spot(...center.front(p.id), 4)));
+  label([...stats.map(p => [`tag:${p.id}`, center.tag(p)]), ...(work.length ? work : [null]).map((v, k) => [`run:${v?.c.id ?? ''}`, rack.serverTag(v)])],
+    [...stats.map(p => scene.spot(...center.front(p.id), 4)), ...scene.servers.map((_, k) => scene.spot(...center.serverFront(k), 4))]);
 }
 
 const nested = deep => deep ? ` data-deep="${Math.min(deep, 3)}"` : '';
@@ -207,7 +213,7 @@ function row(a, c, deep) {
     word ? SAY[a.state] : q == null ? '' : `${q}%`}</em><small>${name(a, short(a))}: ${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`;
 }
 function drawSide() {
-  if (inCenter()) return sync($('side'), center.parts().map(p => [`st:${p.id}`, center.section(p)]));
+  if (inCenter()) return sync($('side'), [...rack.everyone(rooms()), ...center.parts().map(p => [`st:${p.id}`, center.section(p)])]);
   // In a room, the chats started from it are listed below its own agents.
   const all = nest(rooms().sort((p, q) => rank(hero(p)) - rank(hero(q)) || Math.min(...p.agents.map(rank)) - Math.min(...q.agents.map(rank))));
   const from = all.findIndex(([c]) => c.id === cur), next = all.findIndex(([, deep], i) => i > from && deep <= all[from]?.[1]);
@@ -236,20 +242,22 @@ function facts(a) {
 let shown;  // whose details were last drawn
 const enter = (el, from, ms = 220) => calm() || el.animate([{opacity: 0, transform: from}, {opacity: 1, transform: 'none'}], {duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)'});
 function drawPanel() {
+  const rk = sel === rack.ID && !!room();  // the rack's list takes the place of an agent's details
   const c = sel && live.chats.find(x => x.agents.some(a => a.id === sel)), a = c && agent(sel), q = a && pct(a);
-  if (!a) sel = null;
-  const out = list || !!a, was = !$('drawer').classList.contains('shut');
+  if (!a && !rk) sel = null;
+  const out = list || !!a || rk, was = !$('drawer').classList.contains('shut');
   $('drawer').classList.toggle('shut', !out);
   $('drawer').inert = !out;
   $('list').textContent = out ? 'Hide list' : 'Show list';
   $('list').setAttribute('aria-expanded', out);
   if (!out) return;  // it slides away with what it showed
-  const [show, hide] = a ? [$('panel'), $('side')] : [$('side'), $('panel')], swap = show.hidden;
+  const [show, hide] = a || rk ? [$('panel'), $('side')] : [$('side'), $('panel')], swap = show.hidden;
   hide.hidden = true;
   show.hidden = false;
-  if (was && swap) enter(show, `translateX(${a ? 28 : -28}px)`);
-  else if (was && a && a.id !== shown) enter(show, 'translateX(10px)');
-  shown = a?.id;
+  if (was && swap) enter(show, `translateX(${a || rk ? 28 : -28}px)`);
+  else if (was && (a || rk) && sel !== shown) enter(show, 'translateX(10px)');
+  shown = sel;
+  if (rk) return sync($('panel'), rack.panel(room()));
   if (!a) return;
   sync($('panel'), [
     ['top', `<div class="top">${face(a)}<div><h2>${name(a)}</h2><p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
@@ -278,7 +286,7 @@ function tipFor(c, a) {
   return `<div><h3>${esc(c.title)}</h3>${here.slice(0, 6).map(mini).join('')}${here.length > 6 ? `<p class="act">and ${here.length - 6} more, click to see all</p>` : ''}</div>`;
 }
 function drawTip() {
-  const t = $('tip'), stats = tip?.chat === center.ID, c = tip && (stats || chat(tip.chat)), a = tip?.agent && (stats || agent(tip.agent));
+  const t = $('tip'), stats = tip?.chat === center.ID, c = tip && (stats || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || agent(tip.agent));
   const id = tip && (tip.agent ?? tip.chat), tagged = tip && [...$('tags').children].find(e => (e.dataset.agent ?? e.dataset.chat) === id), drawn = tip && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label
   const spots = tagged ? [tagged.getBoundingClientRect()] : [];
   if (drawn) {
@@ -288,7 +296,7 @@ function drawTip() {
   const was = t.classList.contains('on'), on = !!c && spots.length > 0 && !(tip.agent && !a);
   t.classList.toggle('on', on);
   if (!on) return;  // it fades out with what it said
-  sync(t, [['tip', stats ? center.card(center.parts(), tip.agent) : tipFor(c, a)]]);
+  sync(t, [['tip', stats ? tip.agent?.startsWith('run:') ? rack.serverCard(rooms(), tip.agent.slice(4)) : center.card(center.parts(), tip.agent) : rk ? rack.card(c) : tipFor(c, a)]]);
   const b = spots, all = $('office').getBoundingClientRect(), edge = $('view').getBoundingClientRect().right - all.left, w = t.offsetWidth, h = t.offsetHeight;
   const left = Math.min(...b.map(r => r.left)) - all.left, right = Math.max(...b.map(r => r.right)) - all.left;
   const top = Math.min(...b.map(r => r.top)) - all.top, bottom = Math.max(...b.map(r => r.bottom)) - all.top;
@@ -317,6 +325,7 @@ export function draw() {
   fams = families(rooms());
   const c = room();
   if (cur && !inCenter() && !(c && isOpen(c))) return go(null);  // the chat closed while we were in its room
+  rack.watch(c?.id ?? rack.ALL);
   const had = $('scene').contains(document.activeElement);
   $('view').classList.toggle('inside', !!cur);
   const fam = c && family(c.id), tree = fam?.length > 1;
@@ -397,7 +406,7 @@ function under(e) {
   const el = e.target.closest?.('[data-chat]');
   if (el) return {chat: el.dataset.chat, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
-  const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) : scene.what(x, y);
+  const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, drawn: true};
 }
 function point(e) {
@@ -411,7 +420,8 @@ function point(e) {
   light();
 }
 function pick({chat: c, agent: a}) {
-  if (a && c === center.ID) return;  // a rack: all there is to know is in the list already
+  if (a?.startsWith('run:') && c === center.ID) return a.length > 4 ? visit(a.slice(4), rack.ID) : undefined;  // a task server: that chat's own rack
+  if (a && c === center.ID) return;  // a gauge: all there is to know is in the list already
   a ? visit(c, a) : go(c);
 }
 

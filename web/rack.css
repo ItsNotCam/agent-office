@@ -1,0 +1,40 @@
+/* The server rack: its label over the drawing, its list in the details panel and its hover card. */
+.tag.rk{max-width:none;translate:0 -100%;text-align:center;justify-items:center;cursor:pointer}
+.tag.rk.hl{translate:0 calc(-100% - 2px)}
+.tag.rk small{color:#9ccb74}
+.tag.rk.quiet small{color:#a9a3b0}
+.tag.rk.failed small{color:#f0907c}
+.room.slim .tag.rk small{display:block}
+.room.tiny .tag.rk.quiet{visibility:hidden}
+.room.slim .tag.rk b{display:none}
+#panel .rki{border:1px solid var(--edge);border-radius:4px;background:var(--tile);padding:8px 10px;margin:6px 0 0;overflow-wrap:anywhere}
+.rki p{margin:0}
+.rkt{display:flex;gap:8px;align-items:baseline;font-size:15px}
+.rkt i{flex:none;width:9px;height:9px;border-radius:2px;background:var(--soft)}
+.rki.running .rkt i{background:#3f9d8c}
+.rki.done .rkt i{background:#74a850}
+.rki.failed{border-color:var(--bad)}
+.rki.failed .rkt i{background:var(--bad)}
+.rkm,.rkn{font-size:13px;color:var(--soft);font-weight:600}
+.rkm .crown{width:1.1em;height:.8em}
+.rkm .temp{font-size:.72em}
+.rki ul{list-style:none;margin:6px 0 0;padding:0;border-top:1px solid var(--edge)}
+.rki ul:first-child{margin:0;border:0}
+.rki li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:5px 0 0;font-size:14px}
+.rki li b{font-weight:600}
+.rki li em{font:650 12px system-ui,sans-serif;font-style:normal;border:1px solid var(--edge);border-radius:3px;padding:0 5px;background:var(--card)}
+.rki li span{margin-left:auto;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.rkf{margin-top:14px;font-size:13px;color:var(--soft)}
+.rkf p{margin:4px 0 0}
+
+/* The data center's list of what every chat is running */
+#side .rks{display:grid;gap:3px;width:100%;text-align:left;margin:6px 0;padding:8px 10px;font-weight:400}
+.rks b{font-weight:650;overflow-wrap:anywhere}
+.rks em{font:650 13px system-ui,sans-serif;color:var(--soft)}
+.rks.bad{border-color:var(--bad)}
+.rks.bad em{color:var(--bad)}
+.rks span{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.rks i{font-style:normal}
+.rks i:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rks i:last-child{flex:none;color:var(--soft);font-variant-numeric:tabular-nums}
+.rks.hl{border-color:#ffab2e}

@@ -1,5 +1,6 @@
 // The data center: a building that's always in the city and shows how this computer is doing. Inside, every rack is a gauge.
 import {bar, esc} from './common.js';
+import * as rack from './rack.js';
 import {Scene} from './scene.js';
 import {usage} from './usage.js';
 
@@ -60,17 +61,26 @@ function gauges(all) {
   });
 }
 export const board = all => `<button class="tag stats" data-chat="${ID}" aria-label="${esc(['Data center', all.alert, ...gauges(all).map(g => `${g.label} ${g.value}`)].filter(Boolean).join(', '))}"><b${all.alert ? ' class="warn"' : ''}>${esc(all.alert || 'Data center')}</b>${
-  gauges(all).map(g => `<span class="g g-${g.id}${g.hot ? ' warn' : ''}">${icon(g.id)}<i>${g.label}</i>${bar(g.pct)}<em>${g.value}</em></span>`).join('')}</button>`;
+  gauges(all).map(g => `<span class="g g-${g.id}${g.hot ? ' warn' : ''}">${icon(g.id)}<i>${g.label}</i>${bar(g.pct)}<em>${g.value}</em></span>`).join('')}${running.busy ? `<small>${count(running.busy, 'task')} running</small>` : ''}</button>`;
 
+// The building grows a storey for every four things the chats are running, up to three.
+const STOREY = 14;
+let storeys = 0, running = {busy: 0, failed: 0};
+export function grow(now) {
+  running = now;
+  return storeys = Math.min(3, Math.ceil(now.busy / 4));
+}
 export function hall(s, x, y) {
   const put = (name, z, k) => Object.assign(s.put(name, x, y, {solid: false, z}), {group: ID, order: x + y + 3 + k * .001});
-  s.center = {hall: put('dc', 1, 0), ...Object.fromEntries(GAUGES.map((id, k) => [id, put(`dc-${id}-0`, 1, k + 1)])), roof: put('dc-roof-0', 31, 9)};
+  s.center = {hall: put('dc', 1, 0), ...Object.fromEntries(GAUGES.map((id, k) => [id, put(`dc-${id}-0`, 1, k + 1)])), roof: put('dc-roof-0', 31 + STOREY * storeys, 9),
+    up: Array.from({length: storeys}, (_, k) => put('dc-up-0-0', 31 + STOREY * k, 5 + k))};
 }
 // Shows the latest readings on the building or, inside, on the racks.
 export function dress(s, all) {
   const alert = all.alert && !usage.old;
   if (s.center) {
     s.center.hall.name = alert ? 'dc-hot' : 'dc';
+    s.center.up.forEach((t, k) => { t.name = `dc-up-${Math.max(0, Math.min(4, running.busy - 4 * k))}-${+(running.failed > 0)}`; });
     for (const g of gauges(all)) s.center[g.id].name = `dc-${g.id}-${g.hot ? 'hot-' : ''}${g.pct ? Math.max(1, Math.round(g.pct * 6 / 100)) : 0}`;
   }
   for (const p of all) {
@@ -87,7 +97,10 @@ export const turn = s => Math.floor(s.clock * (s.speed ?? 3)) % 2;
 
 const S = 12, SPOTS = {cpu: [1, 1], gpu: [4, 1], ram: [7, 1], disk: [1, 7], net: [4, 7], cooling: [7, 7], battery: [10, 7]};  // far enough apart that no label covers a rack
 const FIRST = {net: 'gauge-net', cooling: 'cooling-0', battery: 'battery-0'};
-export function room(canvas, ids) {
+// Task servers stand in rows of four in front of the gauges, clear of their labels. More rows make the room bigger, still square.
+const server = k => [1 + 3 * (k % 4), 13 + 3 * Math.floor(k / 4)];
+export function room(canvas, ids, chats) {
+  const S = server(Math.max(0, chats.length - 1))[1] + 2;
   const s = new Scene(canvas, S, S);
   for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) s.lay((y === 4 || y === 5) && x > 0 && x < S - 1 ? 'raised-vent' : 'raised', x, y);
   for (let v = 0; v < S; v++) s.lay('lip-r', v, S + .06), s.lay('lip-l', S + .06, v);
@@ -102,14 +115,17 @@ export function room(canvas, ids) {
     const [x, y] = SPOTS[id];
     s.racks[id] = Object.assign(s.put(FIRST[id] ?? `gauge-${id}-0`, x, y), {group: id});
   }
+  s.servers = (chats.length ? chats : ['']).map((id, k) => Object.assign(s.put('rack-0-0-0-r', ...server(k)), {group: `run:${id}`}));
   const [x, y] = SPOTS.net, blink = s.put('blink-0', x, y, {solid: false, on: 1});
   s.easy = true;  // nothing here moves fast enough to need more pictures a second
   s.tick = () => {
     s.racks.cooling.name = `cooling-${s.hot ?? ''}${turn(s)}`;
     blink.name = `blink-${Math.floor(s.clock * 5) % 2}`;
+    s.work?.forEach((v, k) => { s.servers[k].name = rack.lights(v.busy, v.failed); });
   };
   return s;
 }
+export const serverFront = k => { const [x, y] = server(k); return [x + .5, y + 1.6]; };
 export const front = id => [SPOTS[id][0] + 1, SPOTS[id][1] + 1.7];
 
 // ---------- the words ----------
