@@ -34,7 +34,7 @@ if (now.kind !== 'snow' || now.snow !== .8) say(`picked snow and got ${JSON.stri
 SNOW = """
 const say = m => bad.add(m);
 localStorage.clear(), sessionStorage.clear();
-localStorage.setItem('view', 'office'), localStorage.setItem('by-repo', 'true'), localStorage.setItem('weather', 'snow');
+localStorage.setItem('view', 'office'), localStorage.setItem('by-repo', 'true'), localStorage.setItem('weather', 'snow'), localStorage.setItem('daylight', 'day');
 const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 820, src: '/'});
 document.body.append(f);
 await new Promise(r => f.addEventListener('load', r));
