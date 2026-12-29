@@ -4,7 +4,7 @@ Standard library only. Always exits 0, prints nothing unless there is a line, an
 gives up after a second. With the office closed it leaves at once.
 
 It also carries the user's notes and stops. The office marks an agent that has one
-pending with a file in <data>/pending, so the frequent events cost nothing without it.
+pending with a file in <data>/pending, so calls about to be made cost nothing without it.
 """
 import os
 import sys
@@ -28,6 +28,8 @@ SAY = {  # {name} and {lead} come from the office
     "steps": f"The Agent Office board shows no steps for this agent yet. Call {TOOL} with steps (3-7 short ones) and done (how many are already finished). "
              "Ignore this if that tool isn't available here.",
     "tick": f"The Agent Office board hasn't seen progress from this agent in a while. Call {TOOL} with done: how many steps are finished, or with new steps if the plan changed.",
+    "list": "The Agent Office board shows this chat's task list, and it hasn't changed in a while. Its current step there: {step}. If any steps are finished, tick each of them off "
+            "along with your next tool call, or before you end the turn. If the list is from earlier work, replace it. Ignore this if it's still right.",
 }
 
 
@@ -50,9 +52,8 @@ def anything():
 
 def main():
     raw = sys.stdin.buffer.read()
-    # The lead's own tool calls (unless one started a helper), and every call about to be made: only worth it with something pending.
-    quiet = (b'"hook_event_name":"PreToolUse"' in raw or b'"hook_event_name":"UserPromptSubmit"' in raw
-             or b'"hook_event_name":"PostToolUse' in raw and b'"agent_id":' not in raw and b'"tool_name":"Agent"' not in raw)
+    # Every call about to be made: only worth it with something pending.
+    quiet = b'"hook_event_name":"PreToolUse"' in raw or b'"hook_event_name":"UserPromptSubmit"' in raw
     if quiet and not anything():
         return  # leave before loading anything
     with open(os.path.join(DATA, "token"), encoding="utf-8") as f:
@@ -82,7 +83,7 @@ def main():
     answer = json.loads(reply) if b" 200 " in head.split(b"\r\n")[0] else {}
     line = SAY.get(answer.get("say"))
     if line:
-        line = line.replace("{name}", str(answer.get("name"))).replace("{lead}", str(answer.get("lead")))
+        line = line.replace("{name}", str(answer.get("name"))).replace("{lead}", str(answer.get("lead"))).replace("{step}", str(answer.get("step")))
     note, deny = answer.get("note"), answer.get("deny")
     out = {}
     if deny:  # the note goes with the reason, which the agent is sure to read

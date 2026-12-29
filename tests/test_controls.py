@@ -255,9 +255,11 @@ class QuietTest(Base):
             self.tool(aid="../token")
             hook.assert_not_called()
             os.remove(f"{self.data}/pending/s1")
-            for name in ("PreToolUse", "UserPromptSubmit", "PostToolUse"):
+            for name in ("PreToolUse", "UserPromptSubmit"):
                 self.tool("s1", name=name)
             hook.assert_not_called()
+            self.tool("s1", name="PostToolUse")  # its task list may be behind
+            hook.assert_called_once()
 
     def test_server_down_is_silent(self):
         self.stop()

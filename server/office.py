@@ -38,6 +38,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
 FILES = re.compile(r"/(?:[a-z0-9-]+\.(?:css|js)|img/[a-z0-9-]+\.(?:webp|ttf))")
 POLL = 1.0
 NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminders per agent
+BEHIND, STALE = 10, 90_000  # a main chat's task list: tool calls, or ms, without a change before a reminder
 NO_MCP = ("web-fetch", "statusline-setup", "claude-code-guide")  # agent types without MCP tools
 BIGGEST = 256 * 1024  # bytes in one hook message
 SMALL = 8 * 1024  # bytes in one message from a page
@@ -124,6 +125,7 @@ class Hooks:
         self.lock = threading.Lock()
         self.calls = {}  # agent id -> tool calls since it last reported steps or was reminded
         self.asked = dict(db.execute("select id, n from reminders"))
+        self.lists = {}  # chat id -> [tool calls, since when, reminders], counted from the last change to its task list
         self.kept = [body for body, in db.execute("select body from flags")]
         office.flags = [json.loads(body) for body in self.kept]
 
@@ -138,6 +140,8 @@ class Hooks:
         known = self.office.chats.get(chat)
         if known and not aid and d.get("helper"):
             return "helper"
+        if known and not aid and event in ("PostToolUse", "PostToolUseFailure"):
+            return self.catch_up(chat, known.log, event == "PostToolUse" and tool.endswith(("update_plan", "office_steps")), now)
         if not known or not aid:
             return None
         if event == "SubagentStart":
@@ -153,6 +157,9 @@ class Hooks:
     def answer(self, d, now):
         """What the hook script needs for the line it shows: which one, and the names in it."""
         say = self.take(d, now)
+        if say == "list":
+            steps = self.office.chats[d["session_id"]].log.steps
+            return {"say": say, "step": next((s["t"] for s in steps if s["s"] == "now"), None) or "none"}
         if say not in ("hello", "start", "name", "helper"):
             return {"say": say}
         about = d["session_id"] if say == "hello" else d["helper"] if say == "helper" else d["agent_id"]
@@ -169,6 +176,19 @@ class Hooks:
             self.db.execute("insert or replace into reminders values (?, ?)", (aid, asked + 1))
             self.db.commit()
             return "tick" if log.steps else "steps"
+
+    def catch_up(self, chat, log, reported, now):
+        """Whether a main chat should hear that its task list is behind. The app ticks a last step itself, so only one with more to come can be."""
+        with self.lock:
+            if reported or chat not in self.lists:
+                self.lists[chat] = [0, now, 0]
+            row = self.lists[chat]
+            row[0] += not reported
+            calls, since, asked = row
+            if not any(s["s"] == "wait" for s in log.steps) or not log.quiet or asked >= MOST or min(calls, log.quiet) < BEHIND and now - since < STALE:
+                return None
+            row[:] = 0, now, asked + 1
+            return "list"
 
     def save(self):
         """Keep the flags, so a restart doesn't hide someone who is still waiting."""

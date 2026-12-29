@@ -89,7 +89,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `bin/office` | The command |
 | `server/` | The server. Reads Claude Code's logs and streams changes to the page |
 | `web/` | The page: plain JavaScript modules |
-| `hooks/` | One hook script, for instant updates, notes and stop |
+| `hooks/` | One hook script, for instant updates, notes, stop, and reminding agents to tick off their steps |
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/` | How the sticker characters were made |

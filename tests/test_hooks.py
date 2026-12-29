@@ -305,6 +305,68 @@ class ReminderTest(Case):
         self.assertEqual(got.count("steps"), 1)
 
 
+class ListTest(Case):
+    """A main chat's own task list."""
+    PLAN = "mcp__ccd_turn__update_plan"
+
+    def plan(self, hook=True, **args):
+        self.chat(use(self.PLAN, args, id="p"), result("p"))
+        self.look()
+        if hook:
+            self.assertIsNone(self.did(self.PLAN))
+
+    def did(self, tool="Bash", name="PostToolUse"):
+        return self.hooks.take({"hook_event_name": name, "session_id": "s1", "tool_name": tool}, self.now)
+
+    def work(self, calls, sec=0):
+        got = []
+        for k in range(1, calls + 1):
+            self.now += sec * 1000
+            self.n = getattr(self, "n", 0) + 1
+            self.chat(use("Bash", {"command": "ls"}, id=f"r{self.n}"), result(f"r{self.n}"))
+            self.look()
+            if line := self.did():
+                got.append((k, line))
+        return got
+
+    def items(self, *states):
+        return [{"content": f"Step {k}", "status": s} for k, s in enumerate(states, 1)]
+
+    def test_many_calls_without_a_tick(self):
+        self.plan(items=self.items("in_progress", "pending"))
+        self.assertEqual(self.work(60), [(10, "list"), (20, "list"), (30, "list")])
+
+    def test_one_long_call_is_enough(self):
+        self.plan(items=self.items("in_progress", "pending", "pending"))
+        self.assertEqual(self.work(1, sec=100), [(1, "list")])
+        self.assertEqual(self.work(2, sec=20), [])
+
+    def test_ticking_starts_over(self):
+        self.plan(items=self.items("in_progress", "pending", "pending"))
+        self.assertEqual(len(self.work(40)), 3)
+        self.plan(advance=True)
+        self.assertEqual(self.work(10), [(10, "list")])
+        self.plan(hook=False, advance=True)  # nothing left but the last step, which the app ticks
+        self.assertEqual(self.work(30, sec=60), [])
+
+    def test_a_tick_the_hook_missed(self):
+        self.plan(items=self.items("in_progress", "pending", "pending"))
+        self.work(9)
+        self.plan(hook=False, advance=True)
+        self.assertEqual(self.work(10), [(10, "list")])
+
+    def test_quiet_without_a_list(self):
+        self.assertEqual(self.work(30, sec=60), [])
+        self.assertIsNone(self.hooks.take({"hook_event_name": "PostToolUse", "session_id": "uncovered", "tool_name": "Bash"}, self.now))
+
+    def test_the_line_names_the_step(self):
+        self.plan(items=self.items("completed", "in_progress", "pending"))
+        self.now += 100_000
+        self.chat(use("Bash", {"command": "ls"}, id="z"), result("z"))
+        self.look()
+        self.assertEqual(self.hooks.answer({"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash"}, self.now), {"say": "list", "step": "Step 2"})
+
+
 class McpTest(unittest.TestCase):
     def test_input_checks(self):
         three = ["A", "B", "C"]
@@ -372,6 +434,15 @@ class ScriptTest(Case):
         self.assertEqual(line["hookEventName"], "PostToolUse")
         self.assertIn("no steps", line["additionalContext"])
 
+    def test_a_list_that_is_behind_reaches_the_chat(self):
+        self.chat(use("mcp__ccd_turn__update_plan", {"items": [{"content": "Paint it", "status": "in_progress"}, {"content": "Dry", "status": "pending"}]}, id="p"), result("p"),
+                  use("Bash", {"command": "ls"}, id="z"), result("z"))
+        self.look()
+        done = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash"}
+        self.assertEqual(self.run_hook(done)[0], "")
+        self.hooks.lists["s1"][1] -= office.STALE
+        self.assertIn("current step there: Paint it.", json.loads(self.run_hook(done)[0])["hookSpecificOutput"]["additionalContext"])
+
     def test_names_reach_the_agents(self):
         said = lambda d: json.loads(self.run_hook(d)[0])["hookSpecificOutput"]["additionalContext"]
         self.assertIn(f"this chat is {self.names.name('s1')}.", said({"hook_event_name": "SessionStart", "session_id": "s1", "source": "startup"}))
@@ -412,7 +483,8 @@ class ScriptTest(Case):
         with mock.patch.object(self.hooks, "take", return_value=None) as take:
             self.run_hook(event("PostToolUse in a helper"))
             self.assertEqual(set(take.call_args[0][0]), {"hook_event_name", "session_id", "agent_id", "agent_type", "tool_name"})
-            self.run_hook(event("PostToolUse in the lead", tool_name="Bash"))
+            for name in ("PreToolUse", "UserPromptSubmit"):  # nothing is pending
+                self.run_hook({"hook_event_name": name, "session_id": "s1", "tool_name": "Bash"})
             take.assert_called_once()
 
     def test_silent_when_the_office_is_closed_or_stuck(self):

@@ -225,7 +225,7 @@ class Log:
                 act["files"], act["new"] = self.writes(name, args), name == "Write"
                 self.open[b.get("id")] = act
                 self.calls += 1
-                self.quiet += 1
+                self.quiet = 0 if name.endswith("update_plan") else self.quiet + 1
                 if not name.endswith(("update_plan", "office_steps")):
                     self.acts.append(act)
                     self.story.act(act, next((s["t"] for s in self.steps if s["s"] == "now"), ""))
