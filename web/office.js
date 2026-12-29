@@ -5,7 +5,7 @@ import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
 import * as clock from './clock.js';
 import * as clouds from './clouds.js';
-import {controls, leaveRepo, leaving} from './controls.js';
+import {controls, leaveRepo, leaving, settled} from './controls.js';
 import * as center from './datacenter.js';
 import * as daylight from './daylight.js';
 import * as exit from './exit.js';
@@ -494,6 +494,7 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   clear();
   together = null;
   figures = new Map();
+  settled();
   cur = id;
   moveTo(into);
   sel = hover = tip = null;
@@ -584,7 +585,7 @@ export function start() {
     else if (!on && sel && v.contains(e.target)) closePanel();
   });
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || o.hidden) return;
+    if (e.key !== 'Escape' || o.hidden || e.target.closest?.('select')) return;
     if (sel) closePanel();
     else if (cur || town !== null) leave();
   });

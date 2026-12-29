@@ -36,6 +36,8 @@ if (!$('view').classList.contains('out') || $('view').offsetWidth !== wide) say(
 $('office').dispatchEvent(new f.contentWindow.PointerEvent('pointerleave'));
 key('Escape');
 await until('the city again', () => title() === 'web-shop' && !here()[1] && here()[0] === SHOP);
+$('weather').dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+if (here()[0] !== SHOP) say('closing the menu leaves the city');
 key('Escape');
 await until('the map again', () => title() === 'Agent Office' && !here()[0]);
 

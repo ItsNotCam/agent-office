@@ -58,6 +58,9 @@ const REPO = 'leave repo';
 export const leaveRepo = t => t.key === 'elsewhere' || !(live.local || paired) ? null
   : `data-leave-repo="${esc(t.key)}" data-repo="${esc(t.repo)}" data-many="${t.chats.length}" title="Takes this repo out of the office. Its chats keep running." aria-label="${esc(`Take ${t.repo} out of the office`)}"${sending.has(REPO) ? ' disabled' : ''}`;
 
+// Forgets why a repo couldn't leave, once that's no longer on show.
+export const settled = () => failed.delete(REPO);
+
 // The button in the corner of a room, or of the city of `t`. Like dismissing, leaving only tidies the page.
 export function leaving(c, t) {
   const a = c?.agents[0], can = t ? !!leaveRepo(t) : !!a && may(a, 'leave') && !!(live.local || paired), key = c ? `leave ${c.id}` : REPO, busy = sending.has(key), why = (can || !c) && failed.get(key);
