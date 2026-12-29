@@ -60,12 +60,14 @@ document.body.textContent = `RESULT ${bad.size} of ${KINDS.length} kinds|${[...b
 
 
 class Pages(http.server.SimpleHTTPRequestHandler):
+    check = ""
+
     def log_message(self, *args):
         pass
 
     def do_GET(self):
-        page = {"/check.html": ("text/html", '<!DOCTYPE html><meta charset="utf-8"><body><script type="module" src="/check.js"></script>'),
-                "/check.js": ("text/javascript", CHECK)}.get(self.path)
+        page = {"/check.html": ("text/html", '<!DOCTYPE html><meta charset="utf-8"><body><header></header><script type="module" src="/check.js"></script>'),
+                "/check.js": ("text/javascript", self.check)}.get(self.path)
         if not page:
             return super().do_GET()
         self.send_response(200)
@@ -74,19 +76,25 @@ class Pages(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(page[1].encode())
 
 
+def result(test, check):
+    """What a check, run as a script in the page, wrote after RESULT: how many things were wrong, and which."""
+    pages = type("Checked", (Pages,), {"check": check})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(pages, directory=WEB))
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        page = subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}", "--virtual-time-budget=30000", "--dump-dom",
+                               f"http://127.0.0.1:{server.server_port}/check.html"], capture_output=True, text=True, timeout=90).stdout
+    found = re.search(r"RESULT (\d+)[^|]*\|(.*)\|?END", page, re.S)
+    test.assertTrue(found, "the check never finished")
+    test.assertEqual(found[1], "0", found[2].replace("|", "\n"))
+
+
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class RoomsTest(unittest.TestCase):
     def test_every_room_at_every_size(self):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Pages, directory=WEB))
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-            page = subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}", "--virtual-time-budget=30000", "--dump-dom",
-                                   f"http://127.0.0.1:{server.server_port}/check.html"], capture_output=True, text=True, timeout=90).stdout
-        found = re.search(r"RESULT (\d+)[^|]*\|(.*)\|?END", page, re.S)
-        self.assertTrue(found, "the check never finished")
-        self.assertEqual(found[1], "0", found[2].replace("|", "\n"))
+        result(self, CHECK)
 
 
 if __name__ == "__main__":
