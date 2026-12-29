@@ -17,6 +17,7 @@ import processes
 import repos
 import story
 
+ELSEWHERE = {"key": "elsewhere", "repo": "Elsewhere"}  # the home of chats that haven't worked in a repo
 QUIET = 300_000  # ms without news before an agent counts as quiet
 DORMANT = 5 * 60_000  # ms after its turn before a chat nobody uses goes dormant
 KEEP = 24 * 3600_000  # ms a closed chat stays on the board
@@ -156,6 +157,7 @@ class Log:
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
         self.told = {}  # progress reports and summaries: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
+        self.been = {}  # every folder it worked in, once each, oldest first
 
     def feed(self, row):
         kind = row.get("type")
@@ -178,6 +180,7 @@ class Log:
         cwd = row.get("cwd")
         if isinstance(cwd, str) and cwd != self.cwd:
             self.cwd = cwd
+            self.been.setdefault(cwd)
             if not self.moves or self.moves[-1] != cwd:  # a `cd` already counted
                 self.moves.append(cwd)
         if kind == "assistant":
@@ -201,6 +204,8 @@ class Log:
                 there = folder(name, args, self.cwd) if isinstance(args, dict) else None
                 if there:
                     (self.reads if name == "Read" else self.moves).append(there)
+                    if name != "Read":
+                        self.been.setdefault(there)
                 elif name in ("EnterWorktree", "ExitWorktree"):  # a deliberate move, so earlier ones no longer count
                     self.moves.clear()
                     self.cwd = None
@@ -370,6 +375,8 @@ class Office:
         self.dismissed = dict  # gives failed helper's id -> when it last did something, once the user has dismissed it
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
+        self.homes = {}  # chat id -> {"key", "repo"} of the repo it belongs to, once it has one
+        self.settled = set()  # chats whose home isn't saved yet
 
     def sessions(self):
         found = {}
@@ -428,13 +435,38 @@ class Office:
         for sid, path in paths.items():
             chat = self.chats.setdefault(sid, Chat(sid))
             chat.poll(path)
+            self.settle(sid, chat.log)
             if chat.log.first:
                 out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed))
         titles = {c["id"]: c["title"] for c in out}
         for up in (c["from"] for c in out if c["from"]):
             up["title"] = up["title"] or titles.get(up["id"]) or "another chat"
+        self.house(out)
         self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
         return sorted(out, key=lambda c: c["since"])
+
+    def home_of(self, sid):
+        return next((self.homes[x] for x in self.kin.ids(sid) if x in self.homes), None)
+
+    def settle(self, sid, log):
+        """Finds the repo a chat was started in, or else the first one it worked in. Once it has one, it stays."""
+        home = None if self.home_of(sid) else next(filter(None, map(self.repos.home, log.been)), None)
+        if home:
+            self.homes[sid] = home
+            self.settled.add(sid)
+
+    def town(self, sid):
+        """The home a chat is shown under: that of its topmost parent, if that one is in the office or its home is known. So a family stays together."""
+        top = next(x for x in reversed([sid, *self.kin.above(sid)]) if x in self.chats or self.home_of(x))
+        return self.home_of(top) or ELSEWHERE
+
+    def house(self, chats):
+        """Gives each chat its `home`. Repos that share a name get their parent folder added to it."""
+        homes = {c["id"]: self.town(c["id"]) for c in chats}
+        names = Counter({h["key"]: h["repo"] for h in homes.values()}.values())
+        for c in chats:
+            h = homes[c["id"]]
+            c["home"] = h if names[h["repo"]] == 1 else {**h, "repo": f"{h['repo']} ({os.path.basename(os.path.dirname(h['key']))})"}
 
     def hear(self, at, d):
         """A hook says someone may be waiting for the user. Some events don't say which agent."""

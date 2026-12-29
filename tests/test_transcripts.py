@@ -74,6 +74,10 @@ class Case(unittest.TestCase):
         if meta is not None:
             self.write(base + ".meta.json", json.dumps(meta))
 
+    def app(self, key, sid, start=None, **more):
+        self.write(f".config/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
+            "sessionId": f"local_{key}", "cliSessionId": sid, "title": key.title(), "spawnedFrom": start and {"sessionId": f"local_{start}"}, **more}))
+
     def look(self, aid=None, later=0):
         chats = self.office.poll(NOW + later * 1000)
         agents = {a["id"]: a for c in chats for a in c["agents"]}
@@ -285,10 +289,6 @@ class TranscriptTest(Case):
         del self.covers[-2:]
         self.assertEqual(set(self.look()), {"s1", "tree", "other"})
 
-    def app(self, key, sid, start=None, **more):
-        self.write(f".config/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
-            "sessionId": f"local_{key}", "cliSessionId": sid, "title": key.title(), "spawnedFrom": start and {"sessionId": f"local_{start}"}, **more}))
-
     def test_a_chat_knows_its_page_in_the_app(self):
         self.chat(prompt())
         self.chat(prompt(), sid="terminal")
@@ -472,9 +472,13 @@ class PlaceTest(Case):
         return w and (w["repo"], w["branch"], w["worktree"])
 
     def restart(self):
-        places = self.office.places
+        places, homes = self.office.places, self.office.homes
         self.office = T.Office(self.home, lambda: self.covers, self.proc)
-        self.office.places = json.loads(json.dumps(places))
+        self.office.places, self.office.homes = json.loads(json.dumps([places, homes]))
+
+    def homes(self, later=0):
+        """Chat id -> the repo it's shown under."""
+        return {c["id"]: c["home"]["repo"] for c in self.office.poll(NOW + later * 1000)}
 
     def test_main_folder_and_linked_worktree(self):
         os.makedirs(self.shop + "/web/css")
@@ -581,6 +585,70 @@ class PlaceTest(Case):
         with mock.patch.object(T.repos, "far", return_value=(self.home + "/src/",)), mock.patch.object(T.repos, "climb") as climb:
             self.assertIsNone(self.look("s1")["where"])
         climb.assert_not_called()
+
+    def test_home_is_the_main_folder_of_the_repo_it_started_in(self):
+        os.makedirs(self.shop + "/web/css")
+        self.head("src/other/.git", "main")
+        starts = {"top": self.shop, "sub": self.shop + "/web/css", "inside": self.tree("src/shop/.claude/worktrees/till", "till"), "outside": self.tree("src/shop-fix", "fix"),
+                  "removed": self.shop + "/.claude/worktrees/gone", "deleted": self.shop + "/old/pages"}
+        for sid, cwd in starts.items():
+            self.chat(prompt(cwd=cwd), *[use("Edit", {"file_path": self.home + "/src/other/a"})] * 20, sid=sid)
+        self.assertEqual({c["id"]: c["home"] for c in self.office.poll(NOW)}, dict.fromkeys(starts, {"key": self.shop, "repo": "shop"}))
+
+    def test_home_of_a_bare_repo(self):
+        for bare, folder in (("api.git", "api-dev"), ("site/.bare", "site/dev")):
+            self.write(f"src/{bare}/worktrees/dev/commondir", "../..")
+            self.head(f"src/{bare}/worktrees/dev", "dev")
+            self.write(f"src/{folder}/.git", f"gitdir: {self.home}/src/{bare}/worktrees/dev")
+            self.chat(prompt(cwd=f"{self.home}/src/{folder}"), sid=folder.replace("/", "-"))
+        self.assertEqual({c["home"]["key"]: c["home"]["repo"] for c in self.office.poll(NOW)}, {self.home + "/src/api.git": "api", self.home + "/src/site": "site"})
+
+    def test_a_chat_that_started_outside_a_repo_waits_elsewhere_for_its_first_one(self):
+        self.head("src/other/.git", "main")
+        os.makedirs(self.home + "/notes")
+        self.chat(prompt(cwd=self.home + "/notes"), use("Read", {"file_path": self.home + "/src/other/a"}))
+        self.assertEqual(self.office.poll(NOW)[0]["home"], T.ELSEWHERE)  # a look at a file isn't work
+        self.chat(use("EnterWorktree"), use("Bash", {"command": f"cd {self.shop} && make"}), use("EnterWorktree"), *[use("Edit", {"file_path": f"{self.home}/src/other/{n}/a"}) for n in range(80)])
+        self.assertEqual(self.homes(1), {"s1": "shop"})
+
+    def test_a_home_never_changes(self):
+        self.chat(prompt(cwd=self.shop))
+        self.assertEqual((self.homes(), self.office.settled), ({"s1": "shop"}, {"s1"}))
+        self.office.settled.clear()
+        self.head("src/other/.git", "main")
+        self.chat(prompt("New", cwd=self.home + "/src/other"), mode="w")
+        shutil.rmtree(self.shop)
+        self.assertEqual(self.homes(9), {"s1": "shop"})
+        self.restart()
+        self.assertEqual((self.homes(20), self.office.settled), ({"s1": "shop"}, set()))
+        self.app("s1", "s2", priorCliSessionIds=["s1"])  # resumed under a new id
+        self.chat(prompt(cwd=self.home + "/src/other"), sid="s2")
+        self.assertEqual(self.homes(30)["s2"], "shop")
+
+    def test_a_family_has_one_home(self):
+        links = {"kid": "mum", "baby": "kid"}
+        self.office.kin.links = lambda: links
+        self.head("src/other/.git", "main")
+        os.makedirs(self.home + "/notes")
+        self.chat(prompt(cwd=self.home + "/notes"), sid="mum")
+        self.chat(prompt(cwd=self.shop), sid="kid")
+        self.chat(prompt(cwd=self.home + "/src/other"), sid="baby")
+        self.assertEqual(self.homes(), dict.fromkeys(("mum", "kid", "baby"), "Elsewhere"))
+        self.chat(use("Bash", {"command": "cd ../src/other; ls"}), sid="mum")
+        self.assertEqual(self.homes(1), dict.fromkeys(("mum", "kid", "baby"), "other"))
+        self.covers = [("left", "mum"), ("chat", "kid")]
+        self.assertEqual(self.homes(2), {"kid": "other", "baby": "other"})  # her home is still known
+        links.clear()
+        self.covers = [("repo", REPO)]
+        self.assertEqual(self.homes(9), {"mum": "other", "kid": "shop", "baby": "other"})
+
+    def test_repos_with_one_name_say_which_is_which(self):
+        self.head("work/shop/.git", "main")
+        self.chat(prompt(cwd=self.shop))
+        self.assertEqual(self.homes(), {"s1": "shop"})
+        self.chat(prompt(cwd=self.home + "/work/shop"), sid="s2")
+        self.assertEqual(self.homes(1), {"s1": "shop (src)", "s2": "shop (work)"})
+        self.assertEqual({h["repo"] for h in self.office.homes.values()}, {"shop"})
 
 
 if __name__ == "__main__":

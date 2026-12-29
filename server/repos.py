@@ -52,19 +52,29 @@ def branch(git, at=None):
     return head[:7] if name == head else name if name != ".invalid" else None  # .invalid: kept in a format this can't read
 
 
-def label(top, at=None):
-    """{repo, branch, worktree, path} for a repo's top folder, or None if it's no longer there. A main folder has no worktree name."""
+def source(top):
+    """(its git folder, the repo's main folder if `top` is a linked worktree) for a repo's top folder, or None if it's no longer there."""
     git = os.path.join(top, ".git")
     if os.path.isfile(git):
         git = os.path.normpath(os.path.join(top, read(git).removeprefix("gitdir:").strip()))
     if not read(git, "HEAD"):
         return None
-    shared, repo = read(git, "commondir"), os.path.basename(top)
-    if shared:  # a linked worktree: name the repo after its main folder
-        main = os.path.normpath(os.path.join(git, shared))
-        repo = os.path.basename(main)
-        repo = os.path.basename(os.path.dirname(main)) if repo.startswith(".") else repo.removesuffix(".git")
-    return {"repo": repo, "branch": branch(git, at), "worktree": os.path.basename(top) if shared else None, "path": top}
+    shared = read(git, "commondir")
+    main = shared and os.path.normpath(os.path.join(git, shared))
+    return git, os.path.dirname(main) if os.path.basename(main).startswith(".") else main
+
+
+def label(top, at=None):
+    """{repo, branch, worktree, path} for a repo's top folder, or None if it's no longer there. A main folder has no worktree name."""
+    found = source(top)
+    if not found:
+        return None
+    git, main = found
+    return {"repo": named(main or top), "branch": branch(git, at), "worktree": os.path.basename(top) if main else None, "path": top}
+
+
+def named(main):
+    return os.path.basename(main).removesuffix(".git")
 
 
 def removed(path, name):
@@ -96,6 +106,14 @@ class Repos:
                 top = gone
             self.tops[folder], was = (self.now, top), top
         return was
+
+    def home(self, folder):
+        """{key, repo} of the repo a folder is in: its main folder and its name. None outside a repo."""
+        top = self.top(folder)
+        if top and not os.path.exists(top):  # a removed worktree may have been inside its repo
+            top = climb(top)[0]
+        found = top and source(top)
+        return {"key": found[1] or top, "repo": named(found[1] or top)} if found else None
 
     def label(self, top):
         if top not in self.labels:

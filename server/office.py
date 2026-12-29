@@ -57,6 +57,7 @@ def open_db(data=DATA):
     db.execute("create table if not exists rests (id text primary key, at int)")
     db.execute("create table if not exists links (id text primary key, parent text)")
     db.execute("create table if not exists places (id text primary key, body text, at int)")
+    db.execute("create table if not exists homes (id text primary key, key text, repo text)")
     notify.make_table(db)
     db.commit()
     return db
@@ -170,11 +171,12 @@ class Hooks:
 
 
 class Places:
-    """Keeps where each agent worked, so one that has finished still says so after a restart."""
+    """Keeps where each agent worked, so one that has finished still says so after a restart, and which repo each chat belongs to."""
 
     def __init__(self, db, office):
         self.db, self.office = db, office
         office.places = {i: (json.loads(body), at) for i, body, at in db.execute("select id, body, at from places")}
+        office.homes = {i: {"key": key, "repo": repo} for i, key, repo in db.execute("select id, key, repo from homes")}
 
     def save(self):
         rows = [(i, json.dumps(self.office.places[i][0]), self.office.places[i][1]) for i in self.office.moved]
@@ -182,6 +184,11 @@ class Places:
             self.db.executemany("insert or replace into places values (?, ?, ?)", rows)
             self.db.commit()
             self.office.moved.clear()
+        new = [(i, self.office.homes[i]["key"], self.office.homes[i]["repo"]) for i in self.office.settled]
+        if new:
+            self.db.executemany("insert or replace into homes values (?, ?, ?)", new)
+            self.db.commit()
+            self.office.settled.clear()
 
 
 def version():
