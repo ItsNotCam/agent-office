@@ -1,8 +1,8 @@
-// The details panel's controls: a note to an agent, stopping it (always confirmed), dismissing one that failed, and what to say when neither can be used.
+// The details panel's controls: a note to an agent, stopping it or dismissing one that failed (both always confirmed), and what to say when neither can be used.
 import {LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
-let asking = null;  // the agent the open stop dialog is about
+let asking = null;  // what the open dialog is about: {id, what: 'stop' or 'dismiss'}
 const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
 
 async function me() {
@@ -37,12 +37,16 @@ const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
 
 // Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
 export function controls(a, c) {
+  if (asking && (asking.id !== a.id || !may(a, asking.what))) dialog.close();
   return [...dismissal(a), ...steering(a, c)];
 }
 
+const gone = a => LEFT.has(a.state) || a.state === 'closed';
+const may = (a, what) => what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
+
 // A helper that failed keeps its desk until it's dismissed. That only tidies the page, so this computer needs no pairing for it.
 function dismissal(a) {
-  if (a.lead || a.state !== 'failed' || !(live.local || paired)) return [];
+  if (!may(a, 'dismiss') || !(live.local || paired)) return [];
   const busy = sending.has(a.id), why = failed.get(a.id);
   return [[`dismiss:${a.id}`, `<div class="ctl-dismiss"><button data-dismiss="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Dismissing' : 'Dismiss'}</button><p>Clears its desk. Its log stays on the Board.</p>${
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
@@ -58,9 +62,7 @@ async function dismiss(id) {
 }
 
 function steering(a, c) {
-  const left = LEFT.has(a.state) || a.state === 'closed';
-  if (asking && (asking !== a.id || left || !a.can || a.stop)) dialog.close();
-  if (left) return [];
+  if (gone(a)) return [];
   if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
   if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
   if (paired === null) return [];
@@ -102,22 +104,25 @@ dialog.setAttribute('aria-describedby', 'ctl-what');
 dialog.addEventListener('close', () => { if (!dialog.open) asking = null; });
 dialog.addEventListener('keydown', e => e.stopPropagation());  // Escape closes this, not the panel behind it
 
-function ask(id) {
+function ask(id, what) {
   const {a, c} = find(id) ?? {};
   if (!a) return;
-  asking = id;
-  dialog.innerHTML = `<h2 id="ctl-title">Stop ${esc(a.name)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
-    <p id="ctl-what">It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}</p>
-    <div><button data-keep autofocus>Cancel</button><button data-yes>Stop ${esc(a.name)}</button></div>`;
+  asking = {id, what};
+  const [verb, will] = what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
+    : ['Stop', `It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}`];
+  dialog.innerHTML = `<h2 id="ctl-title">${verb} ${esc(a.name)}?</h2><p class="ctl-task">${esc(a.lead ? c.title : a.title)}</p>
+    <p id="ctl-what">${will}</p>
+    <div><button data-keep autofocus>Cancel</button><button data-yes>${verb} ${esc(a.name)}</button></div>`;
   dialog.showModal();
 }
 
 async function confirmed() {
-  const id = asking;
+  const {id, what} = asking ?? {};
   dialog.close();
-  // Only if the panel still shows the agent that was asked about, and it can still be stopped.
-  const there = id && document.querySelector(`[data-stop="${CSS.escape(id)}"]`)?.offsetParent, a = there && find(id)?.a;
-  if (!a || !a.can || a.stop || LEFT.has(a.state) || a.state === 'closed') return;
+  // Only if the panel still shows the agent that was asked about, and it can still be done.
+  const there = id && document.querySelector(`[data-${what}="${CSS.escape(id)}"]`)?.offsetParent, a = there && find(id)?.a;
+  if (!a || !may(a, what)) return;
+  if (what === 'dismiss') return dismiss(id);
   stopping.add(id);
   live.draw();
   await post('/api/stop', {id}, id);
@@ -136,7 +141,7 @@ addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.send) send(b.dataset.send);
-  else if (b.dataset.dismiss) dismiss(b.dataset.dismiss);
-  else if (b.dataset.stop) ask(b.dataset.stop);
+  else if (b.dataset.dismiss) ask(b.dataset.dismiss, 'dismiss');
+  else if (b.dataset.stop) ask(b.dataset.stop, 'stop');
   else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();
 });

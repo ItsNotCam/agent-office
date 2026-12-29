@@ -37,7 +37,7 @@ details[open]>summary::marker{content:'\25be  '}
 h2 .open{padding:var(--px) calc(4*var(--px)) calc(2*var(--px));align-self:flex-start}
 button:disabled{opacity:.5;cursor:default}
 button[aria-pressed=true]{--lit:#64b5a4;--dim:#10292f;--face:#256666;--face2:#256666;color:#fff}
-#need,.ctl-ask [data-yes]{--lit:#e0735a;--dim:#641f29;--face:#b8402f;--face2:#c24a3b;color:#fff}
+#need,.ctl-ask [data-yes],.ctl-dismiss button{--lit:#e0735a;--dim:#641f29;--face:#b8402f;--face2:#c24a3b;color:#fff}
 #ask{--lit:#8bb0cf;--dim:#26344e;--face:#385070;--face2:#46648a;color:#fff}
 select{appearance:none;text-align:left;padding-right:calc(14*var(--px));--dot:linear-gradient(var(--ink) 0 0) no-repeat right;
   background:var(--dot) calc(5*var(--px)) top calc(50% - var(--px))/calc(5*var(--px)) var(--px),var(--dot) calc(6*var(--px)) top 50%/calc(3*var(--px)) var(--px),var(--dot) calc(7*var(--px)) top calc(50% + var(--px))/var(--px) var(--px),var(--face)}
