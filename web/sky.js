@@ -14,6 +14,23 @@ export function over(s) {
   if (s && !going) last = performance.now(), going = requestAnimationFrame(tick);
 }
 
+// Multiplies what's drawn by a colour, and leaves the empty parts empty.
+const copy = document.createElement('canvas');
+function tint(c, colour) {
+  const {width, height} = c.canvas, k = copy.getContext('2d');
+  if (copy.width !== width || copy.height !== height) Object.assign(copy, {width, height});
+  k.globalCompositeOperation = 'copy';
+  k.drawImage(c.canvas, 0, 0);
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'multiply';
+  c.fillStyle = colour;
+  c.fillRect(0, 0, width, height);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(copy, 0, 0);
+  c.restore();
+}
+
 function tick(at) {
   going = 0;
   const canvas = $('sky');
@@ -21,7 +38,7 @@ function tick(at) {
   going = requestAnimationFrame(tick);
   const dt = Math.max(0, Math.min(.1, (at - last) / 1000)), still = calm(), clouded = !!scene.site, veil = clouded ? daylight.now.veil : null;
   last = at;
-  if (!still) weather.drift(dt);
+  if (!still) weather.drift(dt, scene);
   const {kind, cloud, wind, gloomy} = weather.now;
   clouds.step(still ? 9 : dt, {cloud: kind === 'off' ? null : cloud, wind: still ? [0, 0] : wind, gloomy});  // with nothing moving, they're all there at once
   clouds.aim(scene);
@@ -37,6 +54,7 @@ function tick(at) {
   const [x, y] = [Math.round(l * k), Math.round(t * k)], part = [x, y, x + w, y + h], unit = Math.max(DOT, scene.zoom) * sharp;
   c.setTransform(1, 0, 0, 1, -x, -y);
   weather.draw(c, part, unit);
-  if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
-  weather.glow(c, part);
+  if (veil && kind === 'meteorstorm') tint(c, daylight.now.tint);  // its smoke is dark, and the veil is for what's pale
+  else if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
+  weather.glow(c, part, unit);
 }

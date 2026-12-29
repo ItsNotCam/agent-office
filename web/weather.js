@@ -1,13 +1,14 @@
 // The weather over the map and the cities: which kind it is, and the rain, snow, fog and lightning themselves.
 import {calm} from './common.js';
 import {BAYER, patches, rng, tiled} from './ground.js';
+import * as meteors from './meteors.js';
 
-export const KINDS = [['random', 'Random'], ['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow']];
+export const KINDS = [['random', 'Random'], ['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow'], ['meteors', 'Meteor shower'], ['meteorstorm', 'Meteor storm']];
 
 // ---------- a small picture of each ----------
 
 // Drawn as rows of dots: a letter is a colour and a space is nothing.
-const INK = {y: '#f2b63c', o: '#d98324', w: '#f4f8ff', g: '#a9b8cf', d: '#7486a6', b: '#3f8fd8', k: '#2c2a38'};
+const INK = {y: '#f2b63c', o: '#d98324', w: '#f4f8ff', g: '#a9b8cf', d: '#7486a6', b: '#3f8fd8', k: '#2c2a38', r: '#cf4326'};
 const PICTURES = {
   random: ['kkkkkkkkk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kwwwkwwwk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kkkkkkkkk'],
   clear: ['    y    ', ' y     y ', '   yyy   ', '  yyyyy  ', 'y yyyyy y', '  yyyyo  ', '   yoo   ', ' y     y ', '    y    '],
@@ -16,6 +17,8 @@ const PICTURES = {
   rain: ['   ggg   ', '  ggggg  ', ' ggggggg ', 'ggggggggg', ' ddddddd ', '         ', ' b  b  b ', 'b  b  b  ', '         '],
   storm: ['  ddddd  ', ' ddddddd ', 'ddddddddd', ' ddddddd ', '    yy   ', '   yy    ', '  yyyy   ', '    y    ', '   y     '],
   snow: ['    g    ', ' g  g  g ', '  g g g  ', '   ggg   ', 'ggggwgggg', '   ggg   ', '  g g g  ', ' g  g  g ', '    g    '],
+  meteors: ['       bb', '     bbb ', '   y bb  ', '   yb  b ', ' yyyyy b ', '  yyo b  ', '  yoo    ', ' yy oo   ', '         '],
+  meteorstorm: ['      r o', '    r oy ', '   royyo ', '  royywyo', '  kkoyyo ', ' kddkoor ', ' kddk r  ', '  kk     ', 'o    r  o'],
 };
 export const icon = kind => `<svg viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">${PICTURES[kind].flatMap((row, y) => [...row].map((c, x) => c === ' ' ? '' : `<path fill="${INK[c]}" d="M${x} ${y}h1v1h-1z"/>`)).join('')}</svg>`;
 
@@ -30,10 +33,12 @@ const SORTS = {
   rain: {cloud: .85, rain: .7, snow: 0, fog: 0, wind: [12, 2]},
   storm: {cloud: 1, rain: 1, snow: 0, fog: 0, wind: [26, 5]},
   snow: {cloud: .7, rain: 0, snow: .8, fog: 0, wind: [9, 2]},
+  meteors: {cloud: .12, rain: 0, snow: 0, fog: 0, wind: [8, 2]},
+  meteorstorm: {cloud: .35, rain: 0, snow: 0, fog: 0, wind: [14, 3]},
 };
-const GLOOMY = ['rain', 'storm', 'snow'];  // these have grey clouds
+const GLOOMY = ['rain', 'storm', 'snow', 'meteorstorm'];  // these have grey clouds
 const CHANGE = 2;  // seconds from one kind of weather to the next
-const OFTEN = {clear: 3, cloudy: 3, rain: 2, snow: 2, fog: 1, storm: 1};  // how likely each is when it's left to chance
+const OFTEN = {clear: 3, cloudy: 3, rain: 2, snow: 2, fog: 1, storm: 1, meteors: 1, meteorstorm: 1};  // how likely each is when it's left to chance
 
 // How it is right now.
 export const now = {kind: 'clear', ...SORTS.clear, gloomy: false};
@@ -79,8 +84,8 @@ const flash = {at: -9, next: 0};
 let clock = 0;
 const lean = () => Math.round(now.wind[0] * .28) / 20;  // how slanted the rain falls
 
-// Moves on the weather, and what falls and drifts.
-export function drift(dt) {
+// Moves on the weather, and what falls and drifts over this scene.
+export function drift(dt, scene) {
   clock += dt;
   if (now.kind !== 'off' && performance.now() > until) chance();
   turn(dt / CHANGE);
@@ -91,6 +96,7 @@ export function drift(dt) {
   if (!now.fog) bank = null;
   if (now.kind !== 'storm') flash.next = clock + 5;
   else if (clock > flash.next) flash.at = clock, flash.next = clock + 16 + Math.random() * 34;
+  meteors.drift(dt, now.kind, scene);
 }
 
 // ---------- drawing ----------
@@ -191,7 +197,7 @@ function lit() {
   return Math.max(0, Math.ceil(glow * 6) / 6 * .2);
 }
 // Differs whenever it would look different.
-export const look = () => calm() ? now.fog : now.rain || now.snow || lit() ? clock : [now.fog, ...now.fog ? flown.fog.map(v => Math.round(v * 2)) : []].join();
+export const look = () => calm() ? now.fog : now.rain || now.snow || lit() ? clock : [now.fog, meteors.look(), ...now.fog ? flown.fog.map(v => Math.round(v * 2)) : []].join();
 // Draws what falls, and the fog. With reduced motion there's only the fog.
 export function draw(c, part, unit) {
   const u = Math.max(1, Math.round(unit));
@@ -200,10 +206,12 @@ export function draw(c, part, unit) {
   if (now.fog > 0) foggy(c, part, Math.max(1, Math.round(unit * 1.3)));
   if (!calm() && now.rain > 0) raining(c, part, unit, u);
   if (!calm() && now.snow > 0) snowing(c, part, unit, u);
+  meteors.draw(c, unit);
   c.restore();
 }
-// Draws what gives light itself: now and then a flash of lightning.
-export function glow(c, [l, t, r, b]) {
+// Draws what gives light itself: meteors, and now and then a flash of lightning.
+export function glow(c, [l, t, r, b], unit) {
+  meteors.glow(c, unit);
   const bright = calm() ? 0 : lit();
   if (!bright) return;
   c.fillStyle = `rgba(198,212,248,${bright.toFixed(3)})`;

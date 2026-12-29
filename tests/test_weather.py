@@ -4,8 +4,9 @@ import unittest
 import test_labels
 
 CHANCE = """
-const {pick, play, drift, now} = await import('/weather.js');
-const say = m => bad.add(m), KINDS = ['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'], seen = new Set();
+const {pick, play, drift: move, now} = await import('/weather.js');
+const drift = dt => move(dt, {bounds: [0, 0, 900, 600], part: [0, 0, 900, 600]});
+const say = m => bad.add(m), KINDS = ['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow', 'meteors', 'meteorstorm'], seen = new Set();
 let time = 0;
 performance.now = () => time;
 pick('random');
