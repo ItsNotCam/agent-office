@@ -6,7 +6,7 @@ export const TILE = 16, WALK = 2.1;  // tiles a second at an easy pace
 const STEP = 32;  // the canvas moves over the scene in steps of this many pixels, so it isn't moved for every one you scroll
 const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 
-const sheet = Object.assign(new Image(), {src: SHEET});
+export const sheet = Object.assign(new Image(), {src: SHEET});
 export const ready = sheet.decode();
 let dots = null;  // the sheet's pixels, to tell what's under the pointer
 const pixels = () => {
@@ -126,6 +126,12 @@ export class Scene {
     if (u < r && v < d && u + w > l && v + h > t) this.c.drawImage(from, sx, sy, w, h, u, v, w, h);
   }
 
+  // A thing with a picture of its own, `img`, instead of a sprite: `ax`, `ay` is the spot in it that stands on the floor.
+  figure({img, ax, ay, x, y, z = 0}) {
+    const [a, b] = px(x, y, z);
+    this.c.drawImage(img, this.snap(this.left + a - ax, true), this.snap(this.top + b - ay, true));
+  }
+
   // The bright edge around a picture `w` by `h`, `r` thick, drawn once and kept.
   outline(key, w, h, r, round, paint) {
     const had = this.edges.get(key);
@@ -241,9 +247,15 @@ export class Scene {
   paint() {
     const [l, t, r, b] = this.reach ?? this.bounds, had = this.ground?.reach;
     if (had && had[0] <= l && had[1] <= t && had[2] >= r && had[3] >= b) return;
+    if (this.backdrop?.reach) return this.light();
     const under = Object.assign(document.createElement('canvas'), {width: r - l, height: b - t, reach: [l, t, r, b]}), {c, part} = this, k = this.c = under.getContext('2d');
     this.part = under.reach;
     k.translate(-l, -t);
+    if (this.backdrop) {  // a coarse picture, spread over the whole scene
+      const [left, top, right, bottom] = this.bounds;
+      k.imageSmoothingEnabled = false;
+      k.drawImage(this.backdrop, left, top, right - left, bottom - top);
+    }
     if (this.land) {  // what's around the scene, a bit darker than the scene itself
       for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
       k.globalCompositeOperation = 'source-atop';
@@ -265,6 +277,19 @@ export class Scene {
     }
     Object.assign(this, {c, part});
     if (sheet.complete && sheet.naturalWidth) this.ground = under;
+  }
+
+  // A backdrop that says which part of the scene it shows, its `reach`, is the floor itself, once the lights on the floor are in it.
+  light() {
+    const {c, backdrop} = this;
+    if (!backdrop.lit) {
+      this.c = backdrop.getContext('2d');
+      this.c.translate(-backdrop.reach[0], -backdrop.reach[1]);
+      this.shine('floor');
+      Object.assign(this, {c});
+      backdrop.lit = true;
+    }
+    this.ground = backdrop;
   }
 
   // Puts the floor on the canvas, in place of what was there. Enlarging it takes a while, so once the view holds still an enlarged copy is kept.
@@ -307,7 +332,8 @@ export class Scene {
     for (const t of all) {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       if (t.moves) c.globalAlpha = t.fade;
-      t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
+      if (t.img) this.figure(t);
+      else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
       const dusk = this.dusk.get(t.group);
       if (!dusk || !greyed()) continue;
@@ -401,7 +427,8 @@ export class Scene {
 }
 
 // Keeps whatever `now()` returns moving: every frame while light comes up or goes down, 30 pictures a second while
-// anyone is on the move, and otherwise 12, which is plenty for pixel art and easy on the battery.
+// anyone is on the move, and otherwise 12, which is plenty for pixel art and easy on the battery. A scene can ask for
+// more time between two pictures, in ms, with `pace`.
 export function run(now, calm) {
   let last = performance.now(), seen = last;
   const tick = at => {
@@ -409,7 +436,7 @@ export function run(now, calm) {
     const s = now(), still = calm(), frame = Math.min(.1, (at - seen) / 1000);
     seen = at;
     if (!s || !s.canvas.offsetParent) return;
-    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 80 : 32;
+    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 80 : s.pace ?? 32;
     if (at - last < wait) return glowing && s.draw();
     const dt = Math.min(.25, (at - last) / 1000);
     last = at;
