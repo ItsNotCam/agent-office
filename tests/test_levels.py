@@ -20,7 +20,7 @@ if (signs().some(id => id.startsWith('town:'))) say('repos have cities before an
 $('by-repo').click();
 await until('the map', () => signs().filter(id => id.startsWith('town:')).length === repos.size);
 if (signs().some(id => shop.includes(id))) say('the map shows chats');
-if (sign('town:elsewhere').querySelector('.out') || !sign(`town:${SHOP}`).querySelector('.out')) say('the wrong cities can leave');
+if (sign('town:elsewhere').querySelector('.leave') || !sign(`town:${SHOP}`).querySelector('.leave')) say('the wrong cities can leave');
 if ($('side').querySelectorAll('.town').length !== repos.size) say('the list has other repos than the map');
 
 sign(`town:${SHOP}`).click();
@@ -30,6 +30,10 @@ if ([...$('side').querySelectorAll('[data-chat]')].some(e => !shop.includes(e.da
 if (!shown('to-map') || shown('back') || shown('by-repo')) say('its city has the wrong buttons');
 sign(signs()[0]).click();
 await until('a room', () => shown('back') && !shown('to-map') && here()[1]);
+const wide = $('view').offsetWidth;
+$('back').dispatchEvent(new f.contentWindow.PointerEvent('pointermove', {bubbles: true}));
+if (!$('view').classList.contains('out') || $('view').offsetWidth !== wide) say(`pointing at the way back makes the room ${$('view').offsetWidth} wide instead of ${wide}`);
+$('office').dispatchEvent(new f.contentWindow.PointerEvent('pointerleave'));
 key('Escape');
 await until('the city again', () => title() === 'web-shop' && !here()[1] && here()[0] === SHOP);
 key('Escape');

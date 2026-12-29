@@ -69,7 +69,7 @@ export function place() {
 }
 // A small button that takes a repo out of the office, if it can be.
 const EXIT = '<svg viewBox="0 0 8 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v-2h-4v-3h4z"/></svg>';
-const out = t => { const does = leaveRepo(t); return does ? `<button class="out" ${does}>${EXIT}</button>` : ''; };
+const out = t => { const does = leaveRepo(t); return does ? `<button class="leave" ${does}>${EXIT}</button>` : ''; };
 // How a repo is doing, in a few words that name no chat.
 function mood({chats}) {
   const n = (...states) => chats.flatMap(present).filter(a => states.includes(a.state)).length, needs = n('needs'), bad = n('failed'), busy = n('working', 'thinking');
@@ -400,7 +400,7 @@ function cityCard(t, what) {
 function drawTip() {
   const t = $('tip'), stats = tip?.chat === center.ID, repo = tip && cityOf(tip.chat), c = tip && (stats || repo || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || (repo ? rack.of(repo.chats).lines.length > 0 : agent(tip.agent)));
   const id = tip && (tip.agent ?? tip.chat), same = e => repo ? e.dataset.chat === tip.chat && e.dataset.agent === tip.agent : (e.dataset.agent ?? e.dataset.chat) === id, tagged = tip && [...$('tags').children].find(same), drawn = tip && !repo && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label, and so does a city's
-  const spots = tagged ? [tagged, ...tagged.querySelectorAll('.out')].map(e => e.getBoundingClientRect()) : [];
+  const spots = tagged ? [tagged, ...tagged.querySelectorAll('.leave')].map(e => e.getBoundingClientRect()) : [];
   if (drawn) {
     const {left: l, top: u} = corner();
     spots.push({left: l + drawn[0], top: u + drawn[1], right: l + drawn[2], bottom: u + drawn[3]});

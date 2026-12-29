@@ -52,12 +52,12 @@
 .plate{position:absolute;left:0;top:0;margin-top:calc(-20*var(--px))}
 .plate .tag{position:relative;margin:0}
 .plate:is(:hover,:focus-within,.hl){z-index:3}
-.out{--line:#15111d;display:grid;place-items:center;width:calc(15*var(--px));padding:0;background:#545767;box-shadow:var(--frame),inset 0 var(--px) #75798a}
-.out svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
-.out:hover:not(:disabled){background:#75798a}
-.out:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
-.plate .out{position:absolute;left:calc(100% + var(--px));top:0;bottom:0;min-height:0;visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .2s}
-.plate:is(:hover,:focus-within,.hl) .out{visibility:visible;opacity:1;transition:opacity .2s}
+.leave{--line:#15111d;display:grid;place-items:center;width:calc(15*var(--px));padding:0;background:#545767;box-shadow:var(--frame),inset 0 var(--px) #75798a}
+.leave svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
+.leave:hover:not(:disabled){background:#75798a}
+.leave:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+.plate .leave{position:absolute;left:calc(100% + var(--px));top:0;bottom:0;min-height:0;visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .2s}
+.plate:is(:hover,:focus-within,.hl) .leave{visibility:visible;opacity:1;transition:opacity .2s}
 .map .runs{margin-top:calc(2*var(--px))}
 .map .runs::after{display:none}
 /* The way back: a button drawn like the rest of the game, twice its size, and the sign over the door */
