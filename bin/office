@@ -201,15 +201,18 @@ def cover(args, add=True):
         n = db.execute("delete from covers where kind != 'away' and value = ?", (value,)).rowcount
         db.commit()
         return print("No longer covered." if n else "That wasn't covered.")
-    if not os.path.isdir(args[0]):
-        sys.exit(f"No such folder: {args[0]}")
     path = os.path.realpath(args[0])
-    home = repos.Repos().home(path)
+    there = os.path.isdir(path)
+    home = there and repos.Repos().home(path)
     back = [key for kind, key in office.covers(db) if kind == "away" and (home and key == home["key"] or (key + "/").startswith(path + "/"))]
+    if not there and not back:
+        sys.exit(f"No such folder: {args[0]}")
     db.executemany("delete from covers where kind = 'away' and value = ?", [(key,) for key in back])
-    db.execute("insert or ignore into covers values ('repo', ?)", (path,))
+    if there:
+        db.execute("insert or ignore into covers values ('repo', ?)", (path,))
     db.commit()
-    print(f"Covered: {path}")
+    if there:
+        print(f"Covered: {path}")
     for key in back:
         print(f"Back in the office: {key}")
 
@@ -253,10 +256,10 @@ def leave(args):
 def join(args):
     db, sid = office.open_db(), this_chat(args)
     db.execute("delete from covers where kind = 'left' and value = ?", (sid,))
+    db.commit()  # the office can't write while this is open
     if not shows(db, sid):  # its folder isn't covered or its repo left, so cover the chat itself
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
-    db.commit()  # the office can't write while this is open
     print(f"In the office: {sid}")
     up()  # nobody joins an office that stays closed
 

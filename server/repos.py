@@ -113,7 +113,8 @@ class Repos:
         if top and not os.path.exists(top):  # a removed worktree may have been inside its repo
             top = climb(top)[0]
         found = top and source(top)
-        return {"key": found[1] or top, "repo": named(found[1] or top)} if found else None
+        main = found and os.path.realpath(found[1] or top)
+        return {"key": main, "repo": named(main)} if main else None
 
     def label(self, top):
         if top not in self.labels:

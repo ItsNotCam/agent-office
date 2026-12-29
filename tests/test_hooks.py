@@ -528,6 +528,11 @@ class InstallTest(unittest.TestCase):
                 say.reset_mock()
                 cli.chats()
                 self.assertRegex(said(), "s1  shown +Build the shop")
+                os.rename(shop, shop + "-new")
+                cli.cover([shop])
+                self.assertEqual(rows(), [("chat", "s1"), ("repo", tmp + "/src")])
+                with self.assertRaisesRegex(SystemExit, "No such folder"):
+                    cli.cover([shop])
 
     def test_nest(self):
         cli = self.cli()

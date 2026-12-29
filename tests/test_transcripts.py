@@ -595,6 +595,12 @@ class PlaceTest(Case):
             self.chat(prompt(cwd=cwd), *[use("Edit", {"file_path": self.home + "/src/other/a"})] * 20, sid=sid)
         self.assertEqual({c["id"]: c["home"] for c in self.office.poll(NOW)}, dict.fromkeys(starts, {"key": self.shop, "repo": "shop"}))
 
+    def test_a_repo_reached_through_a_link_is_the_same_one(self):
+        os.symlink(self.home + "/src", self.home + "/code")
+        for sid, cwd in {"s1": self.shop, "linked": self.home + "/code/shop"}.items():
+            self.chat(prompt(cwd=cwd), sid=sid)
+        self.assertEqual({c["id"]: c["home"] for c in self.office.poll(NOW)}, dict.fromkeys(("s1", "linked"), {"key": self.shop, "repo": "shop"}))
+
     def test_home_of_a_bare_repo(self):
         for bare, folder in (("api.git", "api-dev"), ("site/.bare", "site/dev")):
             self.write(f"src/{bare}/worktrees/dev/commondir", "../..")
