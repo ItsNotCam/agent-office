@@ -3,6 +3,7 @@ import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, lin
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
+import * as clouds from './clouds.js';
 import {controls, leaveRepo, leaving} from './controls.js';
 import * as center from './datacenter.js';
 import * as exit from './exit.js';
@@ -13,6 +14,7 @@ import {forget, spread} from './plots.js';
 import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
+import * as sky from './sky.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
 let grouped = localStorage.getItem('by-repo') === 'true';  // whether every repo is a city of its own, on a map of them all
@@ -459,6 +461,7 @@ export function draw() {
   drawTip();
   light();
   scene.draw();
+  sky.over(onMap() ? scene : null);
 }
 
 function moveTo(key) {
@@ -476,6 +479,7 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   if (smooth) {
     ghost = Object.assign(document.createElement('canvas'), {width: old.width, height: old.height, className: 'ghost'});
     ghost.getContext('2d').drawImage(old, 0, 0);
+    if (!$('sky').hidden) ghost.getContext('2d').drawImage($('sky'), 0, 0, old.width, old.height);
     Object.assign(ghost.style, {left: `${at.left - stage.left}px`, top: `${at.top - stage.top}px`, width: `${at.width}px`, height: `${at.height}px`});
   }
   clear();
@@ -574,6 +578,9 @@ export function start() {
     if (e.key !== 'Escape' || o.hidden) return;
     if (sel) closePanel();
     else if (cur || town !== null) leave();
+  });
+  for (const kind of ['pointermove', 'pointerleave']) v.addEventListener(kind, e => {
+    clouds.point(kind === 'pointermove' && e.pointerType !== 'touch' ? {x: e.clientX, y: e.clientY} : null);
   });
   v.addEventListener('pointerdown', e => {
     dragged = 0;

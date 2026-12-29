@@ -1,6 +1,6 @@
 // Paints the land of a map: meadows, woods, fields and water, and on them the cities' streets and the railway.
 import {WHERE} from './atlas.js';
-import {CELL, STAGE, hills, rgb, rng, thin} from './ground.js';
+import {BAYER, CELL, STAGE, hills, rgb, rng, thin} from './ground.js';
 import {mountain} from './mountain.js';
 
 const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
@@ -16,8 +16,7 @@ const [TRACK, SLEEPER, RAIL, COPE] = packed([0x4a4234, 0x64503f, 0xaab0c0, 0xaaa
 const STONE = packed([0x8d8577, 0x7b7468, 0x69635a]), DIM = packed([0x4a4640, 0x3f3b37]);  // a bridge's wall in front, and the one behind it
 
 const ARCH = 20;  // points of the line that an arch of a bridge spans, at most
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-const grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];  // mixes two colours in a pattern of dots
+const grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 const sheetOf = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
 
 // A coarse picture of the land, to show while the real one is painted. It has the grass and the water, and nothing that people built.

@@ -8,6 +8,7 @@
 #scene{position:relative;isolation:isolate;flex:none;margin:auto;user-select:none}
 #world{position:absolute;overflow:hidden}  /* as far as you can scroll, past the scene's own edges */
 #picture{position:absolute}
+#sky{position:absolute;pointer-events:none}
 
 /* Labels over the drawing. Always dark, like the drawing. */
 #tags,#lift{color-scheme:dark;color:#efe7d9;--line:#0f0d16;--well:#0f0d16;--fill:#64b5a4}

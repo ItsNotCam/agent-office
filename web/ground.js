@@ -5,6 +5,7 @@ import {dice} from './traffic.js';
 export const CELL = 8;
 export const rgb = h => [h >> 16, h >> 8 & 255, h & 255];
 export const STAGE = rgb(0x15111d);  // the dark around the map, which everything fades into
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);  // for a square of 4 by 4 pixels, to mix two colours in a pattern of dots
 export const thin = (line, n) => line.filter((_, k) => k % n === 0);
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 
