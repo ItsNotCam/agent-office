@@ -113,6 +113,36 @@ class NoteTest(Base):
         self.assertIn("Use tabs", self.tool("s1", name="PostToolUse")["additionalContext"])
 
 
+class DismissTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.office.dismissed = self.steer.dismissed
+
+    def fail(self, ago=0):
+        self.sub("a1", {**say("API Error: overloaded", ago=ago), "isApiErrorMessage": True})
+        self.assertEqual(self.seen()["state"], "failed")
+
+    def test_a_failed_helper_leaves_until_it_fails_again(self):
+        self.fail(ago=5)
+        self.assertEqual(self.control("dismiss", {"id": "a1"}, Cookie=None), (200, {"ok": True}))  # no pairing at this computer
+        self.assertEqual(self.seen()["state"], "stopped")
+        self.assertEqual(controls.Controls(self.db, self.data).dismissed(), self.steer.dismissed())  # and after a restart
+        self.fail()
+
+    def test_nobody_else_can_be_dismissed(self):
+        for who in ("a1", "s1", "zz", None, ["a1"]):
+            self.assertEqual(self.control("dismiss", {"id": who})[0], 400, who)
+        self.assertEqual(self.steer.dismissed(), {})
+
+    def test_other_devices_and_sites(self):
+        self.fail()
+        self.assertEqual(self.control("dismiss", {"id": "a1"}, ip="127.0.0.2", Cookie=None)[0], 403)
+        self.assertEqual(self.control("dismiss", {"id": "a1"}, Origin="http://evil.example")[0], 403)
+        self.assertEqual(self.seen()["state"], "failed")
+        self.assertEqual(self.control("dismiss", {"id": "a1"}, ip="127.0.0.2")[0], 200)
+        self.assertEqual(self.seen()["state"], "stopped")
+
+
 class StopTest(Base):
     def test_helper_until_it_has_ended(self):
         self.stop()

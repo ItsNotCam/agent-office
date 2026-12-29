@@ -64,7 +64,8 @@ CHATS = [
         agent("a-search", "", "working", "Measuring 1,000 searches", ["Measure it now", "Add an index", "Measure again"], 1, 15, "search")]),
     chat("c-docs", "Move the docs to the new site", "failed", [
         agent("a-docs", "", "failed", "Hit an API error: overloaded, try again in a minute", ["Copy the pages", "Fix the links", "Redirect the old addresses"], 1, 95, "docs"),
-        agent("a-links", "Fix links that moved", "working", "Checking 214 links", ["Find broken links", "Fix them"], 1, 20, "docs")]),
+        agent("a-links", "Fix links that moved", "working", "Checking 214 links", ["Find broken links", "Fix them"], 1, 20, "docs"),
+        agent("a-pics", "Shrink the pictures", "failed", "Its chat closed before it finished", ["List the pictures", "Shrink them"], 1, 50, "docs")]),
     chat("c-flaky", "Fix the upload test that sometimes fails", "idle", [
         agent("a-flaky", "", "idle", "Finished its turn", ["Run it 50 times", "Find the cause", "Fix it"], 3, 130, "shop")]),
     chat("c-photos", "Tidy the photo library", "dormant", [
@@ -138,7 +139,7 @@ class Demo:
         for c in CHATS:
             for a in c["agents"]:
                 sent, stop = self.notes.get(a["id"], 0), self.stops.get(a["id"], 0)
-                a.update(can=c["state"] != "closed" and a["state"] != "done", note="waiting" if now - sent < 4000 else "delivered" if now - sent < 20000 else None,
+                a.update(can=c["state"] != "closed" and a["state"] not in ("done", "stopped") and (a["lead"] or a["state"] != "failed"), note="waiting" if now - sent < 4000 else "delivered" if now - sent < 20000 else None,
                          stop="asked" if now - stop < 15000 else None)
             r = self.asked.get(c["id"], [None])[-1]
             if r and r["state"] == "sending" and now - r["at"] > 2500:
@@ -166,6 +167,9 @@ class Demo:
 
     def detail(self, aid):
         return {"id": aid, "story": STORY, "files": FILES, "changed": 4, "report": REPORT if aid == "a-look" else None}
+
+    def dismiss(self, aid):
+        next(a for c in CHATS for a in c["agents"] if a["id"] == aid)["state"] = "stopped"
 
     def rack(self, sid):
         return rack(sid)

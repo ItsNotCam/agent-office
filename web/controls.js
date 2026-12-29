@@ -1,4 +1,4 @@
-// The details panel's controls: a note to an agent, stopping it (always confirmed), and what to say when neither can be used.
+// The details panel's controls: a note to an agent, stopping it (always confirmed), dismissing one that failed, and what to say when neither can be used.
 import {LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
@@ -37,9 +37,31 @@ const only = (id, text) => [[`ctl:${id}`, `<p class="ctl-line">${text}</p>`]];
 
 // Rows for the panel's sync(). The text box has a row of its own that never changes shape, so typing survives redraws.
 export function controls(a, c) {
+  return [...dismissal(a), ...steering(a, c)];
+}
+
+// A helper that failed keeps its desk until it's dismissed. That only tidies the page, so this computer needs no pairing for it.
+function dismissal(a) {
+  if (a.lead || a.state !== 'failed' || !(live.local || paired)) return [];
+  const busy = sending.has(a.id), why = failed.get(a.id);
+  return [[`dismiss:${a.id}`, `<div class="ctl-dismiss"><button data-dismiss="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Dismissing' : 'Dismiss'}</button><p>Clears its desk. Its log stays on the Board.</p>${
+    why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
+}
+
+async function dismiss(id) {
+  if (sending.has(id)) return;
+  sending.add(id);
+  live.draw();
+  await post('/api/dismiss', {id}, id);
+  sending.delete(id);
+  live.draw();
+}
+
+function steering(a, c) {
   const left = LEFT.has(a.state) || a.state === 'closed';
   if (asking && (asking !== a.id || left || !a.can || a.stop)) dialog.close();
   if (left) return [];
+  if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
   if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
   if (paired === null) return [];
   if (!paired) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
@@ -114,6 +136,7 @@ addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.send) send(b.dataset.send);
+  else if (b.dataset.dismiss) dismiss(b.dataset.dismiss);
   else if (b.dataset.stop) ask(b.dataset.stop);
   else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();
 });

@@ -254,6 +254,14 @@ class Live:
         self.reports.ask(sid, reports.address(sessions[sid]), [o for o in others if o[1]], self.wake.set)
         self.wake.set()
 
+    def dismiss(self, aid):
+        """Take a failed helper off its desk. Returns why not, or None."""
+        a = next((a for c in self.chats for a in c["agents"][1:] if a["id"] == aid), None)
+        if not a or a["state"] != "failed":
+            return "Only a subagent that failed can be dismissed."
+        self.controls.dismiss(aid, a["last"])
+        self.wake.set()
+
     def rack(self, sid):
         with self.lock:
             return self.racks.of(self.office, sid, int(time.time() * 1000))
@@ -351,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/report") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/dismiss") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -392,7 +400,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/open":
             return self.open(d)
         if self.path == "/api/report":
-            return self.ask(d)
+            return self.easy(self.live.ask, d)
+        if self.path == "/api/dismiss":
+            return self.easy(self.live.dismiss, d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -424,11 +434,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(500, "couldn't open the Claude app")
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
-    def ask(self, d):
-        """A fixed question, not words of the sender's, so someone at this computer needs no pairing for it."""
+    def easy(self, act, d):
+        """A fixed question to a chat, or tidying the page. Neither steers an agent, so someone at this computer needs no pairing."""
         if not self.local() and not self.paired():
             return self.refuse(403, "pair")
-        why = self.live.ask(d.get("id"))
+        why = act(d.get("id"))
         if why:
             return self.refuse(400, why)
         self.reply(200, json.dumps({"ok": True}), "application/json")
@@ -556,6 +566,7 @@ def main():
     rooms.rests = lambda: rests(db)
     steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
     steer.mark_all()
+    rooms.dismissed = steer.dismissed
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
                                       reports.Reports(open_db(), DATA)), token()

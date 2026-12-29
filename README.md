@@ -10,7 +10,7 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 - **A city that grows with you.** A chat gets a building, and the chats started from it share that building. The city gets bigger as you open chats and smaller as you close them, with a little traffic and a metro for company.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and the room grows when a second one arrives.
 - **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
-- **Step in.** Send an agent a note, or stop it. Works from your phone too, over Tailscale.
+- **Step in.** Send an agent a note, stop it, or dismiss a subagent that failed. Works from your phone too, over Tailscale.
 - **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
 - **Two views.** The Office is the city above and the rooms inside it. The Board is a plain list, better for reading and for phones.

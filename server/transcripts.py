@@ -367,6 +367,7 @@ class Office:
         self.kin = kin.Kin(home)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
         self.rests = dict  # gives chat id -> when it was told to go dormant
+        self.dismissed = dict  # gives failed helper's id -> when it last did something, once the user has dismissed it
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
 
@@ -423,12 +424,12 @@ class Office:
         for sid in list(self.chats):
             if sid not in paths:
                 del self.chats[sid]
-        out, waits, rests = [], self.waits(), self.rests()
+        out, waits, rests, dismissed = [], self.waits(), self.rests(), self.dismissed()
         for sid, path in paths.items():
             chat = self.chats.setdefault(sid, Chat(sid))
             chat.poll(path)
             if chat.log.first:
-                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid)))
+                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed))
         self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
         return sorted(out, key=lambda c: c["since"])
 
@@ -524,10 +525,10 @@ class Office:
         self.places[aid] = spot, now
         return spot
 
-    def view(self, chat, session, now, wait=None, rest=None):
+    def view(self, chat, session, now, wait=None, rest=None, dismissed={}):
         live = alive(session, self.proc)
         needs = self.waiting(chat, session, now)
-        subs = [self.sub_view(aid, s, session, live, needs.get(aid), now) for aid, s in chat.subs.items() if s["log"].first]
+        subs = [self.sub_view(aid, s, session, live, needs.get(aid), now, dismissed.get(aid, 0)) for aid, s in chat.subs.items() if s["log"].first]
         subs.sort(key=lambda a: a["since"])
         helpers = sum(a["state"] in ("working", "thinking", "quiet", "waiting", "needs") for a in subs)
         log = chat.log
@@ -560,7 +561,7 @@ class Office:
         return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
-    def sub_view(self, aid, sub, session, live, need, now):
+    def sub_view(self, aid, sub, session, live, need, now, dismissed=0):
         log, meta = sub["log"], sub["meta"]
         orphan = not live or (session.get("startedAt") or 0) > log.last  # its process is gone
         if log.phase == "failed":
@@ -577,6 +578,8 @@ class Office:
             state, act = "waiting", "Waiting for its background work"
         else:
             state, act = self.busy(log, now)
+        if state == "failed" and dismissed >= log.last:
+            state = "stopped"  # it leaves its desk, and the board still lists it with those that have left
         title = clip(meta.get("description") or log.prompt, 90) or "Subagent"
         where = self.where(aid, log, state not in ("done", "stopped", "failed"), now, meta)
         return self.row(aid, log, state, act, meta, title=title, about=about(log.prompt), lead=False, kind=meta.get("agentType") or "", where=where)

@@ -1,4 +1,4 @@
-"""Controls: notes and stops for agents, and which browsers may send them.
+"""Controls: notes and stops for agents, sending failed helpers home, and which browsers may send them.
 
 A note or stop waits in SQLite. While one is pending, a marker file <data>/pending/<id>
 tells the hook script to ask the office; without it the script leaves at once.
@@ -61,6 +61,7 @@ class Controls:
         self.wrong = []  # when wrong codes came in
         db.execute("create table if not exists notes (n integer primary key, agent text, body text, sent int)")
         db.execute("create table if not exists stops (agent text primary key, lead int, refused int)")
+        db.execute("create table if not exists dismissed (agent text primary key, last int)")
         db.execute("create table if not exists heard (chat text primary key)")
         db.execute("create table if not exists codes (hash text primary key, expires int)")
         db.execute("create table if not exists devices (n integer primary key autoincrement, hash text, label text, paired int, used int)")
@@ -107,6 +108,13 @@ class Controls:
         with self.lock:
             self.write("insert or ignore into stops values (?, ?, 0)", agent, int(lead))
             self.mark(agent)
+
+    def dismiss(self, agent, last):
+        """A failed helper may go. `last` is when it last did something: if it does more and fails again, it's back."""
+        self.write("insert or replace into dismissed values (?, ?)", agent, last)
+
+    def dismissed(self):
+        return dict(self.rows("select agent, last from dismissed"))
 
     def clear(self, agent):
         with self.lock:
