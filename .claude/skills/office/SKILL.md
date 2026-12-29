@@ -1,7 +1,7 @@
 ---
 name: office
-description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent at work in a pixel art city of offices. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Or to grey out its building: "/office dormant", "make this chat dormant". Not for Microsoft Office or documents.
-argument-hint: "[start | status | wait <what for> | dormant | leave | join | cover <repo> | uncover <repo> | stop]"
+description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent at work in a pixel art city of offices. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Or to grey out its building: "/office dormant", "make this chat dormant". Or to have chats share a building: "/office nest", "put this chat in the same building as X". Not for Microsoft Office or documents.
+argument-hint: "[start | status | wait <what for> | dormant | nest | leave | join | cover <repo> | uncover <repo> | stop]"
 ---
 
 # Agent Office
@@ -46,10 +46,20 @@ There's no need to change a task list or leave a step open for this.
 - Run it last, and keep the reply to one line: the chat stays in the office, and a new message wakes it.
 - A chat nobody has used for 5 minutes goes dormant by itself, but not while it's working, needs the user, failed, or is waiting for something.
 
+## Put a chat in another chat's building
+
+Forks share their parent's building by themselves. For any other pair, or to move a fork:
+
+1. Find both IDs with `office chats`. This chat's own is in `$CLAUDE_CODE_SESSION_ID`. If several titles match, ask which.
+2. Run `office nest <child ID> <parent ID>`. The child moves into the parent's building within seconds. From then on it leaves and joins the office with the parent, unless it was set itself.
+3. `office nest --clear <child ID>` undoes it. A fork then goes back to the chat it was forked from. Nesting the child again moves it to another building.
+
+"Put this chat in the same building as X" makes this chat the child and X the parent.
+
 ## Take one chat out, or put it back
 
 - `office leave` takes the chat it runs in, and its helpers, out of the office. The chat keeps running. `office join` brings it back, and also adds a chat whose folder isn't covered. If the office is closed, `join` opens it and prints the link.
-- Chats started from a chat (forks, side chats, the ones nested under it in the Claude app) leave and join with it, unless they were set themselves.
+- Chats started from a chat (forks, side chats, the ones nested under it in the Claude app or with `office nest`) leave and join with it, unless they were set themselves.
 - For another chat, find its ID with `office chats`, then `office leave <ID>` or `office join <ID>`. If several titles match, ask which.
 - "/office close" or "/office exit" means `leave`. Only "close the office", "shut it down" or "stop the office" means `down`, which closes it for every chat.
 

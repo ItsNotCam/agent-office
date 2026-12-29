@@ -55,6 +55,7 @@ def open_db(data=DATA):
     db.execute("create table if not exists flags (body text)")
     db.execute("create table if not exists waits (id text primary key, body text, at int)")
     db.execute("create table if not exists rests (id text primary key, at int)")
+    db.execute("create table if not exists links (id text primary key, parent text)")
     db.execute("create table if not exists places (id text primary key, body text, at int)")
     notify.make_table(db)
     db.commit()
@@ -91,6 +92,10 @@ def waits(db):
 
 def rests(db):
     return dict(db.execute("select id, at from rests"))
+
+
+def links(db):
+    return dict(db.execute("select id, parent from links"))
 
 
 class Hooks:
@@ -564,6 +569,7 @@ def main():
     rooms = transcripts.Office(HOME, lambda: covers(db))
     rooms.waits = lambda: waits(db)
     rooms.rests = lambda: rests(db)
+    rooms.kin.links = lambda: links(db)
     steer = controls.Controls(open_db(), DATA)  # its own connection: page posts write at any moment
     steer.mark_all()
     rooms.dismissed = steer.dismissed

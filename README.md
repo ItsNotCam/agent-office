@@ -47,7 +47,7 @@ In the Office, scroll or pinch to zoom in, and drag to move around. Double-click
 
 Click a building to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
 
-A chat and the chats started from it share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
+A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 
 **Open chat**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
@@ -61,6 +61,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `office leave`, `office join` | Take one chat out, or put it back. `join` also opens the office if it's closed |
 | `office wait TEXT` | Show what a chat is waiting for |
 | `office dormant` | Grey out a chat's building until its next turn. This happens by itself after 5 minutes without use |
+| `office nest CHILD PARENT` | Put one chat in another's building, by their IDs from `office chats`. `office nest --clear CHILD` undoes it |
 | `office notify on`, `office notify off` | Desktop notifications |
 | `office pair`, `office devices`, `office unpair N` | Browsers that may control agents |
 | `office update` | Run the tests, then install this folder's version |

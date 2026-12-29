@@ -320,6 +320,92 @@ class TranscriptTest(Case):
         self.assertEqual(set(self.look()), {"s1"})
         self.assertEqual((list(self.office.kin.above("s1")), self.office.kin.parent("s0")["id"]), (["s2"], "s1"))
 
+    def test_chats_nested_by_hand(self):
+        links = {"kid": "mum", "baby": "kid"}
+        self.office.kin.links = lambda: links
+        self.covers = [("chat", "mum")]
+        for sid in ("mum", "kid", "baby", "stranger"):
+            self.chat(prompt(f"I am {sid}"), sid=sid, folder="-elsewhere")
+        parents = lambda: {c["id"]: c["from"] for c in self.office.poll(NOW)}
+        self.assertEqual(parents(), {"mum": None, "kid": {"id": "mum", "title": "I am mum"}, "baby": {"id": "kid", "title": "I am kid"}})
+        self.covers = [("chat", "mum"), ("left", "kid")]
+        self.assertEqual(set(self.look()), {"mum"})
+        self.covers = [("left", "mum"), ("chat", "kid")]
+        self.assertEqual(parents(), {"kid": {"id": "mum", "title": "another chat"}, "baby": {"id": "kid", "title": "I am kid"}})
+        links.clear()
+        self.assertEqual(set(self.look()), {"kid"})
+
+    def test_a_link_set_by_hand_wins_over_the_apps(self):
+        links = {}
+        self.office.kin.links = lambda: links
+        self.covers = [("chat", sid) for sid in ("mum", "aunt", "kid", "terminal")]
+        for _, sid in self.covers:
+            self.chat(prompt(f"I am {sid}"), sid=sid)
+        self.app("mum", "mum")
+        self.app("aunt", "aunt", priorCliSessionIds=["aunt0"])
+        self.app("kid", "kid", "mum", priorCliSessionIds=["kid0"])
+        parent = lambda sid: {c["id"]: c["from"] for c in self.office.poll(NOW)}[sid]
+        self.assertEqual(parent("kid"), {"id": "mum", "title": "Mum"})
+        links["kid0"] = "aunt0"  # ids these chats had when they were nested
+        self.assertEqual(parent("kid"), {"id": "aunt", "title": "Aunt"})
+        links["kid0"] = "terminal"  # not in the app
+        self.assertEqual(parent("kid"), {"id": "terminal", "title": "I am terminal"})
+        links["terminal"] = "mum"
+        self.assertEqual(parent("terminal"), {"id": "mum", "title": "Mum"})
+        self.assertEqual(list(self.office.kin.above("kid")), ["terminal", "mum"])
+        links.clear()
+        self.assertEqual((parent("kid"), parent("terminal")), ({"id": "mum", "title": "Mum"}, None))
+
+    def test_forks_follow_the_chat_they_were_copied_from(self):
+        own = lambda sid: prompt(f"I am {sid}", sessionId=sid)
+        inside = {"type": "user", "timestamp": stamp(), "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "", "sessionId": "stranger"}]}}
+        for sid, rows in {"mum": [own("mum")], "kid": [{"type": "mode"}, own("mum"), {"type": "mode"}, own("kid"), own("stranger")],
+                          "baby": [own("mum"), own("kid"), own("baby")], "stranger": [inside, own("stranger")], "plain": [inside, own("plain")],
+                          "orphan": [own("gone"), own("orphan")]}.items():
+            self.chat(*rows, sid=sid, folder="-elsewhere")
+        self.covers = [("chat", "mum"), ("chat", "plain"), ("chat", "orphan")]
+        parents = {c["id"]: c["from"] and c["from"]["id"] for c in self.office.poll(NOW)}
+        self.assertEqual(parents, {"mum": None, "kid": "mum", "baby": "kid", "plain": None, "orphan": "gone"})
+        self.covers = [("repo", "/elsewhere"), ("left", "mum")]
+        self.assertEqual(set(self.look()), {"stranger", "plain", "orphan"})
+
+    def test_a_fork_is_read_until_its_own_first_entry_and_no_more(self):
+        kin = self.office.kin
+        look = lambda later: (kin.look(NOW + later * 1000), kin.parent("kid"))[1]
+        self.chat(prompt(sessionId="gran"), prompt(sessionId="mum"), sid="kid")
+        self.assertIsNone(look(0))
+        path, line = f".claude/projects/{T.slug(REPO)}/kid.jsonl", json.dumps(prompt(sessionId="kid")) + "\n"
+        self.write(path, line[:-9], "a")
+        self.assertIsNone(look(10))
+        self.write(path, line[-9:], "a")
+        self.assertEqual(look(20), {"id": "mum", "title": ""})
+        with mock.patch.object(kin, "read_head") as read:
+            self.assertEqual(look(30), {"id": "mum", "title": ""})
+            read.assert_not_called()
+
+    def test_which_parent_wins(self):
+        links, kin = {}, self.office.kin
+        kin.links = lambda: links
+        look = lambda later: (kin.look(NOW + later * 1000), (kin.parent("kid") or {}).get("id"))[1]
+        self.chat(prompt(sessionId="copied"), prompt(sessionId="kid"), sid="kid")
+        self.app("mum", "mum")
+        self.app("aunt", "aunt")
+        self.app("kid", "kid")
+        self.assertEqual(look(0), "copied")
+        self.app("kid", "kid", forkedFromSessionId="local_mum")
+        self.assertEqual(look(20), "mum")
+        self.app("kid", "kid", "aunt", forkedFromSessionId="local_mum")
+        self.assertEqual(look(40), "aunt")
+        links["kid"] = "hand"
+        self.assertEqual(look(60), "hand")
+
+    def test_a_replaced_transcript_keeps_the_fork_link(self):
+        self.chat(prompt(sessionId="mum"), prompt(sessionId="old"), sid="old")
+        self.chat(prompt(sessionId="mum"), prompt(sessionId="old"), prompt(sessionId="new"), sid="new")
+        self.app("kid", "new", priorCliSessionIds=["old"])
+        self.office.kin.look(NOW)
+        self.assertEqual(self.office.kin.parent("new"), {"id": "mum", "title": ""})
+
     def test_moved_and_replaced_transcripts(self):
         self.covers.append(("chat", "s1"))
         self.chat(prompt(), use("Bash", {"description": "Before"}), folder="old")

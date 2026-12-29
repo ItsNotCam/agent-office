@@ -381,7 +381,7 @@ class Office:
         return found
 
     def find(self, sessions, now):
-        """Covered chat id -> transcript path. A chat started from another one is in or out with it, unless it was set itself."""
+        """Covered chat id -> transcript path. A chat that belongs under another one is in or out with it, unless it was set itself."""
         self.kin.look(now)
         projects = glob.escape(self.claude) + "/projects/"
         files, covers = [], self.covers()
@@ -430,6 +430,9 @@ class Office:
             chat.poll(path)
             if chat.log.first:
                 out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed))
+        titles = {c["id"]: c["title"] for c in out}
+        for up in (c["from"] for c in out if c["from"]):
+            up["title"] = up["title"] or titles.get(up["id"]) or "another chat"
         self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
         return sorted(out, key=lambda c: c["since"])
 

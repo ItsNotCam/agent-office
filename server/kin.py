@@ -1,6 +1,9 @@
-"""Which chat a chat was started from: the links the Claude desktop app nests its sidebar by.
+"""Which chat a chat belongs under: the one the user nested it under, else the one the Claude desktop app says it was started from,
+else the one its transcript was forked from.
 
 The app keeps one JSON file per chat. They can be large, so each is read again only after it changed, and not too often.
+A fork's transcript starts with a copy of its parent's, in which each entry keeps the `sessionId` of the chat that wrote it. So the
+parent is the last other chat named before the fork's own first entry. That part never changes, so it's read once.
 """
 import glob
 import json
@@ -12,12 +15,18 @@ LOOK, AGAIN = 4_000, 15_000  # ms between looks for new files, and between reads
 class Kin:
     def __init__(self, home):
         self.pattern = glob.escape(home) + "/.config/Claude/claude-code-sessions/*/*/local_*.json"
+        self.transcripts = glob.escape(home) + "/.claude/projects/*/*.jsonl"
+        self.forks = {}  # transcript id -> that of the chat it was forked from, or None
+        self.heads = {}  # path of a transcript without an entry of its own yet -> (bytes read, the last chat named in them)
         self.files = {}  # path -> (mtime, when read, what it says)
         self.looked = None
         self.chats = {}  # the app's id -> {"id": transcript id, "ids", "title", "from": the app's id of its parent}
         self.app = {}  # transcript id -> the app's id
+        self.links = dict  # gives transcript id -> that of the chat the user nested it under
+        self.nested = {}  # what it gave last
 
     def look(self, now):
+        self.nested = self.links()
         if self.looked is not None and 0 <= now - self.looked < LOOK:
             return
         self.looked, found = now, {}
@@ -32,19 +41,61 @@ class Kin:
                     d = json.load(f)
                 mine, start = d["cliSessionId"], d.get("spawnedFrom")
                 found[path] = (at, now, {"key": d["sessionId"], "id": mine, "ids": [*(d.get("priorCliSessionIds") or []), mine],
-                                         "title": d.get("title") or "", "from": start.get("sessionId") if isinstance(start, dict) else None})
+                                         "title": d.get("title") or "",
+                                         "from": (start.get("sessionId") if isinstance(start, dict) else None) or d.get("forkedFromSessionId")})
             except (OSError, ValueError, KeyError, TypeError, AttributeError):  # half written, or not a chat with a transcript yet
                 if old:
                     found[path] = old
         self.files = found
         self.chats = {c["key"]: c for *_, c in found.values()}
         self.app = {sid: c["key"] for c in self.chats.values() for sid in c["ids"] if isinstance(sid, str)}
+        for path in glob.glob(self.transcripts):
+            if os.path.basename(path)[:-6] not in self.forks:
+                self.read_head(path)
+
+    def read_head(self, path):
+        """Finds the chat a transcript was forked from, or how far it has got if the transcript has no entry of its own yet."""
+        own, (pos, last) = os.path.basename(path)[:-6], self.heads.pop(path, (0, None))
+        try:
+            with open(path, "rb") as f:
+                if os.fstat(f.fileno()).st_size < pos:  # replaced or cut short: start over
+                    pos, last = 0, None
+                f.seek(pos)
+                for line in f:
+                    if not line.endswith(b"\n"):  # half written
+                        break
+                    pos += len(line)
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    sid = row.get("sessionId") if isinstance(row, dict) else None
+                    if sid == own:
+                        self.forks[own] = last
+                        return
+                    if sid and isinstance(sid, str):
+                        last = sid
+        except OSError:  # gone or unreadable for now, so the next look tries again
+            return
+        self.heads[path] = (pos, last)
+
+    def ids(self, sid):
+        """Every transcript id this chat has had, the current one last."""
+        c = self.chats.get(self.app.get(sid))
+        return [x for x in c["ids"] if isinstance(x, str)] if c else [sid]
 
     def parent(self, sid):
-        """{"id", "title"} of the chat this one was started from, or None."""
-        c = self.chats.get(self.app.get(sid))
-        p = c and self.chats.get(c["from"])
-        return {"id": p["id"], "title": p["title"]} if p and p is not c else None
+        """{"id", "title"} of the chat this one belongs under, or None. The title is empty if the app doesn't know that chat."""
+        ids, c = self.ids(sid), self.chats.get(self.app.get(sid))
+        up = next((self.nested[x] for x in ids if x in self.nested), None)
+        if not up and c and c["from"] in self.chats:
+            up = self.chats[c["from"]]["id"]
+        if not up:
+            up = next((self.forks[x] for x in reversed(ids) if self.forks.get(x) and self.forks[x] not in ids), None)
+        if not up or up in ids:
+            return None
+        p = self.chats.get(self.app.get(up))
+        return {"id": p["id"], "title": p["title"]} if p else {"id": up, "title": ""}
 
     def above(self, sid):
         """Its parent, the parent's parent, and so on."""
@@ -55,4 +106,4 @@ class Kin:
             yield sid
 
     def below(self, sid):
-        return [other for other in self.app if sid in self.above(other)]
+        return [other for other in {**self.app, **self.nested, **self.forks} if sid in self.above(other)]

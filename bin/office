@@ -15,6 +15,8 @@
   office wait --clear       stop saying it
   office dormant [ID]       grey out one chat's building until its next turn. Without an ID, the chat this runs in
   office dormant --clear    stop that. Any chat goes dormant by itself after 5 minutes without use
+  office nest CHILD PARENT  put one chat in another's building. Both are IDs from `office chats`
+  office nest --clear CHILD undo that
   office notify             show the desktop notification settings
   office notify on|off      turn all of them on or off
   office notify KIND on|off one kind: turn (your turn), needs (needs you), helper (a subagent finished), wait (a wait is over)
@@ -214,6 +216,12 @@ def this_chat(args):
     return sid
 
 
+def look_in(db, covers=None):
+    rooms = transcripts.Office(office.HOME, covers or (lambda: office.covers(db)))
+    rooms.kin.links = lambda: office.links(db)
+    return rooms
+
+
 def leave(args):
     db, sid = office.open_db(), this_chat(args)
     db.execute("delete from covers where kind = 'chat' and value = ?", (sid,))
@@ -225,7 +233,7 @@ def leave(args):
 def join(args):
     db, sid = office.open_db(), this_chat(args)
     db.execute("delete from covers where kind = 'left' and value = ?", (sid,))
-    rooms = transcripts.Office(office.HOME, lambda: office.covers(db))
+    rooms = look_in(db)
     if sid not in rooms.find(rooms.sessions(), time.time() * 1000):  # its folder isn't covered, so cover the chat itself
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
@@ -244,7 +252,7 @@ def wait(args):
     db.execute("insert or replace into waits values (?, ?, ?)", (sid, text, int(time.time() * 1000)))
     db.commit()
     print(f"Once this turn ends, the office shows: Waiting: {text}")
-    rooms = transcripts.Office(office.HOME, lambda: office.covers(db))
+    rooms = look_in(db)
     if sid not in rooms.find(rooms.sessions(), time.time() * 1000):
         print("But this chat isn't in the office. `office join` adds it.")
 
@@ -261,6 +269,30 @@ def dormant(args):
     print("No longer set to dormant." if clear else "Dormant once its turn ends, until its next one.")
 
 
+def nest(args):
+    clear = "--clear" in args
+    ids = [a for a in args if a != "--clear"]
+    if len(ids) != (1 if clear else 2):
+        sys.exit("Which chats? For example: office nest CHILD PARENT, or office nest --clear CHILD. `office chats` lists them.")
+    child, *parent = [this_chat([sid]) for sid in ids]
+    db = office.open_db()
+    kin = look_in(db).kin
+    kin.look(time.time() * 1000)
+    mine = kin.ids(child)
+    if parent:
+        if parent[0] in mine:
+            sys.exit("A chat can't be nested under itself.")
+        if mine[-1] in kin.above(parent[0]):
+            sys.exit(f"That would make a loop: {parent[0]} is already under {child}.")
+    n = sum(db.execute("delete from links where id = ?", (sid,)).rowcount for sid in mine)
+    if parent:
+        db.execute("insert into links values (?, ?)", (child, parent[0]))
+    db.commit()
+    if clear:
+        return print(f"No longer nested by hand: {child}" if n else "That chat wasn't nested by hand.")
+    print(f"Sharing a building: {child} is now under {parent[0]}")
+
+
 def notifications(args):
     db = office.open_db()
     if args:
@@ -274,9 +306,9 @@ def notifications(args):
 def chats():
     db = office.open_db()
     now = int(time.time() * 1000)
-    real = transcripts.Office(office.HOME, lambda: office.covers(db))
+    real = look_in(db)
     shown = real.find(real.sessions(), now)
-    rooms = transcripts.Office(office.HOME, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db)])
+    rooms = look_in(db, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db)])
     for c in rooms.poll(now):
         if c["state"] != "closed":
             print(f"  {c['id']}  {'shown ' if c['id'] in shown else 'left  '}  {c['title']}")
@@ -316,7 +348,8 @@ if __name__ == "__main__":
     actions = {"setup": setup, "up": up, "down": down, "status": status, "update": update,
                "cover": lambda: cover(rest), "uncover": lambda: cover(rest, add=False),
                "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
-               "wait": lambda: wait(rest), "dormant": lambda: dormant(rest), "notify": lambda: notifications(rest),
+               "wait": lambda: wait(rest), "dormant": lambda: dormant(rest), "nest": lambda: nest(rest),
+               "notify": lambda: notifications(rest),
                "pair": pair, "devices": devices, "unpair": lambda: unpair(rest)}
     if command not in actions:
         sys.exit(__doc__)

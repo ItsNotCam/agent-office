@@ -484,6 +484,35 @@ class InstallTest(unittest.TestCase):
                 up.assert_called_once_with()
             self.assertEqual(db.execute("select kind, value from covers").fetchall(), [("chat", "s1")])
 
+    def test_nest(self):
+        cli = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(tmp + "/.claude/projects/p")
+            for sid in ("a", "b", "c", "d", "e"):
+                open(f"{tmp}/.claude/projects/p/{sid}.jsonl", "w").close()
+            os.makedirs(tmp + "/.config/Claude/claude-code-sessions/x/y")
+            for key, start in (("d", None), ("e", {"sessionId": "app-d"})):
+                with open(f"{tmp}/.config/Claude/claude-code-sessions/x/y/local_{key}.json", "w") as f:
+                    json.dump({"sessionId": "app-" + key, "cliSessionId": key, "priorCliSessionIds": [key + "0"], "spawnedFrom": start}, f)
+            db = office.open_db(tmp + "/data")
+            self.addCleanup(db.close)
+            with (mock.patch.object(cli.office, "HOME", tmp), mock.patch.object(cli.office, "open_db", return_value=db),
+                  mock.patch("builtins.print")):
+                cli.nest(["b", "a"])
+                cli.nest(["c", "b"])
+                self.assertEqual(office.links(db), {"b": "a", "c": "b"})
+                for args, said in ((["a", "a"], "under itself"), (["a", "c"], "loop"), (["d", "e"], "loop"), (["a", "nobody"], "No such chat"),
+                                   (["nobody", "a"], "No such chat"), (["a"], "Which chats"), (["--clear"], "Which chats"), (["--clear", "a", "b"], "Which chats")):
+                    with self.assertRaisesRegex(SystemExit, said):
+                        cli.nest(args)
+                self.assertEqual(office.links(db), {"b": "a", "c": "b"})
+                cli.nest(["c", "a"])
+                cli.nest(["--clear", "b"])
+                self.assertEqual(office.links(db), {"c": "a"})
+                db.execute("insert into links values ('e0', 'a')")  # set under an earlier id of e
+                cli.nest(["e", "c"])
+                self.assertEqual(office.links(db), {"c": "a", "e": "c"})
+
     def test_setup_says_what_is_missing(self):
         cli = self.cli()
         with mock.patch.object(cli.sys, "platform", "darwin"):
