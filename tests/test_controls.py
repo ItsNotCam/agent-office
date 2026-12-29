@@ -117,7 +117,7 @@ class LeaveTest(Base):
     def setUp(self):
         super().setUp()
         self.live.take_out = lambda sid: office.leave(self.db, sid)
-        self.live.take_repo_out = lambda key, ids: office.leave_repo(self.db, key, ids)
+        self.live.take_repo_out = lambda *repo: office.leave_repo(self.db, *repo)
         self.office.covers = lambda: [*self.covers, *office.covers(self.db)]
 
     def shown(self):
@@ -167,6 +167,21 @@ class DismissTest(Base):
         self.office.dismissed = self.steer.dismissed
 
     def fail(self, ago=0):
+    def test_a_repo_leaves_for_chats_off_the_page_but_not_for_those_in_another_city(self):
+        shop = self.home + "/shop"
+        self.write("shop/.git/HEAD", "ref: refs/heads/main")
+        for sid in ("mine", "guest"):
+            self.chat(prompt(cwd=shop), sid=sid)
+        self.office.kin.links = lambda: {"guest": "s1"}  # so it shows where s1 does
+        self.office.homes["old"] = {"key": shop, "repo": "shop"}
+        self.db.executemany("insert into covers values ('chat', ?)", [("old",), ("mine",)])
+        self.assertEqual(self.shown(), {"s1", "mine", "guest"})
+        self.assertEqual(self.control("leave-repo", {"id": shop})[0], 200)
+        self.assertEqual(office.covers(self.db), [("away", shop), ("chat", "guest")])
+        self.assertEqual(self.shown(), {"s1", "guest"})
+        self.office.kin.links = dict  # s1 is no longer known
+        self.assertEqual(self.shown(), {"s1", "guest"})
+
         self.sub("a1", {**say("API Error: overloaded", ago=ago), "isApiErrorMessage": True})
         self.assertEqual(self.seen()["state"], "failed")
 

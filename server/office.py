@@ -94,9 +94,10 @@ def leave(db, sid):
     db.commit()
 
 
-def leave_repo(db, key, chats):
-    """Take a repo out of the office with these chats of it, and keep new ones out. The chats themselves carry on."""
+def leave_repo(db, key, chats, stay=()):
+    """Take a repo out of the office with these chats of it, and keep new ones out. The chats themselves carry on, and those in `stay` are kept."""
     db.executemany("delete from covers where kind = 'chat' and value = ?", [(sid,) for sid in chats])
+    db.executemany("insert or ignore into covers values ('chat', ?)", [(sid,) for sid in stay])
     db.execute("insert or ignore into covers values ('away', ?)", (key,))
     db.commit()
 
@@ -217,7 +218,7 @@ class Live:
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
         self.take_out = leave  # takes the chat with this id out of the office
-        self.take_repo_out = leave_repo  # the same for a repo's key and the ids of its chats
+        self.take_repo_out = leave_repo  # the same for a repo's key, the ids of its chats, and those that stay
         self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
@@ -300,11 +301,14 @@ class Live:
 
     def leave_repo(self, key):
         """Take every chat of a repo out of the office. Returns why not, or None."""
-        ids = {c["id"] for c in self.chats if c["home"]["key"] == key}
+        shown = {c["id"]: c["home"]["key"] for c in self.chats}
+        ids = {sid for sid, home in shown.items() if home == key}
         if not ids or key == transcripts.ELSEWHERE["key"]:
             return "That repo isn't in the office."
         with self.lock:
-            self.take_repo_out(key, ids.union(*map(self.office.kin.above, ids)))
+            mine = {sid for sid, home in self.office.homes.items() if home["key"] == key}
+            stay = {sid for sid in mine if shown.get(sid, key) != key}  # they show in the city of the chat they belong to
+            self.take_repo_out(key, mine.union(ids, *map(self.office.kin.above, ids)) - stay, stay)
         self.wake.set()
 
     def rack(self, sid):
