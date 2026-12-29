@@ -7,7 +7,7 @@ One OpenArt image per mascot: a sheet of six poses. `build.py` cuts it into spri
 
 ## Files
 
-Git holds only what the page uses: `web/img/`, 256 px tall. The drawings in `cast/sheets/`, the 360 px sprites in `cast/out/` and the decor sheets are too big for it, so they exist only on the computer that made them (and in OpenArt).
+Git holds only what the page uses: `web/img/`, 256 px tall. The drawings in `cast/sheets/` and the 360 px sprites in `cast/out/` are too big for it, so they exist only on the computer that made them (and in OpenArt).
 
 To add a mascot: run `build.py`, shrink its sprites to 256 px with `photocraft-cli batch` (`image.imageSize`, `bicubicSharper`) into PNGs, then save those as WebP with Pillow, quality 92. PhotoCraft's own WebPs are about four times bigger, because it doesn't compress the transparency.
 

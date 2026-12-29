@@ -84,7 +84,6 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/` | How the sticker characters were made |
-| `decor/`, `design/` | Furniture and mockups from an earlier look. The page doesn't use them now |
 | `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py`. Only changing them needs Pillow and NumPy |
 | `tests/` | `python3 -m unittest discover -s tests`. `python3 tests/demo.py` opens an office of made-up chats to try things in |
 
