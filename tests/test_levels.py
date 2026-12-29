@@ -34,6 +34,7 @@ const wide = $('view').offsetWidth;
 $('back').dispatchEvent(new f.contentWindow.PointerEvent('pointermove', {bubbles: true}));
 if (!$('view').classList.contains('out') || $('view').offsetWidth !== wide) say(`pointing at the way back makes the room ${$('view').offsetWidth} wide instead of ${wide}`);
 $('office').dispatchEvent(new f.contentWindow.PointerEvent('pointerleave'));
+if (!$('drawer').classList.contains('shut')) key('Escape');  // with one agent in it, their details are open and close first
 key('Escape');
 await until('the city again', () => title() === 'web-shop' && !here()[1] && here()[0] === SHOP);
 $('weather').dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
@@ -49,6 +50,7 @@ if (!sign(old.id).classList.contains('dormant')) say('a stopped chat looks awake
 sign(old.id).click();
 await until('its room', () => here()[1] === old.id && shown('leave'));
 if ([...$('tags').children].filter(e => e.dataset.agent && e.dataset.chat === old.id).length < 1) say('nobody is asleep in the room of a stopped chat');
+if ($('drawer').classList.contains('shut') || !shown('close')) say('the details of a lone agent did not open');
 $('leave').click();
 await until('the question about the chat', () => f.contentDocument.querySelector('dialog[open]'));
 f.contentDocument.querySelector('dialog[open] [data-yes]').click();
