@@ -381,7 +381,7 @@ export class Scene {
     const had = this.reach ?? this.ground?.reach ?? [Infinity, Infinity, -Infinity, -Infinity];
     this.reach = [...lo.map((v, k) => Math.max([l, t][k], Math.min(had[k], Math.floor(v / 128) * 128))), ...hi.map((v, k) => Math.min([r, b][k], Math.max(had[k + 2], Math.ceil(v / 128) * 128)))];
     const want = Math.max(1, Math.ceil(zoom * (window.devicePixelRatio || 1) - .02)), times = Math.min(want, Math.max(1, Math.floor(Math.sqrt(12e6 / (wide[0] * wide[1])))));
-    const key = [zoom, times, ...at, ...wide].join(), {canvas} = this;
+    const key = [zoom, times, ...at, ...wide, all[0], all[1]].join(), {canvas} = this;
     Object.assign(this, {zoom, times, part: [...at, at[0] + wide[0], at[1] + wide[1]]});
     if (canvas.key === key) return false;
     canvas.key = key;

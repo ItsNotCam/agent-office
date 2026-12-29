@@ -59,10 +59,10 @@ function seat(place, ids) {
   return now;
 }
 const within = z => Math.min(limit[1], Math.max(limit[0], z));
-// How many screen pixels one pixel of the drawing gets. The city stops shrinking before its labels would touch.
+// How many screen pixels one pixel of the drawing gets.
 const below = () => cur ? 0 : 74;  // room under the city for the data center's board
 function measure() {
-  const v = $('view'), least = cur ? .5 : .85, base = Math.max(least, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12 - below()) / scene.h, 3));
+  const v = $('view'), base = Math.max(.5, Math.min((v.offsetWidth - 12) / scene.w, (v.offsetHeight - 12 - below()) / scene.h, 3));
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
   goal = within(goal);
@@ -77,14 +77,13 @@ function resize() {
   const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below();
   const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
   const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below());
-  if (recenter || s.w !== w || s.h !== h || s.mx !== mx || s.my !== my) {
-    // Keep what was in the middle of the view there.
-    const middle = (from, seen, edge, all) => recenter ? .5 : (from + seen / 2 - edge) / all;
-    const x = middle(v.scrollLeft, v.clientWidth, s.mx, s.w), y = middle(v.scrollTop, v.clientHeight, s.my, s.h);
+  const size = [w, h, mx, my, v.clientWidth, v.clientHeight].join();
+  if (recenter || s.size !== size) {
+    const [x, y] = recenter || zoom === 1 ? [.5, .5] : s.middle;  // what was in the middle of the view stays there
     s.style.width = `${w}px`;
     s.style.height = `${h}px`;
     s.style.margin = zoom > 1 ? `${my}px ${mx}px` : '';  // fitted, the stylesheet centres it
-    Object.assign(s, {w, h, mx, my});
+    Object.assign(s, {w, h, mx, my, size});
     v.scrollLeft = mx + x * w - v.clientWidth / 2;
     v.scrollTop = my + y * h - v.clientHeight / 2;
     recenter = false;
@@ -101,6 +100,7 @@ const corner = () => $('scene').getBoundingClientRect();
 // Has the scene draw the part that's in view. True if that isn't what it drew last.
 function look() {
   const v = $('view'), {w, h, mx, my} = $('scene'), x = Math.max(mx, (v.clientWidth - w) / 2), y = Math.max(my, (v.clientHeight - h) / 2);
+  $('scene').middle = [(v.scrollLeft + v.clientWidth / 2 - mx) / w, (v.scrollTop + v.clientHeight / 2 - my) / h];
   Object.assign($('world').style, {left: `${-x}px`, top: `${-y}px`, width: `${w + 2 * x}px`, height: `${h + 2 * y}px`});
   return scene.size(measure(), [v.scrollLeft - x, v.scrollTop - y, v.scrollLeft - x + v.clientWidth, v.scrollTop - y + v.clientHeight], [-x, -y, w + x, h + y]);
 }
@@ -141,7 +141,7 @@ function drawFloor() {
   const z = scene.zoom, slim = z < 1.3, size = Math.max(12.5, Math.min(15, 9 + 2.4 * z));
   $('tags').className = `floor${slim ? ' slim' : ''}`;
   $('tags').style.fontSize = `${size}px`;
-  $('tags').style.setProperty('--most', `${Math.max(112, Math.min(230, 112 * z))}px`);
+  $('tags').style.setProperty('--most', `${Math.max(64, Math.min(230, (z < .85 ? 128 : 112) * z))}px`);
   const order = fams.map(f => ({f, c: f[0][0], p: at[f[0][0].id]})).sort((p, q) => p.p[0] + p.p[1] - q.p[0] - q.p[1] || p.p[1] - q.p[1]);
   const rows = order.map(({f, c}) => {  // one label for the whole building, about whoever needs you first
     const worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], h = hero(worst), q = total(c), said = f.length > 1 ? sum(f, worst) : say(c);
