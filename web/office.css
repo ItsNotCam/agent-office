@@ -11,7 +11,7 @@
 #sky{position:absolute;pointer-events:none}
 
 /* Labels over the drawing. Always dark, like the drawing. */
-#tags,#lift{color-scheme:dark;color:#efe7d9;--line:#0f0d16;--well:#0f0d16;--fill:#64b5a4}
+#tags{color-scheme:dark;color:#efe7d9;--line:#0f0d16;--well:#0f0d16;--fill:#64b5a4}
 .tag{position:absolute;left:0;top:0;display:grid;max-width:calc(1.28*var(--most));padding:calc(1.5*var(--px)) calc(3*var(--px)) calc(2*var(--px));background:#252430;box-shadow:var(--frame),inset 0 var(--px) var(--top,#545363);font:var(--label);text-align:left;white-space:nowrap}
 .tag :is(b,small){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tag :is(b,small){font:inherit}
@@ -75,7 +75,6 @@
 :is(#leave,#to-map):active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
 :is(#leave,#to-map):focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
 #leave-why{position:absolute;left:14px;top:66px;z-index:3;margin:0;padding:6px 10px;max-width:calc(100% - 28px);font-size:13px;font-weight:600;color:#fff;background:#b8402f}
-#back:not([hidden])~#lift{top:68px;max-height:calc(100% - 132px)}
 #tags .tag.way{max-width:none;padding:var(--px) calc(3*var(--px));translate:0 -100%;background:#25503a;box-shadow:var(--frame),inset 0 0 0 var(--px) #5d9a63;color:#f3f8e6;cursor:pointer}
 #tags .tag.way:is(:hover,.hl){background:#2f6a49}
 .slim .tag{padding:var(--px) calc(2*var(--px)) calc(1.5*var(--px))}
@@ -233,35 +232,12 @@
 #tip .tr p{margin:0;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr .bar{margin-block:4px 2px}
 
-/* In a building with several chats: the lift, and the room next to it */
-.stage.lifted{background:var(--stage)}
-.lifted #view{left:376px}
-#lift{position:absolute;left:14px;top:14px;width:356px;max-height:calc(100% - 78px);overflow:auto;background:#383a49;box-shadow:var(--frame),inset 0 0 0 var(--px) #75798a;padding:12px;z-index:2}
-#lift h2{padding:0 3px;color:#fbd07d;overflow-wrap:anywhere}
-#lift p{margin:0 3px 8px;font:var(--label);color:#c9c3ce}
-#lift ol{list-style:none;margin:0;padding:0}
-#lift li{display:flex}
-/* The lines of the tree: one column for each step down */
-#lift li>i{position:relative;flex:none;width:18px}
-#lift li>i::before{content:'';position:absolute;left:8px;top:0;bottom:0;border-left:2px solid transparent}
-#lift li>:is(.on,.tee)::before{border-color:#9ca1b0}
-#lift li>.end::before{bottom:50%;border-color:#9ca1b0}
-#lift li>:is(.tee,.end)::after{content:'';position:absolute;left:8px;right:0;top:calc(50% - 1px);border-top:2px solid #9ca1b0}
-#lift button{flex:1;min-width:0;display:flex;gap:9px;align-items:center;text-align:left;margin:calc(2*var(--px)) var(--px);padding:6px 7px;background:#22232f;box-shadow:var(--frame),inset 0 var(--px) #3f3e4d;transition:background .16s}
-#lift button:hover{background:#2d2e3c}
-#lift button:focus-visible{outline-color:#ffab2e;outline-offset:var(--px)}
-#lift button em{flex:none;width:26px;height:26px;display:grid;place-items:center;padding-left:var(--px);background:#c9ced8;box-shadow:var(--frame),inset 0 var(--px) #fff;color:#22232f;font:var(--label);line-height:1}
-#lift button>span:not(.who){flex:1;min-width:0;display:grid}
-#lift :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lift :is(b,small){font:var(--label)}
-#lift small{color:#b5afbb}
-#lift [aria-current]{--line:#eba349;cursor:default}
-#lift [aria-current]>*{--line:#0f0d16}
-#lift [aria-current] em{background:#fbd07d}
-#lift .needs em{background:#c24a3b;box-shadow:var(--frame),inset 0 var(--px) #e0735a;color:#fff}
-#lift :is(.needs,.failed) small{color:#f0907c}
-#lift .idle small{color:#9ccb74}
-#lift .dormant>*{opacity:.65}
+/* In a building with several chats, each floor of the tower has a sign. The elevator is at ours. */
+.room .tag.storey{cursor:pointer;background:#545767;--top:#75798a}
+.room .tag.storey.here{--line:#eba349;cursor:default}
+.room .tag.storey.needs{background:#b8402f;--top:#e0735a}
+.room .tag.storey small{display:block}
+.room .tag.storey{max-width:240px}
 .who{display:flex;flex:none}
 .who :is(.face,img){--s:1.5;width:27px;height:27px;object-fit:contain;margin-left:-9px}
 #tip .fl{display:flex;gap:10px;justify-content:space-between;margin-top:5px;font-size:14px}
@@ -272,19 +248,10 @@
 #tip .fl[data-deep='2']{padding-left:28px}
 #tip .fl[data-deep='3']{padding-left:42px}
 
-/* The lift along the top, where the room would be left with too little beside it */
 @media(max-width:1100px){
   #by-repo{right:14px;bottom:60px}
   #weather{left:14px;bottom:60px}
   #weather-on{left:211px;bottom:60px}
-  .lifted #view{left:0;top:82px}
-  #lift{left:0;top:0;right:0;width:auto;height:82px;max-height:none;padding:7px 8px;overflow:auto hidden;scrollbar-width:none}
-  .lifted :is(#list,#back,#leave){top:96px}
-  .lifted #leave-why{top:148px}
-  #back:not([hidden])~#lift{top:0;max-height:none}
-  #lift :is(h2,p,li>i){display:none}
-  #lift ol{display:flex;gap:6px}
-  #lift button{width:240px}
 }
 /* Below the office instead of beside it */
 @media(max-width:820px){
@@ -304,9 +271,7 @@
   #to-map:not([hidden])~:is(#weather,#weather-on){display:none}  /* there's only room for them on the map */
   #to-map:not([hidden])~#leave{top:calc(14px + var(--px));gap:0}
   #to-map:not([hidden])~#leave>:last-child{font-size:0}
-  .lifted #leave{top:148px}
   #leave-why{top:118px}
-  .lifted #leave-why{top:200px}
   .stage:has(+#drawer:not(.shut)) .room:not(.dc) .tag:not(.way){display:none}  /* the list has their names */
 }
 

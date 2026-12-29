@@ -29,10 +29,10 @@ details[open]>summary::marker{content:'\25be  '}
 
 /* The button. No weight of its own, so anything can say otherwise. Rows and labels that can be clicked are not drawn as one. */
 :where(button){font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;cursor:pointer}
-:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button),.open,select){font:var(--label);color:var(--ink);background:var(--face);border:0;border-radius:0;padding:calc(2.5*var(--px)) calc(6*var(--px)) calc(3.5*var(--px));text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;
+:where(button:not(.tag,#back,.wr,.row,.t,.rks),.open,select){font:var(--label);color:var(--ink);background:var(--face);border:0;border-radius:0;padding:calc(2.5*var(--px)) calc(6*var(--px)) calc(3.5*var(--px));text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;
   box-shadow:var(--frame),inset 0 var(--px) var(--lit),inset 0 calc(-2*var(--px)) var(--dim)}
-:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button),.open,select):where(:hover:not(:disabled)){background:var(--face2)}
-:where(button:not(.tag,#back,.wr,.row,.t,.rks,#lift button,[aria-pressed=true]),.open):where(:active:not(:disabled)){box-shadow:var(--frame),inset 0 var(--px) var(--dim);translate:0 var(--px)}
+:where(button:not(.tag,#back,.wr,.row,.t,.rks),.open,select):where(:hover:not(:disabled)){background:var(--face2)}
+:where(button:not(.tag,#back,.wr,.row,.t,.rks,[aria-pressed=true]),.open):where(:active:not(:disabled)){box-shadow:var(--frame),inset 0 var(--px) var(--dim);translate:0 var(--px)}
 .open{flex:none}
 h2 .open{padding:var(--px) calc(4*var(--px)) calc(2*var(--px));align-self:flex-start}
 button:disabled{opacity:.5;cursor:default}
