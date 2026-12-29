@@ -5,7 +5,8 @@
 #view.on.inside{cursor:default}
 #view.drag{cursor:grabbing!important}
 #scene{position:relative;isolation:isolate;flex:none;margin:auto;user-select:none}
-#picture{display:block}
+#world{position:absolute;overflow:hidden}  /* as far as you can scroll, past the scene's own edges */
+#picture{position:absolute}
 
 /* Labels over the drawing. Always dark, like the drawing. */
 #tags{color-scheme:dark;color:#efe7d9}

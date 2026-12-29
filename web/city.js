@@ -1,11 +1,11 @@
 // The main floor as a city: every chat is an office building, with a floor for its main agent and one for each subagent.
 import {Scene} from './scene.js';
 import {hall, turn} from './datacenter.js';
-import {hash} from './room.js';
+import {PITCH, Traffic, clear, dice, reach} from './traffic.js';
 
-const PITCH = 7, FLOOR = 11, BASE = 14, MOST = 7;  // 3 tiles of building, 1 of pavement each side, 2 of road. Taller ones would hide the block behind.
+const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
 const STYLES = ['glass', 'brick', 'stone', 'sand', 'teal'], ABOVE = {brick: 20, sand: 20, glass: 26};  // how far a sign clears what's on the roof
-const road = v => v % PITCH >= 5, inner = v => v % PITCH > 0 && v % PITCH < 4;
+const inside = v => (v % PITCH + PITCH) % PITCH, road = v => inside(v) >= 5, near = v => inside(v) === 0 || inside(v) === 4, inner = v => inside(v) > 0 && inside(v) < 4;
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
 export const front = (i, j) => plot(i, j).map(v => v + 3);  // the corner nearest you, where its label goes
 
@@ -20,29 +20,74 @@ export function floors(agents) {
   return out;
 }
 
-let traffic = {n: 0, all: []};  // kept when the city is redrawn, so nothing jumps
-function drive(n) {
-  if (traffic.n === n) return traffic.all;
-  const all = [], W = PITCH * n - 2, cars = ['car-red', 'car-white', 'bus', 'car-taxi', 'car-blue'];
-  for (let k = 0; k < n - 1; k++) for (const way of ['x', 'y']) {
-    const r = Math.floor(hash(`${k}${way}`) * 60);
-    for (let c = 0; c < Math.ceil(n / 2); c++) all.push({art: `${cars[(r + c * 2) % 5]}-${way}`, way, lane: k * PITCH + 5 + (way === 'x' ? 1 : 0), at: (r + c * 11) % W, speed: 1.6 + r % 5 * .2});
-    for (let c = 0; c < 2; c++) all.push({who: (r + c) % 4, way, lane: k * PITCH + 4 + c * 3, at: (r * 3 + c * 7) % W, speed: .45 + r % 4 * .05});
+// ---------- around the city ----------
+
+// What's on a block nobody's chat is on, past the city's edge. It depends only on where the block is, so it stays as chats come and go.
+// Everything keeps well away from the streets behind it, so it never hides one and can be painted into the ground.
+const LOW = ['low-shops', 'low-houses', 'low-school', 'low-flats', 'low-depot', 'low-houses'], CARS = ['car-red', 'car-white', 'car-blue', 'car-white'];
+function outside(i, j) {
+  const r = k => dice(`${i},${j} ${k}`), what = r(0), put = [], add = (name, x, y, z = 1) => put.push({name, x: i * PITCH + x, y: j * PITCH + y, z});
+  const trees = (n, from) => { for (let k = 0; k < 9; k++) if (r(`t${k}`) < n) add(r(`k${k}`) < .75 ? 'tree' : 'bush', from + k % 3 * 1.05 + r(`x${k}`) * .5, from + Math.floor(k / 3) * 1.05 + r(`y${k}`) * .5); };
+  if (what < .5) {
+    add(LOW[Math.floor(r(1) * LOW.length)], 1.5, 1.5);
+    return {ground: 'pave', put};
   }
-  traffic = {n, all};
-  return all;
+  if (what < .62) {
+    add('bays', .25, .25, 0);
+    for (let k = 1; k < 6; k++) for (const [y, dir] of [[.4, 'ur'], [3.4, 'dl']]) if (r(`${k}${dir}`) < .25) add(`${CARS[Math.floor(r(`c${k}${dir}`) * 4)]}-${dir}`, .125 + k * .75, y);
+    return {ground: 'pave', put};
+  }
+  if (what < .7) {
+    add('court', .7, 1.3, 0);
+    add('bench-r', 2, 3.9), add('tree', .9, 3.9), add('tree', 3.9, 3.9);
+    return {ground: 'grass', put};
+  }
+  if (what < .8) {
+    for (const [x, y] of [[1.2, 3.8], [3.9, 3.6], [2.6, 3.95]]) add(r(x) < .6 ? 'tree' : 'bush', x, y);
+    return {ground: 'grass', lake: true, put};
+  }
+  if (what < .9) add('pond', 1.6, 1.4, 0), add('bench-r', 1.4, 3.6);
+  trees(what < .9 ? .4 : .95, 1.2);
+  return {ground: 'grass', put};
 }
+
+// What a tile of street or pavement is called.
+const street = (x, y) => road(x) && road(y) ? 'road' : road(y) ? (near(x) ? 'zebra-y' : inside(y) === 5 ? 'road-x' : 'road') : road(x) ? (near(y) ? 'zebra-x' : inside(x) === 5 ? 'road-y' : 'road') : 'pave';
+
+// Everything past the city that shows within [l, t, r, b] of the drawing: first what's flat, then what stands on it, back to front.
+const land = (s, n) => (l, t, r, b) => {
+  const {mid, to} = reach(n), tiles = [], put = [], blocks = new Map(), W = PITCH * n;
+  const [x0, x1, y0, y1] = [(l - s.left) / 16 - 3, (r - s.left) / 16 + 3, (t - s.top) / 8 - 3, (b - s.top) / 8 + 8];  // the least and most of x - y, then of x + y
+  for (let x = Math.floor((x0 + y0) / 2); x <= (x1 + y1) / 2; x++) for (let y = Math.floor(Math.max(y0 - x, x - x1)); y <= Math.min(y1 - x, x - x0); y++) {
+    if (Math.hypot(x + .5 - mid, y + .5 - mid) > to + 1 || Math.min(x, y) >= -2 && Math.max(x, y) < W) continue;
+    let name = street(x, y);
+    if (!road(x) && !road(y)) {
+      const i = Math.floor(x / PITCH), j = Math.floor(y / PITCH), key = `${i},${j}`;
+      if (!blocks.has(key)) blocks.set(key, outside(i, j)), put.push(...blocks.get(key).put);
+      const {lake, ground} = blocks.get(key);
+      name = lake && inner(x) && inner(y) ? 'water' : ground;
+    }
+    tiles.push({x, y, name});
+  }
+  return [...tiles, ...put.sort((p, q) => !!p.z - !!q.z || p.x + p.y - q.x - q.y)];
+};
+
+// ---------- the city ----------
+
+let traffic = null;  // kept when the city is redrawn, so nothing jumps
 
 // `blocks` is [{id, i, j, spot, floors, sign}] on an n by n grid. The nearest plot is always the data center's, so nothing hides it. `free` is the plots nobody has, as [i, j, which].
 export function build(canvas, n, blocks, free) {
   const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), ground = new Map(free.map(([i, j, k]) => [`${i},${j}`, k % 3 === 1 ? 'dirt' : 'grass']));
-  const near = v => v % PITCH === 0 || v % PITCH === 4;
-  for (let x = 0; x < W; x++) for (let y = 0; y < W; y++) {
-    const a = road(x), b = road(y), g = ground.get(`${Math.floor(x / PITCH)},${Math.floor(y / PITCH)}`);
-    s.lay(a && b ? 'road' : b ? (near(x) ? 'zebra-y' : y % PITCH === 5 ? 'road-x' : 'road') : a ? (near(y) ? 'zebra-x' : x % PITCH === 5 ? 'road-y' : 'road')
-      : g === 'grass' ? (inner(x) || inner(y) ? 'grass' : 'pave') : g && inner(x) && inner(y) ? 'dirt' : 'pave', x, y);
+  if (traffic?.n !== n) traffic = new Traffic(n);
+  const sim = traffic, {mid, to} = reach(n), wide = to * 16 * Math.SQRT2;
+  for (let x = -2; x < W + 2; x++) for (let y = -2; y < W + 2; y++) {  // up to and with the streets around it
+    const g = ground.get(`${Math.floor(x / PITCH)},${Math.floor(y / PITCH)}`), name = street(x, y);
+    s.lay(name !== 'pave' || !g ? name : g === 'grass' ? (inner(x) || inner(y) ? 'grass' : 'pave') : inner(x) && inner(y) ? 'dirt' : 'pave', x, y);
   }
-  for (let v = 0; v < W; v++) s.lay('lip-r', v, W + .06), s.lay('lip-l', W + .06, v);
+  s.land = land(s, n);
+  s.bounds = [s.left - wide, s.top + mid * 16 - wide / 2, s.left + wide, s.top + mid * 16 + wide / 2].map(Math.round);
+  s.fade = {x: s.left, y: s.top + mid * 16, r: wide, at: f => clear(n, mid + f * to, mid)};
 
   const stand = (name, x, y, z = 1) => s.put(name, x, y, {solid: false, z});
   hall(s, ...plot(n - 1, n - 1));
@@ -72,20 +117,43 @@ export function build(canvas, n, blocks, free) {
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const [x, y] = [i * PITCH, j * PITCH];
-    stand('lamppost', x + 4.15, y + 4.15);
-    s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: x + 4.65, y: y + 4.65, r: 17});
-    if (!ground.has(`${i},${j}`)) stand('tree-small', x + 4.1, y - .1), stand('tree-small', x - .1, y + 4.1);
+    stand('lamppost', x + 4.3, y + 4.3);
+    s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: x + 4.8, y: y + 4.8, r: 17});
+    if (!ground.has(`${i},${j}`)) stand('tree-small', x + 3.4, y - .3), stand('tree-small', x - .3, y + 3.4);
   }
 
-  const all = drive(n).map(m => ({m, t: Object.assign(stand(m.art ?? `walker-${m.who}-0`, 0, 0), {moves: true})}));
+  for (const {way, k, b} of sim.stops) {
+    const at = (u, v) => way === 'x' ? [b * PITCH + u, k * PITCH + v] : [k * PITCH + v, b * PITCH + u], [x, y] = at(way === 'x' ? 2 : 1.1, 4.02);
+    s.lay(`bay-${way}`, ...at(way === 'x' ? 2 : 1, 5));
+    stand(`shelter-${way}`, x, y).order = (b + k) * PITCH + 5.1;  // against the building, with everyone in front of it
+  }
+  const lamps = [];
+  for (const j of sim.junctions.values()) for (const [way, x, y] of [['x', 4.3, 6.75], ['y', 6.75, 4.3]]) {
+    const u = j.i * PITCH + x, v = j.j * PITCH + y;
+    if (clear(n, u, v) > .6) lamps.push([j, way, stand('signal-red', u, v)]);
+  }
+
+  // Everything that moves, as sprites. What's in the haze fades with it.
+  const move = () => {
+    const out = [], add = (name, x, y, z, mid, fade = 1) => out.push({name, x, y, z, order: mid, moves: true, fade});
+    for (const l of sim.lanes) for (const v of l.all) {
+      const {x, y, dir} = sim.spot(l, v), past = Math.max(-x, -y, x - W, y - W);  // tiles past the chats' part of town, where traffic is dimmed like the rest
+      const fade = clear(n, x + .5, y + .5) * (1 - .5 * Math.max(0, Math.min(1, (past - 1) / 4))), slack = v.kind === 'bus' ? 0 : .06;
+      if (fade > .02) add(`${v.art}-${dir}`, x - (l.way === 'x' ? slack : 0), y - (l.way === 'y' ? slack : 0), 0, x + y + v.long / 2 + .5, fade);
+    }
+    const walker = (who, x, y, walks, fade) => add(`walker-${who}-${walks ? Math.floor(s.clock * 5 + who) % 2 : 0}`, x - .5, y - .5, road(Math.floor(x)) || road(Math.floor(y)) ? 0 : 1, x + y, fade);
+    for (const p of sim.walkers) walker(p.who, p.x, p.y, !p.waits);
+    for (const {way, k, b, people} of sim.stops) for (const p of people) {
+      const u = b * PITCH + (way === 'x' ? 2.5 : 1.6) + p.spot * .5, v = k * PITCH + 4.1 + Math.min(1, p.out) * .35 + Math.max(0, p.out - 1) * .85;
+      walker(p.who, ...way === 'x' ? [u, v] : [v, u], p.out !== 1, Math.min(1, p.out * 2));
+    }
+    return out;
+  };
   s.tick = dt => {
     s.center.roof.name = `dc-roof-${turn(s)}`;
-    for (const {m, t} of all) {
-      m.at = (m.at + dt * m.speed) % (W - (m.art?.startsWith('bus') ? 1.8 : 1));
-      const [x, y] = m.way === 'x' ? [m.at, m.lane] : [m.lane, m.at];
-      Object.assign(t, {x, y, z: m.art ? 0 : 1, order: x + y + 1});
-      if (!m.art) t.name = `walker-${m.who}-${Math.floor(s.clock * 5 + m.lane) % 2}`;
-    }
+    if (dt) sim.step(dt);
+    for (const [j, way, t] of lamps) t.name = `signal-${sim.shows(j, way)}`;
+    s.moving = move();
   };
   s.tick(0);
   return s;

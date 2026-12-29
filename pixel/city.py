@@ -78,23 +78,76 @@ for i, (style, (wall, trim, w, gap, h)) in enumerate(STYLES.items()):
 
 # ---------- on the street ----------
 
-def car(name, ramp, taxi=False):
-    s = Sprite(name).box(1, 4.5, 1.5, 14, 7, 3.4, ramp, lit=0).box(4, 5, 4.9, 7, 6, 2.8, "black", lit=1).box(4.4, 5.4, 7.7, 6.2, 5.2, .5, ramp, lit=0)
-    for x in (4, 12):
-        s.ball(x, 11.4, 1.8, 1.7, "black", ry=.7)
-    s.dot(15.2, 10, 3.6, "amber", 5).dot(15.2, 6, 3.6, "amber", 5).dot(1.5, 11.6, 3.8, "red", 4)
-    if taxi:
-        s.box(6.5, 7, 8.2, 2, 2, 1.2, "paper", lit=1)
-    s.name = name + "-x"
-    keep(s), keep(s.turned(name + "-y"))
+# Everything that drives is drawn twice, coming towards us and going away, and turned for the other street.
+# Named for where it's heading on screen: dr and dl come closer, ul and ur go away.
+def heading(name, draw):
+    for away, (along, across) in ((False, ("dr", "dl")), (True, ("ul", "ur"))):
+        s = draw(Sprite(f"{name}-{along}"), away)
+        keep(s), keep(s.turned(f"{name}-{across}"))
+
+
+def car(ramp, taxi=False):
+    def draw(s, away):
+        cab = 5 if away else 4  # the bonnet is longer than the boot
+        s.box(1, 4.5, 1.5, 14, 7, 3.4, ramp, lit=0).box(cab, 5, 4.9, 7, 6, 2.8, "black", lit=1).box(cab + .4, 5.4, 7.7, 6.2, 5.2, .5, ramp, lit=0)
+        for x in (4, 12):
+            s.ball(x, 11.4, 1.8, 1.7, "black", ry=.7)
+        lamp = ("red", 3) if away else ("amber", 5)
+        s.dot(15.2, 10, 3.6, *lamp).dot(15.2, 6, 3.6, *lamp)
+        if taxi:
+            s.box(cab + 2.5, 7, 8.2, 2, 2, 1.2, "paper", lit=1)
+        return s
+    return draw
+
+
+def bus(s, away):
+    s.foot = (2, 1)
+    s.box(0, 4, 1.5, 28, 8, 11, "teal", lit=1).box(1.5, 12, 6.5, 25, .1, 4, "amber", lambda f, x, y, z: -3 * (np.floor(x) % 5 == 0), 1, line=False)
+    for x in (5, 22):
+        s.ball(x, 11.8, 1.9, 1.9, "black", ry=.7)
+    if away:
+        return s.box(28, 5.5, 7.5, .1, 5, 3, "navy", lit=1, line=False).dot(28.2, 10.6, 3.6, "red", 3).dot(28.2, 5, 3.6, "red", 3)
+    return s.box(28, 5, 5, .1, 6, 5, "glass", lit=0, line=False).box(28, 5.5, 10.6, .1, 5, 1.4, "amber", lit=2, line=False).dot(28.2, 10.6, 3.2, "amber", 5).dot(28.2, 5, 3.2, "amber", 5)
+
+
+def motorcycle(ramp, helmet):
+    def draw(s, away):
+        def part(x, y, z, w, d, h, colour, lit):  # drawn heading for larger x
+            s.box(15 - x - w if away else x, y, z, w, d, h, colour, lit=lit, line=False)
+        for x in (2.8, 12.2):
+            s.ball(15 - x if away else x, 8, 2.1, 2.2, "black", ry=.8, lit=1, line=False)
+        part(3, 7.3, 3.4, 9, 1.4, 1.2, "steel", 0)
+        part(7.6, 6.9, 4.4, 4, 2.2, 2, ramp, 1)        # the tank and the front
+        part(1.6, 7.1, 4.6, 3.4, 1.8, 1.2, ramp, 0)     # the tail
+        part(6, 6.2, 2.6, 2, 3.6, 2.6, "navy", 1)      # the rider's legs, back and arms
+        part(4, 6.6, 5.6, 2.6, 2.8, 4, "black", 2)
+        part(6.6, 6.2, 7.8, 3.6, 3.6, 1, "black", 2)
+        part(9.6, 6, 7, .8, 4, .8, "steel", 1)          # the handlebar
+        s.ball(9.4 if away else 5.6, 8, 11.2, 1.9, helmet, line=False)
+        for y in (7.4, 8.4):
+            s.dot(13.4 if away else 11.8, y, 5.4, *(("red", 4) if away else ("amber", 5)))
+        return s
+    return draw
 
 
 for n, r in (("car-red", "red"), ("car-white", "paper"), ("car-blue", "navy"), ("car-taxi", "amber")):
-    car(n, r, n == "car-taxi")
-bus = Sprite("bus-x", (2, 1)).box(0, 4, 1.5, 28, 8, 11, "teal", lit=1).box(1.5, 12, 6.5, 25, .1, 4, "amber", lambda f, x, y, z: -3 * (np.floor(x) % 5 == 0), 1, line=False).box(28, 5, 6, .1, 6, 5, "glass", lit=0, line=False)
-for x in (5, 22):
-    bus.ball(x, 11.8, 1.9, 1.9, "black", ry=.7)
-keep(bus), keep(bus.turned("bus-y"))
+    heading(n, car(r, n == "car-taxi"))
+heading("bus", bus)
+heading("moto-red", motorcycle("red", "paper"))
+heading("moto-teal", motorcycle("teal", "amber"))
+
+for state, z, ramp in (("red", 13, "red"), ("amber", 10.8, "amber"), ("green", 8.6, "leaf")):  # traffic lights
+    s = Sprite(f"signal-{state}").box(7.5, 7.5, 0, 1, 1, 8, "black", lit=1).box(6.5, 6.5, 8, 3, 3, 7.4, "black", lit=-1)
+    keep(s.box(6.8, 9.5, z, 2.4, .1, 2, ramp, lit=2, line=False).box(9.5, 6.8, z, .1, 2.4, 2, ramp, lit=2, line=False))
+shelter = Sprite("shelter-x", (2, 1))
+for x in (1, 24):
+    shelter.box(x, .6, 0, 1, 1, 13, "steel", lit=1)
+shelter.box(2, .6, 3, 22, .4, 8, "glass", lit=-2, line=False).box(4, 1.4, 3, 14, 2.4, 1, "wood", lit=1).box(0, 0, 13, 26, 5.4, 1.2, "teal", lit=1)
+shelter.box(28, 2, 0, 1, 1, 17, "steel", lit=1).box(26.8, 2, 15, 3.6, 1, 4.4, "amber", lit=1)
+keep(shelter), keep(shelter.turned("shelter-y"))
+bay = lambda f, x, y, z: np.where((x < 1) | (x > 31) | (y < 1) | (y > 13), 3, -1)  # where a bus stops
+keep(Sprite("bay-x", (2, 1), outline=False).box(0, 1, -1, 32, 14, 1, "floor", bay, 0, line=False))
+keep(Sprite("bay-y", (1, 2), outline=False).box(1, 0, -1, 14, 32, 1, "floor", lambda f, x, y, z: bay(f, y, x, z), 0, line=False))
 
 keep(Sprite("tree").tube(8, 8, 1, 1.2, 6, "wood").ball(8, 8, 12, 5.4, "leaf", lit=-1, rz=6).ball(6.5, 9, 15, 3.6, "leaf", lit=0))
 keep(Sprite("tree-small").tube(8, 8, 1, 1, 4, "wood").ball(8, 8, 8, 3.8, "leaf", lit=-1, rz=4.4))
@@ -115,6 +168,45 @@ for z in (0, 12):
 keep(site.box(6, 6, 13.4, 19, 36, .8, "steel", lit=-1))
 hatch = lambda f, x, y, z: -2 * ((np.floor(x + y) + np.floor(z)) % 4 == 0)
 keep(Sprite("crane").box(6.5, 6.5, 1, 3, 3, 62, "amber", hatch, 0).box(5.5, 5.5, 63, 5, 5, 5, "amber", lit=0).box(-14, 7, 68, 58, 2, 2, "amber", hatch, 0).box(-14, 6, 63, 6, 4, 5, "steel").box(36, 7.6, 46, .7, .7, 22, "black", lit=1).box(33.5, 6, 42, 6, 4, 4, "wood", lit=1))
+
+
+# ---------- around the city ----------
+
+# What lies past the last chat. All of it is low, so it never hides a street behind it, and darker than the chats' own buildings.
+DIM = {"moss": -2, "wood": -1, "steel": -3, "navy": 0, "oak": -2, "teal": -1}
+
+
+def low(name, wall, roof, parts, lights):
+    """`parts` is [(x, y, wide, deep, tall)], `lights` how many of 1000 windows are lit."""
+    s = Sprite(name, (3, 3))
+    for i, (x, y, w, d, h) in enumerate(parts):
+        def panes(f, a, b, z, h=h, i=i):
+            along = a if f == LEFT else b
+            lit = noise(np.floor(along / 5), np.floor(z / 7), i, f) * 1000 < lights
+            return np.where((f != TOP) & (np.floor(along) % 5 < 3) & (np.floor(z) % 7 > 1) & (np.floor(z) % 7 < 6) & (z < h - 1), np.where(lit, 2, -1), 0)
+        s.box(x, y, 0, w, d, h, wall, panes, DIM[wall], line=False).box(x - .8, y - .8, h, w + 1.6, d + 1.6, 1.4, roof, lit=DIM[roof])
+    return keep(s)
+
+
+low("low-shops", "wood", "steel", [(0, 0, 40, 16, 15), (0, 24, 40, 15, 9)], 120).box(6, 4, 16.4, 8, 6, 3, "steel", lit=-2)
+depot = low("low-depot", "steel", "navy", [(0, 0, 40, 40, 14)], 60)
+for y in (3, 15, 27):  # skylights
+    depot.box(4, y, 15.4, 32, 7, 2.4, "navy", lit=0)
+low("low-school", "oak", "moss", [(0, 0, 40, 15, 19), (0, 15, 15, 25, 12)], 90)
+low("low-flats", "teal", "steel", [(0, 0, 17, 17, 22), (22, 20, 17, 18, 15)], 110).box(4, 4, 23.4, 6, 6, 3, "steel", lit=-2)
+s = Sprite("low-houses", (3, 3))  # four small houses
+for i, (x, y) in enumerate(((0, 0), (23, 0), (0, 22), (23, 22))):
+    s.box(x + 1, y + 1, 0, 14, 14, 8, ("oak", "steel", "steel", "oak")[i], lit=-2, line=False).box(x + 9, y + 15, 0, 3, .3, 5, "black", lit=0, line=False)
+    s.box(x + 3, y + 15, 3, 4, .3, 3, "amber" if i in (1, 2) else "navy", lit=-1, line=False).box(x + 15, y + 4, 3, .3, 4, 3, "navy", lit=0, line=False)
+    for k in range(5):
+        s.box(x, y + 1.6 * k, 8 + 1.4 * k, 16, 16 - 3.2 * k, 1.4, ("wood", "navy", "wood", "plum")[i], lit=-1, line=False)
+keep(s)
+flat = lambda name, w, d, ramp, tex, lit: keep(Sprite(name, (3, 3), outline=False).box(0, 0, 0, w, d, 1, ramp, tex, lit, line=False))
+flat("court", 60, 40, "teal", lambda f, x, y, z: np.where((np.abs(x - 30) > 27) | (np.abs(y - 20) > 17), -1, np.where((np.abs(x - 30) > 26) | (np.abs(y - 20) > 16) | (np.abs(x - 30) < .6) | (np.abs(np.hypot(x - 30, y - 20) - 6) < .7), 2, 0)), -2)
+flat("bays", 72, 72, "floor", lambda f, x, y, z: np.where((np.floor(x) % 12 == 0) & (np.abs(y - 36) > 12) & (x > 5), 2, 0), -1)
+ripple = lambda f, x, y, z: (noise(np.floor(x / 5), np.floor(y), 4) > .9).astype(int)
+keep(Sprite("water", outline=False).box(0, 0, -1, 16, 16, 1, "navy", ripple, -2, line=False))
+keep(Sprite("bush").ball(8, 8, 3, 3.4, "leaf", lit=-1, rz=3))
 
 
 # ---------- the data center ----------

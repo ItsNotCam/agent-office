@@ -3,6 +3,7 @@
 import {SHEET, SIZE, WHERE} from './atlas.js';
 
 export const TILE = 16, WALK = 2.1;  // tiles a second at an easy pace
+const STEP = 32;  // the canvas moves over the scene in steps of this many pixels, so it isn't moved for every one you scroll
 const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 
 const sheet = Object.assign(new Image(), {src: SHEET});
@@ -27,11 +28,13 @@ function greyed() {
 
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
-    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
+    Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], moving: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
     this.left = deep * TILE + 12;   // where tile 0, 0 sits in the picture. `top` is the room above it for walls or tall buildings.
     this.w = (wide + deep) * TILE + 24;
     this.h = top + (wide + deep) * TILE / 2 + 14;
     this.c = canvas.getContext('2d');
+    // How far the drawing reaches, and the part of it that's on the canvas, both as [left, top, right, bottom]. A city goes on past its own size.
+    this.bounds = this.part = [0, 0, this.w, this.h];
   }
 
   // Floor pieces lie flat and never cover anything. Later ones go on top.
@@ -115,8 +118,9 @@ export class Scene {
   sprite(name, x, y, z = 0, moving = false, from = sheet) {
     const s = WHERE[name];
     if (!s) return;
-    const [sx, sy, w, h, ax, ay] = s, [a, b] = px(x, y, z);
-    this.c.drawImage(from, sx, sy, w, h, this.snap(this.left + a - ax, moving), this.snap(this.top + b - ay, moving), w, h);
+    const [sx, sy, w, h, ax, ay] = s, [a, b] = px(x, y, z), [l, t, r, d] = this.part;
+    const u = this.snap(this.left + a - ax, moving), v = this.snap(this.top + b - ay, moving);
+    if (u < r && v < d && u + w > l && v + h > t) this.c.drawImage(from, sx, sy, w, h, u, v, w, h);
   }
 
   // The bright edge around a picture `w` by `h`, `r` thick, drawn once and kept.
@@ -163,7 +167,7 @@ export class Scene {
     }
     c.globalAlpha = p.fade ?? 1;
     if (p.hue) c.filter = `hue-rotate(${p.hue}deg) saturate(1.5)`;  // someone past the end of the cast, in other colours
-    if (p.image && p.trip && 'd' !== p.dir?.[0]) c.translate(2 * x + w, 0), c.scale(-1, 1), c.drawImage(...from, x, y, w, h), c.setTransform(this.times, 0, 0, this.times, 0, 0);
+    if (p.image && p.trip && 'd' !== p.dir?.[0]) c.save(), c.translate(2 * x + w, 0), c.scale(-1, 1), c.drawImage(...from, x, y, w, h), c.restore();
     else c.drawImage(...from, x, y, w, h);
     c.filter = 'none';
     c.globalAlpha = 1;
@@ -228,30 +232,78 @@ export class Scene {
     return p.pose === 'up' ? `${p.art}-up-${Math.floor(beat * 3) % 2}` : p.pose === 'rest' ? `${p.art}-rest-${Math.floor(beat * .8) % 2}` : `${p.art}-type-${Math.floor(beat * 5) % 2}`;
   }
 
+  // The floor never changes, so it's painted once, at its own size: as much of it as can be seen from here, see `size`.
+  paint() {
+    const [l, t, r, b] = this.reach ?? this.bounds, had = this.ground?.reach;
+    if (had && had[0] <= l && had[1] <= t && had[2] >= r && had[3] >= b) return;
+    const under = Object.assign(document.createElement('canvas'), {width: r - l, height: b - t, reach: [l, t, r, b]}), {c, part} = this, k = this.c = under.getContext('2d');
+    this.part = under.reach;
+    k.translate(-l, -t);
+    if (this.land) {  // what's around the scene, a bit darker than the scene itself
+      for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
+      k.globalCompositeOperation = 'source-atop';
+      k.fillStyle = 'rgba(21,17,29,.42)';
+      k.fillRect(l, t, r - l, b - t);
+      k.globalCompositeOperation = 'source-over';
+    }
+    for (const f of this.floor) this.sprite(f.name, f.x, f.y);
+    this.shine('floor');
+    if (this.fade) {  // into the dark, far out
+      const {x, y, r: far, at} = this.fade, haze = k.createRadialGradient(x, 0, 0, x, 0, far);
+      for (let f = 0; f <= 1; f += .05) haze.addColorStop(Math.min(1, f), `rgba(0,0,0,${1 - at(f)})`);
+      haze.addColorStop(1, '#000');
+      k.globalCompositeOperation = 'destination-out';
+      k.translate(0, y);
+      k.scale(1, .5);
+      k.fillStyle = haze;
+      k.fillRect(l, (t - y) * 2, r - l, (b - t) * 2);
+    }
+    Object.assign(this, {c, part});
+    if (sheet.complete && sheet.naturalWidth) this.ground = under;
+  }
+
+  // Puts the floor on the canvas, in place of what was there. Enlarging it takes a while, so once the view holds still an enlarged copy is kept.
+  underlay(l, t, w, h) {
+    const {c, ground, canvas, times} = this, key = [l, t, w, h, times].join(), size = [w * times, h * times];
+    if (!ground) return c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, ...size);
+    const paint = k => {
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.imageSmoothingEnabled = false;
+      k.globalCompositeOperation = 'copy';
+      k.drawImage(ground, l - ground.reach[0], t - ground.reach[1], w, h, 0, 0, ...size);
+      k.globalCompositeOperation = 'source-over';
+    };
+    const kept = canvas.kept ??= document.createElement('canvas');
+    if (kept.of !== ground || kept.key !== key) {
+      const still = this.was === key;
+      this.was = key;
+      if (!still) return paint(c);
+      if (kept.width !== size[0] || kept.height !== size[1]) Object.assign(kept, {width: size[0], height: size[1]});
+      paint(kept.getContext('2d'));
+      Object.assign(kept, {of: ground, key});
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(kept, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+  }
+
   draw() {
-    const {c} = this;
+    const {c} = this, [l, t, r, b] = this.part;
     this.sitters = [];
     this.crown = null;
-    c.setTransform(this.times, 0, 0, this.times, 0, 0);
+    this.paint();
+    this.underlay(l, t, r - l, b - t);
+    c.setTransform(this.times, 0, 0, this.times, -l * this.times, -t * this.times);
     c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, this.w, this.h);
-    if (this.ground?.times !== this.times) {  // the floor never changes, so it's painted once
-      const under = Object.assign(document.createElement('canvas'), {width: this.w * this.times, height: this.h * this.times, times: this.times});
-      this.c = under.getContext('2d');
-      this.c.setTransform(this.times, 0, 0, this.times, 0, 0);
-      this.c.imageSmoothingEnabled = false;
-      for (const t of this.floor) this.sprite(t.name, t.x, t.y);
-      this.shine('floor');
-      this.c = c;
-      if (sheet.complete && sheet.naturalWidth) this.ground = under;
-    }
-    if (this.ground) c.drawImage(this.ground, 0, 0, this.w, this.h);
     const people = this.people.map(p => ({...p, name: p.look ?? this.look(p), order: p.x + p.y + 1 + (p.trip || p.stands ? .02 : 0)}));
-    const all = [...this.things, ...people].sort((a, b) => a.order - b.order);
+    const all = [...this.things, ...this.moving, ...people].sort((a, b) => a.order - b.order);
     const edged = new Set();
     for (const t of all) {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
+      if (t.moves) c.globalAlpha = t.fade;
       t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
+      if (t.moves) c.globalAlpha = 1;
       const dusk = this.dusk.get(t.group);
       if (!dusk || !greyed()) continue;
       c.globalAlpha = dusk;
@@ -318,15 +370,25 @@ export class Scene {
 
   // Any size fits. The scene is drawn enlarged by a whole number that is at least big enough, and the browser then
   // shrinks that a little. So edges stay sharp and pixels stay even in between steps. Huge ones are enlarged by the browser instead.
-  size(zoom) {
-    const want = Math.max(1, Math.ceil(zoom * (window.devicePixelRatio || 1) - .02)), most = Math.max(1, Math.floor(Math.sqrt(12e6 / (this.w * this.h))));
-    const times = Math.min(want, most);
-    this.zoom = zoom;
-    if (this.times === times && this.canvas.width === this.w * times && this.canvas.height === this.h * times && this.canvas.at === zoom) return;
-    this.times = times;
-    if (this.canvas.width !== this.w * times || this.canvas.height !== this.h * times) Object.assign(this.canvas, {width: this.w * times, height: this.h * times});
-    this.canvas.at = zoom;
-    Object.assign(this.canvas.style, {width: `${this.w * zoom}px`, height: `${this.h * zoom}px`, imageRendering: want > most ? 'pixelated' : 'auto'});
+  // Only the part of it that's on the page is drawn. `seen` is that part and `all` as far as you can scroll, both as
+  // [left, top, right, bottom] on the page from the scene's corner. True when the canvas moved or changed, so it needs drawing.
+  size(zoom, seen, all) {
+    const [l, t, r, b] = this.bounds, far = all.map((v, k) => (k < 2 ? Math.floor : Math.ceil)(v / zoom));
+    const [lo, hi, from, to] = [[Math.max(l, far[0]), Math.max(t, far[1])], [Math.min(r, far[2]), Math.min(b, far[3])], seen.slice(0, 2).map(v => v / zoom), seen.slice(2).map(v => v / zoom)];
+    const wide = [0, 1].map(k => Math.min(hi[k] - lo[k], (Math.ceil((to[k] - from[k]) / STEP) + 1) * STEP));
+    const at = [0, 1].map(k => Math.max(lo[k], Math.min(hi[k] - wide[k], Math.floor(from[k] / STEP) * STEP)));
+    // The floor is painted a bit further than needed, and never less than before, so it's seldom painted again.
+    const had = this.reach ?? this.ground?.reach ?? [Infinity, Infinity, -Infinity, -Infinity];
+    this.reach = [...lo.map((v, k) => Math.max([l, t][k], Math.min(had[k], Math.floor(v / 128) * 128))), ...hi.map((v, k) => Math.min([r, b][k], Math.max(had[k + 2], Math.ceil(v / 128) * 128)))];
+    const want = Math.max(1, Math.ceil(zoom * (window.devicePixelRatio || 1) - .02)), times = Math.min(want, Math.max(1, Math.floor(Math.sqrt(12e6 / (wide[0] * wide[1])))));
+    const key = [zoom, times, ...at, ...wide].join(), {canvas} = this;
+    Object.assign(this, {zoom, times, part: [...at, at[0] + wide[0], at[1] + wide[1]]});
+    if (canvas.key === key) return false;
+    canvas.key = key;
+    const [w, h] = wide.map(v => v * times);
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, {width: w, height: h});
+    Object.assign(canvas.style, {left: `${at[0] * zoom - all[0]}px`, top: `${at[1] * zoom - all[1]}px`, width: `${wide[0] * zoom}px`, height: `${wide[1] * zoom}px`, imageRendering: want > times ? 'pixelated' : 'auto'});
+    return true;
   }
 
   // Where a spot on the floor is on the page, for labels.

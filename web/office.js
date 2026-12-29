@@ -83,7 +83,6 @@ function resize() {
   const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale + below();
   const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
   const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, scene.h * scale / zoom + below());
-  scene.size(scale);
   if (recenter || s.w !== w || s.h !== h || s.mx !== mx || s.my !== my) {
     // Keep what was in the middle of the view there.
     const middle = (from, seen, edge, all) => recenter ? .5 : (from + seen / 2 - edge) / all;
@@ -96,10 +95,20 @@ function resize() {
     v.scrollTop = my + y * h - v.clientHeight / 2;
     recenter = false;
   }
-  if (!aim) return;
-  const {left, top} = $('picture').getBoundingClientRect();
-  v.scrollLeft -= aim.x - left - aim.u * scale;
-  v.scrollTop -= aim.y - top - aim.v * scale;
+  if (aim) {
+    const {left, top} = corner();
+    v.scrollLeft -= aim.x - left - aim.u * scale;
+    v.scrollTop -= aim.y - top - aim.v * scale;
+  }
+  look();
+}
+// Where the scene's own corner is on the page. The canvas may reach past it, or cover only a part.
+const corner = () => $('scene').getBoundingClientRect();
+// Has the scene draw the part that's in view. True if that isn't what it drew last.
+function look() {
+  const v = $('view'), {w, h, mx, my} = $('scene'), x = Math.max(mx, (v.clientWidth - w) / 2), y = Math.max(my, (v.clientHeight - h) / 2);
+  Object.assign($('world').style, {left: `${-x}px`, top: `${-y}px`, width: `${w + 2 * x}px`, height: `${h + 2 * y}px`});
+  return scene.size(measure(), [v.scrollLeft - x, v.scrollTop - y, v.scrollLeft - x + v.clientWidth, v.scrollTop - y + v.clientHeight], [-x, -y, w + x, h + y]);
 }
 
 // Build the drawing again only when what it's made from has changed.
@@ -258,7 +267,7 @@ function drawTip() {
   const id = tip && (tip.agent ?? tip.chat), tagged = tip && [...$('tags').children].find(e => (e.dataset.agent ?? e.dataset.chat) === id), drawn = tip && scene?.box(id);
   const spots = tagged ? [tagged.getBoundingClientRect()] : [];
   if (drawn) {
-    const {left: l, top: u} = $('picture').getBoundingClientRect();
+    const {left: l, top: u} = corner();
     spots.push({left: l + drawn[0], top: u + drawn[1], right: l + drawn[2], bottom: u + drawn[3]});
   }
   const was = t.classList.contains('on'), on = !!c && spots.length > 0 && !(tip.agent && !a);
@@ -306,7 +315,7 @@ export function draw() {
 
 // Going in, the city grows and fades around the building you picked. Coming out, the room shrinks back into it.
 function go(id) {
-  const was = cur, v = $('view'), old = $('picture'), at = old.getBoundingClientRect(), stage = v.getBoundingClientRect(), smooth = !calm() && scene && was !== id && at.width && !v.parentElement.closest('[hidden]');
+  const was = cur, v = $('view'), old = $('picture'), at = old.getBoundingClientRect(), from = corner(), stage = v.getBoundingClientRect(), smooth = !calm() && scene && was !== id && at.width && !v.parentElement.closest('[hidden]');
   let ghost, middle = id && !was && scene?.box(id);
   if (smooth) {
     ghost = Object.assign(document.createElement('canvas'), {width: old.width, height: old.height, className: 'ghost'});
@@ -325,9 +334,9 @@ function go(id) {
   if (!smooth) return;
   v.after(ghost);
   const slide = {duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)'}, centre = b => b && [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
-  const now = $('picture').getBoundingClientRect(), home = !id && centre(scene.box(was));
+  const now = corner(), home = !id && centre(scene.box(was));
   middle = centre(middle);
-  if (middle) ghost.style.transformOrigin = `${middle[0]}px ${middle[1]}px`;
+  if (middle) ghost.style.transformOrigin = `${middle[0] + from.left - at.left}px ${middle[1] + from.top - at.top}px`;
   // Where the building is on screen, so the room can shrink towards it.
   const to = home ? [now.left + home[0] - (at.left + at.width / 2), now.top + home[1] - (at.top + at.height / 2)] : [0, 0];
   ghost.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: id ? `scale(${was ? 1 : 2.4})` : `translate(${to[0]}px,${to[1]}px) scale(.25)`}], slide).onfinish = () => ghost.remove();
@@ -363,7 +372,7 @@ function under(e) {
   const el = e.target.closest?.('[data-chat]');
   if (el) return {chat: el.dataset.chat, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
-  const {left, top} = $('picture').getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) : scene.what(x, y);
+  const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top, id = cur && !inCenter() ? scene.who(x, y) : scene.what(x, y);
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, drawn: true};
 }
 function point(e) {
@@ -424,7 +433,10 @@ export function start() {
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   });
-  v.addEventListener('scroll', drawTip);
+  v.addEventListener('scroll', () => {
+    if (scene && look()) scene.draw();
+    drawTip();
+  });
   // Zoom eases towards where it's been sent. Asking again while it moves just sends it further.
   let easing = 0, then = 0;
   const glide = at => {
@@ -441,7 +453,7 @@ export function start() {
     if (!scene) return;
     goal = within(to < 1.001 ? 1 : to);  // rounding can leave it a hair off fit
     if (goal === zoom && !easing && at === from) return;
-    const {left, top} = $('picture').getBoundingClientRect();
+    const {left, top} = corner();
     aim = at ? {x: at[0], y: at[1], u: (from[0] - left) / scene.zoom, v: (from[1] - top) / scene.zoom} : null;
     easing ||= requestAnimationFrame(glide);
   };
