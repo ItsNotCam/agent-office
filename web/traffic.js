@@ -4,7 +4,7 @@ import {hash} from './room.js';
 
 export const PITCH = 7;                 // a block and the road after it: 5 tiles of block, then a lane each way
 const LINE = 3.8, PAST = 8.05;          // in a lane, counted from a block's start: where to wait, and where a junction and its zebras are behind you
-const GAP = .35, GAIN = .7, BRAKE = 1.1; // tiles between vehicles, tiles/s² speeding up and slowing down
+const GAP = .35, GAIN = .7, BRAKE = 1.1, SLOW = .65; // tiles between vehicles, tiles/s² speeding up and slowing down, tiles/s round a corner
 const GREEN = 5, PAUSE = 1, AMBER = .7; // seconds: how long green lasts at least, and the wait before the others get it
 const STOP = 2.9, DWELL = 4.5, BOARD = .9;  // where in a block a bus stops, and seconds: how long for, and to get on
 const KERB = 4.85;  // where people wait to cross
@@ -24,11 +24,12 @@ export function clear(n, x, y) {
 const safe = (room, speed, dt) => Math.sqrt((BRAKE * dt) ** 2 + speed * speed + 2 * BRAKE * Math.max(0, room)) - BRAKE * dt;
 
 export class Traffic {
-  constructor(n) {
-    Object.assign(this, {n, time: 0, lanes: [], junctions: new Map(), stops: [], walkers: []});
+  // `shut(way, k, b)` says whether road k is gone where it passes block b. What drives there turns off before it.
+  constructor(n, shut = () => false) {
+    Object.assign(this, {n, shut, time: 0, lanes: [], junctions: new Map(), stops: [], walkers: []});
     const {mid, to} = reach(n);
     // Roads are numbered by the block before them. Road -1 and n - 1 run along the city's edges, and one more on each side is out in the haze.
-    for (let i = -2; i <= n; i++) for (let j = -2; j <= n; j++) this.junctions.set(`${i},${j}`, {i, j, green: dice(`${i} ${j}`) < .5 ? 'x' : 'y', left: dice(`${j},${i}`) * GREEN, asked: false, inside: new Set()});
+    for (let i = -2; i <= n; i++) for (let j = -2; j <= n; j++) this.junctions.set(`${i},${j}`, {i, j, green: dice(`${i} ${j}`) < .5 ? 'x' : 'y', left: dice(`${j},${i}`) * GREEN, asked: false, inside: new Set(), turner: null, turns: 0});
     for (let k = -2; k <= n; k++) for (const way of ['x', 'y']) for (const back of [false, true]) {
       // Traffic keeps right: towards larger x in the lane nearer us, towards larger y in the one further left.
       const across = k * PITCH + 5 + (way === 'x' ? !back : back), half = Math.sqrt(Math.max(0, to * to - (across + .5 - mid) ** 2));
@@ -38,16 +39,19 @@ export class Traffic {
       const lane = {id, way, back, k, across, at, from: Math.min(at(mid - half), at(mid + half)), to: Math.max(at(mid - half), at(mid + half)), all: [], next: dice(id) * 45, made: 0, stops: []};
       if (k >= 0 && k < n && back === (way === 'x')) {  // stops are on the far side of the street, where the bus doesn't hide them all the time
         const b = Math.floor(dice(`stop ${id}`) * n), s = (back ? -b : b) * PITCH + STOP;
-        const stop = {way, s, b, k, people: [], next: dice(`wait ${id}`) * 4, made: 0};
-        lane.stops.push(stop), this.stops.push(stop);
+        const stop = {way, s, b, k, people: [], next: dice(`wait ${id}`) * 4, made: 0}, before = [...Array(n + 2).keys()].map(v => v - 1).filter(v => back ? v >= b : v <= b);
+        if (!before.some(v => shut(way, k, v))) lane.stops.push(stop), this.stops.push(stop);  // where the bus gets to
       }
       this.lanes.push(lane);
     }
-    // People walk round a block, or round two or three.
-    for (let c = 0; c < n * 3; c++) {
-      const r = k => dice(`walk ${c} ${k}`), i = Math.floor(r(0) * n), j = Math.floor(r(1) * n), i2 = Math.min(n - 1, i + Math.floor(r(2) * 3)), j2 = Math.min(n - 1, j + Math.floor(r(3) * 3));
+    // People walk round a block, or round two or three, but not through the middle of a park.
+    for (let c = 0, tries = 0; c < n * 3 && tries < n * 30; tries++) {
+      const r = k => dice(`walk ${tries} ${k}`), i = Math.floor(r(0) * n), j = Math.floor(r(1) * n), i2 = Math.min(n - 1, i + Math.floor(r(2) * 3)), j2 = Math.min(n - 1, j + Math.floor(r(3) * 3));
+      const to = (a, b) => Array.from({length: b - a + 1}, (_, k) => a + k);
+      if (to(i, i2).some(v => shut('x', j - 1, v) || shut('x', j2, v)) || to(j, j2).some(v => shut('y', i - 1, v) || shut('y', i2, v))) continue;
       const [a, b, c2, d] = [i * PITCH + .5, j * PITCH + .5, i2 * PITCH + 4.5, j2 * PITCH + 4.5], round = [[a, b], [c2, b], [c2, d], [a, d]];
       const leg = Math.floor(r(4) * 4), p = {who: c % 4, round: r(5) < .5 ? round : round.reverse(), leg, along: r(6) * 4, pace: .5 + r(7) * .15};
+      c++;
       this.walkers.push(p);
       this.place(p);
     }
@@ -76,7 +80,11 @@ export class Traffic {
   }
   open(j, way) {
     if (j.green !== way) j.asked = true;
-    return j.green === way && (j.left > 0 || !j.asked);
+    return !j.turner && j.green === way && (j.left > 0 || !j.asked);
+  }
+  leave(j, v) {
+    j?.inside.delete(v);
+    if (j?.turner === v) j.turner = null;
   }
   shows(j, way) { return j.green !== way || j.left < -AMBER ? 'red' : j.left > 0 || !j.asked ? 'green' : 'amber'; }
 
@@ -87,11 +95,27 @@ export class Traffic {
     return this.junctions.get(l.way === 'x' ? `${along},${l.k}` : `${l.k},${along}`);
   }
 
+  // Where the road is gone past junction `j`, the lanes to turn into, as {lane, m, at}: its number for the junction, and how far along to turn.
+  bends(l, j, v) {
+    const [k, rows] = l.way === 'x' ? [j.i, j.j] : [j.j, j.i], across = l.way === 'x' ? 'y' : 'x';
+    if (!this.shut(l.way, l.k, k + !l.back)) return null;
+    const ways = this.lanes.filter(o => o.way === across && o.k === k && !this.shut(across, k, rows + !o.back));
+    if (dice(`turn ${j.i} ${j.j} ${j.turns}`) < .5) ways.reverse();
+    return ways.map(lane => ({lane, m: lane.back ? -rows - 1 : rows, at: this.middle(l, lane, v)}));
+  }
+  // How far along lane `l` a vehicle is when it's right in the middle of lane `o`, which crosses it.
+  middle(l, o, v) { return l.back ? 5 - (o.across + .5 - v.long / 2) : o.across + .5 + v.long / 2; }
+  turn(l, v) {
+    const {lane, m} = v.turn, s = this.middle(lane, l, v), k = lane.all.findIndex(u => u.s < s);
+    l.all.splice(l.all.indexOf(v), 1);
+    lane.all.splice(k < 0 ? lane.all.length : k, 0, Object.assign(v, {s, go: m, turn: null, stop: null, wait: 0}));
+  }
+
   // Whether there's space to stop past junction `m` even if everyone ahead has to wait there. So nobody ever stops inside one.
-  room(l, i, m) {
-    const v = l.all[i], next = this.junction(l, m + 1), line = PITCH * (m + 1) + LINE;
+  room(l, ahead, v, m) {
+    const next = this.junction(l, m + 1), line = PITCH * (m + 1) + LINE;
     let end = next ? line : Infinity;
-    for (const u of [...l.all.slice(0, i), v]) {
+    for (const u of [...ahead, v]) {
       if (u.s > line || u.go === m + 1) continue;
       if (u.stop && u.stop.s < line && u.stop.s >= u.s) end = Math.min(end, u.stop.s);
       if (u !== v) end -= u.long + GAP;
@@ -106,8 +130,12 @@ export class Traffic {
       if (ahead) most = Math.min(most, safe(ahead.s - ahead.long - GAP - v.s, ahead.speed, dt));
       const j = m === v.go ? null : this.junction(l, m);
       if (j && line - v.s < v.speed ** 2 / 2 / BRAKE + v.speed * dt + .15) {
-        if (v.go === undefined && !(v.stop && v.stop.s <= line && v.stop.s >= v.s) && this.open(j, l.way) && this.room(l, i, m)) v.go = m, j.inside.add(v);
-        else most = Math.min(most, safe(line - v.s, 0, dt));
+        if (v.go === undefined && !(v.stop && v.stop.s <= line && v.stop.s >= v.s) && this.open(j, l.way)) {
+          const ways = this.bends(l, j, v), to = !j.inside.size && ways?.find(o => this.room(o.lane, o.lane.all.filter(u => u.s > PITCH * o.m + LINE + .01), v, o.m));
+          if (to || !ways && this.room(l, l.all.slice(0, i), v, m)) v.go = m, j.inside.add(v);
+          if (to) v.turn = to, j.turner = v, j.turns++;
+        }
+        if (v.go !== m) most = Math.min(most, safe(line - v.s, 0, dt));
       }
       if (v.stop) {
         most = Math.min(most, safe(v.stop.s - v.s, 0, dt));
@@ -117,15 +145,18 @@ export class Traffic {
           if (v.wait > DWELL && !v.stop.people.some(p => p.board)) v.stop.bus = null, v.stop = null, v.calls++;
         }
       }
+      if (this.junction(l, v.go)?.turner === v) most = Math.min(most, Math.max(SLOW, v.speed - BRAKE * dt));
       v.speed = Math.max(0, Math.min(v.speed + GAIN * dt, most));
       v.s += v.speed * dt;
       v.still = v.speed < .02 && !v.wait ? v.still + dt : 0;
       if (!v.stop) v.wait = 0;
-      if (v.go !== undefined && v.s - v.long > PITCH * v.go + PAST) this.junction(l, v.go)?.inside.delete(v), v.go = undefined;
+      if (v.go !== undefined && !v.turn && v.s - v.long > PITCH * v.go + PAST) this.leave(this.junction(l, v.go), v), v.go = undefined;
     });
+    const v = l.all.find(v => v.turn && v.s >= v.turn.at);
+    if (v) this.turn(l, v);
     if (l.all[0]?.s > l.to) {
       const v = l.all.shift();
-      this.junction(l, v.go)?.inside.delete(v);
+      this.leave(this.junction(l, v.go), v);
     }
     l.next -= dt;
     const last = l.all.at(-1);
@@ -155,8 +186,9 @@ export class Traffic {
     const at = p.back ? 5 - p[p.way] : p[p.way], m = Math.floor(at / PITCH), kerb = at - m * PITCH >= KERB;  // counted like in a lane
     if (p.on && !kerb) p.on.inside.delete(p), p.on = null;
     p.waits = false;
-    if (kerb && !p.on) {
-      const over = p.back ? -m - 1 : m, beside = Math.floor((p[p.way === 'x' ? 'y' : 'x'] - 1) / PITCH), j = this.junctions.get(p.way === 'x' ? `${over},${beside}` : `${beside},${over}`);
+    const over = p.back ? -m - 1 : m, side = p[p.way === 'x' ? 'y' : 'x'];
+    if (kerb && !p.on && !this.shut(p.way === 'x' ? 'y' : 'x', over, Math.floor(side / PITCH))) {
+      const beside = Math.floor((side - 1) / PITCH), j = this.junctions.get(p.way === 'x' ? `${over},${beside}` : `${beside},${over}`);
       if (p.waits = !this.open(j, p.way)) return;
       p.on = j;
       j.inside.add(p);

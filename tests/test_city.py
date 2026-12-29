@@ -1,4 +1,4 @@
-"""The plan of the city as chats open and close, worked out by the page's own code. Skipped where there's no browser."""
+"""The city as chats open and close: its plan, parks, traffic and metro, worked out by the page's own code. Skipped where there's no browser."""
 import unittest
 
 from test_rooms import CHROME, result
@@ -38,6 +38,66 @@ for (let k = 0; k < 150; k++) {
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 
+# Made-up cities, with buildings on random blocks: [how wide, its parks, what to call it, the blocks with buildings].
+CITIES = """
+import {join, furnish} from '/parks.js';
+import {PITCH, Traffic} from '/traffic.js';
+const bad = new Set(), say = m => bad.add(m);
+function* cities(count) {
+  let s = 7;
+  const dice = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < count; k++) {
+    const n = 2 + k % 8, used = new Set();
+    for (let b = 0; b < n * n / 3; b++) used.add(`${Math.floor(dice() * n)},${Math.floor(dice() * n)}`);
+    yield [n, join(n, -Math.floor(dice() * 5), (i, j) => used.has(`${i},${j}`)), `city ${k}`, used];
+  }
+}
+"""
+
+PARKS = CITIES + """
+for (const [, parks, label, used] of cities(150)) {
+  const seen = new Set(), apart = (a, b) => Math.min(...a.cells.flatMap(p => b.cells.map(q => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]))));
+  for (const park of parks.all) {
+    const {put, ground} = furnish(park, parks.on), under = (x, y) => parks.on(x, y) === park ? ground(Math.floor(x), Math.floor(y)) : 'street';
+    for (const c of park.cells) {
+      if (used.has(`${c}`) || seen.has(`${c}`)) say(`${label}: a park covers a building or another park`);
+      seen.add(`${c}`);
+    }
+    if (parks.all.some(o => o !== park && o.kind === park.kind && ['pitch', 'cars'].includes(o.kind) && apart(o, park) < 4)) say(`${label}: two of ${park.kind} are close together`);
+    for (const {name, x, y} of put) {
+      const below = [[.1, .1], [.9, .1], [.1, .9], [.9, .9]].map(([u, v]) => under(x + u, y + v));
+      if (name.startsWith('bench') && below.some(g => g !== 'grass')) say(`${label}: a bench stands on ${below}`);
+      if (/^(tree|bush)$/.test(name) && ['water', 'street'].includes(under(x + .5, y + .5))) say(`${label}: a ${name} stands on ${under(x + .5, y + .5)}`);
+      if (name.startsWith('car') && ['street', 'grass'].includes(under(x + .5, y + .5))) say(`${label}: a car is parked on ${under(x + .5, y + .5)}`);
+    }
+  }
+}
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
+TRAFFIC = CITIES + """
+let turns = 0;
+for (const [n, parks, label] of cities(16)) {
+  const t = new Traffic(n, parks.shut);
+  for (let k = 0; k < 6000; k++) {
+    t.tick(.05);
+    if (k % 20) continue;
+    const boxes = [];
+    for (const l of t.lanes) for (const v of l.all) {
+      const {x, y} = t.spot(l, v), [r, b] = l.way === 'x' ? [x + v.long, y + 1] : [x + 1, y + v.long];
+      if (parks.on((x + r) / 2, (y + b) / 2)) say(`${label}: a ${v.kind} drives through a park`);
+      if (v.still > 90) say(`${label}: a ${v.kind} is stuck`);
+      if (boxes.some(o => Math.min(r, o[2]) - Math.max(x, o[0]) > .15 && Math.min(b, o[3]) - Math.max(y, o[1]) > .15)) say(`${label}: a ${v.kind} runs into another`);
+      boxes.push([x, y, r, b]);
+    }
+  }
+  if (t.stops.some(s => !s.made)) say(`${label}: nobody ever waits at a bus stop`);
+  for (const j of t.junctions.values()) turns += j.turns;
+}
+if (!turns) say('nobody ever turns off where a street is gone');
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 METRO = """
 import {Metro} from '/metro.js';
 const bad = new Set(), say = m => bad.add(m);
@@ -66,6 +126,12 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 class CityTest(unittest.TestCase):
     def test_the_city_grows_and_shrinks(self):
         result(self, CHECK)
+
+    def test_parks_keep_off_the_buildings_and_the_streets(self):
+        result(self, PARKS)
+
+    def test_traffic_goes_round_the_parks_and_never_jams(self):
+        result(self, TRAFFIC)
 
     def test_the_metro_calls_both_ways(self):
         result(self, METRO)
