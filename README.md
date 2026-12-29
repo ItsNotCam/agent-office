@@ -47,7 +47,7 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 
 In the Office, scroll or pinch to zoom in, and drag to move around. Double-click empty ground or press 0 to fit it to the window again. **Show list** slides out a sidebar with everyone in it.
 
-Point at a building to see how its chat is doing. Click it to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
+Point at a building to see how its chat is doing. Click it to go in, and an agent or the server rack to see its details. With only one agent in the building, their details open as you go in. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
 
 **Group by repo**, at the bottom right, shows a map with a city for every repo, and your browser remembers it. A city's sign has the repo's name, in the colour of whoever needs you first, and its own small data center counts what its chats are running. Click a city to go in, and **Back to map** or Escape to come out. The arrow beside a city's sign takes the repo out of the office, after asking. `office cover` brings it back. Cities keep their place as chats open and close. A chat is in the city of the repo it was opened in. One that was opened outside a repo is in the city of the first one it works in, until it moves to a repo's folder. Before either, it's in **Elsewhere**.
 

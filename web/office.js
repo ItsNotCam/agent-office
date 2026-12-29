@@ -499,7 +499,11 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   figures = new Map();
   cur = id;
   moveTo(into);
-  sel = hover = tip = null;
+  // Coming into a building with one agent in it, their details are what you came for.
+  const only = id && !was && family(id)?.length === 1 ? present(chat(id)) : [];
+  sel = only.length === 1 ? only[0].id : null;
+  hover = tip = null;
+  if (sel) $('panel').scrollTop = 0;
   zoom = goal = 1;
   aim = null;
   recenter = true;
@@ -507,6 +511,7 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   moving = true;
   live.draw();
   moving = false;
+  if (sel) load([sel]);
   if (!smooth) return;
   v.after(ghost);
   const slide = {duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)'}, centre = b => b && [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
