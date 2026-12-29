@@ -57,8 +57,8 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | Command | What it does |
 |---|---|
 | `office up`, `office down` | Open it, and keep it open after a restart. Or close it |
-| `office status` | Whether it's open, and which folders it covers |
-| `office cover PATH`, `office uncover PATH` | Show a folder's chats, or stop showing them |
+| `office status` | Whether it's open, which folders it covers, and what was taken out |
+| `office cover PATH`, `office uncover PATH` | Show a folder's chats, or stop showing them. `cover` also brings back a repo that was taken out |
 | `office leave`, `office join` | Take one chat out, or put it back. `join` also opens the office if it's closed |
 | `office wait TEXT` | Show what a chat is waiting for |
 | `office dormant` | Grey out a chat's building until its next turn. This happens by itself after 5 minutes without use |

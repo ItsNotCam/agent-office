@@ -28,6 +28,8 @@ If it doesn't start, show the error it printed. Don't start the server another w
 2. Run `office cover <absolute path>`. Chats opened there or in a folder below it show up within seconds, without a restart. If the office is closed, say so and offer to start it.
 3. Say what they get: rooms, live activity, and the main chat's steps. Helpers' steps, "needs you", notes and stop also need the office hooks in that repo's `.claude/settings.json`. Mention that, but don't add hooks unless the user asks.
 
+If `office status` says "left out: every chat in" that repo, the whole repo was taken out of the office. `office cover` on it brings it back, and `office join` brings back a single chat of it.
+
 ## Show what this chat is waiting for
 
 When a turn ends the board says "Your turn", even if the chat is really waiting for something outside it, such as a job on a server.
@@ -69,8 +71,9 @@ Say it's out (or back) within seconds, and how to undo it.
 
 | The user wants | Run |
 |---|---|
-| Is it open, what's covered | `office status` |
+| Is it open, what's covered, what was taken out | `office status` |
 | Stop showing a repo | `office uncover <absolute path>` |
+| Bring back a repo that was taken out | `office cover <absolute path>` |
 | Close it, until it's started again | `office down`, only when they ask |
 
 Leave `pair`, `unpair` and `update` alone unless the user asks for them by name: pairing lets a browser steer agents, and `update` installs whatever is in the agent-office folder right now.

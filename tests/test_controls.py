@@ -117,6 +117,7 @@ class LeaveTest(Base):
     def setUp(self):
         super().setUp()
         self.live.take_out = lambda sid: office.leave(self.db, sid)
+        self.live.take_repo_out = lambda key, ids: office.leave_repo(self.db, key, ids)
         self.office.covers = lambda: [*self.covers, *office.covers(self.db)]
 
     def shown(self):
@@ -142,6 +143,22 @@ class LeaveTest(Base):
         self.assertEqual(self.control("leave", {"id": "s1"}, ip="127.0.0.2", Cookie=None)[0], 403)
         self.assertEqual(self.control("leave", {"id": "s1"}, Origin="http://evil.example")[0], 403)
         self.assertEqual(self.shown(), {"s1"})
+
+    def test_a_repo_leaves_with_every_chat_in_it(self):
+        shop = self.home + "/shop"
+        self.write("shop/.git/HEAD", "ref: refs/heads/main")
+        for sid in ("mum", "kid", "added"):
+            self.chat(prompt(cwd=shop), sid=sid)
+        self.office.kin.links = lambda: {"kid": "mum", "mum": "gone"}
+        self.db.executemany("insert into covers values ('chat', ?)", [("added",), ("gone",), ("s1",)])
+        self.assertEqual(self.shown(), {"s1", "mum", "kid", "added"})
+        for key in ("elsewhere", self.home, "s1", None, [shop]):
+            self.assertEqual(self.control("leave-repo", {"id": key})[0], 400, key)
+        self.assertEqual(self.control("leave-repo", {"id": shop}, ip="127.0.0.2", Cookie=None)[0], 403)
+        self.assertEqual(self.control("leave-repo", {"id": shop}, Origin="http://evil.example")[0], 403)
+        self.assertEqual(self.shown(), {"s1", "mum", "kid", "added"})
+        self.assertEqual(self.control("leave-repo", {"id": shop}, Cookie=None), (200, {"ok": True}))
+        self.assertEqual((self.shown(), office.covers(self.db)), ({"s1"}, [("away", shop), ("chat", "s1")]))
 
 
 class DismissTest(Base):

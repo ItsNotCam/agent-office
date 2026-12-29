@@ -359,7 +359,7 @@ class Chat:
 
 
 class Office:
-    """Every covered chat and its agents. `covers()` yields ("chat", id), ("repo", path) and ("left", chat id) pairs."""
+    """Every covered chat and its agents. `covers()` yields ("chat", id), ("repo", path), ("left", chat id) and ("away", key of a repo that left) pairs."""
 
     def __init__(self, home, covers, proc="/proc"):
         self.claude = os.path.join(home, ".claude")
@@ -392,9 +392,9 @@ class Office:
         self.kin.look(now)
         projects = glob.escape(self.claude) + "/projects/"
         files, covers = [], self.covers()
-        told = {value: kind for kind, value in covers if kind != "repo"}
+        told = {value: kind for kind, value in covers if kind in ("chat", "left")}
         for kind, value in covers:
-            if kind == "left":
+            if kind in ("left", "away"):
                 continue
             if kind == "chat":
                 for sid in [value, *self.kin.below(value)]:
@@ -420,7 +420,13 @@ class Office:
                 continue
             if sid not in out or at > out[sid][0]:
                 out[sid] = (at, file)
-        return {sid: file for sid, (_, file) in out.items()}
+        return self.staying({sid: file for sid, (_, file) in out.items()})
+
+    def staying(self, paths):
+        """Leaves out the chats of repos that left, except one that was added itself or belongs under one that was."""
+        covers = self.covers()
+        away, added = ({value for kind, value in covers if kind == wanted} for wanted in ("away", "chat"))
+        return {sid: path for sid, path in paths.items() if self.town(sid, paths)["key"] not in away or added.intersection([sid, *self.kin.above(sid)])}
 
     def poll(self, now):
         while self.inbox:
@@ -428,14 +434,14 @@ class Office:
         self.repos.tick(now)
         sessions = self.sessions()
         paths = self.find(sessions, now)
-        for sid in list(self.chats):
-            if sid not in paths:
-                del self.chats[sid]
-        out, waits, rests, dismissed = [], self.waits(), self.rests(), self.dismissed()
         for sid, path in paths.items():
             chat = self.chats.setdefault(sid, Chat(sid))
             chat.poll(path)
             self.settle(sid, chat.log)
+        paths = self.staying(paths)  # again, as a chat's repo may have been unknown until now
+        self.chats = {sid: chat for sid, chat in self.chats.items() if sid in paths}
+        out, waits, rests, dismissed = [], self.waits(), self.rests(), self.dismissed()
+        for sid, chat in self.chats.items():
             if chat.log.first:
                 out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed))
         titles = {c["id"]: c["title"] for c in out}
@@ -455,14 +461,14 @@ class Office:
             self.homes[sid] = home
             self.settled.add(sid)
 
-    def town(self, sid):
-        """The home a chat is shown under: that of its topmost parent, if that one is in the office or its home is known. So a family stays together."""
-        top = next(x for x in reversed([sid, *self.kin.above(sid)]) if x in self.chats or self.home_of(x))
+    def town(self, sid, here):
+        """The home a chat is shown under: that of its topmost parent, if that one is `here` too or its home is known. So a family stays together."""
+        top = next(x for x in reversed([sid, *self.kin.above(sid)]) if x in here or self.home_of(x))
         return self.home_of(top) or ELSEWHERE
 
     def house(self, chats):
         """Gives each chat its `home`. Repos that share a name get their parent folder added to it."""
-        homes = {c["id"]: self.town(c["id"]) for c in chats}
+        homes = {c["id"]: self.town(c["id"], self.chats) for c in chats}
         names = Counter({h["key"]: h["repo"] for h in homes.values()}.values())
         for c in chats:
             h = homes[c["id"]]

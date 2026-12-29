@@ -650,6 +650,44 @@ class PlaceTest(Case):
         self.assertEqual(self.homes(1), {"s1": "shop (src)", "s2": "shop (work)"})
         self.assertEqual({h["repo"] for h in self.office.homes.values()}, {"shop"})
 
+    def test_a_repo_that_left_keeps_its_chats_out(self):
+        self.head("src/other/.git", "main")
+        self.office.kin.links = lambda: {"kid": "s1"}
+        self.covers = [("repo", self.home + "/src")]  # covered through a folder above it
+        for n, (sid, cwd) in enumerate({"s1": self.shop, "tree": self.tree("src/shop-fix", "fix"), "kid": self.home + "/src/other", "other": self.home + "/src/other"}.items()):
+            self.session(sid, pid=20 + n, cwd=cwd)
+            self.chat(prompt(cwd=cwd), sid=sid, folder=T.slug(cwd))
+        self.assertEqual(self.homes(), {"s1": "shop", "tree": "shop", "kid": "shop", "other": "other"})
+        self.covers.append(("away", self.shop))
+        self.assertEqual(self.homes(1), {"other": "other"})
+        self.session("new", pid=30, cwd=self.shop)
+        self.chat(prompt(cwd=self.shop), sid="new", folder=T.slug(self.shop))
+        self.assertEqual((self.homes(2), set(self.office.chats)), ({"other": "other"}, {"other"}))
+        links = self.office.kin.links
+        self.restart()
+        self.office.kin.links = links
+        self.assertEqual(self.homes(3), {"other": "other"})
+
+    def test_a_chat_added_by_itself_shows_though_its_repo_left(self):
+        self.office.kin.links = lambda: {"kid": "s1", "baby": "kid"}
+        for sid in ("s1", "kid", "baby", "s2"):
+            self.chat(prompt(cwd=self.shop), sid=sid)
+        self.covers += [("away", self.shop), ("chat", "s1")]
+        self.assertEqual(set(self.homes()), {"s1", "kid", "baby"})
+        self.covers.append(("left", "kid"))
+        self.assertEqual(set(self.homes(1)), {"s1"})
+
+    def test_a_chat_whose_first_repo_has_left_goes_with_its_nested_ones(self):
+        os.makedirs(self.home + "/notes")
+        self.head("src/other/.git", "main")
+        self.office.kin.links = lambda: {"kid": "s1"}
+        self.covers.append(("away", self.shop))
+        self.chat(prompt(cwd=self.home + "/notes"))
+        self.chat(prompt(cwd=self.home + "/src/other"), sid="kid")
+        self.assertEqual(self.homes(), {"s1": "Elsewhere", "kid": "Elsewhere"})
+        self.chat(use("Bash", {"command": f"cd {self.shop}; ls"}))
+        self.assertEqual((self.homes(1), self.office.chats), ({}, {}))
+
 
 if __name__ == "__main__":
     unittest.main()

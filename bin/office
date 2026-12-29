@@ -4,13 +4,13 @@
   office setup              on a new computer: check it has what's needed, start the office, and add the /office skill
   office up                 start it, and keep it running after a reboot
   office down               stop it and don't start it again
-  office status             is it running, and what does it cover
+  office status             is it running, what does it cover, and what was taken out
   office update             run the tests, then install this folder's version
-  office cover PATH         show every chat opened in a folder
+  office cover PATH         show every chat opened in a folder, and bring back repos there that were taken out
   office uncover PATH       stop showing them
   office chats              every chat that's open, with its ID
   office leave [ID]         take one chat out of the office. Without an ID, the chat this runs in
-  office join [ID]          bring it back, or show a chat from a folder that isn't covered. Opens the office if it's closed
+  office join [ID]          bring it back, or show a chat whose folder isn't covered or whose repo was taken out. Opens the office if it's closed
   office wait TEXT          say what this chat is waiting for, shown until its next turn
   office wait --clear       stop saying it
   office dormant [ID]       grey out one chat's building until its next turn. Without an ID, the chat this runs in
@@ -38,6 +38,7 @@ sys.dont_write_bytecode = True
 import controls  # noqa: E402
 import notify  # noqa: E402
 import office  # noqa: E402
+import repos  # noqa: E402
 import transcripts  # noqa: E402
 
 APP = os.path.join(office.DATA, "app")
@@ -187,7 +188,7 @@ def status():
     print(f"Open: {URL}" if running() and answers() else "Closed")
     db = office.open_db()
     for kind, value in office.covers(db):
-        print(f"  {dict(chat='covers chat', repo='covers every chat in', left='left out: chat')[kind]} {value}")
+        print(f"  {dict(chat='covers chat', repo='covers every chat in', left='left out: chat', away='left out: every chat in')[kind]} {value}")
     print(notify.describe(db))
 
 
@@ -197,14 +198,20 @@ def cover(args, add=True):
     db = office.open_db()
     if not add:
         value = args[0] if not os.path.isdir(args[0]) else os.path.realpath(args[0])
-        n = db.execute("delete from covers where value = ?", (value,)).rowcount
+        n = db.execute("delete from covers where kind != 'away' and value = ?", (value,)).rowcount
         db.commit()
         return print("No longer covered." if n else "That wasn't covered.")
     if not os.path.isdir(args[0]):
         sys.exit(f"No such folder: {args[0]}")
-    db.execute("insert or ignore into covers values ('repo', ?)", (os.path.realpath(args[0]),))
+    path = os.path.realpath(args[0])
+    home = repos.Repos().home(path)
+    back = [key for kind, key in office.covers(db) if kind == "away" and (home and key == home["key"] or (key + "/").startswith(path + "/"))]
+    db.executemany("delete from covers where kind = 'away' and value = ?", [(key,) for key in back])
+    db.execute("insert or ignore into covers values ('repo', ?)", (path,))
     db.commit()
-    print(f"Covered: {os.path.realpath(args[0])}")
+    print(f"Covered: {path}")
+    for key in back:
+        print(f"Back in the office: {key}")
 
 
 def this_chat(args):
@@ -219,7 +226,19 @@ def this_chat(args):
 def look_in(db, covers=None):
     rooms = transcripts.Office(office.HOME, covers or (lambda: office.covers(db)))
     rooms.kin.links = lambda: office.links(db)
+    office.Places(db, rooms)
     return rooms
+
+
+def shows(db, sid):
+    """Whether a chat is in the office."""
+    rooms, now = look_in(db), int(time.time() * 1000)
+    if sid not in rooms.find(rooms.sessions(), now):
+        return False
+    if any(kind == "away" for kind, _ in office.covers(db)) and not rooms.home_of(sid):  # only its transcript says which repo it belongs to
+        rooms.poll(now)
+        return sid in rooms.chats
+    return True
 
 
 def leave(args):
@@ -231,8 +250,7 @@ def leave(args):
 def join(args):
     db, sid = office.open_db(), this_chat(args)
     db.execute("delete from covers where kind = 'left' and value = ?", (sid,))
-    rooms = look_in(db)
-    if sid not in rooms.find(rooms.sessions(), time.time() * 1000):  # its folder isn't covered, so cover the chat itself
+    if not shows(db, sid):  # its folder isn't covered or its repo left, so cover the chat itself
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
     print(f"In the office: {sid}")
@@ -250,8 +268,7 @@ def wait(args):
     db.execute("insert or replace into waits values (?, ?, ?)", (sid, text, int(time.time() * 1000)))
     db.commit()
     print(f"Once this turn ends, the office shows: Waiting: {text}")
-    rooms = look_in(db)
-    if sid not in rooms.find(rooms.sessions(), time.time() * 1000):
+    if not shows(db, sid):
         print("But this chat isn't in the office. `office join` adds it.")
 
 
@@ -304,10 +321,12 @@ def notifications(args):
 def chats():
     db = office.open_db()
     now = int(time.time() * 1000)
+    rooms = look_in(db, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db) if kind != "away"])
+    found = rooms.poll(now)
     real = look_in(db)
+    real.homes = rooms.homes
     shown = real.find(real.sessions(), now)
-    rooms = look_in(db, lambda: [("chat" if kind == "left" else kind, value) for kind, value in office.covers(db)])
-    for c in rooms.poll(now):
+    for c in found:
         if c["state"] != "closed":
             print(f"  {c['id']}  {'shown ' if c['id'] in shown else 'left  '}  {c['title']}")
 

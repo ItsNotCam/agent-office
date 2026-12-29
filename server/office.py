@@ -94,6 +94,13 @@ def leave(db, sid):
     db.commit()
 
 
+def leave_repo(db, key, chats):
+    """Take a repo out of the office with these chats of it, and keep new ones out. The chats themselves carry on."""
+    db.executemany("delete from covers where kind = 'chat' and value = ?", [(sid,) for sid in chats])
+    db.execute("insert or ignore into covers values ('away', ?)", (key,))
+    db.commit()
+
+
 def waits(db):
     return {chat: (body, at) for chat, body, at in db.execute("select id, body, at from waits")}
 
@@ -206,10 +213,11 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
         self.take_out = leave  # takes the chat with this id out of the office
+        self.take_repo_out = leave_repo  # the same for a repo's key and the ids of its chats
         self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
@@ -288,6 +296,15 @@ class Live:
             return "That chat isn't open in the office."
         with self.lock:  # the poll reads the same database
             self.take_out(sid)
+        self.wake.set()
+
+    def leave_repo(self, key):
+        """Take every chat of a repo out of the office. Returns why not, or None."""
+        ids = {c["id"] for c in self.chats if c["home"]["key"] == key}
+        if not ids or key == transcripts.ELSEWHERE["key"]:
+            return "That repo isn't in the office."
+        with self.lock:
+            self.take_repo_out(key, ids.union(*map(self.office.kin.above, ids)))
         self.wake.set()
 
     def rack(self, sid):
@@ -387,7 +404,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss", "/api/leave") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -435,6 +452,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.easy(self.live.dismiss, d)
         if self.path == "/api/leave":
             return self.easy(self.live.leave, d)
+        if self.path == "/api/leave-repo":
+            return self.easy(self.live.leave_repo, d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -602,7 +621,7 @@ def main():
     rooms.dismissed = steer.dismissed
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
-                                      reports.Reports(open_db(), DATA), lambda sid: leave(db, sid)), token()
+                                      reports.Reports(open_db(), DATA), lambda sid: leave(db, sid), lambda key, ids: leave_repo(db, key, ids)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

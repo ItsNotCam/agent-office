@@ -103,7 +103,7 @@ Then delete `~/.config/systemd/user/agent-office.service`, the link `~/.claude/s
 | It started but isn't answering | `journalctl --user -u agent-office.service -n 30`. If port 8770 is taken, close the other program |
 | systemd isn't running for this user | Common over `su` or in a container. Log in normally or over SSH, and try again |
 | Tests failed | Nothing was changed. The output says which test |
-| A chat isn't on the page | `office status`: is its folder covered? `office chats` lists what's open |
+| A chat isn't on the page | `office status`: is its folder covered, and was its repo taken out? `office cover` on that repo brings it back. `office chats` lists what's open |
 | No steps, or no "needs you" | That project needs step 4, and a chat opened after it |
 | The `office` tool server failed | The office wasn't set up yet when the chat started. Open a new chat |
 | `/office` isn't known | Open a new chat. If it's still missing, run `office setup` again and read the line about the skill |

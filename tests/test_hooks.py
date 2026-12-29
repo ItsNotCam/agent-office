@@ -484,6 +484,50 @@ class InstallTest(unittest.TestCase):
                 up.assert_called_once_with()
             self.assertEqual(db.execute("select kind, value from covers").fetchall(), [("chat", "s1")])
 
+    def test_a_repo_that_left_and_the_commands(self):
+        cli = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            shop, tree, folder = tmp + "/src/shop", tmp + "/src/shop-fix", tmp + "/.claude/projects/" + base.T.slug(tmp + "/src/shop")
+            for path, text in {shop + "/.git/HEAD": "ref: refs/heads/main", shop + "/.git/worktrees/shop-fix/HEAD": "ref: refs/heads/fix", shop + "/.git/worktrees/shop-fix/commondir": "../..",
+                               tree + "/.git": f"gitdir: {shop}/.git/worktrees/shop-fix", tmp + "/proc/9/stat": "9 (claude) S " + "0 " * 18 + "77 0",
+                               tmp + "/.claude/sessions/9.json": json.dumps({"pid": 9, "procStart": "77", "sessionId": "s1", "cwd": shop}),
+                               folder + "/s1.jsonl": json.dumps(base.prompt("Build the shop", cwd=shop))}.items():
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    f.write(text + "\n")
+            db = office.open_db(tmp + "/data")
+            self.addCleanup(db.close)
+            rows = lambda: office.covers(db)
+            real = base.T.Office
+            with (mock.patch.object(cli.office, "HOME", tmp), mock.patch.object(cli.office, "open_db", return_value=db), mock.patch.object(cli, "up"), mock.patch.object(cli, "running", return_value=False),
+                  mock.patch.object(cli.transcripts, "Office", lambda home, covers: real(home, covers, tmp + "/proc")), mock.patch("builtins.print") as say):
+                said = lambda: " ".join(str(a) for c in say.call_args_list for a in c.args)
+                cli.cover([tmp + "/src"])
+                for path in (shop, tree, tmp + "/src"):  # the repo, a worktree of it, and a folder above it
+                    office.leave_repo(db, shop, [])
+                    cli.cover([shop], add=False)
+                    self.assertIn(("away", shop), rows())
+                    cli.cover([path])
+                    self.assertNotIn(("away", shop), rows(), path)
+                    if path != tmp + "/src":
+                        cli.cover([path], add=False)
+                office.leave_repo(db, shop, [])
+                say.reset_mock()
+                cli.status()
+                self.assertIn("left out: every chat in " + shop, said())
+                cli.chats()
+                self.assertRegex(said(), "s1  left +Build the shop")
+                with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "s1"}):
+                    cli.wait(["the shop"])
+                self.assertIn("isn't in the office", said())
+                self.assertEqual(rows(), [("away", shop), ("repo", tmp + "/src")])
+                cli.join(["s1"])
+                self.assertEqual(rows(), [("away", shop), ("chat", "s1"), ("repo", tmp + "/src")])
+                say.reset_mock()
+                cli.chats()
+                self.assertRegex(said(), "s1  shown +Build the shop")
+
     def test_nest(self):
         cli = self.cli()
         with tempfile.TemporaryDirectory() as tmp:
