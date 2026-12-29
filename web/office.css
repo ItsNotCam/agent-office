@@ -36,6 +36,8 @@
 .slim .tag{padding:0 4px 3px}
 .room.slim .tag:has(.crown){max-width:calc(var(--most) + 22px)}
 .room.slim .tag small,.floor.slim .tag:not(.needs,.failed) small,.floor.slim :is(.needs,.failed) .bar{display:none}
+.floor.slim .tag:not(.stats).hl{max-width:none}
+.floor.slim .tag:not(.stats).hl small{display:block}
 .slim .tag .bar{height:3px}
 .tiny .tag:not(.needs,.failed,.hl){visibility:hidden}
 /* The board under the data center. Its colours are those of the lights on the building. */
@@ -149,12 +151,56 @@
 #tip .tr p{margin:0;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr .bar{height:5px;margin-top:3px}
 
+/* In a building with several chats: the lift, and the room next to it */
+.stage.lifted{background:var(--stage)}
+.lifted #view{left:344px}
+#lift{position:absolute;left:14px;top:14px;width:324px;max-height:calc(100% - 78px);overflow:auto;color-scheme:dark;color:#efe7d9;background:#383a49;border:2px solid #0f0d16;box-shadow:inset 0 0 0 2px #75798a;padding:12px;z-index:2}
+#lift h2{font-size:16px;padding:0 3px;color:#fbd07d;overflow-wrap:anywhere}
+#lift p{margin:0 3px 8px;font-size:14px;color:#c9c3ce}
+#lift ol{list-style:none;margin:0;padding:0}
+#lift li{display:flex}
+/* The lines of the tree: one column for each step down */
+#lift li>i{position:relative;flex:none;width:18px}
+#lift li>i::before{content:'';position:absolute;left:8px;top:0;bottom:0;border-left:2px solid transparent}
+#lift li>:is(.on,.tee)::before{border-color:#9ca1b0}
+#lift li>.end::before{bottom:50%;border-color:#9ca1b0}
+#lift li>:is(.tee,.end)::after{content:'';position:absolute;left:8px;right:0;top:calc(50% - 1px);border-top:2px solid #9ca1b0}
+#lift button{flex:1;min-width:0;display:flex;gap:9px;align-items:center;text-align:left;margin:2px 0;padding:6px 7px;border:1px solid #15111d;border-radius:2px;background:#22232f;color:inherit;font-weight:400;transition:background .16s,border-color .16s}
+#lift button:hover{background:#2d2e3c}
+#lift button:focus-visible{outline:2px solid #ffab2e;outline-offset:1px}
+#lift button em{flex:none;width:26px;height:26px;display:grid;place-items:center;border:2px solid #75798a;border-radius:50%;background:#c9ced8;color:#22232f;font:700 13px system-ui,sans-serif}
+#lift button>span:not(.who){flex:1;min-width:0;display:grid}
+#lift :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lift b{font-size:15px;font-weight:650}
+#lift small{font-size:13px;color:#b5afbb}
+#lift [aria-current]{border-color:#eba349;cursor:default}
+#lift [aria-current] em{background:#fbd07d;border-color:#c5742e;box-shadow:0 0 8px #eba349}
+#lift .needs em{background:#c24a3b;border-color:#e0735a;color:#fff}
+#lift :is(.needs,.failed) small{color:#f0907c}
+#lift .idle small{color:#9ccb74}
+#lift .dormant>*{opacity:.65}
+.who{display:flex;flex:none}
+.who :is(.face,img){--s:1.5;width:27px;height:27px;object-fit:contain;margin-left:-9px}
+#tip .fl{display:flex;gap:10px;justify-content:space-between;margin-top:5px;font-size:14px}
+#tip .fl b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tip .fl span{flex:none}
+#tip .fl .hot{color:var(--bad)}
+#tip .fl[data-deep='1']{padding-left:14px}
+#tip .fl[data-deep='2']{padding-left:28px}
+#tip .fl[data-deep='3']{padding-left:42px}
+
 /* Below the office instead of beside it */
 @media(max-width:820px){
   #office{flex-direction:column}
   .stage{flex:44}
   #drawer{flex:56 1 0;width:auto}
   #drawer.shut{flex-grow:0;margin-right:0}
+  .lifted #view{left:0;top:78px}
+  #lift{left:0;top:0;right:0;width:auto;height:78px;max-height:none;padding:7px 8px;overflow:auto hidden;scrollbar-width:none}
+  .lifted #list{top:90px}
+  #lift :is(h2,p,li>i){display:none}
+  #lift ol{display:flex;gap:6px}
+  #lift button{width:210px}
   #side,#panel{border-left:0;border-top:1px solid var(--edge)}
 }
 @media(max-width:640px){

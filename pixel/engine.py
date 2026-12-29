@@ -97,6 +97,13 @@ class Sprite:
         self.parts.append(("ball", (x, y, z, r, ry or r, rz or r), ramp, tex, lit, {}, line))
         return self
 
+    def prism(self, points, z, h, ramp, lit=0, skin=None, smooth=False, line=True):
+        """Any convex outline standing upright, for round and faceted buildings. `skin(wall, along, length, z)` says where a wall
+        has windows, and their colour and steps. `smooth` is one long curved wall, otherwise every side is its own."""
+        xs, ys = zip(*points)
+        self.parts.append(("prism", (min(xs), min(ys), z, max(xs), max(ys), z + h), ramp, plain, lit, {"points": points, "skin": skin, "smooth": smooth}, line))
+        return self
+
     def dot(self, x, y, z, ramp, step):
         """One pixel, painted last: an eye, a light, a handle."""
         self.dots.append((x, y, z, ramp, step))
@@ -130,7 +137,7 @@ class Sprite:
         """(image, x and y of the floor point 0, 0, 0 in it)"""
         size = []
         for kind, g, *_ in self.parts:  # just enough room for every solid, plus the outline
-            x0, y0, z0, x1, y1, z1 = g if kind == "box" else (g[0] - g[3], g[1] - g[3], g[2], g[0] + g[3], g[1] + g[3], g[2] + g[4]) if kind == "tube" else (
+            x0, y0, z0, x1, y1, z1 = g if kind in ("box", "prism") else (g[0] - g[3], g[1] - g[3], g[2], g[0] + g[3], g[1] + g[3], g[2] + g[4]) if kind == "tube" else (
                 g[0] - g[3], g[1] - g[4], g[2] - g[5], g[0] + g[3], g[1] + g[4], g[2] + g[5])
             size.append((max(x1 - y0, y1 - x0), z1 - (x0 + y0) / 2, (x1 + y1) / 2 - z0))
         W, up, down = (int(max(v)) + 4 for v in zip(*size))
@@ -146,6 +153,24 @@ class Sprite:
                     h, f = ends.min(0), ends.argmin(0)
                     hit = h > np.maximum(np.maximum(x0 - sx / 2, y0 + sx / 2), z0 + sy) + 1e-6
                     shade = np.choose(f, [LIT[TOP], LIT[LEFT], LIT[RIGHT]])
+                elif kind == "prism":
+                    a, b, pts = sx / 2, -sx / 2, faces["points"]
+                    side, low, wall, turn = np.full(sx.shape, 1e9), np.full(sx.shape, -1e9), np.zeros(sx.shape, int), np.zeros(sx.shape)
+                    for e, ((px, py), (qx, qy)) in enumerate(zip(pts, pts[1:] + pts[:1])):
+                        far = np.hypot(qx - px, qy - py)
+                        nx, ny = (qy - py) / far, (px - qx) / far  # straight out from this side. Points go round from +x to +y
+                        lean, off = nx + ny, nx * px + ny * py - nx * a - ny * b
+                        if abs(lean) < 1e-9:
+                            low = np.where(off < 0, 1e9, low)
+                        elif lean > 0:
+                            m = off / lean < side
+                            side, wall, turn = np.where(m, off / lean, side), np.where(m, e, wall), np.where(m, (ny - nx) / 2 ** .5, turn)
+                        else:
+                            low = np.maximum(low, off / lean)
+                    h = np.minimum(side, g[5] + sy)
+                    hit = h > np.maximum(low, g[2] + sy) + 1e-6
+                    f = np.where(h < side, TOP, LEFT)
+                    shade = np.where(h < side, 4, np.select([turn > .55, turn > .2, turn > -.35], [3, 4, 3], 2) if faces["smooth"] else np.select([turn > .6, turn > -.2, turn > -.5], [3, 4, 3], 2))
                 elif kind == "tube":
                     cx, cy, z0, r, tall, r2 = g
                     a, b = sx / 2 - cx, -sx / 2 - cy
@@ -176,6 +201,16 @@ class Sprite:
                     r, t, n = faces.get(k, (name, tex, lit))
                     ramp[m] = NAMES.index(r)
                     step[m] = shade[m] + n + t(k, x[m], y[m], z[m])
+            if kind == "prism" and faces["skin"]:
+                pts, so_far = faces["points"], 0
+                sides = [np.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(pts, pts[1:] + pts[:1])]
+                for e, (p, far) in enumerate(zip(pts, sides)):
+                    m = hit & (f == LEFT) & (wall == e)
+                    if m.any():
+                        along = np.hypot(x[m] - p[0], y[m] - p[1])
+                        on, name2, more = faces["skin"](0 if faces["smooth"] else e, along + (so_far if faces["smooth"] else 0), sum(sides) if faces["smooth"] else far, z[m])
+                        ramp[m], step[m] = np.where(on, name2, ramp[m]), np.where(on, shade[m] + more, step[m])
+                    so_far += far
             near[hit], part[hit], face[hit], lines[hit] = h[hit], i, f[hit], line
         full = part >= 0
         # A light edge where a top meets a side, and a dark line where one thing stands in front of another.

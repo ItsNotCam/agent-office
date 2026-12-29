@@ -1,7 +1,7 @@
 """The city: streets, and office buildings put together from a ground floor, one floor for the main agent and each subagent, and a roof."""
 import numpy as np
 
-from engine import LEFT, TOP, Sprite, noise
+from engine import LEFT, NAMES, RIGHT, TOP, Sprite, noise
 from tiles import both, keep
 
 A, B = 3, 45   # a building fills this much of its 3 by 3 tiles
@@ -28,52 +28,154 @@ keep(Sprite("pond", (2, 2), outline=False).ball(16, 16, 1, 14, "navy", ry=11, rz
 
 # ---------- buildings ----------
 
-STYLES = {  # walls, trim, how the windows are cut: width, gap, height
-    "brick": ("wood", "oak", 4, 3, 6), "glass": ("navy", "steel", 6, 1, 8), "stone": ("steel", "paper", 3, 3, 7),
-    "sand": ("oak", "wood", 5, 2, 5), "teal": ("teal", "steel", 4, 2, 7)}
+# Ten looks, told apart by colour, by how the windows are cut and by what's on the roof. Five are square, so that sections over the
+# street can join them into one bigger building. The others are round or faceted. No wall is plain red or green: windows use those to say something.
+STYLES = {  # wall and its steps, trim, windows (width, gap, height), the light at work, how far it's set in, what's on the roof
+    "glass": ("navy", 0, "steel", (6, 1, 8), "sky", 0, "mast"),
+    "brick": ("wood", 0, "paper", (4, 4, 6), "paper", 0, "tank"),
+    "white": ("paper", 0, "steel", (7, 0, 5), "sky", 0, "helipad"),
+    "sand": ("paper", -1, "teal", (3, 3, 11), "glass", 2, "crown"),
+    "stone": ("steel", 0, "black", (2, 4, 11), "paper", 0, "dish"),
+}
 
 
-def windows(s, z, w, gap, h, look, seed):
-    """A row on each of the two sides we see. `look` picks (colour, steps) for a window."""
-    n = int((B - A - gap) // (w + gap))
-    start = A + (B - A - n * (w + gap) + gap) / 2
+def looks(light):
+    """How a floor's windows are lit, as (colour, steps) for a number from 0 to 1."""
+    lit = {"amber": 0, "sky": -1, "glass": -2, "paper": -1}[light]
+    on = lambda v: ("amber", 0) if v > .93 else (light, lit + (v > .62)) if v > .3 else ("navy", -1)
+    return {"on": on, "on2": on, "on3": on,                                    # somebody is at work. Three, so floors above each other differ
+            "off": lambda v: (light, lit - 1) if v > .93 else ("navy", -1),    # quiet, or finished
+            "red": lambda v: ("red", 1 if v > .4 else 0),                      # this one needs you, or stopped
+            "calm": lambda v: ("leaf", 1 if v > .4 else 0)}                    # done, your turn
+
+
+def windows(s, z, cut, lo, hi, at, look, seed, sides=(LEFT, RIGHT)):
+    """A row from `lo` to `hi` on the walls at `at`, on each of the two sides we see."""
+    w, gap, h = cut
+    n = int((hi - lo - 1 + gap) // (w + gap))
+    start = lo + (hi - lo - n * (w + gap) + gap) / 2
     for i in range(n):
         a = start + i * (w + gap)
-        r, k = look(float(noise(i, seed)))
-        s.box(a, B, z, w, .1, h, r, lit=k, line=False)
-        r, k = look(float(noise(i, seed + 7)))
-        s.box(B, a, z, .1, w, h, r, lit=k + 1, line=False)
+        for side in sides:
+            r, k = look(float(noise(i + int(lo), seed + 7 * (side == RIGHT))))
+            s.box(*((a, at, z, w, .1, h) if side == LEFT else (at, a, z, .1, w, h)), r, lit=k + (side == RIGHT), line=False)
 
 
-LOOKS = {"on": lambda v: ("amber", 1 if v > .55 else 0) if v > .22 else ("navy", -1),   # somebody is at work
-         "off": lambda v: ("amber", -1) if v > .93 else ("navy", -1),                   # quiet, or finished
-         "red": lambda v: ("red", 1 if v > .4 else 0),                                  # this one needs you, or stopped
-         "calm": lambda v: ("leaf", 1 if v > .4 else 0)}                                # done, your turn
-for i, (style, (wall, trim, w, gap, h)) in enumerate(STYLES.items()):
-    dark = -1 if wall != "navy" else 0
-    for k, (state, look) in enumerate(LOOKS.items()):
-        s = Sprite(f"{style}-{state}", (3, 3)).box(A, A, 0, B - A, B - A, FLOOR, wall, lit=dark - (wall in ("oak", "steel")), line=False)
-        windows(s, (FLOOR - h) / 2 + .5, w, gap, h, look, i * 3 + k)
-        keep(s)
-    s = Sprite(f"{style}-base", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 14, trim, lit=-2)
-    s.box(6, B + 1, 2, 11, .2, 9, "amber", lit=0, line=False).box(31, B + 1, 2, 11, .2, 9, "amber", lit=0, line=False)
-    s.box(B + 1, 6, 2, .2, 36, 9, "amber", lambda f, x, y, z: -3 * (np.floor(y) % 9 == 0), 0, line=False)
-    s.box(19, B + 1, 0, 10, .4, 11, "black", lit=1, line=False).box(20, B + 1.4, 0, 3.6, .1, 10, "glass", lit=0, line=False).box(24.4, B + 1.4, 0, 3.6, .1, 10, "glass", lit=0, line=False)
-    keep(s.box(17, B + 1, 11.5, 14, 4, 1.5, ("red", "teal", "plum", "teal", "amber")[i], lit=0))
-    s = Sprite(f"{style}-roof", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 2, trim, lit=-1).box(A + 1, A + 1, 2, B - A - 2, B - A - 2, .1, "floor", lit=0, line=False)
-    if style in ("brick", "sand"):  # a water tank
-        for x, y in ((9, 9), (17, 9), (9, 17), (17, 17)):
-            s.box(x, y, 2, 1.4, 1.4, 5, "black", lit=1)
-        s.tube(13.7, 13.7, 7, 6, 9, "wood", lambda f, x, y, z: -1 * (np.floor(z) % 4 == 0), 0).tube(13.7, 13.7, 16, 6.4, 1.5, "wood", lit=1)
-        s.box(28, 10, 2, 10, 8, 5, "steel", lit=-1)
-    elif style == "glass":  # a mast
+def on_roof(s, kind):
+    if kind == "mast":
         s.box(12, 12, 2, 22, 22, 6, "navy", lit=0).box(22, 22, 8, 2, 2, 18, "steel", lit=0).dot(23, 23, 27, "red", 4).dot(23.5, 22.5, 27, "red", 4)
-    else:  # air conditioning and a few plants
-        s.box(9, 9, 2, 12, 9, 6, "steel", lit=0).box(26, 9, 2, 12, 9, 6, "steel", lit=0).tube(15, 13.5, 8, 3, .5, "black", lit=1).tube(32, 13.5, 8, 3, .5, "black", lit=1)
-        s.box(9, 32, 2, 28, 5, 2, "wood", lit=0)
-        for x in (12, 19, 27, 34):
-            s.ball(x, 34, 6, 3, "leaf", rz=2.6)
+    elif kind == "tank":
+        for x, y in ((11, 11), (21, 11), (11, 21), (21, 21)):
+            s.box(x, y, 2, 1.4, 1.4, 5, "black", lit=1)
+        s.tube(16.7, 16.7, 7, 8, 10, "wood", lambda f, x, y, z: -1 * (np.floor(z) % 4 == 0), 0).tube(16.7, 16.7, 17, 8.4, 1.5, "oak", lit=1).tube(16.7, 16.7, 18.5, 5, 1.5, "oak", lit=1)
+        s.box(31, 12, 2, 9, 9, 6, "steel", lit=0)
+    elif kind == "helipad":
+        ring = lambda x, y: np.abs(np.hypot(x - 24, y - 24) - 13) < 1
+        letter = lambda x, y: ((np.abs(x - 24) < 6) & (np.abs(np.abs(y - 24) - 4) < 1.2)) | ((np.abs(x - 24) < 1.2) & (np.abs(y - 24) < 4))
+        s.tube(24, 24, 2, 17, 3, "floor", lambda f, x, y, z: np.where((f == TOP) & (ring(x, y) | letter(x, y)), 4, 0), 0)
+    elif kind == "crown":
+        for k, r in enumerate((17, 13, 9, 5)):
+            s.box(24 - r, 24 - r, 2 + 5 * k, 2 * r, 2 * r, 5, "teal", lit=-(k % 2))
+        s.box(23.3, 23.3, 22, 1.4, 1.4, 6, "paper", lit=0)
+    elif kind == "dish":
+        s.box(7, 27, 2, 15, 13, 7, "steel", lit=0).box(27, 27, 2, 13, 13, 7, "steel", lit=0).tube(14.5, 33.5, 9, 4, .6, "black", lit=1).tube(33.5, 33.5, 9, 4, .6, "black", lit=1)
+        s.box(21, 13, 2, 3, 3, 8, "black", lit=1).ball(22.5, 14.5, 15, 8, "paper", rz=7, lit=0).ball(24, 16, 16, 6, "steel", rz=5, lit=-1)
+
+
+door = lambda s, y: s.box(20, y, 0, 3.6, .1, 10, "glass", lit=0, line=False).box(24.4, y, 0, 3.6, .1, 10, "glass", lit=0, line=False)
+STREET = 7 * 16 - (B - A)  # from one block's wall to the next one's
+for i, (style, (wall, lit, trim, cut, light, inset, top)) in enumerate(STYLES.items()):
+    lo, hi, shade, glow = A + inset, B - inset, -2 if trim in ("steel", "paper") else -1, -1 if light == "sky" else -2
+    far, wide = hi + STREET + 2 * inset, hi - lo
+    for k, (state, look) in enumerate(looks(light).items()):
+        z, seed = (FLOOR - cut[2]) / 2 + (cut[2] < FLOOR) * .5, i * 50 + k * 17
+        s = Sprite(f"{style}-{state}", (3, 3)).box(lo, lo, 0, wide, wide, FLOOR, wall, lit=lit, line=False)
+        windows(s, z, cut, lo, hi, hi, look, seed)
+        keep(s)
+        s = Sprite(f"{style}-over-x-{state}", (4, 3)).box(hi, lo, 0, far - hi, wide, FLOOR, wall, lit=lit, line=False)  # the same floor, over the street
+        windows(s, z, cut, hi, far, hi, look, seed + 50, (LEFT,))
+        keep(s), keep(s.turned(f"{style}-over-y-{state}"))
+    s = Sprite(f"{style}-base", (3, 3)).box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 14, "black" if trim == "teal" else trim, lit=shade)
+    s.box(6, B + 1, 2, 11, .2, 9, light, lit=glow, line=False).box(31, B + 1, 2, 11, .2, 9, light, lit=glow, line=False)
+    s.box(B + 1, 6, 2, .2, 36, 9, light, lambda f, x, y, z: -2 * (np.floor(y) % 9 == 0), glow, line=False)
+    s.box(19, B + 1, 0, 10, .4, 11, "black", lit=1, line=False)
+    keep(door(s, B + 1.4).box(17, B + 1, 11.5, 14, 4, 1.5, wall, lit=lit + 1))
+    s = Sprite(f"{style}-roof", (3, 3)).box(lo - 1, lo - 1, 0, wide + 2, wide + 2, 2, trim, lit=shade + 1).box(lo + 1, lo + 1, 2, wide - 2, wide - 2, .1, "floor", lit=0, line=False)
+    on_roof(s, top)
     keep(s)
+    s = Sprite(f"{style}-over-x-under", (4, 3)).box(hi, lo - 1, 0, far - hi, wide + 2, 2, trim, lit=-2, line=False)
+    keep(s), keep(s.turned(f"{style}-over-y-under"))
+    s = Sprite(f"{style}-over-x-roof", (4, 3)).box(hi - 1, lo - 1, 0, far - hi + 2, wide + 2, 2, trim, lit=shade + 1).box(hi, lo + 1, 2, far - hi, wide - 2, .1, "floor", lit=0, line=False)
+    for x in (60, 78, 96):  # skylights
+        s.box(x, 14, 2, 9, 20, 3, "navy", lambda f, x, y, z: 2 * (np.floor(y) % 6 == 0), 1)
+    keep(s), keep(s.turned(f"{style}-over-y-roof"))
+
+
+# ---------- round and faceted towers ----------
+
+def ring(n, r, turn=0, cx=24, cy=24):
+    return [(cx + r * np.cos(t), cy + r * np.sin(t)) for t in (np.arange(n) / n * 2 * np.pi + np.radians(turn))]
+
+
+def rounded(lo, hi, r):
+    """A square with round corners."""
+    return [(cx + r * np.cos(t), cy + r * np.sin(t)) for k, (cx, cy) in enumerate(((hi - r, hi - r), (lo + r, hi - r), (lo + r, lo + r), (hi - r, lo + r)))
+            for t in np.radians(np.linspace(k * 90, k * 90 + 90, 9))]
+
+
+fan = lambda r: [(4, 4)] + [(4 + r * np.cos(t), 4 + r * np.sin(t)) for t in np.radians(np.linspace(0, 90, 33))]  # a quarter of a circle, its curve towards us
+SHAPES = {  # the outline on floor k, `o` outside the wall. Then: curved or not, wall and its steps, trim, windows, the light at work, how far a ledge round each floor sticks out, roof
+    "round": (lambda k, o: ring(64, 20.5 + o), True, "sky", 0, "paper", (4.4, 1.2, 9), "glass", 0, "drum"),
+    "facet": (lambda k, o: ring(8, 21.5 + o, 22.5), False, "plum", 0, "paper", (3, 2, 7), "paper", 0, "dome"),
+    "twist": (lambda k, o: ring(4, 21.5 + o, 45 + 13 * k), False, "black", 1, "teal", (4, 2, 7), "glass", 0, "spire"),
+    "curve": (lambda k, o: rounded(5 - o, 43 + o, 15), True, "teal", 0, "paper", (7, 2, 6), "glass", 2.6, "garden"),
+    "fan": (lambda k, o: fan(40 + o), True, "pink", -1, "paper", (4, 3, 7), "paper", .8, "pool"),
+}
+
+
+def panes(cut, look, seed, up):
+    w, gap, h = cut
+    def skin(wall, along, length, z):
+        n = max(1, int((length - 1 + gap) // (w + gap)))
+        a = along - (length - n * (w + gap) + gap) / 2
+        cell = np.floor(a / (w + gap))
+        picks = [look(float(noise(int(c), wall, seed))) for c in cell]
+        return (a >= 0) & (cell < n) & (a % (w + gap) < w) & (z > up) & (z < up + h), np.array([NAMES.index(p[0]) for p in picks]), np.array([p[1] for p in picks])
+    return skin
+
+
+for i, (style, (shape, smooth, wall, lit, trim, cut, light, ledge, top)) in enumerate(SHAPES.items()):
+    tl = -2 if trim == "paper" else -1
+    for k in range(8 if style == "twist" else 1):
+        for j, (state, look) in enumerate(looks(light).items()):
+            s = Sprite(f"{style}-{state}-{k}", (3, 3)).prism(shape(k, 0), 0, FLOOR, wall, lit, panes(cut, look, i * 90 + k * 40 + j * 17, (FLOOR - cut[2]) / 2 + .5), smooth, line=False)
+            if ledge:
+                s.prism(shape(k, ledge), 0, 2, trim, tl, smooth=smooth, line=False)
+            keep(s)
+        s = Sprite(f"{style}-roof-{k}", (3, 3)).prism(shape(k, 1), 0, 2, trim, tl + 1, smooth=smooth).prism(shape(k, -1.5), 2, .1, "floor", line=False)
+        if top == "drum":
+            s.tube(24, 24, 2, 14, 6, "sky", lit=0).tube(24, 24, 8, 9.5, 5, "glass", lit=-1).tube(24, 24, 13, 5, 4, "sky", lit=1)
+        elif top == "spire":
+            for q in range(4):
+                s.prism(ring(4, 14 - 3.4 * q, 45 + 13 * (k + q + 1)), 2 + 4 * q, 4, "black" if q % 2 == 0 else "teal", 1 if q % 2 == 0 else 0)
+            s.box(23.5, 23.5, 18, 1, 1, 7, "steel", lit=1)
+        elif top == "garden":
+            s.prism(shape(k, -4), 2, 2, "moss", 1)
+            for x, y, q in ((14, 14, 5), (25, 12, 4), (35, 15, 4), (13, 25, 4), (15, 35, 4), (26, 36, 4), (35, 34, 5), (24, 24, 3)):
+                s.ball(x, y, 7, q, "leaf", rz=q)
+        elif top == "pool":
+            s.tube(19, 19, 2, 11, 2, "paper", lit=0).tube(19, 19, 4, 9, .2, "sky", lambda f, x, y, z: (np.floor(x + y) % 7 == 0) * 1, 0)
+            for x, y in ((34, 9), (9, 34), (30, 27)):
+                s.tube(x, y, 2, .7, 6, "steel").tube(x, y, 8, 4, 1, "amber" if x != 9 else "paper", lit=0)
+        else:
+            s.tube(24, 24, 2, 15, 4, "paper", lit=-1).ball(24, 24, 6, 14, "teal", lit=1, rz=13).box(23.5, 23.5, 19, 1, 1, 5, "steel", lit=1)
+        keep(s)
+    out = shape(0, 1.5)
+    inside = lambda y: all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (24 - p[0]) >= 0 for p, q in zip(out, out[1:] + out[:1]))
+    wall_at = next(y for y in np.arange(48, 0, -.25) if inside(y))  # where the front door goes
+    s = Sprite(f"{style}-base", (3, 3)).prism(out, 0, 14, trim if trim != "teal" else "black", tl, panes((9, 2, 9), looks(light)["on"], 60 + i, 2), smooth)
+    s.box(18, wall_at - 5, 0, 12, 6, 11, "black", lit=1, line=False)
+    keep(door(s, wall_at + 1).box(17, wall_at - 5, 11.5, 14, 9.5, 1.5, wall, lit=lit + 1))
 
 
 # ---------- on the street ----------
@@ -162,9 +264,9 @@ site = Sprite("site", (3, 3))
 for z in (0, 12):
     for x in (6, 23, 40):
         for y in (6, 23, 40):
-            site.box(x, y, z + 1, 2, 2, 11, "amber", lit=-1)
+            site.box(x, y, z + 1, 2, 2, 11, "steel", lit=0)
     for k in (6, 23, 40):
-        site.box(6, k, z + 12, 36, 2, 1.4, "amber", lit=-1).box(k, 6, z + 12, 2, 36, 1.4, "amber", lit=-1)
+        site.box(6, k, z + 12, 36, 2, 1.4, "steel", lit=0).box(k, 6, z + 12, 2, 36, 1.4, "steel", lit=0)
 keep(site.box(6, 6, 13.4, 19, 36, .8, "steel", lit=-1))
 hatch = lambda f, x, y, z: -2 * ((np.floor(x + y) + np.floor(z)) % 4 == 0)
 keep(Sprite("crane").box(6.5, 6.5, 1, 3, 3, 62, "amber", hatch, 0).box(5.5, 5.5, 63, 5, 5, 5, "amber", lit=0).box(-14, 7, 68, 58, 2, 2, "amber", hatch, 0).box(-14, 6, 63, 6, 4, 5, "steel").box(36, 7.6, 46, .7, .7, 22, "black", lit=1).box(33.5, 6, 42, 6, 4, 4, "wood", lit=1))
@@ -285,3 +387,4 @@ for hot in (False, True):
 grid = lambda f, x, y, z: np.where(f == TOP, -1 * ((np.floor(x) == 0) | (np.floor(y) == 0)), 0)
 keep(Sprite("raised", outline=False).box(0, 0, -1, 16, 16, 1, "steel", grid, -1, line=False))
 keep(Sprite("raised-vent", outline=False).box(0, 0, -1, 16, 16, 1, "steel", lambda f, x, y, z: grid(f, x, y, z) - 2 * ((np.floor(x) % 3 == 1) & (np.floor(y) % 3 != 0)), -1, line=False))
+

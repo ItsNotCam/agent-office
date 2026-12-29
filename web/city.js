@@ -4,12 +4,17 @@ import {hall, turn} from './datacenter.js';
 import {PITCH, Traffic, clear, dice, reach} from './traffic.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
-const STYLES = ['glass', 'brick', 'stone', 'sand', 'teal'], ABOVE = {brick: 20, sand: 20, glass: 26};  // how far a sign clears what's on the roof
+// The looks for a building with several chats, whose square blocks can be joined over the street, and for one with a single chat.
+export const MANY = ['glass', 'sand', 'brick', 'stone', 'white'], ONE = ['round', 'facet', 'twist', 'curve', 'fan', ...MANY];
+const ABOVE = {glass: 26, brick: 22, sand: 28, stone: 24, white: 7, round: 18, facet: 26, twist: 27, curve: 14, fan: 11};  // how far a sign clears what's on the roof
+const storey = (style, k) => MANY.includes(style) ? '' : `-${style === 'twist' ? k : 0}`;  // every floor of the twisted one is turned a bit further
+const lit = (look, k) => look === 'on' ? ['on', 'on2', 'on3'][k % 3] : look;  // so the windows lit aren't the same on every floor
 const inside = v => (v % PITCH + PITCH) % PITCH, road = v => inside(v) >= 5, near = v => inside(v) === 0 || inside(v) === 4, inner = v => inside(v) > 0 && inside(v) < 4;
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
 export const front = (i, j) => plot(i, j).map(v => v + 3);  // the corner nearest you, where its label goes
+export const clearance = tall => 4 * 16 - (tall ? BASE + 2 + tall * FLOOR : 0);  // how much street shows below that corner, when a building this tall stands in front
 
-const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off'}, WORST = ['red', 'on', 'calm', 'off'];
+const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'}, WORST = ['red', 'on', 'calm', 'off'];
 // One look per floor from the ground up. A big team shares floors.
 export function floors(agents) {
   const n = Math.min(MOST, agents.length), out = [...Array(n)].map(() => 'off');
@@ -76,8 +81,8 @@ const land = (s, n) => (l, t, r, b) => {
 
 let traffic = null;  // kept when the city is redrawn, so nothing jumps
 
-// `blocks` is [{id, i, j, spot, floors, sign}] on an n by n grid. The nearest plot is always the data center's, so nothing hides it. `free` is the plots nobody has, as [i, j, which].
-export function build(canvas, n, blocks, free) {
+// `blocks` is [{group, style, i, j, floors, sign}] on an n by n grid, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building. The nearest plot is always the data center's, so nothing hides it. `free` is the plots nobody has, as [i, j, which].
+export function build(canvas, n, blocks, spans, free) {
   const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), ground = new Map(free.map(([i, j, k]) => [`${i},${j}`, k % 3 === 1 ? 'dirt' : 'grass']));
   if (traffic?.n !== n) traffic = new Traffic(n);
   const sim = traffic, {mid, to} = reach(n), wide = to * 16 * Math.SQRT2;
@@ -92,17 +97,24 @@ export function build(canvas, n, blocks, free) {
   const stand = (name, x, y, z = 1) => s.put(name, x, y, {solid: false, z});
   hall(s, ...plot(n - 1, n - 1));
   for (const b of blocks) {
-    const [x, y] = plot(b.i, b.j), style = STYLES[(b.spot * 2 + Math.floor(b.spot / 5)) % 5];
+    const [x, y] = plot(b.i, b.j), {style} = b;
     let z = 1;
     const stack = (name, tall, k) => {
-      const t = Object.assign(stand(name, x, y, z), {group: b.id, order: x + y + 3 + k * .001});
+      const t = Object.assign(stand(name, x, y, z), {group: b.group, order: x + y + 3 + k * .001});
       z += tall;
       return t;
     };
     stack(`${style}-base`, BASE, 0);
-    b.floors.forEach((f, k) => { stack(`${style}-${f}`, FLOOR, k + 1).dark = `${style}-off`; });
-    stack(`${style}-roof`, 2, 50);
+    b.floors.forEach((f, k) => { stack(`${style}-${lit(f, b.i + b.j + k)}${storey(style, k)}`, FLOOR, k + 1).dark = `${style}-off${storey(style, k)}`; });
+    stack(`${style}-roof${storey(style, b.floors.length)}`, 2, 50);
     if (b.sign) s.people.push({x: x + 1, y: y + 1, mark: b.sign, up: z + (ABOVE[style] ?? 8), look: 'none'});
+  }
+  for (const {group, style, a, b, floors: all} of spans) {  // the upper floors carry on over the street, high enough for a bus
+    const [i, j] = a[0] + a[1] < b[0] + b[1] ? a : b, [x, y] = plot(i, j), way = a[0] === b[0] ? 'y' : 'x';
+    const over = (name, z, k) => Object.assign(stand(`${style}-over-${way}-${name}`, x, y, z), {group, order: x + y + 8.4 + k * .001});
+    over('under', BASE - 1, 0);
+    all.forEach((f, k) => { over(lit(f, i + j + k + 1), BASE + 1 + k * FLOOR, k + 1).dark = `${style}-over-${way}-off`; });
+    over('roof', BASE + 1 + all.length * FLOOR, 50);
   }
   for (const [i, j, k] of free) {
     const [x, y] = plot(i, j);
