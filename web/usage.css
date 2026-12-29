@@ -21,7 +21,7 @@
 #u-tip b{font:var(--label)}
 #u-tip p{margin:2px 0 0;color:var(--soft);font-weight:600}
 
-@media(max-width:1300px){
+@media(max-width:1600px){
   body>header{gap:8px 10px}
   body>header :is(button,.open){padding-inline:calc(4*var(--px))}
   .usage{column-gap:8px}

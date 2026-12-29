@@ -1,5 +1,6 @@
 import json
 import os
+import sqlite3
 import unittest
 from unittest import mock
 
@@ -16,6 +17,10 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(reports.read("**Progress report 0a1b2c3d: complete**\nAll in."), ("0a1b2c3d", True, "All in."))
         for text in ("Here it is. Progress report 0a1b2c3d: complete", "Progress report: complete", "Progress report 0a1b2c3d: soon", ""):
             self.assertIsNone(reports.read(text), text)
+
+    def test_a_summary_opens_with_its_own_line(self):
+        self.assertEqual(reports.read("Summary 0a1b2c3d: complete\n### Goal"), ("0a1b2c3d", True, "### Goal"))
+        self.assertIsNone(reports.read("Summary: complete"))
 
     def test_an_address_is_a_plain_path(self):
         self.assertEqual(reports.address({"messagingSocketPath": "/run/user/1/cc/5.sock"}), "uds:/run/user/1/cc/5.sock")
@@ -55,8 +60,8 @@ class ReportTest(base.Base):
         self.session("s1", pid=11, messagingSocketPath="/run/s1.sock")
         self.live.tick()
 
-    def ask(self, sid="s1", **change):
-        status, text, _ = self.request("POST", "/api/report", {"id": sid}, **change)
+    def ask(self, sid="s1", kind="report", **change):
+        status, text, _ = self.request("POST", "/api/" + kind, {"id": sid}, **change)
         for t in reports.threading.enumerate():
             if t.name.endswith("(go)"):
                 t.join(5)
@@ -92,6 +97,26 @@ class ReportTest(base.Base):
         self.ask()
         self.assertEqual(self.ask()[0], 200)
         self.assertEqual(len(self.sent), 1)
+
+    def test_a_summary_asks_only_the_chat_itself(self):
+        self.assertEqual(self.ask(kind="summary"), (200, {"ok": True}))
+        text = self.sent[0][1]
+        self.assertIn(f"Summary {self.code()}: complete", text)
+        self.assertNotIn("Ask every subagent", text)
+        self.assertEqual((self.asks()["kind"], self.asks()["open"]), ("summary", True))
+        self.ask()  # one thing at a time
+        self.assertEqual(len(self.sent), 1)
+        self.chat(say(f"Summary {self.code()}: complete\n### Goal & Context\nA shop"))
+        self.live.tick()
+        self.assertEqual([(r["kind"], r["state"], r["body"]) for r in self.list()], [("summary", "complete", "### Goal & Context\nA shop")])
+        self.assertEqual(self.ask(kind="summary", ip="127.0.0.2", Cookie=None)[0], 403)
+
+    def test_reports_from_before_summaries_are_kept(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("create table reports (n integer primary key autoincrement, chat text, code text, at int, state text, why text, body text, got int)")
+        db.execute("insert into reports (chat, code, at, state, body) values ('s1', 'x', 1, 'complete', 'Fine')")
+        self.assertEqual([(r["kind"], r["body"]) for r in reports.Reports(db, self.data).list("s1", NOW)], [("report", "Fine")])
 
     def test_a_code_it_was_never_given_is_ignored(self):
         self.ask()

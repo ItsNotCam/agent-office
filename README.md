@@ -13,6 +13,7 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 - **Step in.** Send an agent a note, stop it, or dismiss a subagent that failed. Works from your phone too, over Tailscale.
 - **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
+- **Catch up on a chat.** **Summary**, next to it, asks the chat for its goal, what was completed, where it stopped and what to do next. It wakes the chat for one turn, which uses some of your Claude usage: more for a long chat.
 - **Two views.** The Office is the city above and the rooms inside it. The Board is a plain list, better for reading and for phones.
 
 It runs on your own computer and uses only Python's standard library: no packages, no build step, no account.

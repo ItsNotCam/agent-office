@@ -154,7 +154,7 @@ class Log:
         self.story = story.Story()
         self.jobs = processes.Jobs()  # background commands and monitors, for the server rack
         self.phase = "thinking"  # thinking, working, ended, stopped, failed
-        self.told = {}  # progress reports: code -> (complete, text, when)
+        self.told = {}  # progress reports and summaries: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
 
     def feed(self, row):

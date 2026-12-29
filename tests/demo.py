@@ -120,6 +120,17 @@ def rack(sid):
                                                     "procs": [ran("python3", [9200], 41, 620, 14)]}], "now": [], "other": [], "helpers": {"n": 1, "mem": 60 * 2 ** 20}}
     return {"id": sid, "open": True, "tasks": [], "now": [], "other": [], "helpers": {"n": 0, "mem": 0}}
 
+SUMMARY = """### Goal & Context
+Make signing in simpler, with one field at a time and passkeys.
+### What Was Completed
+- The form shows **one field at a time**
+- The tests look for the new button and pass
+### Where We Stopped
+Error messages next to each field are half done.
+### Recommended Next Steps
+- Finish the messages in `errors.ts`
+- Try a passkey on a phone"""
+
 
 class Demo:
     """Stands in for the parts of the office that read chats, keep reports and reach agents."""
@@ -132,7 +143,7 @@ class Demo:
             office.Names(db, json.load(f)).dress(CHATS)
         self.reports = self.controls = self
         self.asked, self.notes, self.stops, self.wake, self.n = {}, {}, {}, threading.Event(), 0
-        self.asked["c-sign"] = [{"n": 1, "at": START - 8 * MIN, "state": "complete", "why": None, "body": REPORT, "got": START - 7 * MIN, "late": False}]
+        self.asked["c-sign"] = [{"n": 1, "kind": "report", "at": START - 8 * MIN, "state": "complete", "why": None, "body": REPORT, "got": START - 7 * MIN, "late": False}]
 
     def state(self):
         now = int(time.time() * 1000)
@@ -145,8 +156,8 @@ class Demo:
             if r and r["state"] == "sending" and now - r["at"] > 2500:
                 r["state"] = "asked"
             if r and r["state"] == "asked" and now - r["at"] > 7000:
-                r.update(state="complete", body=REPORT, got=now)
-            c["asks"] = r and {"n": r["n"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
+                r.update(state="complete", body=SUMMARY if r["kind"] == "summary" else REPORT, got=now)
+            c["asks"] = r and {"n": r["n"], "kind": r["kind"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
         # One agent gets on with its list, so there is something to see moving
         a = CHATS[0]["agents"][1]
         a["done"] = 1 + int((now - START) / 15000) % 4
@@ -177,9 +188,9 @@ class Demo:
     def racks_all(self):
         return {"chats": [rack("c-sign"), rack("c-search")]}
 
-    def ask(self, sid):
+    def ask(self, sid, kind="report"):
         had = self.asked.setdefault(sid, [])
-        had.append({"n": len(had) + 1, "at": int(time.time() * 1000), "state": "sending", "why": None, "body": None, "got": None, "late": False})
+        had.append({"n": len(had) + 1, "kind": kind, "at": int(time.time() * 1000), "state": "sending", "why": None, "body": None, "got": None, "late": False})
 
     def list(self, sid, now):
         return self.asked.get(sid, [])

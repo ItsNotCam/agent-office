@@ -1,5 +1,5 @@
-/* Progress reports: the header's buttons, and the window over the room */
-#ask.busy::before,.rp-state.on::before{content:'';display:inline-block;width:calc(4*var(--px));height:calc(4*var(--px));margin-right:8px;background:#64b5a4;animation:rp 1.2s ease-in-out infinite alternate}
+/* Progress reports and summaries: the header's buttons, and the window over the room */
+#ask.busy::before,#sum.busy::before,.rp-state.on::before{content:'';display:inline-block;width:calc(4*var(--px));height:calc(4*var(--px));margin-right:8px;background:#64b5a4;animation:rp 1.2s ease-in-out infinite alternate}
 @keyframes rp{from{opacity:.25}to{opacity:1}}
 #asked{color:var(--soft)}
 #reports{position:absolute;right:14px;bottom:58px;z-index:3;display:flex;flex-direction:column;width:min(440px,calc(100% - 28px));max-height:min(640px,calc(100% - 72px));filter:drop-shadow(0 8px 0 #0004)}
@@ -27,4 +27,4 @@
   #reports{position:fixed;inset:0;width:auto;height:auto;max-height:none;filter:none;z-index:7}
   #reports-close{min-width:44px;min-height:44px}
 }
-@media(prefers-reduced-motion:reduce){#ask.busy::before,.rp-state.on::before{animation:none}}
+@media(prefers-reduced-motion:reduce){#ask.busy::before,#sum.busy::before,.rp-state.on::before{animation:none}}

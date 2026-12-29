@@ -1,6 +1,6 @@
-"""Progress reports: asks a room's main chat how everything is going, and keeps what it answers.
+"""Progress reports and summaries: asks a room's main chat how everything is going, or to sum itself up, and keeps what it answers.
 
-`claude -p` with a small model hands the question to the chat, which asks its subagents and the chats started from it.
+`claude -p` with a small model hands the question to the chat. For a progress report, that asks its subagents and the chats started from it.
 Nothing has to be sent back: a report opens with a line that carries the request's code, and the office reads it in the
 chat's own transcript. A first report may come before everyone has answered; a later one with the same code replaces it.
 """
@@ -18,7 +18,7 @@ WAIT = 90  # seconds to hand it over
 LATE = 10 * 60_000  # ms without the full report before you can ask again
 KEEP = 20  # reports kept for each chat
 LONGEST = 20_000  # characters
-HEAD = re.compile(r"[\W_]*Progress report ([0-9a-f]{8}): (partial|complete)\b[^\n]*(?:\n|$)", re.I)
+HEAD = re.compile(r"[\W_]*(?:Progress report|Summary) ([0-9a-f]{8}): (partial|complete)\b[^\n]*(?:\n|$)", re.I)
 BUSY = ("working", "thinking", "quiet", "waiting", "needs", "failed")  # a chat in another state would only be woken by the question
 
 ASK = """Progress report request {code}, sent by the user's Agent Office page when they pressed "Progress report" for this chat. It only asks for a status: don't start, stop or change any work for it.
@@ -32,13 +32,29 @@ CHATS = """   Also ask these chats, which were started from this one, the same a
 {list}
 """
 
+SUM_UP = """Summary request {code}, sent by the user's Agent Office page when they pressed "Summary" for this chat. They want to get back up to speed after time away. It only asks for a summary: don't start, stop or change any work for it, and don't run anything to answer it.
+
+Look back over this whole conversation and work out the original goal, the decisions that were confirmed, the files or code that changed, and exactly where it stopped. If you were in the middle of something, carry on with it after the summary.
+
+End your turn with the summary. Start it with exactly this line, alone: "Summary {code}: complete". After that line write short markdown with only these four sections, factual and without filler:
+
+### Goal & Context
+One or two sentences on what was being built or solved.
+### What Was Completed
+A bullet for each confirmed fact, decision made and working solution. Leave out anything that wasn't confirmed.
+### Where We Stopped
+The exact blocker, open question or last step in progress.
+### Recommended Next Steps
+Two or three actions to resume work right now.
+"""
+
 
 def now_ms():
     return int(time.time() * 1000)
 
 
 def read(text):
-    """(code, whether it's complete, the report) if this text is a progress report, or None."""
+    """(code, whether it's complete, the report) if this text is a progress report or a summary, or None."""
     m = HEAD.match(text)
     return (m[1].lower(), m[2].lower() == "complete", text[m.end():].strip()[:LONGEST]) if m else None
 
@@ -89,7 +105,9 @@ class Reports:
     def __init__(self, db, data, send=send):
         self.db, self.folder, self.send = db, os.path.join(data, "desk"), send
         self.lock = threading.RLock()
-        db.execute("create table if not exists reports (n integer primary key autoincrement, chat text, code text, at int, state text, why text, body text, got int)")
+        db.execute("create table if not exists reports (n integer primary key autoincrement, chat text, code text, at int, state text, why text, body text, got int, kind text default 'report')")
+        if "kind" not in [c[1] for c in db.execute("pragma table_info(reports)")]:
+            db.execute("alter table reports add column kind text default 'report'")
         db.execute("update reports set state = 'failed', why = 'The office was closed before the question was passed on.' where state = 'sending'")
         db.commit()
 
@@ -105,30 +123,30 @@ class Reports:
 
     def last(self, chat, now):
         """The chat's latest report as the page needs it, without its text."""
-        row = self.rows("select n, at, state, got from reports where chat = ? order by n desc limit 1", chat)
+        row = self.rows("select n, at, state, got, kind from reports where chat = ? order by n desc limit 1", chat)
         if not row:
             return None
-        n, at, state, got = row[0]
-        return {"n": n, "at": at, "state": state, "got": got, "open": state in ("sending", "asked", "partial") and now - at < LATE}
+        n, at, state, got, kind = row[0]
+        return {"n": n, "kind": kind, "at": at, "state": state, "got": got, "open": state in ("sending", "asked", "partial") and now - at < LATE}
 
     def list(self, chat, now):
-        rows = self.rows("select n, at, state, why, body, got from reports where chat = ? order by n desc limit ?", chat, KEEP)
-        return [{"n": n, "at": at, "state": state, "why": why, "body": body, "got": got, "late": state in ("asked", "partial") and now - at >= LATE}
-                for n, at, state, why, body, got in reversed(rows)]
+        rows = self.rows("select n, at, state, why, body, got, kind from reports where chat = ? order by n desc limit ?", chat, KEEP)
+        return [{"n": n, "kind": kind, "at": at, "state": state, "why": why, "body": body, "got": got, "late": state in ("asked", "partial") and now - at >= LATE}
+                for n, at, state, why, body, got, kind in reversed(rows)]
 
-    def ask(self, chat, to, others, wake=lambda: None, now=None):
-        """Ask a chat for a report, unless it's still busy with the last one. The question goes out in the background."""
+    def ask(self, chat, to, others, wake=lambda: None, now=None, kind="report"):
+        """Ask a chat for a report or a summary, unless it's still busy with the last one. The question goes out in the background."""
         now = now or now_ms()
         with self.lock:
             last = self.last(chat, now)
             if last and last["open"]:
                 return None
             code = secrets.token_hex(4)
-            n = self.write("insert into reports (chat, code, at, state) values (?, ?, ?, 'sending')", chat, code, now).lastrowid
+            n = self.write("insert into reports (chat, code, at, state, kind) values (?, ?, ?, 'sending', ?)", chat, code, now, kind).lastrowid
             self.write("delete from reports where chat = ? and n not in (select n from reports where chat = ? order by n desc limit ?)", chat, chat, KEEP)
 
         def go():
-            why = self.send(to, question(code, others), self.folder)
+            why = self.send(to, SUM_UP.format(code=code) if kind == "summary" else question(code, others), self.folder)
             # Only if it's still waiting: the report itself may have been faster.
             self.write("update reports set state = ?, why = ? where n = ? and state = 'sending'", "failed" if why else "asked", why, n)
             wake()

@@ -63,7 +63,7 @@ If the project is shared, remember that `.claude/settings.json` and `.mcp.json` 
 
 ## 5. Optional: control agents from a browser
 
-Reading, asking for progress reports, and dismissing subagents that failed work straight away on this computer. Sending notes, stopping agents, and opening the office from another device all need pairing.
+Reading, asking for progress reports and summaries, and dismissing subagents that failed work straight away on this computer. Sending notes, stopping agents, and opening the office from another device all need pairing.
 
 ```bash
 ~/src/agent-office/bin/office pair

@@ -1,4 +1,4 @@
-// Progress reports: a button in a room that asks its chat how everything is going, and a window with what came back.
+// Progress reports and summaries: buttons in a room that ask its chat how everything is going, or to sum itself up, and a window with what came back.
 import {$, calm, esc, live, name, sync} from './common.js';
 import {face} from './cast.js';
 import {markdown} from './markdown.js';
@@ -7,7 +7,7 @@ let open = null;   // the chat whose reports are in the window
 let had = '';      // which of its reports the list below was loaded for
 let list = null;   // its reports, oldest first
 let trouble = '';  // why the last try to ask didn't work
-let asking = false;
+let asking = '';   // what is being asked for right now: report or summary
 let at;            // which answer the window was last scrolled to
 
 const box = $('reports'), log = $('reports-log');
@@ -47,7 +47,7 @@ function paint(c) {
   const a = c.agents[0], r = list?.at(-1), top = r && `${r.n} ${!!r.body}`;
   sync(log, list === null ? [['wait', '<p class="rp-state">Loading</p>']] : [
     ...list.flatMap(r => [
-      [`q${r.n}`, `<div class="rp-ask"><p>Progress report, please</p>${stamp(r.at)}</div>`],
+      [`q${r.n}`, `<div class="rp-ask"><p>${r.kind === 'summary' ? 'Summary' : 'Progress report'}, please</p>${stamp(r.at)}</div>`],
       [`a${r.n}`, `<div class="rp-say">${r.body ? `<div class="rp-who">${face(a)}<b>${name(a)}</b>${stamp(r.got)}</div><div class="report">${markdown(r.body)}</div>` : ''}${status(r)}</div>`]]),
     ...list.length || trouble ? [] : [['none', '<p class="rp-state">No reports yet.</p>']],
     ...trouble ? [['trouble', `<p class="rp-state bad" role="alert">${esc(trouble)}</p>`]] : []]);
@@ -65,17 +65,17 @@ function show(id) {
   live.draw();
 }
 
-async function ask(id) {
+async function ask(id, kind) {
   if (asking) return;
-  asking = true;
+  asking = kind;
   trouble = '';
   show(id);
   let why = 'Couldn\'t connect. Try again.';
   try {
-    const r = await fetch('/api/report', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
+    const r = await fetch(`/api/${kind}`, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
     why = r.ok ? '' : (await r.json().catch(() => ({}))).error || 'That didn\'t work. Try again.';
   } catch { /* said above */ }
-  asking = false;
+  asking = '';
   if (open === id) trouble = why;
   live.draw();
   if (why && open === id && chat(id)) paint(chat(id));
@@ -83,18 +83,23 @@ async function ask(id) {
 
 // Called on every update, with the room we're in, if any.
 export function draw(room) {
-  const c = room || null, now = c?.asks, busy = asking || !!now?.open;
+  const c = room || null, now = c?.asks, busy = asking || (now?.open ? now.kind : '');
   if (open && open !== c?.id) {  // the window belongs to its room
     open = null;
     box.hidden = true;
   }
   $('ask').hidden = !c;
-  $('asked').hidden = !c || !now || busy;  // meanwhile the other button shows the window
+  $('asked').hidden = !c || !now || !!busy;  // meanwhile the button that was pressed shows the window
+  $('sum').hidden = !c;
   if (!c) return;
-  $('ask').textContent = busy ? 'Getting report' : 'Progress report';
-  $('ask').classList.toggle('busy', busy);
-  $('ask').disabled = !c.reach && !busy;
-  $('ask').title = c.reach ? 'Asks this chat and everyone working for it how it\'s going' : 'This chat can\'t be reached right now';
+  for (const [id, kind, idle, active, does] of [['ask', 'report', 'Progress report', 'Getting report', 'Asks this chat and everyone working for it how it\'s going'],
+    ['sum', 'summary', 'Summary', 'Getting summary', 'Asks this chat for its goal, what\'s done, where it stopped and what\'s next']]) {
+    const b = $(id), on = busy === kind;
+    b.textContent = on ? active : idle;
+    b.classList.toggle('busy', on);
+    b.disabled = busy ? !on : !c.reach;  // a chat is asked for one thing at a time
+    b.title = c.reach ? does : 'This chat can\'t be reached right now';
+  }
   if (now) $('asked').textContent = `Last: ${when(now.got ?? now.at)}`;
   $('asked').setAttribute('aria-expanded', open === c.id);
   if (!open) return;
@@ -106,11 +111,11 @@ export function draw(room) {
 const close = () => {
   const inside = box.contains(document.activeElement);
   show(null);
-  if (inside) $('ask').focus();
+  if (inside) $($('ask').disabled ? 'sum' : 'ask').focus();
 };
-$('ask').onclick = () => {
+for (const [id, kind] of [['ask', 'report'], ['sum', 'summary']]) $(id).onclick = () => {
   const c = chat(sessionStorage.getItem('room'));
-  if (c) c.asks?.open ? show(c.id) : ask(c.id);  // while one is on its way, it only shows it
+  if (c) c.asks?.open ? show(c.id) : ask(c.id, kind);  // while one is on its way, it only shows it
 };
 $('asked').onclick = () => open ? close() : show(sessionStorage.getItem('room'));
 $('reports-close').onclick = close;

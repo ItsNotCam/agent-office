@@ -247,8 +247,8 @@ class Live:
         with self.lock:
             return self.office.detail(aid)
 
-    def ask(self, sid):
-        """Ask an open chat for a progress report. Returns why not, or None."""
+    def ask(self, sid, kind="report"):
+        """Ask an open chat for a progress report or a summary. Returns why not, or None."""
         with self.lock:
             sessions, chats = self.office.sessions(), self.chats
         c = next((c for c in chats if c["id"] == sid), None)
@@ -256,7 +256,7 @@ class Live:
             return "That chat can't be reached right now."
         others = [(o["title"], reports.address(sessions.get(o["id"]) or {})) for o in chats
                   if o["reach"] and o["state"] in reports.BUSY and (o["from"] or {}).get("id") == sid]
-        self.reports.ask(sid, reports.address(sessions[sid]), [o for o in others if o[1]], self.wake.set)
+        self.reports.ask(sid, reports.address(sessions[sid]), [o for o in others if o[1]], self.wake.set, kind=kind)
         self.wake.set()
 
     def dismiss(self, aid):
@@ -364,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/hook":
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/dismiss") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss") or self.path in CONTROLS:
             return self.post_page()
         self.refuse(404, "not found")
 
@@ -406,6 +406,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.open(d)
         if self.path == "/api/report":
             return self.easy(self.live.ask, d)
+        if self.path == "/api/summary":
+            return self.easy(lambda sid: self.live.ask(sid, "summary"), d)
         if self.path == "/api/dismiss":
             return self.easy(self.live.dismiss, d)
         if not control:
