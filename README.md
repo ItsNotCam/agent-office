@@ -1,17 +1,19 @@
 # Agent Office
 
-A local web page that shows your Claude Code agents as mascots in an office. Every chat is a room, and every agent in it, helpers included, has a desk.
+A local web page that shows your Claude Code agents at work in a pixel art city. Every chat has a room in one of the buildings, and every agent in it, subagents included, has a desk.
 
 ![A pixel art city with a building for each chat, and a sidebar listing what each agent is working on](docs/office.jpg)
 
 *Made-up agents, for show.*
 
 - **See what everyone is doing.** Current step, progress, what happened so far, files changed and the final report. It comes from the logs Claude Code already writes, so nobody has to keep it up to date.
+- **A city that grows with you.** A chat gets a building, and the chats started from it share that building. The city gets bigger as you open chats and smaller as you close them, with a little traffic and a metro for company.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and the room grows when a second one arrives.
 - **See who needs you.** Permission prompts and questions raise a flag, with an optional desktop notification.
 - **Step in.** Send an agent a note, or stop it. Works from your phone too, over Tailscale.
+- **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
-- **Two views.** The Office is the room above. The Board is a plain list, better for reading and for phones.
+- **Two views.** The Office is the city above and the rooms inside it. The Board is a plain list, better for reading and for phones.
 
 It runs on your own computer and uses only Python's standard library: no packages, no build step, no account.
 
@@ -43,7 +45,9 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 
 In the Office, scroll or pinch to zoom in, and drag to move around. Double-click empty ground or press 0 to fit it to the window again. **Show list** slides out a sidebar with everyone in it.
 
-A chat and the chats started from it share one building that spans several blocks. Click it to go in, then use the lift on the left to move between its chats.
+Click a building to go in, and an agent or the server rack to see its details. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
+
+A chat and the chats started from it share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 
 **Open chat**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
@@ -79,8 +83,9 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `hooks/` | One hook script, for instant updates, notes and stop |
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
-| `cast/`, `decor/` | How the mascots and furniture were made |
-| `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py` |
+| `cast/` | How the sticker characters were made |
+| `decor/`, `design/` | Furniture and mockups from an earlier look. The page doesn't use them now |
+| `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py`. Only changing them needs Pillow and NumPy |
 | `tests/` | `python3 -m unittest discover -s tests`. `python3 tests/demo.py` opens an office of made-up chats to try things in |
 
 The running office is a copy in `~/.local/share/agent-office/app`, so editing this folder can't break it. `office update` installs your changes.

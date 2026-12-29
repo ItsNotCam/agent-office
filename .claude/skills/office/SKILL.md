@@ -1,6 +1,6 @@
 ---
 name: office
-description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent as a mascot in an office. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Or to grey out its building: "/office dormant", "make this chat dormant". Not for Microsoft Office or documents.
+description: Opens and manages Agent Office, the user's local page that shows every Claude Code agent at work in a pixel art city of offices. Use for "/office", "start the office", "open the office", "is the office running", "close the office", "cover this repo", "stop covering it", or to take one chat out or put it back: "/office leave", "/office join", "remove this chat from the office". Also to show on the board what this chat is waiting for: "/office wait", "show that you're waiting on the index". Or to grey out its building: "/office dormant", "make this chat dormant". Not for Microsoft Office or documents.
 argument-hint: "[start | status | wait <what for> | dormant | leave | join | cover <repo> | uncover <repo> | stop]"
 ---
 

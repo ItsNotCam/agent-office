@@ -31,7 +31,7 @@ git clone https://github.com/ItsNotCam/agent-office.git ~/src/agent-office
 `setup` is safe to run again. It:
 
 1. checks the computer and says what's missing
-2. runs the tests, then copies the office to `~/.local/share/agent-office`
+2. runs the tests, which takes up to a minute, then copies the office to `~/.local/share/agent-office`
 3. starts it as a user service, `agent-office.service`, which comes back each time you log in
 4. installs the `/office` skill for your user, as a link in `~/.claude/skills`, so it works in every project. If something else is already there, it's left alone
 
@@ -45,7 +45,7 @@ Until you add more, the office shows only chats opened in the agent-office folde
 ~/src/agent-office/bin/office cover ~/src/my-project
 ```
 
-Chats opened there appear within seconds, including ones that are already open. This alone gives you rooms, live activity, files changed, reports and the main chat's steps.
+Chats opened there appear within seconds, including ones that are already open. This alone gives you rooms, live activity, files changed, final reports, what each chat is running and the main chat's steps.
 
 **Check it:** `office status` lists the folder, and a chat opened there is on the page. That's the setup finished.
 
@@ -63,7 +63,7 @@ If the project is shared, remember that `.claude/settings.json` and `.mcp.json` 
 
 ## 5. Optional: control agents from a browser
 
-Reading works straight away on this computer. Sending notes, stopping agents, and opening the office from another device all need pairing.
+Reading, and asking for progress reports, work straight away on this computer. Sending notes, stopping agents, and opening the office from another device all need pairing.
 
 ```bash
 ~/src/agent-office/bin/office pair
