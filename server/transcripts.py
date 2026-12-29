@@ -158,6 +158,7 @@ class Log:
         self.told = {}  # progress reports and summaries: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
         self.been = {}  # every folder it worked in, once each, oldest first
+        self.entry = None  # what it was last used from, such as "cli" or "claude-desktop"
 
     def feed(self, row):
         kind = row.get("type")
@@ -167,6 +168,7 @@ class Log:
             self.title = str(row.get("customTitle") or "")
         if kind not in ("user", "assistant") or (self.main and row.get("isSidechain")):
             return
+        self.entry = row.get("entrypoint") or self.entry
         message = row.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if isinstance(content, str):
@@ -369,7 +371,7 @@ class Office:
         self.flags = []  # who a hook says is waiting for the user: {"chat", "agent", "at", "tool", "t", "act"}
         self.repos = repos.Repos()
         self.home = home
-        self.kin = kin.Kin(home)
+        self.kin = kin.Kin(home, proc)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
         self.rests = dict  # gives chat id -> when it was told to go dormant
         self.dismissed = dict  # gives failed helper's id -> when it last did something, once the user has dismissed it
@@ -377,6 +379,7 @@ class Office:
         self.moved = set()  # agents whose place is worth saving again
         self.homes = {}  # chat id -> {"key", "repo"} of the repo it belongs to, once it has one
         self.settled = set()  # chats whose home isn't saved yet
+        self.entries = {}  # chat id -> what it was last used from
 
     def sessions(self):
         found = {}
@@ -416,7 +419,7 @@ class Office:
             except OSError:
                 continue
             sid = os.path.basename(file)[:-6]
-            if at * 1000 < now - KEEP and not alive(sessions.get(sid) or {}, self.proc):
+            if at * 1000 < now - KEEP and not alive(sessions.get(sid) or {}, self.proc) or self.gone(sid, sessions):
                 continue
             if sid not in out or at > out[sid][0]:
                 out[sid] = (at, file)
@@ -437,8 +440,10 @@ class Office:
         for sid, path in paths.items():
             chat = self.chats.setdefault(sid, Chat(sid))
             chat.poll(path)
+            self.entries[sid] = chat.log.entry
             self.settle(sid, chat.log)
         paths = self.staying(paths)  # again, as a chat's repo may have been unknown until now
+        paths = {sid: path for sid, path in paths.items() if not self.gone(sid, sessions)}
         self.chats = {sid: chat for sid, chat in self.chats.items() if sid in paths}
         out, waits, rests, dismissed = [], self.waits(), self.rests(), self.dismissed()
         for sid, chat in self.chats.items():
@@ -450,6 +455,10 @@ class Office:
         self.house(out)
         self.flags = [f for f in self.flags if f["chat"] in paths or now - f["at"] < LAG]
         return sorted(out, key=lambda c: c["since"])
+
+    def gone(self, sid, sessions):
+        """Whether a chat has stopped and the app it was last used from has archived or deleted it. That's known once it has been read."""
+        return self.entries.get(sid) == "claude-desktop" and self.kin.gone(sid) and not alive(sessions.get(sid) or {}, self.proc)
 
     def home_of(self, sid):
         return next((self.homes[x] for x in self.kin.ids(sid) if x in self.homes), None)

@@ -449,6 +449,11 @@ class ScriptTest(Case):
 
 
 class InstallTest(unittest.TestCase):
+    def setUp(self):
+        apart = mock.patch.object(office.usage, "windows", return_value=None)  # from the real app's chats
+        apart.start()
+        self.addCleanup(apart.stop)
+
     def cli(self):
         load = importlib.machinery.SourceFileLoader("office_cli", os.path.join(REPO, "bin/office"))
         cli = importlib.util.module_from_spec(importlib.util.spec_from_loader("office_cli", load))

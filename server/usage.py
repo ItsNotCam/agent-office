@@ -83,6 +83,14 @@ def mounts(proc, shares):
     return windows + [("WSL disk" if windows and folder == "/" else name, folder) for name, folder in out]
 
 
+def windows(proc="/proc"):
+    """Where the main Windows drive is, or None if this isn't WSL."""
+    try:
+        return dict(mounts(proc, False)).get("C:")
+    except OSError:
+        return None
+
+
 def space(found):
     out = []
     for name, folder in found:

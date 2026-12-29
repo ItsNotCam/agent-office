@@ -90,6 +90,9 @@ class UsageTest(unittest.TestCase):
                                 "C:\\134Program\\040Files\\134Docker /Docker/host 9p rw 0 0\n")
         self.assertEqual(usage.mounts(f"{self.root}/proc", False), [("C:", "/mnt/c"), ("WSL disk", "/")])
         self.assertEqual(usage.mounts(f"{self.root}/proc", True), [])
+        self.assertEqual(usage.windows(f"{self.root}/proc"), "/mnt/c")
+        self.put("proc/mounts", "/dev/a / ext4 rw 0 0\n")
+        self.assertEqual((usage.windows(f"{self.root}/proc"), usage.windows(f"{self.root}/none")), (None, None))
 
     def test_a_stuck_share_holds_up_nothing(self):
         self.put("proc/mounts", "/dev/a / ext4 rw 0 0\n//nas/files /nas cifs ro 0 0\n")

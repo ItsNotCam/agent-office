@@ -74,8 +74,8 @@ class Case(unittest.TestCase):
         if meta is not None:
             self.write(base + ".meta.json", json.dumps(meta))
 
-    def app(self, key, sid, start=None, **more):
-        self.write(f".config/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
+    def app(self, key, sid, start=None, settings=".config", **more):
+        return self.write(f"{settings}/Claude/claude-code-sessions/a/b/local_{key}.json", json.dumps({
             "sessionId": f"local_{key}", "cliSessionId": sid, "title": key.title(), "spawnedFrom": start and {"sessionId": f"local_{start}"}, **more}))
 
     def look(self, aid=None, later=0):
@@ -312,6 +312,33 @@ class TranscriptTest(Case):
         self.assertEqual(set(self.look()), {"mum"})
         self.covers = [("left", "mum"), ("chat", "kid")]
         self.assertEqual(set(self.look()), {"kid", "baby"})
+
+    def test_chats_the_app_archived_or_deleted_are_gone(self):
+        for settings in (".config", "c/Users/me/AppData/Roaming"):  # the second is an app in Windows, seen from WSL
+            with self.subTest(settings):
+                self.tearDown()
+                self.setUp()
+                self.write("proc/mounts", f"C:\\134 {self.home}/c 9p rw 0 0\n")
+                everyone = {"paused", "older", "archived", "busy", "deleted", "terminal"}
+                for sid in everyone:
+                    self.chat(prompt(entrypoint="cli" if sid == "terminal" else "claude-desktop"), sid=sid)
+                self.session("busy", pid=12)
+                self.assertEqual(set(self.look()), everyone)  # nothing is known about the app yet
+                self.write(f"{settings}/Claude/claude-code-sessions/a/b/local_torn.json", '{"sessionId": "lo')
+                self.app("paused", "paused", settings=settings, isArchived=False, priorRemoteCliSessionIds=["older"])
+                self.app("busy", "busy", settings=settings, isArchived=True)
+                archived = self.app("archived", "archived", settings=settings, isArchived=True)
+                self.assertEqual(set(self.look(later=20)), everyone - {"archived"})  # one can't be read, and may be the deleted one
+                with mock.patch.object(T, "Tail", side_effect=AssertionError("it read a chat again")):
+                    self.look(later=21)
+                self.app("torn", "another", settings=settings)
+                self.assertEqual(set(self.look(later=40)), {"paused", "older", "busy", "terminal"})
+                self.app("archived", "archived", settings=settings, isArchived=False)
+                os.utime(archived, (1, 1))
+                self.assertIn("archived", self.look(later=60))
+                os.remove(archived)
+                os.remove(self.proc + "/12/stat")
+                self.assertEqual(set(self.look(later=80)), {"paused", "older", "terminal"})
 
     def test_a_loop_of_parents_ends(self):
         self.chat(prompt())

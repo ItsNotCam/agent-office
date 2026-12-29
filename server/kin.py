@@ -1,7 +1,8 @@
 """Which chat a chat belongs under: the one the user nested it under, else the one the Claude desktop app says it was started from,
-else the one its transcript was forked from.
+else the one its transcript was forked from. Also which chats the app has archived or deleted.
 
 The app keeps one JSON file per chat. They can be large, so each is read again only after it changed, and not too often.
+Under WSL the app runs in Windows and keeps them on that drive, which is slow, so they're looked at less often.
 A fork's transcript starts with a copy of its parent's, in which each entry keeps the `sessionId` of the chat that wrote it. So the
 parent is the last other chat named before the fork's own first entry. That part never changes, so it's read once.
 """
@@ -9,18 +10,21 @@ import glob
 import json
 import os
 
+import usage
+
 LOOK, AGAIN = 4_000, 15_000  # ms between looks for new files, and between reads of the same one
 
 
 class Kin:
-    def __init__(self, home):
-        self.pattern = glob.escape(home) + "/.config/Claude/claude-code-sessions/*/*/local_*.json"
+    def __init__(self, home, proc="/proc"):
+        self.home, self.proc = glob.escape(home), proc
         self.transcripts = glob.escape(home) + "/.claude/projects/*/*.jsonl"
         self.forks = {}  # transcript id -> that of the chat it was forked from, or None
         self.heads = {}  # path of a transcript without an entry of its own yet -> (bytes read, the last chat named in them)
         self.files = {}  # path -> (mtime, when read, what it says)
-        self.looked = None
-        self.chats = {}  # the app's id -> {"id": transcript id, "ids", "title", "from": the app's id of its parent}
+        self.looked = self.asked = None  # when it last looked at anything, and at the app's files
+        self.chats = {}  # the app's id -> {"id": transcript id, "ids", "title", "archived", "from": the app's id of its parent}
+        self.sure = False  # every chat the app has is in there
         self.app = {}  # transcript id -> the app's id
         self.links = dict  # gives transcript id -> that of the chat the user nested it under
         self.nested = {}  # what it gave last
@@ -29,8 +33,18 @@ class Kin:
         self.nested = self.links()
         if self.looked is not None and 0 <= now - self.looked < LOOK:
             return
-        self.looked, found = now, {}
-        for path in glob.glob(self.pattern):
+        self.looked, drive = now, usage.windows(self.proc)
+        if not drive or self.asked is None or not 0 <= now - self.asked < AGAIN:
+            self.ask(now, drive)
+        for path in glob.glob(self.transcripts):
+            if os.path.basename(path)[:-6] not in self.forks:
+                self.read_head(path)
+
+    def ask(self, now, drive):
+        """Reads the app's files that changed. `drive` is where the Windows one is, if there is one."""
+        self.asked, found, torn = now, {}, False
+        homes = [self.home + "/.config"] + ([glob.escape(drive) + "/Users/*/AppData/Roaming"] if drive else [])
+        for path in (p for home in homes for p in glob.glob(home + "/Claude/claude-code-sessions/*/*/local_*.json")):
             old = self.files.get(path)
             try:
                 at = os.stat(path).st_mtime_ns
@@ -40,18 +54,17 @@ class Kin:
                 with open(path, encoding="utf-8") as f:
                     d = json.load(f)
                 mine, start = d["cliSessionId"], d.get("spawnedFrom")
-                found[path] = (at, now, {"key": d["sessionId"], "id": mine, "ids": [*(d.get("priorCliSessionIds") or []), mine],
-                                         "title": d.get("title") or "",
+                found[path] = (at, now, {"key": d["sessionId"], "id": mine, "ids": [*(d.get("priorCliSessionIds") or []), *(d.get("priorRemoteCliSessionIds") or []), mine],
+                                         "title": d.get("title") or "", "archived": d.get("isArchived") is True,
                                          "from": (start.get("sessionId") if isinstance(start, dict) else None) or d.get("forkedFromSessionId")})
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):  # half written, or not a chat with a transcript yet
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:  # half written, or not a chat with a transcript yet
                 if old:
                     found[path] = old
-        self.files = found
+                elif isinstance(e, (OSError, ValueError)):
+                    torn = True
+        self.files, self.sure = found, bool(found) and not torn
         self.chats = {c["key"]: c for *_, c in found.values()}
         self.app = {sid: c["key"] for c in self.chats.values() for sid in c["ids"] if isinstance(sid, str)}
-        for path in glob.glob(self.transcripts):
-            if os.path.basename(path)[:-6] not in self.forks:
-                self.read_head(path)
 
     def read_head(self, path):
         """Finds the chat a transcript was forked from, or how far it has got if the transcript has no entry of its own yet."""
@@ -78,6 +91,11 @@ class Kin:
         except OSError:  # gone or unreadable for now, so the next look tries again
             return
         self.heads[path] = (pos, last)
+
+    def gone(self, sid):
+        """Whether the app has archived this chat of its own, or deleted it."""
+        c = self.chats.get(self.app.get(sid))
+        return c["archived"] if c else self.sure
 
     def ids(self, sid):
         """Every transcript id this chat has had, the current one last."""

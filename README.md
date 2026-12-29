@@ -53,7 +53,7 @@ Point at a building to see how its chat is doing. Click it to go in, and an agen
 
 The map and its cities have weather, for show, from fog to a meteor storm. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts. On the map it's also day or night, by your own clock: sunrise and sunset are worked out for the main city of your time zone. The menu beside the clock holds it at one time of day.
 
-The Claude app stops the program of a chat that hasn't been used for a while. Its building then stays, dark, for a day after the chat's last activity. A new message in the chat wakes it, and **Leave** takes it out sooner. A chat you closed yourself stays that long too.
+The Claude app stops the program of a chat that hasn't been used for a while. Its building then stays, dark, for a day after the chat's last activity. A new message in the chat wakes it, and **Leave** takes it out sooner. A chat you archive or delete in the app goes at once, and comes back if you unarchive it. A chat you closed in a terminal stays that long too.
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, use the lift to move between its chats. It's on the left, or along the top in a narrow window.
 
