@@ -8,8 +8,6 @@
 #scene{position:relative;isolation:isolate;flex:none;margin:auto;user-select:none}
 #world{position:absolute;overflow:hidden}  /* as far as you can scroll, past the scene's own edges */
 #picture{position:absolute}
-#scene[data-drawing]>*{visibility:hidden}  /* the map isn't painted yet, and nothing of it shows before the rest */
-#view:has(>#scene[data-drawing])::after{content:'Drawing the map…';position:absolute;inset:0;display:grid;place-items:center;color:#b5adb8;font:var(--label)}
 #sky{position:absolute;pointer-events:none}
 
 /* Labels over the drawing. Always dark, like the drawing. */

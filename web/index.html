@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/reports.css">
 <link rel="stylesheet" href="/rack.css">
 <link rel="stylesheet" href="/search.css">
+<link rel="stylesheet" href="/settings.css">
 <link rel="stylesheet" href="/chat.css">
 <link rel="stylesheet" href="/windows.css">
 <link rel="stylesheet" href="/chats.css">
@@ -44,6 +45,7 @@
 <link rel="modulepreload" href="/ground.js">
 <link rel="modulepreload" href="/icons.js">
 <link rel="modulepreload" href="/labels.js">
+<link rel="modulepreload" href="/limits.js">
 <link rel="modulepreload" href="/map.js">
 <link rel="modulepreload" href="/mapcache.js">
 <link rel="modulepreload" href="/markdown.js">
@@ -63,12 +65,14 @@
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/room.js">
 <link rel="modulepreload" href="/scene.js">
+<link rel="modulepreload" href="/settings.js">
 <link rel="modulepreload" href="/shapes.js">
 <link rel="modulepreload" href="/sky.js">
 <link rel="modulepreload" href="/snow.js">
 <link rel="modulepreload" href="/stage.js">
 <link rel="modulepreload" href="/sun.js">
 <link rel="modulepreload" href="/talk.js">
+<link rel="modulepreload" href="/timing.js">
 <link rel="modulepreload" href="/towns.js">
 <link rel="modulepreload" href="/traffic.js">
 <link rel="modulepreload" href="/voxel.js">
@@ -88,13 +92,16 @@
   <button id="need" hidden></button>
   <span id="lost" role="status" hidden>Connection lost. Reconnecting.</span>
   <span class="seg views"><button id="show-office">Office</button><button id="show-board">Board</button><button id="show-chat">Chat</button></span>
+  <button id="gear" popovertarget="settings" aria-label="Settings" title="Settings" aria-expanded="false"></button>
+  <div id="settings" popover role="dialog" aria-labelledby="settings-name"></div>
 </header>
 <main id="office" hidden>
   <div class="stage">
     <div id="view" tabindex="-1">
       <div id="scene" role="group" aria-label="Office"><div id="world"><canvas id="picture" aria-hidden="true"></canvas><canvas id="sky" aria-hidden="true" hidden></canvas></div><div id="tags"></div></div>
     </div>
-    <div id="cab" role="group" aria-label="View from the train" hidden><span id="cab-said" role="status"></span></div>
+    <div id="cab" role="group" aria-label="View from the train" hidden><span id="cab-said" role="status"></span><ol id="overdraw" aria-label="How often a spot is painted, by colour" hidden></ol></div>
+    <dl id="timing" aria-label="Frame times" hidden></dl>
     <p id="no-cab" role="alert" hidden></p>
     <div id="empty" hidden><img src="/img/icon.webp" alt=""><h2>No active chats</h2><p>Open a chat in a covered folder and it appears here automatically.</p></div>
     <div id="search" role="search"><input id="search-field" type="text" role="combobox" aria-label="Search chats, names, repos, branches and tasks" aria-controls="search-results" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Search  ( Ctrl+F )"><ul id="search-results" role="listbox" aria-label="Results" hidden></ul></div>

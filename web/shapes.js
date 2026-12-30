@@ -31,7 +31,7 @@ const LOW = {
   'low-depot': [...block(0, 0, 40, 40, 14), ...[3, 15, 27].map(y => box(4, y, 15.4, 32, 7, 2.4))],
   'low-school': [...block(0, 0, 40, 15, 19), ...block(0, 15, 15, 25, 12)],
   'low-flats': [...block(0, 0, 17, 17, 22), ...block(22, 20, 17, 18, 15), box(4, 4, 23.4, 6, 6, 3)],
-  'low-houses': [[0, 0, [23, 22], [23, 22]], [23, 0, [0, 0], [-23, 22]], [0, 22, [23, -22], [0, 0]], [23, 22, [0, 0], [0, 0]]].flatMap(([x, y, ...like]) => [{...box(x + 1, y + 1, 0, 14, 14, 8), like}, ...[0, 1, 2, 3, 4].map(k => box(x, y + 1.6 * k, 8 + 1.4 * k, 16, 16 - 3.2 * k, 1.4))]),
+  'low-houses': [[0, 0, [23, 22], [23, 22]], [23, 0, [0, 0], [-23, 22]], [0, 22, [23, -22], [0, 0]], [23, 22, [0, 0], [0, 0]]].flatMap(([x, y, ...like]) => [{...box(x + 1, y + 1, 0, 14, 14, 8), like}, ...[0, 1, 2, 3, 4].map(k => ({...box(x, y + 1.6 * k, 8 + 1.4 * k, 16, 16 - 3.2 * k, 1.4), layer: k}))]),
 };
 const PANELS = ['cpu', 'gpu', 'ram', 'disk'];  // the data center's gauges, which lie on its walls
 
@@ -52,19 +52,23 @@ export function solids(name) {
 }
 
 // A sprite as four-sided faces, {at: four corners in tiles, uv: where those are in the sheet, up: whether it's a top}. Null when it isn't a building.
+// With `far` it's a simpler one for a long way off, with fewer faces: without what's too small to see from there or covered by the next storey.
 const made = new Map();
-export function faces(name) {
-  if (!made.has(name)) made.set(name, build(name));
-  return made.get(name);
+export function faces(name, far = false) {
+  const key = far ? `${name} far` : name;
+  if (!made.has(key)) made.set(key, build(name, far));
+  return made.get(key);
 }
-function build(name) {
-  const all = solids(name);
+const span = (points, k) => Math.max(...points.map(p => p[k])) - Math.min(...points.map(p => p[k]));
+const simpler = all => all.filter(s => !(s.layer % 2)).map(s => s.layer < 4 ? {...s, h: 2 * s.h} : s).filter(s => s.ball || Math.max(span(s.points, 0), span(s.points, 1)) > 3).map(s => s.points?.length > 9 ? {...s, points: s.points.filter((_, k) => k % 2 === 0)} : s);
+function build(name, far) {
+  const solid = solids(name), all = solid && far ? simpler(solid) : solid, bare = far && /-(base|on|on2|on3|off|red|calm)(-\d)?$/.test(name);
   if (!all) return null;
   const [sx, sy, , , ax, ay] = WHERE[name], out = [], dot = ([x, y, z]) => [sx + ax + x - y, sy + ay + (x + y) / 2 - z];
   const add = (at, from, up = false) => out.push({at: at.map(p => p.map(v => v / 16)), uv: from.map(dot), up});
   // A wall also says how it slants in the sprite, and how high each corner is there.
   add.wall = (at, from) => { const [a, b] = from.map(dot); add(at, from), Object.assign(out.at(-1), {slope: (b[1] - a[1]) / (b[0] - a[0]), high: from.map(p => p[2])}); };
-  for (const s of all) s.ball ? globe(add, ...s.ball) : prism(add, s, LOW[name] && all);
+  for (const s of all) s.ball ? globe(add, far, ...s.ball) : prism(add, s, LOW[name] && !far && all, bare);
   return out;
 }
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -87,7 +91,7 @@ function bays(add, all, p, q, from, z, top) {
     add.wall(four.map(([s, up]) => [...mix(p, q, (s - start) / (from.q[n] - start)), up]), four.map(([s, up]) => spot(s + (mx - s) * e + u, up + (mz - up) * e + v)));
   }
 }
-function prism(add, {points, z, h, front, like: twin}, low) {
+function prism(add, {points, z, h, front, like: twin}, low, bare) {
   const mid = [0, 1].map(k => points.reduce((s, p) => s + p[k], 0) / points.length), top = z + h;
   const sides = points.map((p, k) => {
     const q = points[(k + 1) % points.length], long = Math.hypot(q[0] - p[0], q[1] - p[1]), [u, v] = [(p[0] + q[0]) / 2 - mid[0], (p[1] + q[1]) / 2 - mid[1]], [nx, ny] = [(q[1] - p[1]) / long, (p[0] - q[0]) / long];
@@ -107,15 +111,15 @@ function prism(add, {points, z, h, front, like: twin}, low) {
     const mean = seen.reduce((sum, o) => sum + o.long, 0) / seen.length, parts = Math.max(1, Math.round(s.long / mean));  // nothing like it shows: it's made up of what does
     for (let n = 0; n < parts; n++) wall(mix(s.p, s.q, n / parts), mix(s.p, s.q, (n + 1) / parts), seen[n % seen.length]);
   });
-  if (front) return;
+  if (front || bare) return;
   const tight = p => [...mix(p, mid, .04), top];
   for (let k = 1; k < points.length - 1; k += 2) {
     const four = [points[0], points[k], points[k + 1], points[Math.min(k + 2, points.length - 1)]];
     add(four.map(p => [...p, top]), four.map(tight), true);
   }
 }
-function globe(add, x, y, z, r, up) {
-  const LAT = 5, LONG = 10, spot = (i, j) => { const a = i / LAT * (Math.PI / 2 + .55) - .55, t = j / LONG * 2 * Math.PI; return [Math.cos(a) * Math.cos(t), Math.cos(a) * Math.sin(t), Math.sin(a)]; };
+function globe(add, far, x, y, z, r, up) {
+  const [LAT, LONG] = far ? [3, 6] : [5, 10], spot = (i, j) => { const a = i / LAT * (Math.PI / 2 + .55) - .55, t = j / LONG * 2 * Math.PI; return [Math.cos(a) * Math.cos(t), Math.cos(a) * Math.sin(t), Math.sin(a)]; };
   for (let i = 0; i < LAT; i++) for (let j = 0; j < LONG; j++) {
     const four = [spot(i, j), spot(i, j + 1), spot(i + 1, j + 1), spot(i + 1, j)], way = four.reduce((s, p) => s + p[0] + p[1], 0) < 0 ? -1 : 1;
     const place = ([a, b, c], s, k) => [x + a * r * s * k, y + b * r * s * k, z + c * up * k];

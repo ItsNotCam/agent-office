@@ -2,6 +2,7 @@
 import {WHERE} from './atlas.js';
 import {calm} from './common.js';
 import {BAYER, STAGE} from './ground.js';
+import {footprint} from './paint.js';
 import {greyed, sheet} from './scene.js';
 import {light} from './sun.js';
 import {dice} from './traffic.js';
@@ -123,14 +124,14 @@ function shaded(key, asleep = false) {
 // ---------- on the ground ----------
 
 const DOT = 2, pools = {};
-// Light on the ground: rings with dithered edges, twice as wide as high.
-function pool(r, much) {
-  const id = `${r} ${much}`;
+// Light on the ground: rings with dithered edges, twice as wide as high. `deep` is a yellower light, which stays warm on snow too.
+function pool(r, much, deep = false) {
+  const id = `${r} ${much} ${deep}`;
   if (pools[id]) return pools[id];
   const w = Math.ceil(r / DOT) * 2, h = w / 2, small = blank(w, h), c = small.getContext('2d'), image = c.createImageData(w, h), out = blank(w * DOT, h * DOT), k = out.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const v = Math.min(3, Math.floor((1 - Math.hypot((x + .5) / w * 2 - 1, (y + .5) / h * 2 - 1)) * 3.4 + BAYER[(y & 3) * 4 + (x & 3)] * .9));
-    if (v > 0) image.data.set([255, 176 + v * 6, 84 + v * 8, 255 * much * [0, .3, .62, 1][v]], (y * w + x) * 4);
+    if (v > 0) image.data.set([255, (deep ? 134 : 176) + v * 6, (deep ? 22 : 84) + v * 8, 255 * much * [0, .3, .62, 1][v]], (y * w + x) * 4);
   }
   c.putImageData(image, 0, 0);
   k.imageSmoothingEnabled = false;
@@ -141,8 +142,16 @@ function pool(r, much) {
 const lamps = new WeakMap();
 function lampsOf({left, top, site: {all: cities, rail, land}}) {
   if (lamps.has(land)) return lamps.get(land);
-  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much), at});
+  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), at});
   for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
+  // What the windows and doors throw onto the ground, in front of the two walls that show.
+  for (const lot of land.lots ?? []) {
+    const spots = awake.has(lot.key) ? footprint(lot).flat() : [];
+    if (!spots.length) continue;
+    const [l, t, r, b] = [0, 1, 0, 1].map((k, n) => Math[n < 2 ? 'min' : 'max'](...spots.map(p => p[k]))), tall = lot.up > 20, size = tall ? 30 : 22, when = .2 + dice(`${lot.x} ${lot.y}`) * .5;
+    add((l + r) / 2, b + .6, size, tall ? .34 : .28, when, true);
+    add(r + .6, (t + b) / 2, size, tall ? .22 : .18, when, true);
+  }
   streets.forEach((s, n) => {
     if (!awake.has(s.key)) return;
     const line = s.points.filter(p => Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until), first = dice(`${s.key} street ${n}`) * .7;

@@ -7,6 +7,7 @@ import {up} from './datacenter.js';
 import * as office from './office.js';
 import {updatePanes} from './pane.js';
 import * as reports from './reports.js';
+import './settings.js';
 import * as windows from './windows.js';
 
 const linked = () => /^#chat(\/|$)/.test(location.hash) && decodeURIComponent(location.hash.slice(6));  // false, or the chat an address asks for

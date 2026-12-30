@@ -153,18 +153,28 @@ function plough({W, H, cols, rows, X, Y, tile, at, edge, field}, rise, clear, we
   return fields;
 }
 
-// Everything there is to know about the land of a map. `area` is [left, top, right, bottom] in the drawing's pixels, and `origin` where tile 0, 0 is.
+// The land of a map before anything is known but where its cities are: grass, with every city at its height. It looks like land to whoever draws it.
+export function bare(area, origin, levels) {
+  const g = grid(area, origin), {cells, X, Y} = g, tone = hills('meadow', 7), none = () => new Float32Array(cells);
+  return {...g, rise: none(), clear: none(), pond: none().fill(-9), green: none().map((_, k) => tone(X[k], Y[k]) * 4.6 - .9), yards: [], streets: [], fields: [], spans: [], awake: new Set(),
+    high: (x, y) => levels.reduce((p, q) => Math.hypot(x - q[0], y - q[1]) - q[2] < Math.hypot(x - p[0], y - p[1]) - p[2] ? q : p)[3], track: () => 0};
+}
+
+// Everything there is to know about the land of a map, in slices. `area` is [left, top, right, bottom] in the drawing's pixels, and `origin` where tile 0, 0 is.
 // `yards` are the places built on, as [x, y, how far around], and `streets` are {points, mid: the city's middle, until: how far from it they're paved}.
 // `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, and `levels` the cities' heights as [x, y, how far around, height].
-export function survey(area, origin, {yards, streets, rail, river, levels}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels}) {
   const g = grid(area, origin), {cols, cells, X, Y, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const {far: clear} = nearest(g, [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])]);
+  yield;
   const {far: wet} = nearest(g, thin(river, 3));
+  yield;
 
   // Every city stands on a level of its own, and the land runs smoothly from one to the next, with hills where nothing is built and a valley for the river.
   const rise = new Float32Array(cells), pond = new Float32Array(cells), green = new Float32Array(cells);  // pond: water where it's above 0
   const bump = hills('hills', 6), lake = hills('lakes', 13), tone = hills('meadow', 7);
   for (let k = 0; k < cells; k++) {
+    if (k % 20000 === 19999) yield;
     const x = X[k], y = Y[k];
     let sum = 22 * .0006, all = .0006;
     for (const [a, b, r, z] of levels) {
@@ -181,6 +191,7 @@ export function survey(area, origin, {yards, streets, rail, river, levels}) {
     green[k] = tone(x, y) * 4.6 - .9;
   }
 
+  yield;
   // Next to the line the land is as high as the line, less and less so towards a bridge.
   const way = grade(g, rail, rise, pond), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]));
   const hold = Float32Array.from(bridge, (_, n) => {
@@ -194,6 +205,7 @@ export function survey(area, origin, {yards, streets, rail, river, levels}) {
     clear[k] = Math.min(clear[k], d - (n >= 0 && bridge[n] ? 1.9 : .6));
   }
 
+  yield;
   const fields = plough(g, rise, clear, wet);
   return {...g, ...way, rise, pond, green, clear, wet, fields, yards, streets, line,
     high: (x, y) => field(rise, ...at(x, y)),  // of the ground at a tile, and of the track so many tiles along the line

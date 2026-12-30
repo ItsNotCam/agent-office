@@ -5,11 +5,11 @@ import {glowing} from './daylight.js';
 import {CROPS, DIRT, PAVING, scatter} from './paint.js';
 import {faces} from './shapes.js';
 import {dice} from './traffic.js';
-import {MOUTH, PLATFORM, platform, portal} from './voxel.js';
+import {MOUTH, portal} from './voxel.js';
 
-export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9};
+export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10};
 export const FLOATS = 15;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up
-const {PLAIN, SHEET, OWN, BRIDGE, RAIL, TUNNEL, BANK, ROCK, POOL, PLANT} = KIND, ZERO = [[0, 0], [0, 0], [0, 0], [0, 0]], NONE = [0, 0, 0, 0];
+const {PLAIN, SHEET, OWN, BRIDGE, RAIL, TUNNEL, BANK, ROCK, POOL, PLANT, BUILT} = KIND, ZERO = [[0, 0], [0, 0], [0, 0], [0, 0]], NONE = [0, 0, 0, 0];
 const blank = (width, height) => Object.assign(document.createElement('canvas'), {width, height}), css = h => `#${h.toString(16).padStart(6, '0')}`;
 
 // Four-sided faces, gathered for the graphics card.
@@ -32,24 +32,61 @@ export class Mesh {
   }
 }
 
-// Something carved from tiny cubes, see voxel.js, as the sides of them that show. `place` says where each spot of it goes.
+// Something carved from tiny cubes, see voxel.js, as the sides of them that show. Those next to each other in the same colour are one face.
+// `place` says where each spot of it goes, and has to keep straight lines straight.
+const SIDES = [[0, 1, .98], [0, 0, .8], [1, 1, .92], [1, 0, .84], [2, 1, 1.08], [2, 0, .5]];  // which way each faces: along which axis, whether forwards, and how bright it is
 export function carved(mesh, [long, wide, high], paint, place = (u, v, z) => [u / 16, v / 16, z / 16]) {
-  const [nu, nv] = [long, wide].map(Math.ceil), at = (i, j, z) => z < 0 || z >= high || i < 0 || j < 0 || i >= nu || j >= nv ? null : paint(i - (nu - 1) / 2, j - (nv - 1) / 2, z);
-  const SIDES = [[1, 0, 0, .98], [-1, 0, 0, .8], [0, 1, 0, .92], [0, -1, 0, .84], [0, 0, 1, 1.08], [0, 0, -1, .5]];
-  for (let z = 0; z < high; z++) for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const ink = at(i, j, z);
-    if (!ink) continue;
-    const u = i - nu / 2, v = j - nv / 2;
-    for (const [a, b, c, shade] of SIDES) {
-      if (at(i + a, j + b, z + c)) continue;
-      const four = a ? [[a > 0, 0, 0], [a > 0, 1, 0], [a > 0, 1, 1], [a > 0, 0, 1]] : b ? [[0, b > 0, 0], [1, b > 0, 0], [1, b > 0, 1], [0, b > 0, 1]] : [[0, 0, c > 0], [1, 0, c > 0], [1, 1, c > 0], [0, 1, c > 0]];
-      mesh.quad(PLAIN, four.map(([x, y, w]) => place(u + +x, v + +y, z + +w)), {data: [...ink.slice(0, 3).map(q => Math.min(1, q / 255 * (ink[3] ? 1 : shade))), ink[3] ? 1 : 0], up: +(c > 0)});
+  const size = [Math.ceil(long), Math.ceil(wide), high], [nu, nv] = size, inks = new Map([[null, 0]]), looks = [null], cubes = new Uint16Array(nu * nv * high);
+  for (let z = 0, n = 0; z < high; z++) for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++, n++) {
+    const ink = paint(i - (nu - 1) / 2, j - (nv - 1) / 2, z), key = ink ? ink.join() : null;
+    if (!inks.has(key)) inks.set(key, looks.push(ink) - 1);
+    cubes[n] = inks.get(key);
+  }
+  const at = p => p.some((v, k) => v < 0 || v >= size[k]) ? 0 : cubes[(p[2] * nv + p[1]) * nu + p[0]];
+  for (const [axis, ahead, shade] of SIDES) {
+    const [p, q] = [0, 1, 2].filter(k => k !== axis), [P, Q] = [size[p], size[q]], spot = (d, a, b) => { const o = [0, 0, 0]; o[axis] = d, o[p] = a, o[q] = b; return o; };
+    for (let d = 0; d < size[axis]; d++) {
+      const shows = new Uint16Array(P * Q);
+      for (let b = 0; b < Q; b++) for (let a = 0; a < P; a++) if (!at(spot(d + (ahead ? 1 : -1), a, b))) shows[b * P + a] = at(spot(d, a, b));
+      for (let b = 0; b < Q; b++) for (let a = 0; a < P; a++) {
+        const look = shows[b * P + a];
+        if (!look) continue;
+        let w = 1, h = 1;
+        while (a + w < P && shows[b * P + a + w] === look) w++;
+        while (b + h < Q && shows.subarray((b + h) * P + a, (b + h) * P + a + w).every(v => v === look)) h++;
+        for (let k = 0; k < h; k++) shows.fill(0, (b + k) * P + a, (b + k) * P + a + w);
+        const ink = looks[look], four = [[a, b], [a + w, b], [a + w, b + h], [a, b + h]].map(([u, v]) => { const [x, y, z] = spot(d + ahead, u, v); return place(x - nu / 2, y - nv / 2, z); });
+        mesh.quad(PLAIN, four, {data: [...ink.slice(0, 3).map(v => Math.min(1, v / 255 * (ink[3] ? 1 : shade))), ink[3] ? 1 : 0], up: +(axis === 2 && ahead)});
+      }
     }
   }
 }
 
+// The corners `i` of faces, once for each of WAYS ways to look along the land, nearest first that way. So what's behind, such as the back of a
+// house, is hidden by the time it's drawn, and isn't worked out. Each of `ranges`, as [from, many], is put in order by itself.
+export const WAYS = 8;
+export function ordered(v, i, ranges) {
+  const out = new Uint32Array(i.length * WAYS), long = Math.max(...ranges.map(r => r[1])) / 6, mid = [new Float32Array(long), new Float32Array(long)], bin = new Uint16Array(long), BINS = 512, first = new Uint32Array(BINS + 1);
+  for (const [from, many] of ranges) {
+    const n = many / 6;
+    for (let q = 0; q < n; q++) for (const k of [0, 1]) mid[k][q] = [0, 1, 2, 5].reduce((sum, c) => sum + v[i[from + q * 6 + c] * FLOATS + k], 0) / 4;
+    for (let way = 0; way < WAYS; way++) {
+      const c = Math.cos(way / WAYS * 2 * Math.PI), s = Math.sin(way / WAYS * 2 * Math.PI), far = q => mid[0][q] * c + mid[1][q] * s;
+      let low = Infinity, high = -Infinity;
+      for (let q = 0; q < n; q++) { const d = far(q); if (d < low) low = d; if (d > high) high = d; }
+      const scale = (BINS - 1) / Math.max(1e-6, high - low), base = way * i.length + from;
+      first.fill(0);
+      for (let q = 0; q < n; q++) first[(bin[q] = Math.floor((far(q) - low) * scale)) + 1]++;
+      for (let b = 0; b < BINS; b++) first[b + 1] += first[b];
+      for (let q = 0; q < n; q++) { const to = base + first[bin[q]]++ * 6; for (let c = 0; c < 6; c++) out[to + c] = i[from + q * 6 + c]; }
+    }
+  }
+  return out;
+}
+
 // Puts the triangles of one part of the land after another, in squares of so many tiles, so that only those in view have to be drawn. What
-// reaches far, like the land past the edge of the map, is a part of its own. Each has its middle, how far it reaches, and which triangles.
+// reaches far, like the land past the edge of the map, is a part of its own. Each has its middle, how far it reaches, and
+// `levels`: which triangles to draw from `off` tiles away.
 export function parted(v, floats, i, size = 14) {
   const all = new Map(), at = k => [v[k * floats], v[k * floats + 1]];
   for (let k = 0; k < i.length; k += 3) {
@@ -60,7 +97,7 @@ export function parted(v, floats, i, size = 14) {
   }
   const out = new Uint32Array(i.length), parts = [];
   let from = 0;
-  for (const {list, l, r, t, b} of all.values()) out.set(list, from), parts.push({x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2 + 1, from, many: list.length}), from += list.length;
+  for (const {list, l, r, t, b} of all.values()) out.set(list, from), parts.push({x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2 + 1, levels: [{off: 0, from, many: list.length}]}), from += list.length;
   return {i: out, parts};
 }
 
@@ -136,12 +173,22 @@ function mountain(mesh, {x: mx, y: my, R, H, G, r, base, cut = (x, y, z) => z}) 
   }
 }
 
+// The same twice, one after the other: as it is, and in larger squares for a long way off. `parts` says where each of them is, like parted() does.
+const PLAIN_ROCK = 45;
+function peak({mesh, parts}, o, seed) {
+  const from = mesh.i.length;
+  mountain(mesh, {...o, r: rng(seed)});
+  const half = mesh.i.length;
+  mountain(mesh, {...o, r: rng(seed), G: o.G * 2.4});
+  parts.push({x: o.x, y: o.y, r: o.R * 1.7 + 1, levels: [{off: 0, from, many: half - from}, {off: PLAIN_ROCK, from: half, many: mesh.i.length - half}]});
+}
+
 const WALL = .5625, HALF = .37;  // how high a tunnel's wall is before it bends into the arch, and half its width: as in its mouth
 const ARCH = [[-HALF, BED], [-HALF, WALL], ...[1, 2, 3, 4, 5, 6, 7].map(k => [-HALF * Math.cos(k * Math.PI / 8), WALL + HALF * Math.sin(k * Math.PI / 8)]), [HALF, WALL], [HALF, BED]];
-function tunnels(mesh, map, at) {
+function tunnels(mesh, detailed, map, at) {
   const {rail: {line, step, bores}, land} = map, N = line.length, mouths = [], long = N * step;
   bores.forEach((b, which) => {
-    const from = b.from * step, to = b.to * step, r = rng(`tunnel ${which} in 3d`);
+    const from = b.from * step, to = b.to * step;
     for (let d = from - .1; d < to + .1; d += .24) {
       const e = Math.min(to + .1, d + .24), p = at(d), q = at(e), open = [d, e].map(k => Math.exp(-Math.max(0, Math.min(k - from, to - k)) * 1.6));
       for (let k = 0, round = 0; k < ARCH.length - 1; k++) {
@@ -159,12 +206,12 @@ function tunnels(mesh, map, at) {
     // The mountain over it. The line comes up to its mouths through a cutting.
     const near = [], base = land.high(b.x, b.y) / 16;
     for (let k = b.from - 40; k <= b.to + 40; k += 2) near.push([...line[(k + 2 * N) % N], k]);
-    mountain(mesh, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, r, base: () => base, cut: (x, y, z, ridge) => {
+    peak(detailed, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, base: () => base, cut: (x, y, z, ridge) => {
       let best = 99, which = 0;
       for (const [p, q, k] of near) { const d = Math.hypot(p - x, q - y); if (d < best) best = d, which = k; }
       const track = land.track(which * step) / 16;
       return which < b.from || which > b.to ? Math.min(z, track - .5 + Math.max(0, best - .72) * (2.2 + ridge)) : best < 1.1 ? Math.max(z, track + 1.25 + ridge * .5 - Math.max(0, best - .7)) : z;
-    }});
+    }}, `tunnel ${which} in 3d`);
   });
   return {mouths, inside: d => bores.reduce((most, b) => { const u = ((d - b.from * step) % long + long) % long, deep = (b.to - b.from) * step; return u < deep ? Math.max(most, Math.min(u, deep - u)) : most; }, -1)};
 }
@@ -172,8 +219,11 @@ function tunnels(mesh, map, at) {
 // ---------- the ground ----------
 
 // Its corners are the cells of ground.js, as [x, y, height, water, green, light]. Past the edge of the map it goes on as it was there.
+// It's in blocks, each with fewer corners from so many tiles off: every so many columns and rows. Between a finer and a coarser one there
+// would be gaps, so the sides of every block go down a bit.
+const BLOCK = [48, 24], COARSER = [[0, 1, 1], [22, 2, 1], [45, 4, 2], [90, 8, 4]], SKIRT = .6;
 function ground({land, rail: {line}}) {
-  const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at} = land, v = new Float32Array((cells + 2 * (cols + rows)) * 6), low = Float32Array.from(rise), i = [];
+  const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
   // Where the line runs, the ground keeps below it.
   line.forEach(([x, y], n) => {
     if (bridge[n]) return;
@@ -186,16 +236,36 @@ function ground({land, rail: {line}}) {
   for (let k = 0; k < cells; k++) {
     const c = k % cols, r = Math.floor(k / cols), e = c && c < cols - 1 ? (rise[k + 1] - rise[k - 1]) / 16 : 0, s = r && r < rows - 1 ? (rise[k + cols] - rise[k - cols]) / 32 : 0;
     v.set([X[k], Y[k], low[k] / 16, pond[k], green[k], e * .62 - s * .16], k * 6);
-    if (c < cols - 1 && r < rows - 1) i.push(k, k + 1, k + cols + 1, k, k + cols + 1, k + cols);
   }
-  const rim = [...Array(cols).keys(), ...Array.from({length: rows}, (_, r) => r * cols + cols - 1), ...Array.from({length: cols}, (_, c) => cells - 1 - c), ...Array.from({length: rows}, (_, r) => (rows - 1 - r) * cols)];
+  const under = new Map(), below = k => {  // the same corner, but lower
+    if (!under.has(k)) {
+      const n = cells + rim + under.size;
+      v.copyWithin(n * 6, k * 6, k * 6 + 6), v[n * 6 + 2] -= SKIRT, under.set(k, n);
+    }
+    return under.get(k);
+  };
+  const stops = (from, to, by) => { const out = []; for (let n = from; n < to; n += by) out.push(n); return [...out, to]; };
+  for (let t = 0; t < rows - 1; t += BLOCK[1]) for (let l = 0; l < cols - 1; l += BLOCK[0]) {
+    const r = Math.min(cols - 1, l + BLOCK[0]), b = Math.min(rows - 1, t + BLOCK[1]), ends = [[l, t], [r, t], [r, b], [l, b]].map(([c, w]) => w * cols + c), x = (X[ends[0]] + X[ends[2]]) / 2, y = (Y[ends[0]] + Y[ends[2]]) / 2;
+    const levels = COARSER.map(([off, a, d]) => {
+      const from = i.length, cs = stops(l, r, a), rs = stops(t, b, d), at = (c, w) => w * cols + c;
+      for (let m = 1; m < rs.length; m++) for (let n = 1; n < cs.length; n++) { const [p, q, s, u] = [at(cs[n - 1], rs[m - 1]), at(cs[n], rs[m - 1]), at(cs[n], rs[m]), at(cs[n - 1], rs[m])]; i.push(p, q, s, p, s, u); }
+      const side = all => { for (let n = 1; n < all.length; n++) { const [p, q] = [all[n - 1], all[n]]; i.push(p, q, below(q), p, below(q), below(p)); } };
+      side(cs.map(c => at(c, t))), side(cs.map(c => at(c, b))), side(rs.map(w => at(l, w))), side(rs.map(w => at(r, w)));
+      return {off, from, many: i.length - from};
+    });
+    parts.push({x, y, r: Math.max(...ends.map(k => Math.hypot(X[k] - x, Y[k] - y))) + .5, levels});
+  }
+  const edge = [...Array(cols).keys(), ...Array.from({length: rows}, (_, r) => r * cols + cols - 1), ...Array.from({length: cols}, (_, c) => cells - 1 - c), ...Array.from({length: rows}, (_, r) => (rows - 1 - r) * cols)];
   const mid = [X[cells >> 1], Y[cells >> 1]];
-  rim.forEach((k, n) => {
-    const d = Math.hypot(X[k] - mid[0], Y[k] - mid[1]) || 1, out = cells + n, next = (n + 1) % rim.length;
+  const past = i.length;
+  edge.forEach((k, n) => {
+    const d = Math.hypot(X[k] - mid[0], Y[k] - mid[1]) || 1, out = cells + n, next = (n + 1) % edge.length;
     v.set([X[k] + (X[k] - mid[0]) / d * 160, Y[k] + (Y[k] - mid[1]) / d * 160, low[k] / 16, Math.min(-.5, pond[k]), green[k], 0], out * 6);
-    i.push(k, rim[next], cells + next, k, cells + next, out);
+    i.push(k, edge[next], cells + next, k, cells + next, out);
   });
-  return {v, i: new Uint32Array(i)};
+  parts.push({x: mid[0], y: mid[1], r: 1e4, levels: [{off: 0, from: past, many: i.length - past}]});
+  return {v, i: new Uint32Array(i), parts};
 }
 
 // The streets, squares and fields from right above, see-through where there's only grass. `of` is [left, top, wide, high] in tiles.
@@ -265,20 +335,19 @@ function board(album, text) {
 }
 
 // Everything that stays where it is. `names` has what each city is called.
-// `things` is what stands in the cities.
+// `things` is what stands in the cities. The mountains and the lamps, which are simpler from afar, are apart in `detailed`, and what's too small to see from afar in `small`.
 export function build(map, names, things = []) {
-  const {land, rail} = map, mesh = new Mesh(), pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, map, at);
+  const {land, rail} = map, mesh = new Mesh(), small = new Mesh(), detailed = {mesh: new Mesh(), parts: []}, pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, detailed, map, at);
   railway(mesh, map, at);
 
   // The platforms, with their names over them and the people who wait.
   for (const s of rail.stops) {
-    const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), [c, n] = [Math.cos(way), Math.sin(way)], x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06;
-    carved(mesh, PLATFORM, platform(side), (a, b, h) => [x + (a * c - b * n) / 16, y + (a * n + b * c) / 16, z + h / 16]);
+    const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06;
+    platform(mesh, x, y, z, way, side);
+    crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
     const sign = board(album, names.get(s.key) ?? '');
-    if (sign) mesh.stand(OWN, [x, y, z + 1.25], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
+    if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
   }
-  const people = map.works.still.filter(t => t.name);
-  for (const t of people) sprite(mesh, t.name, t.x + .5, t.y + .5, t.z);
 
   const high = (x, y) => land.high(x, y), shady = [];  // `shady` is what throws a shadow: x, y, how wide and how high
   const grown = scatter(land, undefined, true);
@@ -288,14 +357,14 @@ export function build(map, names, things = []) {
     const [x, y] = land.tile(u, v);
     if (!what.width) { sprite(mesh, what, x, y, z), shady.push([x, y, what === 'tree' ? .55 : .3, what === 'tree' ? 1 : .3]); continue; }
     const R = what.wide / 27;
-    mountain(mesh, {x, y, R, H: what.high / 14, G: R / 13, r: rng(`peak ${x} ${y}`), base: (x, y) => land.high(x, y) / 16}), shady.push([x, y, R * .8, R * .9]);
+    peak(detailed, {x, y, R, H: what.high / 14, G: R / 13, base: (x, y) => land.high(x, y) / 16}, `peak ${x} ${y}`), shady.push([x, y, R * .8, R * .9]);
   }
   // Along the line: grass, flowers and stones, more of them close by, and poles with wires.
   const looks = tufts(album), r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < -.4; };
   for (let n = 0; n < line.length; n++) for (let k = 0; k < 5; k++) {
     const p = at(n * step), out = (.95 + r() * r() * 4.6) * (r() < .5 ? -1 : 1), luck = r(), look = looks[Math.floor(luck < .72 ? luck * 5.5 : 4 + r() * 4)], size = .75 + r() * .6, [x, y] = across(p, out);
     if (!free(x, y)) continue;
-    if (luck > .985) { const s = .4 + r() * .9; plant(mesh, s, 2, x, y, high(x, y) / 16), shady.push([x, y, .2 * s, .12 * s]); } else mesh.stand(OWN, [x, y, high(x, y) / 16], look, look[2] / 58 * size, look[3] / 58 * size, .02);
+    if (luck > .985) { const s = .4 + r() * .9; plant(mesh, s, 2, x, y, high(x, y) / 16), shady.push([x, y, .2 * s, .12 * s]); } else small.stand(OWN, [x, y, high(x, y) / 16], look, look[2] / 58 * size, look[3] / 58 * size, .02);
   }
   const GAP = Math.max(1, Math.round(5 / step)), poles = [];
   for (let n = 0; n + GAP <= line.length; n += GAP) {
@@ -303,20 +372,126 @@ export function build(map, names, things = []) {
     poles.push(ok ? pole(mesh, x, y, high(x, y) / 16 - .05, p.way) : null);
     if (ok) shady.push([x, y, .05, 1.2]);
   }
-  poles.forEach((ends, n) => { const next = poles[n + 1]; if (ends && next) ends.forEach((a, k) => wire(mesh, a, next[k])); });
+  poles.forEach((ends, n) => { const next = poles[n + 1]; if (ends && next) ends.forEach((a, k) => wire(small, a, next[k])); });
 
   // Lamps along the streets that are awake, by turns on either side, and the light under each.
   for (const [n, s] of land.streets.entries()) {
     if (!s.awake) continue;
     const paved = s.points.filter(p => Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until), first = dice(`${s.key} street ${n}`) * .7;
+    const lit = [];
     for (let k = 5; k < paved.length - 1; k += 13) {
       const [x, y] = paved[k], [a, b] = [paved[k + 1][0] - x, paved[k + 1][1] - y], far = (Math.hypot(a, b) || 1) * (k % 2 ? 1.2 : -1.2), [u, v] = [x - b / far, y + a / far], wake = first + k / paved.length * .3;
-      sprite(mesh, 'lamppost', u, v, high(u, v), {wake, data: [1, 0, 0, 0]});
+      lit.push([u, v, high(u, v), wake, Math.atan2(b, a)]);
       pool(pools, u, v, high(u, v) / 16 + .07, 1.15, wake);
     }
+    if (lit.length) lamps(detailed, lit);
   }
   for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15, 1.5, .2);
-  return {mesh, pools, mouths, inside, at, ground: ground(map), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
+  return {mesh, small, detailed, pools, mouths, inside, at, ground: ground(map), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
+}
+// Puts something together from boxes, in sixteenths of a tile from its foot and turned `way`. The graphics card draws what each is made of.
+const MADE = {SLABS: 1, BRICK: 2, ROOF: 3, WINDOW: 4, METAL: 5, STRIP: 6, WOOD: 7, GLASS: 8, POSTER: 9};
+function builder(mesh, x, y, z, way, wake = 0) {
+  const [c, s] = [Math.cos(way), Math.sin(way)], spot = ([u, v, h]) => [x + (u * c - v * s) / 16, y + (u * s + v * c) / 16, z + h / 16], far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])) / 16;
+  // One face, by its corners. What it's made of is drawn as large as it is, or once all over it when it's `whole`.
+  const face = (four, ink, made, dim = 1, {whole = false, up = 0} = {}) => {
+    const [w, h] = whole ? [1, 1] : [far(four[0], four[1]), far(four[1], four[2])];
+    mesh.quad(BUILT, four.map(spot), {uv: [[0, 0], [w, 0], [w, h], [0, h]], data: [...ink.map(v => v / 255 * dim), made], wake, up});
+  };
+  const box = ([l, r], [b, f], [lo, hi], ink, made, more) => {
+    for (const [p, q, dim] of [[[r, b], [r, f], .95], [[l, f], [l, b], .8], [[r, f], [l, f], 1], [[l, b], [r, b], .85]]) face([[...p, lo], [...q, lo], [...q, hi], [...p, hi]], ink, made, dim, more);
+    if (!more?.whole) face([[l, b, hi], [r, b, hi], [r, f, hi], [l, f, hi]], ink, made, 1.08, {up: 1});
+  };
+  return {face, box};
+}
+// A station's platform: a waiting room of brick at the back, benches, and a roof on iron posts. `side` is where the track is, 1 or -1 across.
+const STONE = [140, 142, 158], IRON = [52, 74, 80], TIN = [94, 168, 152], BRICKS = [158, 92, 74], PLANKS = [148, 100, 66], LIGHT = [255, 214, 132];
+function platform(mesh, x, y, z, way, side) {
+  const {face, box} = builder(mesh, x, y, z, way), across = ([a, b]) => side > 0 ? [a, b] : [-b, -a], block = (u, v, ...more) => box(u, across(v), ...more), wall = (l, r, v, lo, hi, ...more) => face([[l, v * side, lo], [r, v * side, lo], [r, v * side, hi], [l, v * side, hi]], ...more);
+  block([-29, 29], [-6.5, 6.5], [-3, 3], STONE, MADE.SLABS);
+  for (const [a, b, ink, made] of [[4.3, 5.7, [222, 180, 78], MADE.STRIP], [6, 6.5, [226, 226, 222], MADE.SLABS]]) face([[-29, a * side, 3.06], [29, a * side, 3.06], [29, b * side, 3.06], [-29, b * side, 3.06]], ink, made, 1, {up: 1});
+  // The waiting room, with a door between its windows, and posters on both ends of the wall.
+  block([-13, 13], [-6, -4.7], [3, 14.6], BRICKS, MADE.BRICK), block([-13.3, 13.3], [-6.2, -4.5], [3, 4.1], [112, 108, 116], MADE.SLABS);
+  for (const v of [-4.66, -6.04]) {
+    for (const u of [-8.6, -4.4, 4.4, 8.6]) wall(u - 1.6, u + 1.6, v, 6, 11.4, LIGHT, MADE.WINDOW, 1, {whole: true});
+    wall(-1.9, 1.9, v, 3, 12.8, [70, 104, 92], MADE.WINDOW, .9, {whole: true});
+  }
+  for (const [u, ink] of [[-11.7, [196, 84, 70]], [11.7, [82, 128, 176]]]) wall(u - .9, u + .9, -4.66, 6.8, 10, ink, MADE.POSTER, 1, {whole: true});
+  for (const u of [-6.5, 6.5]) {  // benches
+    block([u - 3, u + 3], [-3.9, -2.6], [4.7, 5.1], PLANKS, MADE.WOOD);
+    for (const d of [-2.5, 2.5]) block([u + d - .2, u + d + .2], [-3.7, -2.8], [3, 4.7], IRON, MADE.METAL);
+  }
+  for (const u of [-18.5, -9.5, 9.5, 18.5]) {  // posts, each with a foot, a head and a lamp that hangs beside it
+    block([u - .75, u + .75], [2, 3.5], [3, 4], IRON, MADE.METAL), block([u - .38, u + .38], [2.37, 3.13], [4, 15], IRON, MADE.METAL), block([u - .9, u + .9], [1.8, 3.7], [14, 14.8], IRON, MADE.METAL);
+    block([u + 3.4, u + 5.4], [-.6, .6], [13.4, 14.4], LIGHT, MADE.GLASS, {whole: true});
+  }
+  // The roof: two slopes with an edge all round, and boards under it.
+  const [L, F, B, LOW, TOP] = [21, 5.4, -6.6, 15, 18.4], ridge = -.6 * side, [f, b] = [F * side, B * side];
+  for (const [v, dim] of [[f, 1.06], [b, .86]]) face([[-L, v, LOW + .7], [L, v, LOW + .7], [L, ridge, TOP], [-L, ridge, TOP]], TIN, MADE.ROOF, dim, {up: 1});
+  for (const [u, dim] of [[L, .8], [-L, .7]]) face([[u, f, LOW + .7], [u, b, LOW + .7], [u, ridge, TOP], [u, ridge, TOP]], [214, 206, 184], MADE.WOOD, dim);
+  for (const [p, q, dim] of [[[-L, f], [L, f], 1], [[-L, b], [L, b], .8], [[L, f], [L, b], .9], [[-L, f], [-L, b], .75]]) face([[...p, LOW - .2], [...q, LOW - .2], [...q, LOW + .8], [...p, LOW + .8]], [58, 104, 98], MADE.METAL, dim);
+  face([[-L, f, LOW], [L, f, LOW], [L, b, LOW], [-L, b, LOW]], [116, 88, 70], MADE.WOOD, .8);
+  for (const u of [-6, 6]) block([u - .3, u + .3], [-.9, -.3], [18, 21], IRON, MADE.METAL);  // they hold the sign
+}
+// Someone who waits, 26 cubes tall. They look the way of u.
+const SKINS = [[242, 200, 168], [222, 170, 130], [168, 112, 80], [112, 74, 56]], HAIR = [[58, 40, 36], [112, 66, 40], [206, 156, 84], [40, 38, 50], [150, 150, 160], [164, 74, 48]];
+const TOPS = [[196, 84, 70], [82, 128, 176], [96, 160, 144], [226, 170, 74], [138, 104, 168], [226, 222, 212], [72, 82, 110]], LEGS = [[52, 58, 88], [74, 70, 78], [110, 92, 74], [44, 46, 58]], DEEP = .78;
+function person(seed) {
+  const pick = (all, n) => all[Math.floor(dice(`${seed} ${n}`) * all.length)], luck = n => dice(`${seed} ${n}`), skin = pick(SKINS, 'skin'), hair = pick(HAIR, 'hair'), top = pick(TOPS, 'top'), legs = pick(LEGS, 'legs'), dim = (c, k = DEEP) => c.map(v => v * k);
+  const long = luck('long') < .45, coat = luck('coat') < .4, bag = luck('bag') < .5 ? Math.sign(luck('hand') - .5) : 0, hat = luck('hat') < .25, scarf = luck('scarf') < .35 && pick(TOPS, 'scarf');
+  return (u, v, z) => {
+    const a = Math.abs(v), out = u ** 2 / 9 + v ** 2 / 12;
+    if (bag && v * bag > 5 && v * bag < 7 && a < 7) { if (z > 4 && z < 9 && Math.abs(u) < 3) return z === 8 ? [92, 60, 44] : [142, 92, 60]; }
+    if (z < 2) return a > .4 && a < 3 && u > -2 && u < 3.4 ? [40, 36, 46] : null;  // shoes
+    if (z < 9) return a > (z > 7 ? -1 : .4) && a < 3 && Math.abs(u) < 2 ? coat && z > 5 ? dim(top, .9) : a > 2 ? dim(legs) : legs : null;
+    if (a > 3.2) {  // arms, down to the hands
+      if (a > 5 || Math.abs(u) > 1.2 || z > 16 || z < 8) return null;
+      return z < 10 ? skin : dim(top, z > 14 ? 1 : .86);
+    }
+    if (z < 17) {
+      if (Math.abs(u) > 2 || z === 16 && a > 2.6) return null;
+      if (z === 9 && !coat) return [60, 46, 44];  // a belt
+      if (scarf && z > 14) return scarf;
+      if (u > 1 && a < 1) return coat ? z % 3 === 0 ? [236, 214, 150] : dim(top) : z > 13 ? [240, 236, 226] : top;
+      return top;
+    }
+    if (z === 17) return Math.abs(u) < 1.2 && a < 1.2 ? scarf || dim(skin, .85) : long && u < -1 && a < 3 && u > -3 ? hair : null;
+    if (z < 24) {  // the head
+      if (out > 1.02) return null;
+      if (hat && z > 22) return pick(TOPS, 'cap');
+      if (z > 22 || u < -.6 && (long || z > 19) || z > 20 && a > 2.2) return z % 2 ? hair : dim(hair, .9);
+      if (u > 1.8 && z === 20 && a > .8 && a < 2) return [38, 32, 44];  // eyes
+      if (u > 1.8 && z === 18 && a < 1) return dim(skin, .72);
+      return u > 1 && z === 19 && a > 1.4 ? [skin[0], skin[1] * .86, skin[2] * .84] : skin;
+    }
+    return z === 24 && out < .62 ? hat ? dim(pick(TOPS, 'cap'), 1.1) : hair : null;
+  };
+}
+// Those on a platform, who face the track, and from afar the map's own figures.
+function crowd({mesh, parts}, all, way) {
+  if (!all.length) return;
+  const from = mesh.i.length, SMALLER = 48;
+  for (const t of all) {
+    const seed = `${t.x} ${t.y}`, turn = way + (dice(`${seed} turn`) - .5) * 1.3, [c, s] = [Math.cos(turn), Math.sin(turn)], size = SMALLER / (.94 + dice(`${seed} tall`) * .14);
+    carved(mesh, [8, 14, 25], person(seed), (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size]);
+  }
+  const half = mesh.i.length, mid = k => all.reduce((sum, t) => sum + t[k] + .5, 0) / all.length;
+  for (const t of all) sprite(mesh, t.name, t.x + .5, t.y + .5, t.z);
+  parts.push({x: mid('x'), y: mid('y'), r: 3, levels: [{off: 0, from, many: half - from}, {off: 26, from: half, many: mesh.i.length - half}]});
+}
+// The lamps along a street, as [x, y, how high the ground is, when it comes on, which way]: a post with a lantern, and from afar the map's own.
+function lamps({mesh, parts}, all) {
+  const from = mesh.i.length, DARK = [58, 60, 76];
+  for (const [x, y, z, wake, way] of all) {
+    const {face, box} = builder(mesh, x, y, z / 16, way, wake), ring = (r, h) => [[-r, -r, h], [r, -r, h], [r, r, h], [-r, r, h]];
+    const cone = (r, lo, R, hi, ink, made, more) => { const [a, b] = [ring(r, lo), ring(R, hi)]; for (let k = 0; k < 4; k++) face([a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]], ink, made, [.85, 1, .95, .75][k], more); };
+    box([-.95, .95], [-.95, .95], [-1, 1.2], DARK, MADE.METAL), cone(.7, 1.2, .34, 3, DARK, MADE.METAL), cone(.34, 3, .28, 14, DARK, MADE.METAL);
+    box([-.6, .6], [-.6, .6], [8.6, 9.1], DARK, MADE.METAL), cone(.3, 14, 1, 15, DARK, MADE.METAL);
+    cone(.95, 15, 1.4, 18, LIGHT, MADE.GLASS, {whole: true}), cone(1.8, 18, .3, 19.4, DARK, MADE.METAL, {up: 1}), cone(.3, 19.4, .1, 20.4, DARK, MADE.METAL);
+  }
+  const half = mesh.i.length, [l, r, t, b] = [[Math.min, 0], [Math.max, 0], [Math.min, 1], [Math.max, 1]].map(([f, k]) => f(...all.map(o => o[k])));
+  for (const [x, y, z, wake] of all) sprite(mesh, 'lamppost', x, y, z, {wake, data: [1, 0, 0, 0]});
+  parts.push({x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2 + 1, levels: [{off: 0, from, many: half - from}, {off: 28, from: half, many: mesh.i.length - half}]});
 }
 // A pole along the line, in blocks, with an arm. Gives where its wires hang.
 function pole(mesh, x, y, z, way) {
@@ -366,10 +541,10 @@ export function sorted(scene) {
   return sets;
 }
 // The houses among them.
-export function houses(scene, all) {
+export function houses(scene, all, far = false) {
   const mesh = new Mesh();
   for (const t of all) {
-    const asleep = +(scene.dusk.get(t.group) > .5), name = asleep && t.dark || t.name, all = faces(name), z = (t.z ?? 0) / 16;
+    const asleep = +(scene.dusk.get(t.group) > .5), name = asleep && t.dark || t.name, all = faces(name, far), z = (t.z ?? 0) / 16;
     if (!all) { if (WHERE[name][6] === 1) sprite(mesh, name, t.x + .5, t.y + .5, t.z ?? 0, {asleep}); continue; }
     const wake = dice(`${t.x} ${t.y}`);
     for (const f of all) mesh.quad(SHEET, f.at.map(p => [t.x + p[0], t.y + p[1], z + p[2]]), {uv: f.uv, wake, asleep, up: +f.up, data: f.slope === undefined ? NONE : f.high.map(h => [0, f.slope, h, 1])});

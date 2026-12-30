@@ -1,7 +1,9 @@
-// Clouds and weather, on a canvas of their own above the drawing. It's drawn at the screen's own pace, so they move smoothly while the drawing is made less often.
+// Clouds and weather, on a canvas of their own above the drawing. It's drawn at a pace of its own, so they move smoothly while the drawing is made less often.
 import * as clouds from './clouds.js';
 import {$, calm} from './common.js';
 import * as daylight from './daylight.js';
+import {due} from './limits.js';
+import {during} from './timing.js';
 import * as weather from './weather.js';
 
 const DOT = 1.4;  // how large a pixel of the weather is on the page, unless the drawing's own are larger
@@ -44,10 +46,12 @@ function tick(at) {
   const canvas = $('sky');
   if (!scene || !canvas.offsetParent) return;
   going = requestAnimationFrame(tick);
-  // 30 pictures a second is plenty for what drifts, and 6 while another window has the focus. It's every frame while the clouds part,
-  // and at once when the drawing under it has moved.
+  // The settings say how often it's drawn. It's every frame while the clouds part, which follows the pointer, and at once when the drawing under it has moved.
   const moved = ['left', 'top', 'width', 'height'].some(k => canvas.style[k] !== scene.canvas.style[k]);
-  if (!moved && at - last < (!document.hasFocus() ? 160 : clouds.parting() ? 0 : 32)) return;
+  if (!moved && !(clouds.parting() && document.hasFocus()) && !due('world', at, last)) return;
+  during('sky', () => draw(canvas, at));
+}
+function draw(canvas, at) {
   const dt = Math.max(0, Math.min(.25, (at - last) / 1000)), still = calm(), clouded = !!scene.site, veil = clouded ? daylight.now.veil : null;
   last = at;
   if (!still) weather.drift(dt, scene);

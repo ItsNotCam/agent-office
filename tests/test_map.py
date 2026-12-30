@@ -63,13 +63,18 @@ if (loose > 2.01 * size(settle(left))) say('the map stays far too roomy');
 
 SHOWN = """
 const canvas = document.createElement('canvas'), isTrain = t => t.img && t.moves === undefined;
-const until = (list, name) => new Promise((done, fail) => { setTimeout(() => fail(new Error(`${name} was never painted`)), 20000); build(canvas, list, done); });
+// The cities come first, then the land, and the painted map last.
+const until = (list, name) => new Promise((done, fail) => {
+  const again = () => { const {backdrop, site} = build(canvas, list, again); if (backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k]))) done(); };
+  setTimeout(() => fail(new Error(`${name} was never painted`)), 20000), again();
+});
 const finite = (s, name) => { for (const t of [...s.things, ...s.moving]) if (![t.x, t.y, t.z ?? 0, t.order].every(Number.isFinite)) say(`${name}: ${t.name ?? 'something carved'} is nowhere`); };
 try {
   for (const n of [1, 2, 3, 5, 8, 12]) {
     localStorage.removeItem('map');
-    const name = `${n} repos`, list = repos(n, name), first = n === 1 ? build(canvas, list, () => {}) : null;
-    if (first && (first.moving.length || first.backdrop.reach)) say(`${name}: something runs before there are tracks`);
+    const name = `${n} repos`, list = repos(n, name), first = build(canvas, list, () => {});
+    if (n === 1 && (first.moving.length || first.backdrop.reach)) say(`${name}: something runs before there are tracks`);
+    if (n === 1 && (first.site.land.spans.length || !first.things.length)) say(`${name}: the city isn't there from the start`);
     await until(list, name);
     const s = build(canvas, list, () => say(`${name}: painted again for nothing`)), {moving, backdrop} = s;
     if (!backdrop.reach || !moving.some(isTrain)) say(`${name}: no train once the tracks are there`);
@@ -100,7 +105,10 @@ import * as land from '/cabland.js';
 import {hide} from '/map.js';
 import {faces} from '/shapes.js';
 import {scatter} from '/paint.js';
-const canvas = document.createElement('canvas'), until = list => new Promise((done, fail) => { setTimeout(() => fail(new Error('never painted')), 20000); build(canvas, list, done); });
+const canvas = document.createElement('canvas'), until = list => new Promise((done, fail) => {
+  const again = () => { const {backdrop, site} = build(canvas, list, again); if (backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k]))) done(); };
+  setTimeout(() => fail(new Error('never painted')), 20000), again();
+});
 const whole = (mesh, name) => {
   const v = mesh.v.subarray(0, mesh.n * land.FLOATS);
   if (!mesh.n || !v.every(Number.isFinite)) say(`${name} is empty or has a corner nowhere`);
@@ -112,9 +120,30 @@ try {
     const name = `${n} repos`, list = repos(n, name);
     await until(list);
     const s = build(canvas, list, () => {}), {rail} = s.site, made = land.build(s.site, new Map(list.map(t => [t.key, t.key]))), {v, i} = made.ground;
-    whole(made.mesh, `${name}: what stands there`), whole(made.pools, `${name}: the light`);
-    for (const all of land.sorted(s).values()) if (all.some(t => faces(t.name))) whole(land.houses(s, all), `${name}: the houses`);
+    whole(made.mesh, `${name}: what stands there`), whole(made.small, `${name}: the grass`), whole(made.detailed.mesh, `${name}: the mountains and lamps`), whole(made.pools, `${name}: the light`);
+    for (const all of land.sorted(s).values()) if (all.some(t => faces(t.name))) {
+      const near = land.houses(s, all), far = land.houses(s, all, true);
+      whole(near, `${name}: the houses`), whole(far, `${name}: the houses from afar`);
+      if (!all[0].name.startsWith('dc') && far.n > near.n * .7) say(`${name}: the houses from afar have ${far.n} corners, and the others ${near.n}`);
+    }
+    // Each part holds the same faces for every way to look, and the nearest come first.
+    const {mesh: rock, parts: rocks} = made.detailed, spans = rocks.flatMap(p => p.levels.map(l => [l.from, l.many])), sides = land.ordered(rock.v, rock.i, spans), every = rock.i.length;
+    if (sides.length !== every * land.WAYS) say(`${name}: ${sides.length} corners for every side of ${every}`);
+    for (const [from, many] of spans) for (let way = 0; way < land.WAYS; way++) {
+      const mine = sides.subarray(way * every + from, way * every + from + many), a = way / land.WAYS * 2 * Math.PI, far = [];
+      if ([...mine].sort((p, q) => p - q).join() !== rock.i.slice(from, from + many).sort((p, q) => p - q).join()) { say(`${name}: a side has other faces`); break; }
+      for (let q = 0; q < many; q += 6) far.push([0, 1, 2, 5].reduce((sum, c) => sum + rock.v[mine[q + c] * land.FLOATS] * Math.cos(a) + rock.v[mine[q + c] * land.FLOATS + 1] * Math.sin(a), 0) / 4);
+      const slack = (Math.max(...far) - Math.min(...far)) / 400 + 1e-4;
+      if (far.some((d, k) => k && d < far[k - 1] - slack)) { say(`${name}: the nearest faces don't come first`); break; }
+    }
+    for (const {levels: [near, far]} of made.detailed.parts) if (!(far.many > 0 && far.many < near.many / 3) || far.from !== near.from + near.many) say(`${name}: a mountain or a street's lamps aren't simpler from afar`);
     if (!v.every(Number.isFinite) || i.some(k => !(k * 6 < v.length))) say(`${name}: the ground has a hole`);
+    // Every block of the ground covers the same land from afar, with fewer corners. Its sides stand upright, so they cover none.
+    const flat = ({from, many}) => { let sum = 0; for (let k = from; k < from + many; k += 3) { const [a, b, c] = [0, 1, 2].map(n => i[k + n] * 6); sum += Math.abs((v[b] - v[a]) * (v[c + 1] - v[a + 1]) - (v[b + 1] - v[a + 1]) * (v[c] - v[a])) / 2; } return sum; };
+    for (const {levels} of made.ground.parts) levels.forEach((l, k) => {
+      if (Math.abs(flat(l) - flat(levels[0])) > .01 * flat(levels[0])) say(`${name}: the ground has a hole from ${l.off} tiles away`);
+      if (k && !(l.many < levels[k - 1].many)) say(`${name}: the ground isn't simpler from ${l.off} tiles away`);
+    });
     if (made.mouths.length !== 2 * rail.bores.length) say(`${name}: a tunnel without two mouths`);
     for (const b of rail.bores) {
       const from = b.from * rail.step, to = b.to * rail.step;
@@ -128,12 +157,12 @@ try {
     const spots = [];
     for (let d = 0; d < rail.long; d += .4) if (made.inside(d) < 0 && made.inside(d + 1.5) < 0 && made.inside(d - 1.5) < 0) spots.push(made.at(d));
     const {v: all, n: many} = made.mesh, size = land.FLOATS;
-    for (let k = 0; k < many; k++) {
+    for (const {v: all, n: many} of [made.mesh, made.detailed.mesh]) for (let k = 0; k < many; k++) {
       const [x, y, z, kind] = [all[k * size], all[k * size + 1], all[k * size + 2], all[k * size + 11]], room = kind === land.KIND.PLANT ? .75 : kind === land.KIND.ROCK ? .5 : 0;
       if (room && spots.some(p => Math.abs(p.x - x) < room && Math.abs(p.y - y) < room && z > p.z + .05 && z < p.z + 1.2)) { say(`${name}: ${kind === land.KIND.ROCK ? 'a mountain' : 'a plant or a stone'} is on the tracks`); break; }
     }
     const parts = land.parted(all.subarray(0, many * size), size, made.mesh.i);
-    if (parts.i.length !== made.mesh.i.length || parts.parts.reduce((sum, p) => sum + p.many, 0) !== parts.i.length) say(`${name}: some of the land is in no part of it`);
+    if (parts.i.length !== made.mesh.i.length || parts.parts.reduce((sum, p) => sum + p.levels[0].many, 0) !== parts.i.length) say(`${name}: some of the land is in no part of it`);
     for (const [u, w, what] of step.value) if (typeof what === 'string' && off(...s.site.land.tile(u, w)) < 1.5) say(`${name}: a ${what} out there is on the tracks`);
     for (let d = 0, was = made.at(-.25); d < rail.long; d += .25) {
       const p = made.at(d);

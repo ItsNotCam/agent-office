@@ -1,6 +1,8 @@
 // A small 2D scene: sprites on an isometric floor, drawn back to front onto a canvas at a whole-number zoom.
 // Game rules only: tiles, things, people who walk, and light. What the agents are doing comes from outside.
 import {SHEET, SIZE, WHERE} from './atlas.js';
+import {due} from './limits.js';
+import {during} from './timing.js';
 
 export const TILE = 16, WALK = 2.1;  // tiles a second at an easy pace
 const STEP = 32;  // the canvas moves over the scene in steps of this many pixels, so it isn't moved for every one you scroll
@@ -477,8 +479,8 @@ export class Scene {
   spot(x, y, z = 0) { const [a, b] = px(x, y, z); return [(this.left + a) * this.zoom, (this.top + b) * this.zoom]; }
 }
 
-// Keeps whatever `now()` returns moving: every frame while light comes up or goes down, 30 pictures a second while
-// anyone is on the move, and otherwise 12, which is plenty for pixel art and easy on the battery. A scene can ask for
+// Keeps whatever `now()` returns moving: as often as the settings say while light comes up or goes down or anyone is
+// on the move, and otherwise 12 pictures a second, which is plenty for pixel art and easy on the battery. A scene can ask for
 // more time between two pictures, in ms, with `pace`. While another window has the focus, it's 6. With nothing on show
 // it stops, and what's returned starts it again.
 export function run(now, calm) {
@@ -489,10 +491,12 @@ export function run(now, calm) {
     const s = now();
     if (!s || !s.canvas.offsetParent) return;
     wake();
-    if (!document.hasFocus() && at - last < 160) return;
+    if (due('world', at, seen)) during('world', () => next(s, at));
+  };
+  const next = (s, at) => {
     const still = calm(), frame = Math.min(.1, (at - seen) / 1000);
     seen = at;
-    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 80 : s.pace ?? 32;
+    const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 72 : s.pace ?? 0;
     if (at - last < wait) return glowing && s.draw();
     const dt = Math.min(.25, (at - last) / 1000);
     last = at;

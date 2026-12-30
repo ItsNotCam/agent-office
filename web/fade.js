@@ -2,7 +2,6 @@
 import {calm} from './common.js';
 
 const FADE = 200;
-export const appear = el => calm() || el.animate([{opacity: 0}, {opacity: 1}], {duration: FADE, easing: 'ease-out'});
 
 // Keeps what the canvas shows now, and returns what to call once the new drawing is on it: the old one then fades away on top.
 export function dissolve(canvas) {

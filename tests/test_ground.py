@@ -35,8 +35,9 @@ function world(towns) {
     yards: middles.map(([x, y], k) => [x + 2, y + 2, 2.7, k % 2 === 0]), streets, levels: middles.map(([x, y]) => [x, y, 7, 5 + r() * 60]), river: Array.from({length: 300}, (_, k) => [k * .3 - 45, Math.sin(k * .1) * 2]),
     rail: {line, step: STEP, stops: middles.map((_, k) => ({x: line[k * every][0], y: line[k * every][1], at: k * every * STEP})), bores: [{x: bx, y: by, r: 1.6, from, to: from + 40}]}}];
 }
+const done = job => { let step; while (!(step = job.next()).done); return step.value; };
 for (let n = 0; n < 9; n++) {
-  const towns = 1 + n % 5, args = world(towns), land = survey(...args), {W, H} = land, {yards, rail} = args[2], name = `map ${n} with ${towns} towns`;
+  const towns = 1 + n % 5, args = world(towns), land = done(survey(...args)), {W, H} = land, {yards, rail} = args[2], name = `map ${n} with ${towns} towns`;
   for (const what of ['rise', 'pond', 'green', 'clear', 'wet', 'run']) if (!land[what].every(Number.isFinite)) say(`${name}: ${what} isn't a number everywhere`);
   for (const [x, y] of yards) if (land.field(land.pond, ...land.at(x, y)) > 0) say(`${name}: a house stands in the water`);
   for (const t of rail.stops) if (Math.abs(land.track(t.at) - land.high(t.x, t.y)) > 4) say(`${name}: a station is ${Math.round(land.track(t.at) - land.high(t.x, t.y))} above the ground`);
@@ -44,11 +45,13 @@ for (let n = 0; n < 9; n++) {
   if (!land.spans.length && land.run.some((_, k) => !land.bored[k] && land.field(land.pond, ...land.over(k, 0)) > 0)) say(`${name}: the railway runs through water`);
   const coarse = sketch(land);
   if (filled(coarse) !== coarse.width * coarse.height) say(`${name}: the coarse picture has holes`);
+  land.lots = yards.map(([x, y, , awake]) => ({x: x - 1.5, y: y - 1.5, name: 'dc', up: 42}));
   const job = paint(sheet, land);
   let step, slices = 0;
   while (!(step = job.next()).done) slices++;
   const all = filled(step.value);
   if (step.value.width !== W || step.value.height !== H || all < W * H) say(`${name}: ${W * H - all} pixels aren't painted`);
+  for (const [kind, what] of [[6, 'no shadow falls'], [7, 'the foot of no wall is shaded'], [8, 'no snow can pile up against a wall']]) if (!step.value.spots.kind.includes(kind)) say(`${name}: by its buildings, ${what}`);
   if (slices < 40) say(`${name}: painted in only ${slices} slices`);
 }
 """

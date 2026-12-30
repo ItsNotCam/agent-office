@@ -1,4 +1,4 @@
-"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port] [how many repos, 0 to 12]
+"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port] [how many repos, 0 to 40]
 
 It reads nothing about this computer's chats or its load, and nothing sent from the page leaves it. The page reloads when a file in
 web/ changes. A small box in the corner switches between light and dark.
@@ -89,6 +89,8 @@ TODO = [("Fix a slow page", "working", "Editing list.ts"), ("Write the release n
 
 def resize(repos):
     """Keeps the chats of the first so many repos, and makes up more when there aren't enough."""
+    for k in range(repos - len(MORE)):  # a large world, with cities of all sizes
+        MORE[f"service-{k + 1}"] = 1 + k * 5 % 7
     for r, (repo, many) in enumerate(MORE.items()):
         if repo:
             WHERE[repo] = (repo, "main", "")

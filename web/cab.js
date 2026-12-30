@@ -4,10 +4,12 @@ import {SIZE} from './atlas.js';
 import {Cabin} from './cabin.js';
 import * as land from './cabland.js';
 import {MOST as DOTTED, Meteors} from './cabmeteors.js';
-import {DOTS, FALL, GROUND, SKY, THINGS} from './cabshaders.js';
+import {AWAY, DEEP_GROUND, DEEP_THINGS, DOTS, FALL, FLAT, GROUND, SKY, THINGS} from './cabshaders.js';
 import {$, calm} from './common.js';
 import * as daylight from './daylight.js';
 import {rng} from './ground.js';
+import {HEAT, debug, dotted, due} from './limits.js';
+import {during} from './timing.js';
 import {sheet} from './scene.js';
 import {depth} from './snow.js';
 import {drift, now as weather} from './weather.js';
@@ -15,7 +17,7 @@ import {CAR, autos, train as coaches} from './voxel.js';
 
 const VIEW = 1.02, EYE = .5, SEAT = .5;   // how high the view reaches, in radians, how far the eyes are above the track, and in front of the middle of the coach
 const NEAR = .06, FAR = 420, SEEN = 60;   // tiles. What moves isn't drawn past SEEN
-const ROWS = 380, MOST = 4;               // about how many rows of pixels the picture has, and how large one of them gets at most
+const PLAIN = 45, SMALL = 45;             // tiles. Further off, houses are simpler ones, and grass and wires aren't drawn
 const TURN = 1.35, NOD = .32;             // how far you can look aside, and up or down
 
 let on = null;  // what goes with the ride that's on
@@ -51,6 +53,17 @@ function inParts(gl, v, i, sizes) {
   const {i: sorted, parts} = land.parted(v, sizes.reduce((a, b) => a + b), i);
   return Object.assign(load(gl, v, sorted, sizes), {parts});
 }
+// In parts too, or as one, with the nearest faces of each first from every side, see ordered(). `every` is how many corners one side takes.
+const THING = [3, 2, 2, 4, 4];
+function sided(gl, mesh, parts, i = mesh.i) {
+  const v = mesh.v.subarray(0, mesh.n * land.FLOATS), every = i.length;
+  if (!every) return Object.assign(solid(gl, mesh), {parts, every});
+  return Object.assign(load(gl, v, land.ordered(v, i, parts ? parts.flatMap(p => p.levels.map(l => [l.from, l.many])) : [[0, every]]), THING), {parts, every, many: every});
+}
+function meshed(gl, mesh) {
+  const {i, parts} = land.parted(mesh.v.subarray(0, mesh.n * land.FLOATS), land.FLOATS, mesh.i);
+  return sided(gl, mesh, parts, i);
+}
 function picture(gl, from, smooth = false) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
@@ -68,20 +81,25 @@ function setUp(canvas) {
   const r = rng('falling'), seeds = new Float32Array(1800 * 8);
   for (let k = 0; k < 1800; k++) { const at = [r(), r(), r()]; seeds.set([...at, 0, ...at, 1], k * 8); }
   const model = art => { const m = new land.Mesh(); land.carved(m, art.size, art.paint); return solid(gl, m); };
-  return {gl, cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none: gl.createVertexArray(),
-    models: new Map([...Object.values(coaches), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: gl.createRenderbuffer()};
+  return {gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), deepThings: program(gl, DEEP_THINGS), deepGround: program(gl, DEEP_GROUND), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none: gl.createVertexArray(),
+    models: new Map([...Object.values(coaches), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null};
 }
 
 // ---------- the land, and what's on it ----------
 
+// The houses of a city as they are and as simpler ones, and where it is. A data center is simple as it is.
+function city(gl, s, all, key) {
+  const [near, plain] = all[0].name.startsWith('dc') ? [sided(gl, land.houses(s, all))] : [false, true].map(far => sided(gl, land.houses(s, all, far))), [l, r, t, b] = [[Math.min, 'x', 0], [Math.max, 'x', 3], [Math.min, 'y', 0], [Math.max, 'y', 3]].map(([f, k, more]) => f(...all.map(o => o[k])) + more);
+  return {key, near, plain: plain ?? near, x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2, free() { near.free(), plain?.free(); }};
+}
 // Brings what's on the card up to date with the map on show. The land is only made again when it's another one.
 function settle(s) {
   const {card} = on, {gl} = card, map = s.site;
   if (on.land !== map.land) {
-    for (const o of [on.ground, on.still, on.pools]) o?.free();
+    for (const o of [on.ground, on.still, on.small, on.detailed, on.pools]) o?.free();
     for (const t of [on.streets, on.shade, on.album]) if (t) gl.deleteTexture(t);
     const made = land.build(map, on.names, s.things);
-    Object.assign(on, {land: map.land, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: inParts(gl, made.ground.v, made.ground.i, [3, 3]), still: inParts(gl, made.mesh.v.subarray(0, made.mesh.n * land.FLOATS), made.mesh.i, [3, 2, 2, 4, 4]), pools: solid(gl, made.pools),
+    Object.assign(on, {land: map.land, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
       streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: new Meteors(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }
@@ -94,7 +112,7 @@ function settle(s) {
     const had = on.cities.get(name), key = all.map(t => `${t.name.replace(/^(dc-roof)-\d/, '$1')}${s.dusk.get(t.group) > .5 ? '-' : ''}`).join();
     if (had?.key === key) continue;
     had?.free();
-    on.cities.set(name, Object.assign(solid(gl, land.houses(s, all)), {key}));
+    on.cities.set(name, city(gl, s, all, key));
     gl.bindTexture(gl.TEXTURE_2D, card.lights);
     land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image));
   }
@@ -139,49 +157,68 @@ function draw(s, dt) {
     gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
-  const show = (o, many = o.many) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, many, gl.UNSIGNED_INT, 0); };
+  const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
   // From above, what's in view is between two lines from the eyes. Looking up or down, it's a little more.
   const aim = Math.atan2(eye.go[1], eye.go[0]), half = Math.min(1.5, Math.atan(wide * 1.15 + .1)), [left, right] = [-1, 1].map(k => [-Math.sin(aim + k * half) * -k, Math.cos(aim + k * half) * -k]);
-  const wander = o => {
-    gl.bindVertexArray(o.vao);
-    const seen = o.parts.filter(({x, y, r}) => [left, right].every(([a, b]) => (x - eye.eye[0]) * a + (y - eye.eye[1]) * b > -r));
-    for (const p of seen) p.far = Math.hypot(p.x - eye.eye[0], p.y - eye.eye[1]) - p.r;
-    for (const {from, many} of seen.sort((a, b) => a.far - b.far)) gl.drawElements(gl.TRIANGLES, many, gl.UNSIGNED_INT, from * 4);
+  const [ex, ey] = eye.eye, off = p => Math.hypot(p.x - ex, p.y - ey) - p.r, inView = (x, y, r) => (x - ex) * left[0] + (y - ey) * left[1] > -r && (x - ex) * right[0] + (y - ey) * right[1] > -r;
+  // Where in its corners the order for this side of it begins. From within it's the way you look.
+  const side = (p, every = 0) => { const a = p.off > 0 ? Math.atan2(p.y - ey, p.x - ex) : aim; return every * ((Math.round(a / (2 * Math.PI) * land.WAYS) + land.WAYS) % land.WAYS); };
+  // Those in view and nearer than `most`, nearest first. `off` is how far away each begins.
+  const seen = (all, most) => {
+    const out = [];
+    for (const p of all) if (inView(p.x, p.y, p.r) && (p.off = off(p)) < most) out.push(p);
+    return out.sort((a, b) => a.off - b.off);
+  };
+  const lost = 2.4 / haze;  // nothing shows through this much haze
+  // The parts of something to draw, each as simple as it may be from here, and what draws them.
+  const picked = (o, most = Infinity) => {
+    const all = seen(o.parts, most), level = all.map(p => p.levels.findLast(l => l.off <= Math.max(0, p.off)));
+    return {vao: o.vao, all, many: Int32Array.from(level, l => l.many), from: Int32Array.from(level, (l, k) => (l.from + side(all[k], o.every)) * 4)};
+  };
+  const wander = ({vao, all, many, from}) => {
+    if (!all.length) return;
+    gl.bindVertexArray(vao);
+    if (card.many) card.many.multiDrawElementsWEBGL(gl.TRIANGLES, many, 0, gl.UNSIGNED_INT, from, 0, all.length);
+    else all.forEach((_, k) => gl.drawElements(gl.TRIANGLES, many[k], gl.UNSIGNED_INT, from[k]));
   };
   gl.bindFramebuffer(gl.FRAMEBUFFER, card.frame);
   gl.viewport(0, 0, W * 2, H * 2);
   gl.disable(gl.BLEND), gl.depthMask(true), gl.enable(gl.DEPTH_TEST), gl.depthFunc(gl.LEQUAL);
-  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  const count = () => { if (debug() === 'overdraw') gl.enable(gl.STENCIL_TEST), gl.stencilFunc(gl.ALWAYS, 0, 255), gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); };  // counts how often each spot is painted
 
-  // What's nearest comes first, so nothing is worked out for spots that something else covers: the cab, what stands on the land, the land, and the sky.
+  // What the land or a mountain covers isn't worked out: after the cab, how far away those are comes first, which is quick, and then what shows of it all.
+  // The same for buildings takes longer than it saves, and their nearest faces come first anyway.
   // The cab has the first hundredth of the depth for itself, and is always the same way round you, whichever way the train goes.
   const [c, w, e, f] = [Math.cos(on.yaw), Math.sin(on.yaw), Math.cos(on.nod - .035), Math.sin(on.nod - .035)], seat = {go: [c * e, w * e, f], side: [-w, c, 0], up: [-c * f, -w * f, e]};
-  gl.depthRange(0, .01), card.cabin.draw(s, on, eye, dt, head => matrix({eye: head, ...seat}, wide, high), {tint, lamps, deep, slim: wide < .56});
+  count(), gl.depthRange(0, .01), card.cabin.draw(s, on, eye, dt, head => matrix({eye: head, ...seat}, wide, high), {tint, lamps, deep, slim: wide < .56});
   gl.depthRange(.01, 1);
 
-  let at = use(card.things);
+  const cities = seen(on.cities.values(), lost), [still, detailed, small, ground] = [picked(on.still, lost), picked(on.detailed, lost), picked(on.small, Math.min(SMALL, lost)), picked(on.ground)];
+  let at;
+  const place = (x, y, z, way, tilt = 0) => { gl.uniform4f(at('u_place'), x, y, z, way), gl.uniform1f(at('u_tilt'), tilt); };
+  const mouths = () => { gl.uniform3fv(at('u_right'), eye.flat), gl.uniform1i(at('u_many'), on.mouths.length), on.mouths.length && gl.uniform4fv(at('u_mouths'), on.mouths.flat()), place(0, 0, 0, 0); };
+  gl.disable(gl.STENCIL_TEST), gl.colorMask(false, false, false, false);
+  at = use(card.deepGround), wander(ground), at = use(card.deepThings), mouths(), wander(detailed);
+  gl.colorMask(true, true, true, true), count();
+
+  at = use(card.things);
   [card.sheet, card.lights, on.album].forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k), gl.bindTexture(gl.TEXTURE_2D, t); });
   gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2);
-  gl.uniform3fv(at('u_right'), eye.flat);
-  gl.uniform1i(at('u_many'), on.mouths.length);
-  if (on.mouths.length) gl.uniform4fv(at('u_mouths'), on.mouths.flat());
-  const place = (x, y, z, way, tilt = 0) => { gl.uniform4f(at('u_place'), x, y, z, way), gl.uniform1f(at('u_tilt'), tilt); };
-  place(0, 0, 0, 0);
-  for (const o of on.cities.values()) show(o);
-  wander(on.still);
+  mouths(), cities.forEach(o => { const m = o.off > PLAIN ? o.plain : o.near; show(m, side(o, m.every)); }), wander(still), wander(detailed), wander(small);
   for (let n = 0; n < s.trains.many; n++) s.trains.coaches.forEach((art, k) => {
     if (n === eye.n && !k) return;  // you're in this one
     const p = on.at(s.trains.front(n) - k * s.trains.gap, .5);
-    if (Math.hypot(p.x - eye.eye[0], p.y - eye.eye[1]) < SEEN) place(p.x, p.y, p.z, p.way), show(card.models.get(art));
+    if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z, p.way), show(card.models.get(art));
   });
-  for (const t of s.moving) if (autos.includes(t.art) && Math.hypot(t.x - eye.eye[0], t.y - eye.eye[1]) < SEEN) place(t.x, t.y, t.z / 16, t.way), show(card.models.get(t.art));
+  for (const t of s.moving) if (autos.includes(t.art) && Math.hypot(t.x - ex, t.y - ey) < SEEN && inView(t.x, t.y, .6)) place(t.x, t.y, t.z / 16, t.way), show(card.models.get(t.art));
   place(0, 0, 0, 0);
 
   at = use(card.ground);
   gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, on.streets);
   gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, on.shade);
   gl.uniform1i(at('u_streets'), 0), gl.uniform1i(at('u_shade'), 1), gl.uniform4fv(at('u_of'), on.of);
-  wander(on.ground);
+  wander(ground);
 
   at = use(card.sky);
   gl.depthMask(false);
@@ -214,35 +251,51 @@ function draw(s, dt) {
   }
   gl.bindVertexArray(null);
   gl.depthRange(0, .01), card.cabin.pane(), gl.depthRange(0, 1);
+  if (debug() === 'overdraw') heatmap(card);
   if (on.told !== card.cabin.said) $('cab-said').textContent = on.told = card.cabin.said ?? '';
   // Drawn at twice the size, and every four of those make one pixel.
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, card.frame), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-  gl.blitFramebuffer(0, 0, W * 2, H * 2, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  if (debug() !== 'depth') return void gl.blitFramebuffer(0, 0, W * 2, H * 2, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  gl.viewport(0, 0, W, H), gl.disable(gl.DEPTH_TEST), gl.disable(gl.BLEND), gl.useProgram(card.away.p);
+  gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, card.deep), gl.uniform1i(card.away.at('u_deep'), 0), gl.uniform2f(card.away.at('u_reach'), NEAR, FAR);
+  gl.bindVertexArray(card.none), gl.drawArrays(gl.TRIANGLES, 0, 3), gl.bindVertexArray(null), gl.bindTexture(gl.TEXTURE_2D, null);
+}
+
+// Paints over the picture how often each spot of it was painted. What a shader leaves out, such as the corners round a tree, isn't counted.
+function heatmap({gl, flat, none}) {
+  gl.useProgram(flat.p), gl.bindVertexArray(none), gl.disable(gl.DEPTH_TEST), gl.disable(gl.BLEND), gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  HEAT.forEach((ink, k) => {
+    gl.stencilFunc(k === HEAT.length - 1 ? gl.LEQUAL : gl.EQUAL, k + 1, 255);
+    gl.uniform3fv(flat.at('u_ink'), [1, 3, 5].map(n => parseInt(ink.slice(n, n + 2), 16) / 255)), gl.drawArrays(gl.TRIANGLES, 0, 3);
+  });
+  gl.disable(gl.STENCIL_TEST), gl.bindVertexArray(null);
 }
 
 // ---------- getting on and off ----------
 
 function size() {
-  const {card, canvas} = on, {gl} = card, box = $('cab'), w = box.clientWidth, h = box.clientHeight, dot = Math.max(1, Math.min(MOST, Math.round(h / ROWS))), [W, H] = [w, h].map(v => Math.max(2, Math.ceil(v / dot)));
+  const {card, canvas} = on, {gl} = card, box = $('cab'), w = box.clientWidth, h = box.clientHeight, dot = dotted(h), [W, H] = [w, h].map(v => Math.max(2, Math.ceil(v / dot)));
   if (canvas.width === W && canvas.height === H && on.sized) return;
   on.sized = true;
   Object.assign(canvas, {width: W, height: H}), Object.assign(canvas.style, {width: `${W * dot}px`, height: `${H * dot}px`});
   gl.bindFramebuffer(gl.FRAMEBUFFER, card.frame);
-  for (const [b, kind, where] of [[card.colour, gl.RGBA8, gl.COLOR_ATTACHMENT0], [card.deep, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) {
-    gl.bindRenderbuffer(gl.RENDERBUFFER, b), gl.renderbufferStorage(gl.RENDERBUFFER, kind, W * 2, H * 2);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, b);
-  }
+  gl.bindRenderbuffer(gl.RENDERBUFFER, card.colour), gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, W * 2, H * 2);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, card.colour);
+  // How far away each spot is can be read back, for the settings' view of it.
+  gl.deleteTexture(card.deep), card.deep = gl.createTexture(), gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, card.deep);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH24_STENCIL8, W * 2, H * 2);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, card.deep, 0), gl.bindTexture(gl.TEXTURE_2D, null);
 }
 function tick(at) {
   if (!on) return;
   on.going = requestAnimationFrame(tick);
   const s = on.now(), {gl} = on.card;
   if (!s?.trains || !$('cab').offsetParent || gl.isContextLost()) return void (on.last = at);  // the map is being made, or isn't on show
-  if (!document.hasFocus() && at - on.last < 60) return;
+  if (!due('train', at, on.last)) return;
   const dt = Math.max(0, Math.min(.1, (at - on.last) / 1000));
   on.last = at;
-  s.step(dt), s.ease(dt), drift(dt, s);
-  settle(s), size(), draw(s, dt);
+  during('train', () => { s.step(dt), s.ease(dt), drift(dt, s), settle(s), size(), draw(s, dt); }, gl);
 }
 
 // Gets on train `n` of the map that `now()` gives. `names` has what each city is called. False where the browser can't draw it.

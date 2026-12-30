@@ -1,11 +1,11 @@
 // The map: one city per repo, as big as it has chats, and a railway that runs through all of them. Which chats they are is inside.
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
-import {rng, survey} from './ground.js';
+import {bare, rng, survey} from './ground.js';
 import {save, saved} from './mapcache.js';
 import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
-import {STEP, band, even, railway, timetable} from './railway.js';
+import {STEP, band, even, plan, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
@@ -38,13 +38,16 @@ function trees(c, rail, dc) {
   }
   return out;
 }
-// Where everything is for these cities, and the land that goes with it. It pauses between its parts, so the page can go on.
-function* lay(cities) {
-  const {all, dc, edges: [l, t, r, b]} = settle(cities);
+// Where these cities are and how large the map is, which is known at once.
+function place(cities) {
+  const {all, dc, edges} = settle(cities), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
+  return {all, dc, edges, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
+}
+const levels = ({all, dc}) => [...all.map(c => [c.x, c.y, c.ext + 3, c.level]), [dc.x, dc.y, 6, dc.level]];
+// Everything else about it: the railway, the streets and the land. It pauses between its parts, so the page can go on.
+function* lay(map) {
+  const {all, dc, edges: [l, t, r, b], origin, area} = map, rail = yield* plan(all, dc), {line, stops, bores} = rail;
   yield;
-  const rail = railway(all, dc), {line, stops, bores} = rail;
-  yield;
-  const origin = [Math.round(-l), Math.round(-t)], size = [Math.ceil(r - l), Math.ceil(b - t)], area = [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]];
   const course = [...Array(91)].map((_, k) => toTile(l - PAD[0] + (r - l + 2 * PAD[0]) * k / 90, t + (b - t) * (.86 - k / 90 * .62) + Math.sin(k / 90 * 11 + 1) * 60));
   const banks = [...all.map(c => [c.x, c.y, c.ext + 5.5]), [dc.x, dc.y, 8], ...stops.map(s => [s.x, s.y, 7]), ...bores.map(b => [b.x, b.y, b.r + 3])];
   const river = even(band(course, banks, 120), .3, false).map(([x, y], k) => [x, y, 1 + Math.sin(k * .07) * .3]);
@@ -57,13 +60,22 @@ function* lay(cities) {
   const yard = (key, x, y, r) => Object.assign([x, y, r], {key});
   const yards = [...all.flatMap(c => c.plots.map(q => yard(c.key, c.x + q.x, c.y + q.y, 2.75))), yard(null, dc.x, dc.y, 4.7), ...stops.map(s => yard(s.key, s.x - s.dir[0], s.y - s.dir[1], 1.7))];
   yield;
-  const land = survey(area, origin, {yards, streets, rail, river, levels: [...all.map(c => [c.x, c.y, c.ext + 3, c.level]), [dc.x, dc.y, 6, dc.level]]});
+  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map)});
+  land.lots = lots(map);
   yield;
   for (const c of all) {
+    yield;
     c.trees = trees(c, rail, dc);
     c.drives = c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30);
   }
-  return {all, dc, rail, origin, size, area, land, hills: bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))};
+  return {rail, land, hills: bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))};
+}
+// Where every building stands, to pave and shade the ground around it: {key, x, y, name, up}, with x, y the tile its sprite stands on.
+function lots({all, dc}) {
+  const hall = (key, x, y) => ({key, x: x - 1.5, y: y - 1.5, name: 'dc', up: 42});
+  return [...all.flatMap(c => [
+    ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), hall(c.key, c.x + c.hut[0], c.y + c.hut[1]),
+  ]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => hall(null, dc.x + a * HALL, dc.y + b * HALL))];
 }
 // The same land with the streets of the cities in `awake` brighter.
 const wake = (land, awake) => ({...land, awake, yards: land.yards.map(y => Object.assign([y[0], y[1], y[2], y.key === null || awake.has(y.key)], {key: y.key})), streets: land.streets.map(s => ({...s, awake: awake.has(s.key)}))});
@@ -80,11 +92,13 @@ export function hide(to) {
 }
 let version = null;  // of the installed office. A picture painted by another version isn't used again
 
+const LAID = 'laid';  // the land is known, and it's still to be painted
 // Everything that has to be done for a map, in slices.
 function* make(map, awake) {
-  if (!map.land) Object.assign(map, yield* lay(map.cities));
+  if (!map.all) Object.assign(map, place(map.cities));
+  if (!map.land) Object.assign(map, yield* lay(map));
   map.land = wake(map.land, awake);
-  yield;
+  yield LAID;
   map.works ??= works(map);
   yield;
   return Object.assign(yield* cover(painted(map), map.land), {reach: map.area});
@@ -104,9 +118,10 @@ function work(map, job) {
   const go = got => {
     if (next !== map && kept !== map) return;  // another one is wanted by now
     if (unseen && kept.picture) return void (held = () => go(got));
-    const until = performance.now() + (kept.picture ? 8 : 40);  // with no map to look at, there's little to hold up
+    const until = performance.now() + (kept.picture ? 8 : 16);  // with only a coarse map to look at, there's less to hold up
     let step = job.next(got);
-    while (!step.done && !step.value?.then && performance.now() < until) step = job.next();
+    while (!step.done && !step.value && performance.now() < until) step = job.next();
+    if (step.value === LAID && kept === map && !map.picture) map.rough = dust(sketch(map.land), map.land), show();  // now it has water and trees
     if (!step.done) return void (step.value?.then ? step.value.then(go) : setTimeout(go));
     map.picture = step.value, map.rough = null;
     kept = map, next = null;
@@ -123,12 +138,14 @@ function current(cities) {
   const same = map => map?.id === id && map.look === look;
   if (same(kept)) next = null;
   else if (!same(next)) {
-    next = {...[next, kept].find(map => map?.id === id && map.land), id, look, cities, picture: null};
+    next = {...[next, kept].find(map => map?.id === id) ?? {}, id, look, cities, picture: null};
     const job = make(next, awake);
-    if (!kept?.picture) {  // nothing to look at yet, so at least a coarse one right away
+    if (!kept?.picture) {  // nothing to look at yet, so the cities stand on plain grass for now, and the rest comes as it's ready
       kept = next;
-      while (!kept.land || kept.land.awake !== awake) job.next();
-      kept.rough = dust(sketch(kept.land), kept.land);
+      if (!kept.all) Object.assign(kept, place(cities));
+      for (const c of kept.all) c.trees ??= [], c.drives ??= [];
+      const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept)), awake});
+      kept.rough = dust(sketch(land), land);
     }
     work(next, job);
   }
@@ -141,12 +158,12 @@ function current(cities) {
 // `again` is called once there's more to show, and should build it afresh. With a `ver`, finished maps are kept for the next load.
 export function build(canvas, cities, again, ver) {
   show = again, version = ver;
-  const map = current(cities), {all, dc, rail, origin, size, area, land, picture} = map, {high} = land, s = new Scene(canvas, 1, 1);
-  Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}, site: map});
+  const map = current(cities), {all, dc, origin, size, area, picture} = map, land = map.land ?? map.bare, {high} = land, s = new Scene(canvas, 1, 1);
+  Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}, site: map.land ? map : {...map, land, rail: {stops: []}}});
   const drives = [], fans = [];
   for (const c of all) {
     const now = cities.find(q => q.key === c.key) ?? map.cities.find(q => q.key === c.key);
-    const {hut, sign} = town(s, c, now, map, drives);
+    const {hut, sign} = town(s, c, now, land, drives);
     fans.push(hut.spin);
     s.towns[c.key] = {sign, hut: hut.foot};
   }
@@ -175,7 +192,7 @@ export function build(canvas, cities, again, ver) {
 }
 
 // One city's houses, its own data center and its trees. Its cars are added to `drives`.
-function town(s, c, {key, states, run}, {land: {high}}, drives) {
+function town(s, c, {key, states, run}, {high}, drives) {
   const group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
   const stand = (name, x, y, z, more) => Object.assign(s.put(name, x, y, {solid: false, z}), {group, ...more});
   let peak = Infinity;  // the highest spot of all its houses, down from tile 0, 0
@@ -213,7 +230,7 @@ function works({rail, land: {high, track}, hills}) {
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
     for (let n = 0; n < 3; n++) {  // people who wait
       const d = -1.1 + n * .95 + dice(`${t.key} waits ${n}`) * .5, who = Math.floor(dice(`${t.key} who ${n}`) * 4);
-      still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3, order: order + .05 * front, moves: true, fade: 1});
+      still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
     }
     return {at: [t.x, t.y], x, y, z, order, front};
   });

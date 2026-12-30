@@ -1,7 +1,8 @@
 // Paints the land of a map: meadows, woods, fields and water, and on them the cities' streets and the railway.
 import {WHERE} from './atlas.js';
-import {BAYER, CELL, STAGE, hills, rgb, rng, thin} from './ground.js';
+import {BAYER, CELL, STAGE, hills, patches, rgb, rng, thin, tiled} from './ground.js';
 import {mountain} from './mountain.js';
+import {solids} from './shapes.js';
 
 export const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
 export const CROPS = [[0x5a4227, 0x6b4f2c], [0x3f7038, 0x4e8440], [0x8a6f2e, 0xa1843a], [0x35623a, 0x457a42]].map(p => p.map(rgb));
@@ -17,8 +18,9 @@ const [TRACK, SLEEPER, RAIL, COPE] = packed([DIRT, 0x64503f, 0xaab0c0, 0xaaa190]
 const STONE = packed([0x8d8577, 0x7b7468, 0x69635a]), DIM = packed([0x4a4640, 0x3f3b37]);  // a bridge's wall in front, and the one behind it
 
 // What's at a spot of the finished picture, for snow to lie on: CLEAR stays bare, which is water, track, and the sides of trees and mountains. TOP is the top
-// of a tree or a mountain. BUSY streets have traffic, and QUIET ones are in a city that's asleep.
-export const CLEAR = 0, BUSY = 1, QUIET = 2, PAVED = 3, LAND = 4, TOP = 5;
+// of a tree or a mountain. BUSY streets have traffic, and QUIET ones are in a city that's asleep. SHADE is in a building's shadow, DEEP right at the
+// foot of its walls, and DRIFT just beyond, where snow piles up first.
+export const CLEAR = 0, BUSY = 1, QUIET = 2, PAVED = 3, LAND = 4, TOP = 5, SHADE = 6, DEEP = 7, DRIFT = 8;
 const KINDS = new Map([[ASLEEP, QUIET], [AWAKE, BUSY]].flatMap(([{pave, curb, road, line}, busy]) => [[road, busy], [line, busy], ...[curb, ...pave].map(ink => [ink, PAVED])]));
 
 const ARCH = 20;  // points of the line that an arch of a bridge spans, at most
@@ -52,6 +54,8 @@ export function* paint(sheet, land) {
   const works = yield* built(land, light, from, kind);
   c.drawImage(works, 0, 0);
   picture.width = works.width = 0;  // their memory goes back right away
+  yield;
+  yield* shade(c, land, kind);
   yield;
   yield* grow(c, sheet, land, from, kind);
   return Object.assign(out, {spots: {kind, wide, high}});
@@ -115,8 +119,73 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
 
 // ---------- what people built ----------
 
+// ---------- where buildings stand ----------
+
+// The ground a building covers, as outlines of [x, y] in tiles. A lot is {x, y, name, up}: the tile its sprite stands on, the sprite, and how high it is.
+export const footprint = ({x, y, name}) => (solids(name) ?? []).filter(s => !s.z && s.points).map(s => s.points.map(([u, v]) => [x + u / 16, y + v / 16]));
+// How far a spot is outside an outline that bulges everywhere, in tiles. Below 0 it's inside.
+function outside(points) {
+  const n = points.length, mx = points.reduce((t, p) => t + p[0], 0) / n, my = points.reduce((t, p) => t + p[1], 0) / n;
+  const sides = points.map(([x, y], k) => {
+    const [a, b] = points[(k + 1) % n], long = Math.hypot(a - x, b - y) || 1, way = Math.sign((b - y) * (x - mx) - (a - x) * (y - my)) || 1, u = (b - y) / long * way, v = (x - a) / long * way;
+    return [u, v, u * x + v * y];
+  });
+  const flat = Float64Array.from(sides.flat()), many = flat.length;  // it's asked for every spot near every building, so it's kept quick
+  return (x, y) => {
+    let d = -99;
+    for (let k = 0; k < many; k += 3) {
+      const e = flat[k] * x + flat[k + 1] * y - flat[k + 2];
+      if (e > d) d = e;
+    }
+    return d;
+  };
+}
+// The outline around all of these points.
+function around(points) {
+  const all = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = list => list.reduce((out, p) => { while (out.length > 1 && turn(out.at(-2), out.at(-1), p) <= 0) out.pop(); out.push(p); return out; }, []).slice(0, -1);
+  return [...half(all), ...half(all.reverse())];
+}
+// The box of pixels that an outline takes when it's `grow` tiles wider, where `dot` puts a tile on the picture.
+function box(points, grow, dot) {
+  const all = points.flatMap(([x, y]) => [[x - grow, y - grow], [x + grow, y - grow], [x - grow, y + grow], [x + grow, y + grow]].map(p => dot(...p)));
+  return [Math.min, Math.min, Math.max, Math.max].map((f, n) => f(...all.map(p => p[n % 2])) & ~1);
+}
+
+// Light comes from the left, so a shadow falls to the right of what casts it.
+const SUN = [.96, -.28];
+// Darkens the ground at the foot of every building and where its shadow falls, and says in `kind` where that is.
+function* shade(c, land, kind) {
+  const {W, H, dot, tile, rise, field, at, lots = []} = land, w = W / 2, h = H / 2, mask = new Uint8Array(w * h), noise = patches(), rows = new Set(), [x0, y0] = tile(0, 0);
+  for (const [n, lot] of lots.entries()) {
+    const feet = footprint(lot);
+    if (!feet.length) continue;
+    const z = field(rise, ...at(lot.x + 1.5, lot.y + 1.5)), long = Math.min(3.4, .6 + lot.up / 16 * .55);
+    for (const foot of feet) {
+      const thrown = around([...foot, ...foot.map(([x, y]) => [x + SUN[0] * long, y + SUN[1] * long])]), near = outside(foot), cast = outside(thrown);
+      const [l, t, r, b] = box(thrown, .5, dot);
+      for (let v = Math.max(0, t - Math.round(z / 2) * 2); v < Math.min(H, b - z + 2); v += 2) for (let u = Math.max(0, l); u < Math.min(W, r + 2); u += 2) {
+        const a = (u + 1) / 16, e = (v + 1 + z) / 8, x = x0 + (a + e) / 2, y = y0 + (e - a) / 2, d = near(x, y), dots = grain(u >> 1, v >> 1), k = (v >> 1) * w + (u >> 1);
+        const level = d < .14 + dots * .16 ? 3 : cast(x, y) < dots * .14 - .03 ? 2 : d < .26 + noise[tiled(u >> 1, v)] * .34 + dots * .14 ? 1 : 0;
+        if (level > mask[k]) mask[k] = level, rows.add(v >> 1);
+      }
+    }
+    if (n % 24 === 23) yield;
+  }
+  const inks = [null, null, 'rgba(21,17,29,.4)', 'rgba(21,17,29,.6)'], says = [null, DRIFT, SHADE, DEEP];
+  for (const j of rows) for (let i = 0, k = j * w; i < w; i++, k++) {
+    const level = mask[k];
+    if (!level) continue;
+    if (kind[k] === LAND || kind[k] === PAVED) kind[k] = says[level];
+    let n = 1;
+    while (i + n < w && mask[k + n] === level) { if (kind[k + n] === LAND || kind[k + n] === PAVED) kind[k + n] = says[level]; n++; }
+    if (inks[level]) c.fillStyle = inks[level], c.fillRect(i * 2, j * 2, n * 2, 2);
+    i += n - 1, k += n - 1;
+  }
+}
+
 // The streets and squares on the flat map, as a packed colour for every pixel, or 0 where there's nothing.
-function* streetsOf({W, H, dot, yards, streets}) {
+function* streetsOf({W, H, dot, tile, yards, streets, awake: lively, lots = []}) {
   const flat = new Uint32Array(W * H), worn = new Map(), speck = hills('paving', 2);
   // Round on the ground, so twice as wide as high on the page. Its rim frays when it's `rough`.
   const disc = (x, y, r, ink, rough = 0) => {
@@ -139,14 +208,42 @@ function* streetsOf({W, H, dot, yards, streets}) {
   };
   const look = awake => awake ? AWAKE : ASLEEP, squares = {true: slabs(AWAKE), false: slabs(ASLEEP)};
   for (const [n, [x, y, r, awake]] of yards.entries()) {
-    disc(x, y, r, squares[!!awake], .34);
+    disc(x, y, r * .92, squares[!!awake], .66);  // frayed, so it runs out into the grass
     if (n % 32 === 31) yield;
+  }
+  // Every building stands on paving of its own with a kerb round it, and has a path from its front to the nearest street.
+  function* aprons() {
+    const roads = new Map(), [x0, y0] = tile(0, 0);
+    for (const s of streets) for (const p of thin(s.points, 4)) if (Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until) (roads.get(s.key) ?? roads.set(s.key, []).get(s.key)).push(p);
+    for (const [n, lot] of lots.entries()) {
+      const feet = footprint(lot), all = feet.flat(), awake = lot.key === null || !!lively?.has(lot.key), {curb} = look(awake);
+      if (!all.length) continue;
+      const mx = all.reduce((t, p) => t + p[0], 0) / all.length, my = all.reduce((t, p) => t + p[1], 0) / all.length, front = [mx, Math.max(...all.map(p => p[1]))];
+      let to = null, best = 5;
+      for (const p of roads.get(lot.key) ?? []) {
+        const d = Math.hypot(p[0] - front[0], p[1] - front[1]);
+        if (d < best && p[0] + p[1] > mx + my - 1) best = d, to = p;
+      }
+      for (let d = 0; to && d < best; d += .16) disc(front[0] + (to[0] - front[0]) * d / best, front[1] + (to[1] - front[1]) * d / best, .34, squares[awake]);
+      for (const foot of feet) {
+        const d = outside(foot), wide = lot.up > 20 ? .5 : .36, [l, t, r, b] = box(foot, wide, dot);
+        for (let v = Math.max(0, t); v < Math.min(H - 1, b + 2); v += 2) for (let u = Math.max(0, l); u < Math.min(W - 1, r + 2); u += 2) {
+          const a = (u + 1) / 16, e = (v + 1) / 8, out = d(x0 + (a + e) / 2, y0 + (e - a) / 2);
+          if (out > wide) continue;
+          for (const k of [v * W + u, v * W + u + 1, v * W + W + u, v * W + W + u + 1]) flat[k] = out > wide - .12 ? curb : squares[awake](k % W, k / W | 0);
+        }
+      }
+      if (n % 24 === 23) yield;
+    }
   }
   // Paving, dirt tracks out of town, curbs and roads: [every so many points, on the paved part or outside it, how wide, colour, how rough].
   const layers = [[6, true, 1.5, s => squares[!!s.awake], .3], [2, false, .3, () => TRACK, .5], [2, true, .72, s => look(s.awake).curb], [2, true, .6, s => look(s.awake).road]];
-  for (const [step, inside, r, ink, rough] of layers) for (const s of streets) {
-    for (const [x, y] of thin(s.points, step)) if (Math.hypot(x - s.mid[0], y - s.mid[1]) < s.until === inside) disc(x, y, r, ink(s), rough);
-    yield;
+  for (const [m, [step, inside, r, ink, rough]] of layers.entries()) {
+    if (m === 2) yield* aprons();  // before the curbs, so a road runs over them
+    for (const s of streets) {
+      for (const [x, y] of thin(s.points, step)) if (Math.hypot(x - s.mid[0], y - s.mid[1]) < s.until === inside) disc(x, y, r, ink(s), rough);
+      yield;
+    }
   }
   for (const s of streets) s.points.forEach(([x, y], n) => {  // the line in the middle
     if (n % 8 > 3 || Math.hypot(x - s.mid[0], y - s.mid[1]) >= s.until) return;

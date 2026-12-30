@@ -2,7 +2,7 @@
 import {WHERE} from './atlas.js';
 import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
-import {BUSY, CLEAR, LAND, PAVED, QUIET, TOP} from './paint.js';
+import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
 import {sheet} from './scene.js';
 import {now} from './weather.js';
 
@@ -16,7 +16,7 @@ const pack = (step, ink) => step > MOST ? NEVER : step | ink << 5;
 // From lit to shaded, then slush, a hole, and two for what's outside the city you're in.
 const INKS = [0xf3f7fd, 0xdfe8f4, 0xc7d3e6, 0xa7b6d1, 0x8a94aa, 0x000000, 0x8a94ab, 0x6d7892], SLUSH = 4, FAR = 6;
 // For each kind of spot: when snow starts to stick to it, how much longer the last of it takes, and its ink.
-const STICKS = {[TOP]: [.01, .3, 0], [LAND]: [.07, .52, 1], [PAVED]: [.26, .5, 2], [QUIET]: [.3, .52, 3], [BUSY]: [.72, .6, SLUSH]}, ROOF = [.16, .46];
+const STICKS = {[TOP]: [.01, .3, 0], [LAND]: [.07, .52, 1], [PAVED]: [.26, .5, 2], [QUIET]: [.3, .52, 3], [BUSY]: [.72, .6, SLUSH], [SHADE]: [.14, .5, 3], [DEEP]: [.24, .52, SLUSH], [DRIFT]: [0, .3, 0]}, ROOF = [.16, .46];
 // The step a spot turns white at: in patches, with dithered edges.
 const turns = ([from, span], patch, b, early = 0) => cap(Math.round((from - early + span * (patch * .8 + b * .2)) * MOST), 1, MOST + 1);
 // How the patches lie on the ground, at half its size, seen at a slant like the rest.
@@ -71,9 +71,10 @@ function* survey({wide, high, data}, kind, land) {
       const what = kind[k], b = grain(x, y), patch = patchAt(p, x, y), rule = STICKS[what], sides = [k - 1, k + 1, k - wide, k + wide];
       if (what === CLEAR) data[k] = 0;
       else if (what === TOP) data[k] = sides.slice(0, 3).every(n => kind[n] === TOP) ? pack(turns(rule, patch, b), rule[2] + +(b > .55)) : 0;  // so its outline still shows
-      else if (what === BUSY) data[k] = [k - 2, k + 2, k - wide, k + wide].some(n => kind[n] === PAVED) ? pack(turns(rule, patch, b), SLUSH) : 0;  // slush along the curb
+      else if (what === BUSY) data[k] = [k - 2, k + 2, k - wide, k + wide].some(n => kind[n] === PAVED || kind[n] > TOP) ? pack(turns(rule, patch, b), SLUSH) : 0;  // slush along the curb
       else if (what === LAND) data[k] = pack(turns(rule, patch, b, cap(lift[y] - 20, -20, 60) * .0016), cap(Math.round(1.5 - light[y] * 5 + (b - .5) * .9), 0, 3));
-      else data[k] = pack(turns(rule, patch, b), rule[2] - +(patch + b * .7 > 1));
+      else if (what === SHADE || what === DEEP) data[k] = pack(turns(rule, patch, b), rule[2]);  // the same all over, so the shadow has a clean shape
+      else data[k] = pack(turns(rule, patch, b), Math.max(0, rule[2] - +(patch + b * .7 > 1)));
     }
   }
 }

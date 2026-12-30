@@ -35,11 +35,33 @@ export function band(points, round, rounds) {
   }
   return points;
 }
+// Finds which of these circles, [x, y, r], a point may be in, without going through them all. `each` gets them in their order, and may move the point.
+const SQUARE = 6, square = p => Math.floor(p[0] / SQUARE) * 1e5 + Math.floor(p[1] / SQUARE);
+function finder(round) {
+  const all = new Map();
+  round.forEach(([x, y, r], n) => {
+    for (let i = Math.floor((x - r) / SQUARE); i <= (x + r) / SQUARE; i++) for (let j = Math.floor((y - r) / SQUARE); j <= (y + r) / SQUARE; j++) {
+      const key = i * 1e5 + j, had = all.get(key);
+      had ? had.push(n) : all.set(key, [n]);
+    }
+  });
+  return (p, each) => {
+    let key = square(p), here = all.get(key), last = -1;
+    for (let k = 0; here && k < here.length; k++) {
+      const n = here[k];
+      if (n <= last) continue;
+      each(round[last = n], n);
+      const now = square(p);
+      if (now !== key) key = now, here = all.get(key), k = -1;  // it goes on with those that come after, where it is now
+    }
+  };
+}
 // The same for the railway, a closed line, but like a steel rail: it bends as gently as it can, and goes straight on at its fixed points.
-function bend(points, round, rounds) {
-  const L = points.length;
+function* bend(points, round, rounds) {
+  const L = points.length, around = finder(round);
   for (let n = 0; n < rounds; n++) {
-    const was = points.map(p => [p[0], p[1]]);
+    if (n % 20 === 19) yield;
+    const was = points.map(p => [p[0], p[1]]), others = n % 5 === 0 && finder(was.filter((_, o) => o % 3 === 0).map(([x, y]) => [x, y, 5.5]));
     const clear = (p, x, y, r) => {
       const dx = p[0] - x, dy = p[1] - y, d = dx * dx + dy * dy;
       if (d >= r * r) return;
@@ -50,8 +72,8 @@ function bend(points, round, rounds) {
       if (p.fixed) return;
       const [a, b, c, d] = [-2, -1, 1, 2].map(o => was[(k + o + L) % L]);
       for (const i of [0, 1]) p[i] += ((4 * (b[i] + c[i]) - a[i] - d[i]) / 6 * .8 + (b[i] + c[i]) / 2 * .2 - p[i]) * .7;
-      if (n % 5 === 0) was.forEach(([x, y], o) => { if (o % 3) return; const gap = Math.abs(o - k); if (Math.min(gap, L - gap) > 9) clear(p, x, y, 5.5); });  // two stretches of it never crowd each other
-      for (const [x, y, r] of round) clear(p, x, y, r);
+      if (others) others(p, ([x, y, r], o) => { const gap = Math.abs(o * 3 - k); if (Math.min(gap, L - gap) > 9) clear(p, x, y, r); });  // two stretches of it never crowd each other
+      around(p, ([x, y, r]) => clear(p, x, y, r));
     });
   }
   return points;
@@ -147,7 +169,7 @@ function curve(points, a, u, b, v) {
   }
 }
 // The line through these stations, in their order.
-function lay(all, dc, stops) {
+function* lay(all, dc, stops) {
   const points = [], straight = s => { for (let u = -END; u <= END + .01; u += END / 3) points.push(Object.assign([s.x + s.along[0] * u, s.y + s.along[1] * u], {fixed: true})); };
   // Part of the way round a city, from one angle to another: the points of it, and the ways it starts and ends.
   const arc = ({city, rad}, from, to) => {
@@ -179,8 +201,8 @@ function lay(all, dc, stops) {
       if (next.half) arc(next, next.from - next.hand * next.half, next.from - off(next));
     }
   });
-  bend(points, [...all.map(c => [c.x, c.y, c.ext + 2]), [dc.x, dc.y, 6]], 160);
-  bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
+  yield* bend(points, [...all.map(c => [c.x, c.y, c.ext + 2]), [dc.x, dc.y, 6]], 160);
+  yield* bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
   let line = even(points, STEP, true);
   for (let k = 0; k < 2; k++) {  // every point becomes the mean of those around it
     const N = line.length, mean = (n, i) => { let t = 0; for (let o = -5; o <= 5; o++) t += line[(n + o + N) % N][i] / 11; return t; };
@@ -191,12 +213,20 @@ function lay(all, dc, stops) {
 
 // The whole railway: its line, the stations in the order the trains reach them, `at` being how far along it, and its tunnels.
 export function railway(all, dc) {
+  const job = plan(all, dc);
+  let step = job.next();
+  while (!step.done) step = job.next();
+  return step.value;
+}
+// The same in slices, so that the page can go on meanwhile.
+const TRIES = 12;  // a line that still runs across itself after so many hardly ever comes right
+export function* plan(all, dc) {
   const way = all.length > 2 ? trip(all.map(c => [c.x, c.y])) : all.map((_, k) => k), extra = all.map(() => 1.6);
   const passed = new Set([...way].sort((i, j) => rng(`${all[i].key} by`)() - rng(`${all[j].key} by`)()).slice(0, Math.max(1, Math.round(all.length * .4))));
   let stops, line = null;
   // It winds round the cities it goes round as far as it can: where it runs across itself, the city next to that gets less of it.
-  for (let tries = 0; all.length > 1 && !line && tries <= all.length * 2; tries++) {
-    stops = around(all, way, extra, passed), line = lay(all, dc, stops);
+  for (let tries = 0; all.length > 1 && !line && tries <= Math.min(TRIES, all.length * 2); tries++) {
+    stops = around(all, way, extra, passed), line = yield* lay(all, dc, stops);
     const at = crosses(line);
     if (!at) break;
     const near = all.map((c, i) => i).filter(i => passed.has(i) || extra[i] > 0).sort((i, j) => far([all[i].x, all[i].y], at) - far([all[j].x, all[j].y], at))[0];
@@ -205,7 +235,7 @@ export function railway(all, dc) {
   }
   if (!line) {  // only one city, or no way to wind round them: the shortest way past
     stops = stations(all, dc, way);
-    line = lay(all, dc, stops);
+    line = yield* lay(all, dc, stops);
   }
   for (const s of stops) s.at = line.reduce((best, p, k) => far(p, [s.x, s.y]) < far(line[best], [s.x, s.y]) ? k : best, 0) * STEP;
   stops.sort((p, q) => p.at - q.at);

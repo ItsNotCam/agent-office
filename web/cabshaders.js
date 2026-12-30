@@ -29,6 +29,7 @@ layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec3 a_is;
 uniform mat4 u_view;
 out vec3 v_at, v_is;
+invariant gl_Position;
 void main() { v_at = a_at, v_is = a_is; gl_Position = u_view * vec4(a_at, 1); }`, `${HEAD}
 in vec3 v_at, v_is;
 uniform sampler2D u_streets, u_shade;
@@ -91,6 +92,7 @@ out vec2 v_uv, v_part;
 out vec4 v_data;
 flat out vec4 v_kind;
 flat out vec3 v_foot;
+invariant gl_Position;
 void main() {
   float c = cos(u_place.w), s = sin(u_place.w);
   v_at = u_place.xyz + vec3(a_at.x * c - a_at.y * s, a_at.x * s + a_at.y * c, a_at.z + a_at.x * u_tilt) + u_right * a_aside.x + vec3(0, 0, a_aside.y);
@@ -234,6 +236,61 @@ void main() {
     if (!trunk && n.z * .7 + clump * .5 > 1.25 - u_on.z * 1.1) c = mix(vec3(.62, .7, .84), SNOW, step(.45, light));
     o = vec4(hazy(lit(c, at, 1.), at, 1.), 1);
     return;
+  } else if (kind == 10) {
+    // What people built, each in its own material. Its dots are as large as those of the ground, and fade out further off.
+    int made = int(v_data.w + .5);
+    float fine = 1. - smoothstep(7., 24., far), foot = floor(v_foot.x * 7. + v_foot.y * 13.);
+    vec2 q = floor(v_uv * 48. + .001), p = v_uv;
+    float grit = mix(.5, hash(q + foot), fine);
+    c = v_data.rgb;
+    if (made == 1) {
+      vec2 s = p * 5.5, i = floor(s), f = fract(s);
+      c *= .9 + .17 * hash(i) + (grit - .5) * .12;
+      if (min(f.x, f.y) < .12) c *= mix(.94, .72, fine);
+      else if (min(f.x, f.y) < .24) c *= 1. + .1 * fine;
+      if (noise(p * 7. + foot) > .74) c *= .9;
+    } else if (made == 2) {
+      float row = floor(p.y * 19.), along = p.x * 7.5 + mod(row, 2.) * .5;
+      float tone = hash(vec2(floor(along), row));
+      c *= .78 + .4 * tone + (grit - .5) * .1;
+      if (fract(p.y * 19.) < .2 || fract(along) < .09) c = mix(c, vec3(.62, .55, .5), .15 + .5 * fine);
+    } else if (made == 3) {
+      float seam = fract(p.x * 6.), sheet = hash(vec2(floor(p.x * 6.), floor(p.y * 5. + hash(vec2(floor(p.x * 6.), 3.)))));
+      c *= .9 + .15 * sheet + (grit - .5) * .08;
+      c *= seam < .12 ? 1.22 : seam < .24 ? .74 : 1.;
+      if (noise(p * vec2(9., 3.) + foot) > .76) c = mix(c, vec3(.55, .42, .33), .35);
+    } else if (made == 4) {
+      vec2 e = min(p, 1. - p);
+      bool frame = e.x < .1 || e.y < .07, bar = abs(p.x - .5) < .05 || abs(p.y - .62) < .035;
+      if (frame || bar) c = vec3(.17, .28, .26) * (p.y > .93 || p.x < .05 ? 1.35 : 1.);
+      else if (v_data.r < .5 && p.y < .55) c *= .8 + .3 * step(.5, fract(p.x * 6.)) * fine;
+      else {
+        c = mix(vec3(.93, .72, .42), vec3(1., .88, .6), floor(p.y * 5. + grit * .6) / 5.);
+        if (fract((p.x + p.y * .6) * 1.4 + foot * .1) < .12) c = mix(c, vec3(1), .35);
+        glow = c, shine = .25 + .75 * u_on.x;
+      }
+    } else if (made == 5) {
+      c *= (fract(p.x * 9.) < .35 ? 1.35 : .95) + (grit - .5) * .16;
+    } else if (made == 6) {
+      vec2 f = fract(p * 11.) - .5;
+      c *= dot(f, f) < .09 ? mix(1., 1.2, fine) : mix(1., .84, fine);
+      c *= .95 + .1 * grit;
+    } else if (made == 7) {
+      float board = floor(p.y * 13.);
+      c *= .84 + .28 * hash(vec2(board, foot)) + (mix(.5, hash(vec2(floor(p.x * 12.), board * 5. + floor(fract(p.y * 13.) * 3.))), fine) - .5) * .18;
+      if (fract(p.y * 13.) < .16) c *= mix(.92, .62, fine);
+    } else if (made == 8) {
+      vec2 e = min(p, 1. - p);
+      if (e.x < .13 || e.y < .1) c = vec3(.2, .21, .27);
+      else c = mix(c, vec3(1., .97, .85), smoothstep(.45, .1, length(p - vec2(.5, .45)))) * (p.x + p.y > 1.45 ? .9 : 1.), glow = vec3(1., .9, .63) * (.85 + .3 * smoothstep(.5, .1, length(p - .5))), shine = on(v_kind.y);
+    } else {
+      vec2 e = min(p, 1. - p), i = floor(p * vec2(8., 13.));
+      if (e.x < .09 || e.y < .06) c = vec3(.92, .89, .8);
+      else if (p.y < .32) c = mod(i.y, 2.) < 1. && hash(i.yy + foot) + .3 > p.x ? vec3(.92, .89, .8) : c * .7;
+      else if (length((p - vec2(.6, .68)) * vec2(.62, 1.)) < .13) c = vec3(.98, .82, .42);
+      else if (p.y - .32 < .1 + .16 * noise(vec2(i.x * .5 + foot, 2.))) c *= .55;
+    }
+    if (v_kind.w > .5 && noise(v_at.xy * 3.) < u_on.z * 1.4 - .3) c = mix(c, SNOW, .85);
   } else {
     float r = 1. - length(v_uv), b = dots(v_at.xy * 14.), v = min(3., floor(r * 3.4 + b * .9));
     if (v < 1.) discard;
@@ -315,3 +372,37 @@ in float v_far;
 uniform vec4 u_ink;
 out vec4 o;
 void main() { if (v_far < .5) discard; o = vec4(u_ink.rgb * mix(vec3(.5), vec3(1), u_tint), u_ink.a); }`];
+
+// All of the picture in one colour, for where the stencil lets it through.
+export const FLAT = [`#version 300 es
+void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0, 1); }`, `#version 300 es
+precision mediump float;
+uniform vec3 u_ink;
+out vec4 o;
+void main() { o = vec4(u_ink, 1); }`];
+
+// How far away things and the land are, and nothing else. What has holes in it is left out, and so is a mountain right by a tunnel's mouth, as
+// the spots behind those would never be drawn.
+export const DEEP_THINGS = [THINGS[0], `${HEAD}
+in vec3 v_at;
+in vec2 v_part;
+flat in vec4 v_kind;
+uniform vec4 u_mouths[8];
+uniform int u_many;
+void main() {
+  int kind = int(v_kind.x + .5);
+  if (kind == 2 || kind == 3 || kind == 8 || kind == 9 || kind == 1 && v_part != vec2(0)) discard;
+  if (kind == 7) for (int k = 0; k < u_many; k++) if (distance(v_at.xy, u_mouths[k].xy) < 2.) discard;
+}`], DEEP_GROUND = [GROUND[0], `${HEAD}
+void main() {}`];
+
+// How far away each spot is, from white by your eyes to black, where only the sky is. Twice as far is always as much darker.
+export const AWAY = [FLAT[0], `#version 300 es
+precision highp float;
+uniform highp sampler2D u_deep;
+uniform vec2 u_reach;  // how near and how far there is anything
+out vec4 o;
+void main() {
+  float d = texelFetch(u_deep, ivec2(gl_FragCoord.xy) * 2, 0).r, z = (d < .01 ? d / .01 : (d - .01) / .99) * 2. - 1., a = u_reach.x, b = u_reach.y;
+  o = vec4(vec3(d == 1. ? 0. : 1. - .95 * log(2. * b / (b + a - z * (b - a))) / log(b / a)), 1);
+}`];
