@@ -22,6 +22,7 @@ TOOL = {
                       "description": "The whole list, a few plain words each. Replaces any earlier list."},
             "done": {"type": "integer", "minimum": 0, "maximum": MANY,
                      "description": "How many steps are finished, counted from the first. With steps, leave out for none."},
+            "label": {"type": "string", "maxLength": 24, "description": "One or two words for what you work on, such as \"Cart query\". Shown in place of your name."},
         },
         "additionalProperties": False,
     },
@@ -82,6 +83,8 @@ def report(args):
             return "steps must be a list of short strings.", True
         if not FEW <= len(steps) <= MANY:
             return f"Send {FEW} to {MANY} steps, not {len(steps)}.", True
+    if args.get("label") is not None and not isinstance(args["label"], str):
+        return "label must be one or two words.", True
     most = MANY if steps is None else len(steps)
     if done is not None and (type(done) is not int or not 0 <= done <= most):
         return f"done must be a whole number from 0 to {most}.", True

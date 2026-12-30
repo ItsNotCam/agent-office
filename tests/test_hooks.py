@@ -405,11 +405,13 @@ class ScriptTest(Case):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def run_hook(self, given, port=None, data=None):
+    def run_hook(self, given, port=None, data=None, args=(), code=False):
         given = given if isinstance(given, bytes) else json.dumps(given, separators=(",", ":")).encode()
         env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "OFFICE_PORT": str(port or self.port), "OFFICE_DATA": data or self.data}
         start = time.monotonic()
-        r = subprocess.run([sys.executable, "-I", "-S", HOOK], input=given, capture_output=True, env=env, timeout=10)
+        r = subprocess.run([sys.executable, "-I", "-S", HOOK, *args], input=given, capture_output=True, env=env, timeout=10)
+        if code:
+            return r.returncode, r.stderr.decode()
         self.assertEqual((r.returncode, r.stderr), (0, b""))
         return r.stdout.decode(), time.monotonic() - start
 
@@ -658,8 +660,8 @@ class InstallTest(unittest.TestCase):
                 commands = {h["command"] for groups in json.load(f)["hooks"].values() for g in groups for h in g["hooks"]}
             with open(os.path.join(REPO, "mcp/mcp.example.json"), encoding="utf-8") as f:
                 server = json.load(f)["mcpServers"]["office"]["args"][-1]
-            self.assertEqual(len(commands), 1)  # one command for every event
-            for path in (commands.pop().split('"')[1].replace("$HOME", tmp), server.replace("${HOME}", tmp)):
+            self.assertEqual(len(commands), 3)  # one for most events, and those that wait for an answer or a note
+            for path in (*(c.split('"')[1].replace("$HOME", tmp) for c in commands), server.replace("${HOME}", tmp)):
                 self.assertTrue(os.path.isfile(path), path)
 
 

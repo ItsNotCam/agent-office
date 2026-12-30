@@ -3,7 +3,8 @@
 Standard library only. Reads transcripts through transcripts.py, hands each
 agent a mascot, and streams changes to the page. The hook script may add news
 (POST /api/hook, token needed); the view works without it, just less promptly.
-A paired browser may also send an agent a note or stop it (controls.py).
+Someone at this computer, or in a paired browser, may also read a chat (talk.py), write to its
+agents or stop them (controls.py), and answer what they ask for (asks.py).
 """
 import contextlib
 import hashlib
@@ -24,10 +25,13 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(APP, "server"))
 import transcripts  # noqa: E402
 from names import Names  # noqa: E402
+import asks  # noqa: E402
+import caller  # noqa: E402
 import controls  # noqa: E402
 import forecast  # noqa: E402
 import notify  # noqa: E402
 import reports  # noqa: E402
+import talk  # noqa: E402
 import processes  # noqa: E402
 import usage  # noqa: E402
 
@@ -42,9 +46,9 @@ NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminder
 BEHIND, STALE = 10, 90_000  # a main chat's task list: tool calls, or ms, without a change before a reminder
 NO_MCP = ("web-fetch", "statusline-setup", "claude-code-guide")  # agent types without MCP tools
 BIGGEST = 256 * 1024  # bytes in one hook message
-SMALL = 8 * 1024  # bytes in one message from a page
+SMALL = 64 * 1024  # bytes in one message from a page
 RETRY = 30  # seconds between looks for Tailscale
-CONTROLS = ("/api/note", "/api/stop")
+CONTROLS = ("/api/note", "/api/stop", "/api/answer")
 PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js", "/markdown.js", "/img/letters.ttf")  # and what pair.html names. common.js imports markdown.js
 
 
@@ -248,6 +252,7 @@ class Live:
         self.keep = [k for k in (hooks, places) if k]
         self.cond = threading.Condition()
         self.wake = threading.Event()
+        self.asks = asks.Asks(self.wake.set)
         self.lock = threading.Lock()
         self.body, self.n, self.error = None, 0, None
 
@@ -255,8 +260,10 @@ class Live:
         with self.lock:
             chats = self.office.poll(int(time.time() * 1000))
             self.names.dress(chats)
+            self.asks.dress(chats)
             if self.controls:
                 self.controls.dress(chats, int(time.time() * 1000))
+                self.controls.ring(chats, int(time.time() * 1000))
             if self.reports:
                 self.reports.dress(chats, {sid: chat.log.told for sid, chat in self.office.chats.items()}, int(time.time() * 1000))
             self.chats = chats
@@ -294,6 +301,34 @@ class Live:
     def detail(self, aid):
         with self.lock:
             return self.office.detail(aid)
+
+    def chat(self, aid, before=None, after=None, file=None):
+        """A piece of an agent's conversation, with what it asks and the notes sent to it. None if it isn't here."""
+        with self.lock:
+            found = self.office.file(aid)
+        piece = found and talk.piece(*found, before, after, file)
+        if not piece:
+            return None
+        notes = self.controls.notes(aid) if self.controls else []
+        for e in piece["events"]:
+            if e["k"] == "note":  # one line of the transcript can hold several, and more than notes
+                e["notes"] = [n["n"] for n in notes if controls.NOTE + n["text"] in e["text"]]
+                e["text"] = e["text"].removeprefix(controls.NOTE)
+        return {**piece, "lead": found[1], "notes": notes, "asks": [{"key": a["key"], "agent": a["agent"], "at": a["at"], **a["view"]} for a in self.asks.of() if aid in (a["agent"], a["chat"])]}
+
+    def picture(self, aid, at, n):
+        with self.lock:
+            found = self.office.file(aid)
+        return found and talk.picture(found[0], at, n)
+
+    def answered(self, key, d):
+        """The user's answer to a request. Returns why not, or None."""
+        ask = next((a for a in self.asks.of() if a["key"] == key), None)
+        why = self.asks.answer(key, d)
+        if ask and not why:
+            self.office.inbox.append((int(time.time() * 1000), {"hook_event_name": "Answered", "session_id": ask["chat"], "agent_id": ask["agent"], "tool_name": ask["tool"]}))
+            self.wake.set()
+        return why
 
     def ask(self, sid, kind="report"):
         """Ask an open chat for a progress report or a summary. Returns why not, or None."""
@@ -375,6 +410,7 @@ class Handler(BaseHTTPRequestHandler):
     port = PORT
     token = None  # without one, the hook script can't post
     tailnet = None  # the Tailscale address, once it is listening
+    wary = True  # refuse agents' own programs what only the user may do. Tests turn it off, as an agent may be running them
 
     def log_message(self, *_):
         pass
@@ -433,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(10)
         if not self.ours():
             return
-        if self.path == "/api/hook":
+        if self.path in ("/api/hook", "/api/hold"):
             return self.post_hook()
         if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
             return self.post_page()
@@ -453,7 +489,11 @@ class Handler(BaseHTTPRequestHandler):
             news = None
         if not isinstance(news, dict):
             return self.refuse(400, "not a hook message")
-        self.reply(200, json.dumps(self.live.hook(news)), "application/json")
+        if self.path == "/api/hook":
+            return self.reply(200, json.dumps(self.live.hook(news)), "application/json")
+        decision = self.live.asks.hold(news, self.connection)  # may take hours
+        with contextlib.suppress(OSError):
+            self.reply(200, json.dumps({"decision": decision}), "application/json")
 
     def post_page(self):
         """A post from one of our own pages: pairing, or a control."""
@@ -465,8 +505,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(403, "missing header")
         if self.headers.get_content_type() != "application/json":
             return self.refuse(400, "not json")
-        if not self.live.controls or (control and not self.paired()):
+        if not self.live.controls or (control and not self.local() and not self.paired()):
             return self.refuse(403, "pair")
+        if control and self.wary and self.local() and caller.agent(self.client_address[1], self.port):
+            return self.refuse(403, "an agent can't do that: it's for the user")
         try:
             d = json.loads(raw) if raw else None
         except (ValueError, RecursionError):
@@ -485,6 +527,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.easy(self.live.leave, d)
         if self.path == "/api/leave-repo":
             return self.easy(self.live.leave_repo, d)
+        if self.path == "/api/answer":
+            return self.easy(lambda key: self.live.answered(key, d), d)
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
@@ -492,18 +536,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(400, "can't reach that agent")
         if self.path == "/api/stop":
             self.live.controls.stop(agent["id"], lead)
+            n = None
         else:
             text = d.get("text")
             text = text.strip() if isinstance(text, str) else ""
             if not 1 <= len(text) <= controls.LONGEST:
-                return self.refuse(400, "a note is 1 to 2000 characters")
+                return self.refuse(400, "a message is 1 to 8,000 characters")
             try:
                 text.encode()
             except UnicodeError:
                 return self.refuse(400, "not text")
-            self.live.controls.note(agent["id"], text)
+            n = self.live.controls.note(agent["id"], text)
         self.live.wake.set()
-        self.reply(200, json.dumps({"ok": True}), "application/json")
+        self.reply(200, json.dumps({"ok": True, **({"n": n} if n else {})}), "application/json")
 
     def open(self, d):
         """Show a chat in the Claude app, which is on this computer, so only for someone at it."""
@@ -517,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
     def easy(self, act, d):
-        """A fixed question to a chat, or tidying the page. Neither steers an agent, so someone at this computer needs no pairing."""
+        """Something with one id that either works or says why not. Someone at this computer needs no pairing."""
         if not self.local() and not self.paired():
             return self.refuse(403, "pair")
         why = act(d.get("id"))
@@ -586,6 +631,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/agent":
             found = self.live.detail(parse_qs(url.query).get("id", [""])[0])
             return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")
+        if url.path in ("/api/chat", "/api/chat/image"):
+            return self.chat(url.path, parse_qs(url.query))
         path = {"/": "/index.html", "/pair": "/pair.html"}.get(url.path, url.path)
         if url.path != "/pair.html" and path in ("/index.html", "/pair.html") or FILES.fullmatch(path):
             try:
@@ -595,6 +642,18 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 pass
         self.reply(404, "Not found")
+
+    def chat(self, path, q):
+        """A piece of a conversation, or an image in it."""
+        one = lambda k: q.get(k, [""])[0]
+        num = lambda k: int(one(k)) if re.fullmatch(r"[0-9]{1,15}", one(k)) else None
+        if path == "/api/chat":
+            found = self.live.chat(one("id"), num("before"), num("after"), one("file"))
+            return self.reply(200, json.dumps(found, separators=(",", ":")), "application/json") if found else self.reply(404, "No such agent")
+        found = self.live.picture(one("id"), num("at") or 0, num("n") or 0)
+        if not found:
+            return self.reply(404, "No such image")
+        self.reply(200, found[1], found[0], "private, max-age=86400")
 
     def events(self):
         self.send_response(200)

@@ -29,7 +29,7 @@ class Base(hooks.Case):
         self.addCleanup(db.close)
         self.steer = controls.Controls(db, self.data)
         self.live = office.Live(self.office, self.names, "v1", self.hooks, controls=self.steer)
-        handler = type("H", (office.Handler,), {"live": self.live, "token": self.token, "tailnet": "127.0.0.2"})
+        handler = type("H", (office.Handler,), {"live": self.live, "token": self.token, "tailnet": "127.0.0.2", "wary": False})
         self.near = office.Server(("127.0.0.1", 0), handler)
         self.port = handler.port = self.near.server_port
         self.far = office.Server(("127.0.0.2", self.port), handler)
@@ -57,7 +57,8 @@ class Base(hooks.Case):
         return status, json.loads(text)
 
     def note(self, text="Use tabs", aid="a1"):
-        self.assertEqual(self.control("note", {"id": aid, "text": text}), (200, {"ok": True}))
+        status, said = self.control("note", {"id": aid, "text": text})
+        self.assertEqual((status, said["ok"], said["n"]), (200, True, self.steer.notes(aid)[-1]["n"]))
 
     def stop(self, aid="a1"):
         self.assertEqual(self.control("stop", {"id": aid}), (200, {"ok": True}))
@@ -245,6 +246,13 @@ class StopTest(Base):
         self.stop()
         self.assertIn("Use tabs", self.tool()["permissionDecisionReason"])
 
+    def test_writing_to_it_ends_the_stop(self):
+        self.stop()
+        self.tool()
+        self.note("Go on, but with tabs")
+        self.assertEqual(self.tool(), {"hookEventName": "PreToolUse", "additionalContext": controls.NOTE + "Go on, but with tabs"})
+        self.assertIsNone(self.seen()["stop"])
+
 
 class QuietTest(Base):
     def test_no_marker_no_call(self):
@@ -271,15 +279,15 @@ class QuietTest(Base):
 class GuardTest(Base):
     def test_control_refusals(self):
         body = {"id": "a1", "text": "x"}
-        cases = [({"Cookie": None}, 403, "pair"), ({"Cookie": "office=wrong"}, 403, "pair"), ({"Origin": None}, 403, "wrong origin"),
+        cases = [({"Cookie": None, "ip": "127.0.0.2"}, 403, "pair"), ({"Cookie": "office=wrong", "ip": "127.0.0.2"}, 403, "pair"), ({"Origin": None}, 403, "wrong origin"),
                  ({"Origin": "http://evil.example"}, 403, "wrong origin"), ({"Origin": "null"}, 403, "wrong origin"),
                  ({"Host": "evil.example"}, 403, "wrong host"), ({"X_Office": None}, 403, "missing header"), ({"Content_Type": "text/plain"}, 400, "not json")]
-        for what in ("note", "stop"):
+        for what in ("note", "stop", "answer"):
             for change, status, why in cases:
                 with self.subTest(what=what, change=change):
                     self.assertEqual(self.control(what, body, **change), (status, {"error": why}))
-        for bad in ({"id": "zz", "text": "x"}, {"id": "a1"}, {"id": "a1", "text": "  "}, {"id": "a1", "text": "x" * 2001},
-                    {"id": "a1", "text": "x" * 9000}, "[1]", "{"):
+        for bad in ({"id": "zz", "text": "x"}, {"id": "a1"}, {"id": "a1", "text": "  "}, {"id": "a1", "text": "x" * 8001},
+                    {"id": "a1", "text": "x" * 70000}, "[1]", "{"):
             self.assertEqual(self.control("note", bad)[0], 400, str(bad)[:40])
         self.assertFalse(os.path.isdir(self.data + "/pending") and os.listdir(self.data + "/pending"))
 
@@ -325,7 +333,7 @@ class GuardTest(Base):
         self.assertEqual((status, said["error"][:8]), (429, "too many"))
         self.assertEqual([d[1] for d in self.steer.devices()], ["iPhone Safari"] * 2)
         self.assertEqual(self.steer.unpair(str(self.steer.devices()[0][0])), 1)
-        self.assertEqual(self.control("stop", {"id": "a1"})[0], 403)
+        self.assertEqual(self.control("stop", {"id": "a1"}, ip="127.0.0.2")[0], 403)
         self.assertEqual(self.steer.unpair("all"), 1)
 
     def test_remote_needs_pairing(self):

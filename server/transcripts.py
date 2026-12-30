@@ -90,6 +90,25 @@ def describe(name, args):
     return clip(args.get("description") or f"Using {name}")
 
 
+VERBS = set("""add adjust analyze apply audit build carry change check clean collect compare convert count create debug describe design diagnose document draft draw
+    evaluate examine explain explore extract find finish fix gather generate get implement improve inspect investigate list locate look make map measure merge migrate move
+    optimize plan polish port prepare produce profile prototype read redesign refactor remove rename render replace report research restyle review rewrite run scan search
+    set show summarize survey sweep test trace track translate try tune update validate verify wire write""".split())
+FILLER = set("""a about across against all an and any are as at be by do does each every for from how in into is it its new of on one or out over that the their there these
+    this to up via was what when where whether which who why with within""".split())
+
+
+def label(title):
+    """One or two words for a task: what it's about, without what's to be done to it."""
+    words = [re.sub(r"['’]s$|[^\w.+#/-]+$|^[^\w.#/]+", "", w) for w in str(title or "").split()]
+    words = [w for w in words if w and w.lower() not in FILLER]
+    if len(words) > 1 and words[0].lower() in VERBS:
+        words = words[1:]
+    pick = " ".join(words[:2])
+    pick = pick if len(pick) <= 20 else clip(words[0], 20) if words else ""
+    return pick[:1].upper() + pick[1:]
+
+
 def model_name(model):
     """claude-opus-5-6 as Opus 5.6. An id with another shape is shown as it is."""
     m = re.fullmatch(r"claude-([a-z]+(?:-[a-z]+)*)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[\w+\])?", model)
@@ -150,6 +169,7 @@ class Log:
         self.title = self.prompt = self.say = self.report = self.model = self.effort = ""
         self.calls = self.quiet = 0  # quiet: calls since it last reported steps
         self.steps = []  # [{"t": text, "s": "done" | "now" | "wait"}]
+        self.label = ""  # what it calls its work, in a word or two
         self.open = {}  # tool call id -> its entry in acts
         self.acts = deque(maxlen=200)
         self.story = story.Story()
@@ -305,6 +325,7 @@ class Log:
             if args.get("start"):
                 self.mark(args["start"], "now")
         elif name.endswith("office_steps"):  # the same agent's own file holds the call, so no id is needed
+            self.label = clip(args.get("label"), 24) or self.label
             if isinstance(args.get("steps"), list):
                 self.steps = [{"t": clip(t, 90), "s": "wait"} for t in args["steps"]]
             done = args.get("done") if isinstance(args.get("done"), int) else 0
@@ -511,6 +532,9 @@ class Office:
         elif event == "ElicitationResult":
             self.flags = [f for f in self.flags if (f["chat"], f["tool"]) != (chat, server)]
             return
+        elif event == "Answered":  # on the page
+            self.flags = [f for f in self.flags if (f["chat"], f["agent"], f["tool"]) != (chat, agent or chat, tool)]
+            return
         else:
             return
         self.flags = [f for f in self.flags if f["chat"] != chat or (f["tool"] and (f["agent"], f["tool"], f["t"]) != (agent, tool, t))]
@@ -591,6 +615,10 @@ class Office:
         needs = self.waiting(chat, session, now)
         subs = [self.sub_view(aid, s, session, live, needs.get(aid), now, dismissed.get(aid, 0)) for aid, s in chat.subs.items() if s["log"].first]
         subs.sort(key=lambda a: a["since"])
+        same = Counter()
+        for a in subs:  # two that would read alike get a number
+            same[a["label"]] += 1
+            a["label"] += f" {same[a['label']]}" if same[a["label"]] > 1 else ""
         helpers = sum(a["state"] in ("working", "thinking", "quiet", "waiting", "needs") for a in subs)
         log = chat.log
         ask = next((a for a in log.open.values() if a["n"] in ASKS), None)
@@ -616,7 +644,7 @@ class Office:
         elif state == "idle" and now - last >= DORMANT:
             state, act = "dormant", "Not used for a while"
         title = log.title or session.get("name") or clip(log.prompt, 60) or "Untitled chat"
-        lead = self.row(chat.sid, log, state, act, title=title, lead=True, kind="chat")
+        lead = self.row(chat.sid, log, state, act, title=title, label="", lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
         return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
@@ -643,7 +671,7 @@ class Office:
             state = "stopped"  # it leaves its desk, and the board still lists it with those that have left
         title = clip(meta.get("description") or log.prompt, 90) or "Subagent"
         where = self.where(aid, log, state not in ("done", "stopped", "failed"), now, meta)
-        return self.row(aid, log, state, act, meta, title=title, about=about(log.prompt), lead=False, kind=meta.get("agentType") or "", where=where)
+        return self.row(aid, log, state, act, meta, title=title, label=log.label or label(title) or "Subagent", about=about(log.prompt), lead=False, kind=meta.get("agentType") or "", where=where)
 
     @staticmethod
     def busy(log, now):
@@ -661,6 +689,15 @@ class Office:
         return {"id": aid, "state": state, "act": act, "steps": [dict(s) for s in log.steps], "done": done,
                 "since": log.first, "last": log.last, "at": list(log.open.values())[-1]["at"] if log.open else log.last, "calls": log.calls, "report": bool(log.report),
                 "model": model, "model_name": model_name(model), "effort": effort, **more}
+
+    def file(self, aid):
+        """(an agent's transcript, whether it leads its chat), or None."""
+        for chat in self.chats.values():
+            if chat.sid == aid:
+                return chat.path, True
+            if aid in chat.subs:
+                return chat.subs[aid]["tail"].path, False
+        return None
 
     def detail(self, aid):
         """What one agent has been doing, the files it changed, and its final report."""

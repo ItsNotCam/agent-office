@@ -71,8 +71,20 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 5,
-            "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"
+            "timeout": 86400,
+            "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" hold 2>/dev/null || true"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "asyncRewake": true,
+            "timeout": 604800,
+            "command": "f=\"$HOME/.local/share/agent-office/app/hooks/office_hook.py\"; [ -f \"$f\" ] || exit 0; exec /usr/bin/python3 -I -S \"$f\" wait"
           }
         ]
       }

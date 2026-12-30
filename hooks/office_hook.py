@@ -5,6 +5,10 @@ gives up after a second. With the office closed it leaves at once.
 
 It also carries the user's notes and stops. The office marks an agent that has one
 pending with a file in <data>/pending, so calls about to be made cost nothing without it.
+
+Two events run it with a word after it, and then it stays:
+  hold  (PermissionRequest) waits for an answer given on the page. Claude Code asks in the app at the same time, takes the first answer, and ends this script if that wasn't ours.
+  wait  (Stop) waits for a note to a chat that is between turns. Ending with code 2 then gives the chat a turn.
 """
 import os
 import sys
@@ -24,6 +28,7 @@ SAY = {  # {name} and {lead} come from the office
     "name": NAME.strip() + NOTES,
     "start": NAME + f"A person is following this agent on the Agent Office board, and its progress there comes from the {TOOL} tool. "
              "Before starting, call it with steps: 3-7 short steps for this task. After finishing each one, call it with done: how many are finished. "
+             "Send label with it too: one or two words for what this agent works on, such as \"Cart query\". The board shows that in place of its name. "
              "Skip this for a job of one or two steps, or if that tool isn't available here." + NOTES,
     "steps": f"The Agent Office board shows no steps for this agent yet. Call {TOOL} with steps (3-7 short ones) and done (how many are already finished). "
              "Ignore this if that tool isn't available here.",
@@ -33,14 +38,22 @@ SAY = {  # {name} and {lead} come from the office
 }
 
 
+NUDGE = (f"A note from the user is waiting for this chat in Agent Office. It isn't in this message: the office's own hook hands it over with your next tool call. "
+         f"Call {WHO} once, with no name, to collect it. If the note has already arrived, just act on it.")
+
+
 def cut(value):
     return value[:2000] if isinstance(value, str) else value
 
 
+def named(agent):
+    """Whether this is an id, and so safe as part of a path."""
+    return isinstance(agent, str) and 0 < len(agent) <= 128 and agent.isascii() and agent.replace("-", "a").replace("_", "a").isalnum()
+
+
 def marked(agent):
-    """Whether something is pending for this agent. The id is checked before it becomes part of a path."""
-    safe = isinstance(agent, str) and 0 < len(agent) <= 128 and agent.isascii() and agent.replace("-", "a").replace("_", "a").isalnum()
-    return safe and os.path.exists(os.path.join(DATA, "pending", agent))
+    """Whether something is pending for this agent."""
+    return named(agent) and os.path.exists(os.path.join(DATA, "pending", agent))
 
 
 def anything():
@@ -50,8 +63,91 @@ def anything():
         return False
 
 
+def post(path, news, token, wait=None):
+    """The office's answer. With `wait`, it may take as long as it likes, and wait() says every second whether to go on."""
+    import json
+    import select
+    import socket
+    body = json.dumps(news).encode()
+    with socket.create_connection(("127.0.0.1", PORT)) as s:
+        s.sendall(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nX-Office-Token: {token}\r\n"
+                  f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+        got = b""
+        while True:
+            while wait and not select.select([s], [], [], 1)[0]:
+                if not wait():
+                    os._exit(0)
+            part = s.recv(4096)
+            if not part:
+                break
+            got += part
+    head, _, reply = got.partition(b"\r\n\r\n")
+    if not head:
+        raise OSError("the office closed")
+    return json.loads(reply) if b" 200 " in head.split(b"\r\n")[0] else {}
+
+
+def hold(d, token, parent):
+    """Wait for the user to answer this request on the page. When the office restarts meanwhile, ask it again."""
+    import json
+    import time
+    news = {k: d[k] for k in ("session_id", "agent_id", "tool_name", "tool_input") if d.get(k)}
+    here = lambda: os.getppid() == parent  # not once Claude Code has gone
+    while here():
+        try:
+            answer = post("/api/hold", news, token, here)
+        except OSError:
+            time.sleep(2)
+            continue
+        if answer.get("decision"):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": answer["decision"]}}))
+        return
+
+
+def wait(raw):
+    """Stay until the office has a note for this chat, its next turn ends, or Claude Code goes. Returns whether to wake it."""
+    import json
+    import time
+    parent, chat = os.getppid(), json.loads(raw).get("session_id")
+    if not named(chat) or not os.path.isdir(DATA):
+        return False
+    with open("/proc/self/stat") as f:
+        me = f"{os.getpid()} {f.read().rsplit(')', 1)[1].split()[19]}"
+    ear, bell = os.path.join(DATA, "listening", chat), os.path.join(DATA, "wake", chat)
+    os.makedirs(os.path.dirname(ear), mode=0o700, exist_ok=True)
+    if os.path.exists(bell):
+        os.remove(bell)  # from before
+    with open(f"{ear}.{os.getpid()}", "w", encoding="utf-8") as f:
+        f.write(me)
+    os.replace(f.name, ear)
+
+    def mine():
+        try:
+            with open(ear, encoding="utf-8") as f:
+                return f.read() == me
+        except OSError:
+            return False
+    rung = False
+    while not rung and os.getppid() == parent and mine():
+        time.sleep(0.5)
+        rung = os.path.exists(bell)
+    if mine():
+        os.remove(ear)
+        if rung:
+            os.remove(bell)
+            return True
+    return False
+
+
 def main():
     raw = sys.stdin.buffer.read()
+    if sys.argv[1:] == ["wait"]:
+        if wait(raw):
+            sys.stderr.write(NUDGE)
+            sys.stderr.flush()
+            os._exit(2)
+        return
+    parent = os.getppid()
     # Every call about to be made: only worth it with something pending.
     quiet = b'"hook_event_name":"PreToolUse"' in raw or b'"hook_event_name":"UserPromptSubmit"' in raw
     if quiet and not anything():
@@ -59,28 +155,25 @@ def main():
     with open(os.path.join(DATA, "token"), encoding="utf-8") as f:
         token = f.read().strip()
     import signal
-    import socket
     signal.signal(signal.SIGALRM, lambda *_: os._exit(0))
     signal.setitimer(signal.ITIMER_REAL, 1)
     import json
     d = json.loads(raw)
     if quiet and not marked(d.get("agent_id") or d.get("session_id")):
         return
-    with socket.create_connection(("127.0.0.1", PORT)) as s:
-        news = {k: cut(d[k]) for k in SENT if d.get(k)}
-        args = d.get("tool_input")
-        if d.get("hook_event_name") == "PermissionRequest" and isinstance(args, dict):
-            news["tool_input"] = {k: cut(args[k]) for k in ARGS if k in args}
-        result = d.get("tool_response")
-        if d.get("tool_name") == "Agent" and isinstance(result, dict):
-            news["helper"] = cut(result.get("agentId"))
-        if str(d.get("prompt") or "").startswith(("<task-notification", "<cross-session-message", "<system-reminder")):
-            news["auto"] = True  # not typed by the user, so it lifts no stop
-        body = json.dumps(news).encode()
-        s.sendall(f"POST /api/hook HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nX-Office-Token: {token}\r\n"
-                  f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
-        head, _, reply = b"".join(iter(lambda: s.recv(4096), b"")).partition(b"\r\n\r\n")
-    answer = json.loads(reply) if b" 200 " in head.split(b"\r\n")[0] else {}
+    news = {k: cut(d[k]) for k in SENT if d.get(k)}
+    args = d.get("tool_input")
+    if d.get("hook_event_name") == "PermissionRequest" and isinstance(args, dict):
+        news["tool_input"] = {k: cut(args[k]) for k in ARGS if k in args}
+    result = d.get("tool_response")
+    if d.get("tool_name") == "Agent" and isinstance(result, dict):
+        news["helper"] = cut(result.get("agentId"))
+    if str(d.get("prompt") or "").startswith(("<task-notification", "<cross-session-message", "<system-reminder")):
+        news["auto"] = True  # not typed by the user, so it lifts no stop
+    answer = post("/api/hook", news, token)
+    if sys.argv[1:] == ["hold"] and d.get("hook_event_name") == "PermissionRequest":
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        return hold(d, token, parent)
     line = SAY.get(answer.get("say"))
     if line:
         line = line.replace("{name}", str(answer.get("name"))).replace("{lead}", str(answer.get("lead"))).replace("{step}", str(answer.get("step")))

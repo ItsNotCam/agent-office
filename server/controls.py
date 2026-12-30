@@ -13,12 +13,17 @@ import subprocess
 import threading
 import time
 
+import transcripts
+
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}")  # safe as a file name
 GONE = ("done", "stopped", "closed")
 REPORTS = ("SubagentHandback", "StructuredOutput")  # a stopped agent may still deliver its report
 CARRIES = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit")  # events whose answer can hold a note
 SHOWN = 5 * 60_000  # ms "delivered" stays on the page
-LONGEST = 2000  # characters in a note
+LONGEST = 8000  # characters in a note
+ROOM = 9000  # characters of notes in one answer: Claude Code puts anything over 10,000 in a file instead
+NUDGES, AGAIN = 2, 60_000  # tries at waking a chat for a note, and ms between them
+ASLEEP = ("idle", "dormant", "waiting", "failed")  # states of a chat between turns
 CODE_LIFE = 10 * 60_000
 YEAR = 365 * 24 * 3600
 TRIES, MINUTE = 5, 60  # wrong codes allowed, per so many seconds
@@ -57,9 +62,13 @@ def tailnet_ip():
 class Controls:
     def __init__(self, db, data):
         self.db, self.folder = db, os.path.join(data, "pending")
+        self.ears, self.bells = os.path.join(data, "listening"), os.path.join(data, "wake")
+        self.nudged = {}  # chat id -> (the note it was woken for, how often, when)
         self.lock = threading.RLock()
         self.wrong = []  # when wrong codes came in
         db.execute("create table if not exists notes (n integer primary key, agent text, body text, sent int)")
+        if "at" not in [c[1] for c in db.execute("pragma table_info(notes)")]:
+            db.execute("alter table notes add column at int")
         db.execute("create table if not exists stops (agent text primary key, lead int, refused int)")
         db.execute("create table if not exists dismissed (agent text primary key, last int)")
         db.execute("create table if not exists heard (chat text primary key)")
@@ -96,13 +105,24 @@ class Controls:
         """At start: make the markers agree with the database."""
         os.makedirs(self.folder, mode=0o700, exist_ok=True)
         os.chmod(self.folder, 0o700)
+        for chat in os.listdir(self.ears) if os.path.isdir(self.ears) else []:  # left by scripts that were killed
+            if not self.listens(chat):
+                os.remove(os.path.join(self.ears, chat))
         for agent in {*os.listdir(self.folder), *(a for a, in self.rows("select agent from notes where sent is null union select agent from stops"))}:
             self.mark(agent)
 
     def note(self, agent, text):
+        """Returns the note's number. Writing to an agent that was stopped means it should carry on, so that ends the stop."""
         with self.lock:
-            self.write("insert into notes (agent, body) values (?, ?)", agent, text)
+            self.clear(agent)
+            self.write("insert into notes (agent, body, at) values (?, ?, ?)", agent, text, now_ms())
             self.mark(agent)
+            return self.rows("select max(n) from notes where agent = ?", agent)[0][0]
+
+    def notes(self, agent, few=30):
+        """An agent's latest notes, oldest first."""
+        rows = self.rows("select n, body, at, sent from notes where agent = ? order by n desc limit ?", agent, few)
+        return [{"n": n, "text": body, "at": at or sent, "sent": sent} for n, body, at, sent in reversed(rows)]
 
     def stop(self, agent, lead):
         with self.lock:
@@ -134,11 +154,16 @@ class Controls:
             if event == "UserPromptSubmit" and not aid and not d.get("auto"):
                 self.clear(agent)  # the user is talking to this chat again
             if event in CARRIES and not (event.startswith("PostToolUse") and tool in REPORTS):
-                notes = self.rows("select body from notes where agent = ? and sent is null order by n", agent)
+                notes, size = [], 0
+                for n, body in self.rows("select n, body from notes where agent = ? and sent is null order by n", agent):
+                    size += len(NOTE) + len(body)
+                    if notes and size > ROOM:
+                        break  # the rest goes with its next call
+                    notes.append((n, body))
                 if notes:
-                    self.write("update notes set sent = ? where agent = ? and sent is null", now, agent)
+                    self.write("update notes set sent = ? where agent = ? and sent is null and n <= ?", now, agent, notes[-1][0])
                     self.mark(agent)
-                    out["note"] = "\n".join(NOTE + body for body, in notes)
+                    out["note"] = "\n".join(NOTE + body for _, body in notes)
             if event == "PreToolUse" and tool not in REPORTS and self.rows("select 1 from stops where agent = ?", agent):
                 self.write("update stops set refused = 1 where agent = ?", agent)
                 out["deny"] = STOP
@@ -159,6 +184,38 @@ class Controls:
                     a["note"] = "waiting" if sent is None else "delivered" if last and now - sent < SHOWN else None
                     stop = self.rows("select refused from stops where agent = ?", a["id"])
                     a["stop"] = ("refused" if stop[0][0] else "asked") if stop else None
+
+    # Waking a chat between turns. Its last turn left a script running (office_hook.py wait), which ends when its bell file appears.
+    # Claude Code then gives the chat a turn, and the note goes along with that as with any other.
+
+    def listens(self, chat):
+        """Whether that script is there for this chat."""
+        try:
+            with open(os.path.join(self.ears, chat), encoding="utf-8") as f:
+                pid, started = f.read().split()
+        except (OSError, ValueError):
+            return False
+        return transcripts.alive({"pid": pid, "procStart": started})
+
+    def ring(self, chats, now):
+        """Say how a message would reach each agent, and wake the chats that are between turns with one waiting."""
+        for c in chats:
+            for i, a in enumerate(c["agents"]):
+                if not a["can"]:
+                    a["way"] = None
+                elif i or a["state"] not in ASLEEP:
+                    a["way"] = "step"
+                else:
+                    last, tries, at = self.nudged.get(a["id"], (0, 0, 0))
+                    waiting = self.rows("select max(n) from notes where agent = ? and sent is null", a["id"])[0][0]
+                    if waiting and waiting == last and (tries >= NUDGES or now - at < AGAIN):
+                        a["way"] = "turn" if tries >= NUDGES and now - at >= AGAIN else "wake"
+                        continue
+                    a["way"] = "wake" if self.listens(a["id"]) else "turn"
+                    if waiting and a["way"] == "wake":
+                        self.nudged[a["id"]] = waiting, tries + 1 if waiting == last else 1, now
+                        os.makedirs(self.bells, mode=0o700, exist_ok=True)
+                        os.close(os.open(os.path.join(self.bells, a["id"]), os.O_WRONLY | os.O_CREAT, 0o600))
 
     # Pairing
 
