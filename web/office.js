@@ -641,6 +641,7 @@ export function draw() {
   drawTip();
   scene.draw();
   sky.over(outside() ? scene : null);
+  sky.follow();
   wake();
 }
 
@@ -853,7 +854,7 @@ export function start() {
     addEventListener('pointercancel', up);
   });
   v.addEventListener('scroll', () => {
-    if (scene && look()) scene.draw();
+    if (scene && look()) scene.draw(), sky.follow();
     drawTip();
   });
   // Zoom eases towards where it's been sent. Asking again while it moves just sends it further.
@@ -864,7 +865,7 @@ export function start() {
     const left = Math.log(goal / zoom);
     if (calm() || Math.abs(left) < .004) zoom = goal, easing = 0;
     else zoom *= Math.exp(left * (1 - Math.exp(-15 * dt))), easing = requestAnimationFrame(glide);
-    if (easing) resize(), ride(), scene.draw(), drawTip();  // on the way there, nothing is built or measured again
+    if (easing) resize(), ride(), scene.draw(), sky.follow(), drawTip();  // on the way there, nothing is built or measured again
     else draw(), aim = null;
   };
   // Zooms to `to`, taking what's at `from` on the page to `at`. With neither, it's going back to fit.

@@ -31,6 +31,14 @@ function tint(c, colour) {
   c.restore();
 }
 
+// Catches up in the same frame once the drawing under it has been moved or sized, as by a zoom. Its own turn may have come before
+// that, and it would show the clouds where they were for as long as the zoom goes on.
+export function follow() {
+  if (!going) return;
+  cancelAnimationFrame(going);
+  tick(performance.now());
+}
+
 function tick(at) {
   going = 0;
   const canvas = $('sky');
