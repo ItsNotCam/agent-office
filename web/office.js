@@ -597,6 +597,17 @@ function closePanel() {
   live.draw();
   if (inside) focus(list ? 'side' : 'tags', 'agent', was);
 }
+// What the search goes to: a room, someone in it, or a repo's city.
+export const repos = () => (fams = families(rooms()), cities());
+export function jump(chatId, agentId) {
+  if (!chat(chatId)) return;  // it left while the results were up
+  if (agentId) return visit(chatId, agentId);
+  if (cur !== chatId) go(chatId);
+}
+export function jumpRepo(key) {
+  if (!grouped) $('by-repo').click();  // only grouped by repo does one have a city
+  go(null, key);
+}
 export function leave() {
   const was = cur ? main(cur) : TOWN + town, keys = document.activeElement.matches(':focus-visible');
   go(null, cur ? town : null);

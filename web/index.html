@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/controls.css">
 <link rel="stylesheet" href="/reports.css">
 <link rel="stylesheet" href="/rack.css">
+<link rel="stylesheet" href="/search.css">
 </head>
 <body>
 <header>
@@ -33,6 +34,7 @@
       <div id="scene" role="group" aria-label="Office"><div id="world"><canvas id="picture" aria-hidden="true"></canvas><canvas id="sky" aria-hidden="true" hidden></canvas></div><div id="tags"></div></div>
     </div>
     <div id="empty" hidden><img src="/img/icon.webp" alt=""><h2>No active chats</h2><p>Open a chat in a covered folder and it appears here automatically.</p></div>
+    <div id="search" role="search"><input id="search-field" type="text" role="combobox" aria-label="Search chats, names, repos, branches and tasks" aria-controls="search-results" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Search  ( Shift+Space )"><ul id="search-results" role="listbox" aria-label="Results" hidden></ul></div>
     <div id="zoom" class="seg"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
     <button id="back" data-chat="" data-agent="exit" aria-label="Back to city" hidden></button>
     <button id="to-map" hidden><svg viewBox="0 0 8 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h-1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h1v-2h4v-3h-4z"/></svg><span>BACK TO MAP</span></button>
@@ -69,5 +71,6 @@
 </main>
 <script type="module" src="/app.js"></script>
 <script type="module" src="/usage.js"></script>
+<script type="module" src="/search.js"></script>
 </body>
 </html>
