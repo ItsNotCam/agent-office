@@ -51,7 +51,7 @@ Point at a building to see how its chat is doing. Click it to go in, and an agen
 
 **Group by repo**, at the bottom right, shows a map with a city for every repo, and your browser remembers it. A city's sign has the repo's name, in the colour of whoever needs you first, and its own small data center counts what its chats are running. Click a city to go in, and **Back to map** or Escape to come out. The arrow beside a city's sign takes the repo out of the office, after asking. `office cover` brings it back. Cities keep their place as chats open and close. A chat is in the city of the repo it was opened in. One that was opened outside a repo is in the city of the first one it works in, until it moves to a repo's folder. Before either, it's in **Elsewhere**.
 
-The map and its cities have weather, for show, from fog to a meteor storm. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts. On the map it's also day or night, by your own clock: sunrise and sunset are worked out for the main city of your time zone. The menu beside the clock holds it at one time of day.
+The map and its cities have weather, for show, from fog to a meteor storm. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. **Real time** there follows the weather now in the main city of your time zone, from [Open-Meteo](https://open-meteo.com/), looking again every 10 minutes. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts. On the map it's also day or night, by your own clock: sunrise and sunset are worked out for the main city of your time zone. The menu beside the clock holds it at one time of day.
 
 The Claude app stops the program of a chat that hasn't been used for a while. Its building then stays, dark, for a day after the chat's last activity. A new message in the chat wakes it, and **Leave** takes it out sooner. A chat you archive or delete in the app goes at once, and comes back if you unarchive it. A chat you closed in a terminal stays that long too.
 
@@ -79,7 +79,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 ## Privacy
 
 - The page answers on this computer only. If you use Tailscale, it also answers on your Tailscale address, but only to browsers you've paired. It's never open to your local network.
-- What your agents did is read from `~/.claude` and stays on this computer. The page loads nothing from other sites.
+- What your agents did is read from `~/.claude` and stays on this computer. The page loads nothing from other sites. With **Real time** weather picked, the office asks Open-Meteo for the weather at your time zone's main city, and sends it nothing else but that city's position.
 - A paired browser can read everything the office shows and can steer your agents. Pair only your own devices.
 
 ## How it's put together

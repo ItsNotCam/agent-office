@@ -21,7 +21,7 @@ Australia/Sydney -33.9 151.2|Australia/Melbourne -37.8 145|Pacific/Auckland -36.
   return [zone, {lat: +lat, lon: +lon, place: zone.split('/').at(-1).replaceAll('_', ' ')}];
 }));
 // For a zone that isn't listed it's a spot on the equator, as far east as the clock says.
-const here = () => CITIES.get(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? {lat: 0, lon: -new Date().getTimezoneOffset() / 4, place: null};
+export const here = () => CITIES.get(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? {lat: 0, lon: -new Date().getTimezoneOffset() / 4, place: null};
 
 // The usual formula for sunrise and sunset, on this day of the calendar there. Where the sun stays up or down all day, `stays` is 1 or 0 instead.
 export function sunOn({lat, lon}, year, month, day) {

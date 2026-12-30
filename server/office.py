@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(APP, "server"))
 import transcripts  # noqa: E402
 from names import Names  # noqa: E402
 import controls  # noqa: E402
+import forecast  # noqa: E402
 import notify  # noqa: E402
 import reports  # noqa: E402
 import processes  # noqa: E402
@@ -566,6 +567,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/state":
             body = self.live.wait(0, 5)[1]
             return self.reply(200, body, "application/json") if body else self.reply(503, "Still starting")
+        if url.path == "/api/weather":
+            q = parse_qs(url.query)
+            found = forecast.read(q.get("lat", [""])[0], q.get("lon", [""])[0])
+            return self.reply(200, json.dumps(found), "application/json") if found else self.refuse(400, "no such place")
         if url.path == "/api/usage":
             return self.reply(200, json.dumps(usage.read()), "application/json")
         if url.path == "/api/who":

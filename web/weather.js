@@ -2,8 +2,9 @@
 import {calm} from './common.js';
 import {BAYER, patches, rng, tiled} from './ground.js';
 import * as meteors from './meteors.js';
+import {here} from './sun.js';
 
-export const KINDS = [['random', 'Random'], ['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow'], ['meteors', 'Meteor shower'], ['meteorstorm', 'Meteor storm']];
+export const KINDS = [['random', 'Random'], ['real', 'Real time'], ['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow'], ['meteors', 'Meteor shower'], ['meteorstorm', 'Meteor storm']];
 
 // ---------- a small picture of each ----------
 
@@ -11,6 +12,7 @@ export const KINDS = [['random', 'Random'], ['clear', 'Clear skies'], ['cloudy',
 const INK = {y: '#f2b63c', o: '#d98324', w: '#f4f8ff', g: '#a9b8cf', d: '#7486a6', b: '#3f8fd8', k: '#2c2a38', r: '#cf4326'};
 const PICTURES = {
   random: ['kkkkkkkkk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kwwwkwwwk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kkkkkkkkk'],
+  real: ['  kkkkk  ', ' kwwwwwk ', 'kwwwkwwwk', 'kwwwkwwwk', 'kwwwkkkwk', 'kwwwwwwwk', 'kwwwwwwwk', ' kwwwwwk ', '  kkkkk  '],
   clear: ['    y    ', ' y     y ', '   yyy   ', '  yyyyy  ', 'y yyyyy y', '  yyyyo  ', '   yoo   ', ' y     y ', '    y    '],
   cloudy: ['         ', '   www   ', '  wwwww  ', ' wwwwwww ', 'wwwwwwwww', 'wwwwwwwgg', ' ggggggg ', '         ', '         '],
   fog: ['         ', ' ggggggg ', '         ', 'ggggg ggg', '         ', ' ggg gggg', '         ', 'ggggggg  ', '         '],
@@ -64,16 +66,45 @@ function chance() {
   become(all[Math.floor(Math.random() * all.length)]);
 }
 export function pick(kind) {
-  if (!SORTS[kind]) kind = 'random';
+  if (kind !== 'real' && !SORTS[kind]) kind = 'random';
   until = Infinity;
-  if (kind !== 'random') become(kind);
-  else calm() ? become('clear') : chance();
+  real = kind === 'real';
+  document.getElementById('weather')?.removeAttribute('title');
+  if (real) look_outside();
+  else {
+    clearTimeout(again), asked++;
+    if (kind !== 'random') become(kind);
+    else calm() ? become('clear') : chance();
+  }
+}
+
+// ---------- the weather there really is ----------
+
+// What Open-Meteo's weather codes, the WMO's, look like here.
+export const kindOf = code => code >= 95 || code === 82 ? 'storm' : code >= 85 || code >= 71 && code <= 77 ? 'snow'
+  : code >= 51 ? 'rain' : code >= 45 ? 'fog' : code >= 2 ? 'cloudy' : 'clear';
+const LOOK = 600_000, RETRY = 60_000;  // ms between looks, and after one that got no answer
+let real = false, again = 0, asked = 0;
+// Takes on the weather of your time zone's main city, and looks again later. Until there's an answer it stays as it is.
+async function look_outside() {
+  clearTimeout(again);
+  const mine = ++asked, {lat, lon, place} = here();
+  if (!place) return become('clear');  // an unlisted zone: there's nowhere to ask about
+  let code = null;
+  try { code = (await (await fetch(`/api/weather?lat=${lat}&lon=${lon}`)).json()).code; } catch {}
+  if (mine !== asked) return;  // something else was picked meanwhile
+  again = setTimeout(look_outside, code == null ? RETRY : LOOK);
+  if (code == null) return;
+  if (now.kind === 'off') was = kindOf(code);
+  else become(kindOf(code));
+  document.getElementById('weather')?.setAttribute('title', `Weather in ${place}, by Open-Meteo.com`);
 }
 // Turns the weather off, clouds and lying snow and all, or back on as it was.
 export function play(on) {
   if (on === (now.kind !== 'off')) return;
   if (!on) was = now.kind;
   else if (until < Infinity) hold();
+  else if (real) look_outside();
   become(on ? was : 'off');
 }
 

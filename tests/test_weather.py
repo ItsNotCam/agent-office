@@ -1,7 +1,10 @@
 """The sky over the map: weather that changes by chance, snow that lies and melts, and the real sun, in a headless browser. Skipped where there's none."""
 import unittest
+from unittest import mock
 
 import test_labels
+
+forecast = test_labels.demo.office.forecast
 
 CHANCE = """
 const {pick, play, drift: move, now} = await import('/weather.js');
@@ -32,6 +35,21 @@ if (now.kind !== was) say(`it was ${was} and came back as ${now.kind}`);
 pick('snow');
 for (let n = 0; n < 900; n++) time += 1000, drift(1);
 if (now.kind !== 'snow' || now.snow !== .8) say(`picked snow and got ${JSON.stringify(now)}`);
+"""
+
+REAL = """
+const {pick, play, kindOf, now} = await import('/weather.js');
+const say = m => bad.add(m), until = async (what, test) => { for (let n = 0; n < 200; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}, and was ${now.kind}`); };
+for (const [kind, codes] of Object.entries({clear: [0, 1], cloudy: [2, 3], fog: [45, 48], rain: [51, 57, 61, 67, 80, 81], snow: [71, 77, 85, 86], storm: [82, 95, 99]}))
+  for (const code of codes) if (kindOf(code) !== kind) say(`code ${code} is ${kindOf(code)}, and should be ${kind}`);
+Intl.DateTimeFormat.prototype.resolvedOptions = () => ({timeZone: 'America/New_York'});
+pick('real');
+await until('the rain there is', () => now.kind === 'rain');
+play(false), play(true);
+if (now.kind !== 'rain') say(`turned off and on it was ${now.kind}`);
+pick('snow');
+await wait(200);
+if (now.kind !== 'snow') say(`picking snow left ${now.kind}`);
 """
 
 SNOW = """
@@ -105,6 +123,17 @@ class WeatherTest(unittest.TestCase):
 
     def test_random_weather_holds_for_some_minutes_and_is_never_the_same_twice(self):
         self.check(CHANCE)
+
+    def test_real_time_weather_is_what_open_meteo_says(self):
+        self.check(REAL)
+
+    def test_an_answer_is_kept_and_a_bad_place_is_not_asked_about(self):
+        asked = []
+        with mock.patch.object(forecast, "ask", lambda *spot: asked.append(spot) or 3), mock.patch.dict(forecast.kept, clear=True):
+            self.assertEqual([forecast.read("40.7", "-74"), forecast.read("40.71", "-74.0")], [{"code": 3}] * 2)
+            for lat, lon in (("", ""), ("nan", "0"), ("91", "0"), ("0", "181")):
+                self.assertIsNone(forecast.read(lat, lon))
+        self.assertEqual(asked, [(40.7, -74.0)])
 
     def test_snow_lies_on_the_map_and_in_a_city_and_melts_again(self):
         self.check(SNOW, 6)

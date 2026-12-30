@@ -113,6 +113,9 @@ class LabelsTest(unittest.TestCase):
         if repos:
             demo.resize(repos)
         done, found, many = threading.Event(), [], []
+        asking = mock.patch.object(demo.office.forecast, "ask", lambda lat, lon: 61)  # no check asks Open-Meteo
+        asking.start()
+        self.addCleanup(asking.stop)
 
         class Page(demo.Page):
             live = demo.Demo()
