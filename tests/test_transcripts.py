@@ -304,13 +304,26 @@ class TranscriptTest(Case):
         self.chat(prompt(), {**say("Commit it?"), "uuid": "r1"})
         self.covers = [("chat", "s1")]
         self.app("mine", "s1")
-        self.assertIsNone(self.look("s1")["offer"])
+        self.assertEqual(self.look("s1")["offer"]["replies"], [])
         os.utime(self.app("mine", "s1", answerBox=box("r1", "Commit", " Not  yet ", "")), (1, 1))  # a moment later, sooner than it's read again
         self.assertEqual(self.look("s1", 1)["offer"], {"after": "r1", "ask": "Commit it?", "replies": ["Commit", "Not yet"]})
+        self.assertEqual([self.look("s1", 1)[k] for k in ("state", "act")], ["needs", "Commit it?"])
         self.chat({**prompt("no"), "uuid": "u2"}, {**say("Fine."), "uuid": "r2"})
         self.assertIsNone(self.look("s1", 2)["offer"])
         for odd in ("x", {}, {"actions": [3, {"label": 4}], "afterUuid": "r2"}, {"actions": None}):
             self.assertEqual(kin.offer(odd), {})
+
+    def test_a_reply_that_ends_on_a_question_needs_you(self):
+        self.session("s1", 41, "idle")
+        self.chat(prompt(), {**say("I found **two** ways. Is A right?\n\nWant me to add `it` to [pcg](x.md)?"), "uuid": "r1"})
+        asked = self.look("s1")
+        self.assertEqual((asked["state"], asked["act"], asked["offer"]), ("needs", "Want me to add it to pcg?", {"after": "r1", "ask": "Want me to add it to pcg?", "replies": []}))
+        self.assertEqual(self.look("s1", 3600)["state"], "needs")  # however long it takes
+        self.chat({**prompt("yes"), "uuid": "u2"})
+        self.assertIsNone(self.look("s1")["offer"])
+        for text in ("Why? Because it was late.", "Done.", "", "> Is it?", "```\nx ?\n```"):
+            self.assertEqual(T.question(text), "", text)
+        self.assertEqual(T.question("- Fixed. **Push it now?**"), "Push it now?")
 
     def test_subchats_follow_their_parent(self):
         self.covers = [("chat", "mum")]

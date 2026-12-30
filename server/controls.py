@@ -203,7 +203,7 @@ class Controls:
             for i, a in enumerate(c["agents"]):
                 if not a["can"]:
                     a["way"] = None
-                elif i or a["state"] not in ASLEEP:
+                elif i or a["state"] not in ASLEEP and not a.get("offer"):  # one that asked you something is between turns too
                     a["way"] = "step"
                 else:
                     last, tries, at = self.nudged.get(a["id"], (0, 0, 0))

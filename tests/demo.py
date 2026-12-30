@@ -41,6 +41,8 @@ def chat(cid, title, state, agents, parent=None):
     for a in agents:
         a["label"] = "" if a["lead"] else office.transcripts.label(a["title"])
     if cid == "c-flaky":
+        state = "needs"
+        agents[0].update(state="needs", act="Should I commit the fix to main?")
         agents[0]["offer"] = {"after": "r1", "ask": "Should I commit the fix to main?", "replies": ["Commit changes", "Show me the diff first"]}
     at = agents[0]["where"]
     home = {"key": f"/home/you/projects/{at['repo']}", "repo": at["repo"]} if at else office.transcripts.ELSEWHERE
@@ -259,7 +261,7 @@ class Demo:
                 if a["state"] == "needs" and a["id"] not in self.held and not a["lead"]:
                     self.held[a["id"]] = {"key": "ask-" + a["id"], "agent": a["id"], "at": now, "what": "permission", "tool": "Bash", "title": "Bash", "why": a["act"].split(": ")[-1].capitalize(),
                                           "text": "npm run mail -- --to sample@example.com \\\n  --template sign-in-help", "questions": []}
-                elif a["state"] == "needs" and a["id"] not in self.held:
+                elif a["state"] == "needs" and a["id"] not in self.held and not a.get("offer"):
                     self.held[a["id"]] = {"key": "ask-" + a["id"], "agent": a["id"], "at": now, "what": "question", "tool": "AskUserQuestion", "title": "", "why": "", "text": "", "questions": [
                         {"question": a["act"], "header": "Layout", "multi": False, "options": [{"label": "Two columns", "desc": "Fits more on a wide screen"}, {"label": "One column", "desc": "Reads the same everywhere"}]}]}
                 a["asks"] = int(bool(self.held.get(a["id"])))
@@ -273,7 +275,7 @@ class Demo:
                 r.update(state="complete", body=SUMMARY if r["kind"] == "summary" else REPORT, got=now)
             c["asks"] = r and {"n": r["n"], "kind": r["kind"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
         for a in (a for c in CHATS for a in c["agents"]):
-            a["way"] = None if not a["can"] else "step" if not a["lead"] or a["state"] in ("working", "thinking", "needs") else "wake"
+            a["way"] = None if not a["can"] else "step" if not a["lead"] or a["state"] in ("working", "thinking", "needs") and not a.get("offer") else "wake"
         a = LIVELY
         a["done"] = 1 + int((now - START) / 15000) % 4
         for k, s in enumerate(a["steps"]):

@@ -524,10 +524,10 @@ function drawPanel() {
     ['top', `<div class="top">${face(a)}<div><h2>${a.label ? esc(a.label) : name(a)}</h2>${a.label ? `<p>${name(a)}</p>` : ''}<p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
     ['job', `<p class="job">${esc(job(a))}</p>`],
     ...a.about ? [['about', `<p class="about">${esc(a.about)}</p>`]] : [],
-    ['open', `<p class="acts"><button${a.asks > 0 ? ' class="answer"' : ''} data-win="${esc(a.id)}">${a.asks > 0 ? 'Answer' : 'Chat'}</button>${
+    ['open', `<p class="acts"><button${a.asks > 0 || a.offer ? ' class="answer"' : ''} data-win="${esc(a.id)}">${a.asks > 0 || a.offer ? 'Answer' : 'Chat'}</button>${
       openChat(c)}</p>`],
     ['facts', facts(a)],
-    ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b>${a.asks > 0 ? `<p><button data-win="${esc(a.id)}">Answer it in the chat</button></p>` : '<p>Answer it in the chat.</p>'}</div>` : doing(a)],
+    ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b>${a.asks > 0 || a.offer ? `<p><button data-win="${esc(a.id)}">Answer it in the chat</button></p>` : '<p>Answer it in the chat.</p>'}</div>` : doing(a)],
     ...controls(a, c),
     ['steps', q == null ? '<p class="act">No steps listed, so no progress bar.</p>' : `<div>${progress(q)}${steps(a)}</div>`],
     ['report', `<div>${report(a)}</div>`],

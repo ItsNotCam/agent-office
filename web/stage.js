@@ -31,7 +31,7 @@ const WORDS = {permission: 'Needs your permission', question: 'Has a question fo
 const STATES = {thinking: 'working', idle: 'turn', dormant: 'asleep'};
 
 // Which picture fits an agent. A question and a permission are the same state, but not the same to you.
-export const stage = a => a.state === 'needs' ? /^Needs/.test(a.act ?? '') ? 'permission' : 'question' : STATES[a.state] ?? (ART[a.state] ? a.state : 'quiet');
+export const stage = a => a.state === 'needs' ? !a.offer && /^Needs/.test(a.act ?? '') ? 'permission' : 'question' : STATES[a.state] ?? (ART[a.state] ? a.state : 'quiet');
 export const word = a => WORDS[stage(a)] ?? SAY[a.state] ?? '';
 
 const drawn = new Map();

@@ -216,7 +216,7 @@ function fold(t) {
     const by = k.agent !== t.id && who(k.agent);
     items.push({id: `a${k.key}`, kind: 'ask', ask: k.key, what: k.what, tool: k.tool, title: k.title, why: k.why, text: k.text, by: by ? called(by.a) : '', questions: k.questions});
   }
-  if (a?.state === 'needs' && !a.asks && !t.asks.length) items.push({id: 'elsewhere', kind: 'elsewhere', text: a.act});
+  if (a?.state === 'needs' && !a.asks && !a.offer && !t.asks.length) items.push({id: 'elsewhere', kind: 'elsewhere', text: a.act});
   for (const n of t.notes) if (!n.sent && !noted.has(n.n)) items.push(user(n, {delivery: {step: 'step', wake: 'waking'}[a?.way] ?? 'turn'}));
   for (const m of t.early) items.push({id: m.id, kind: 'user', text: m.text, at: m.at, images: pasted(m), via: 'page', delivery: 'sending'});
   return items;

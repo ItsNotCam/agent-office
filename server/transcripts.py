@@ -44,6 +44,15 @@ def ms(stamp):
         return None
 
 
+def question(text):
+    """What a reply asks at its very end, or "". Quoted text and code don't count, nor does a question it goes on from."""
+    last = next((x for x in reversed(str(text or "").splitlines()) if x.strip()), "").strip()
+    if last.startswith((">", "|", "```")) or not re.search(r"\?[*_)\"'\u201d]*$", last):
+        return ""
+    last = re.sub(r"^(?:[-*+]|\d+[.)]|#+)\s+|\[([^\]]*)\]\([^)]*\)|[*`]+", r"\1", last)
+    return clip(re.split(r"(?<=[.!?:])\s+", last)[-1])
+
+
 def clip(text, size=160):
     text = " ".join(str(text or "").split())
     return text if len(text) <= size else text[: size - 1].rstrip() + "…"
@@ -625,6 +634,8 @@ class Office:
         log = chat.log
         ask = next((a for a in log.open.values() if a["n"] in ASKS), None)
         busy = session.get("status") == "busy" and log.phase in ("working", "thinking", "failed")
+        asked = self.asked(chat.sid, log, now) if live and log.phase == "ended" else None
+        offer = None
         if not live:
             state, act = "closed", "This chat is closed"
         elif ask:
@@ -635,23 +646,32 @@ class Office:
             state, act = "failed", clip(log.say) or "Hit an API error"
         elif not busy and not helpers and wait and wait[1] >= log.woke:  # its next turn ends the wait
             state, act = "waiting", clip(f"Waiting: {wait[0]}")
+        elif not busy and asked:
+            state, act, offer = "needs", asked["ask"] or "Has a question for you", asked
         elif not busy:
             state, act = ("waiting", f"Waiting for {helpers} subagent{'s' * (helpers != 1)}") if helpers else ("idle", "Finished its turn")
         else:
             state, act = self.busy(log, now)
         last = max([log.last] + [a["last"] for a in subs])
         # Told to, unless it has had a turn or started waiting for something since. Or left alone for a while after its turn.
-        if state in ("idle", "failed", "waiting") and not helpers and rest and rest >= max(log.woke, wait[1] if wait else 0):
-            state, act = "dormant", "Set to dormant"
+        if (state in ("idle", "failed", "waiting") or offer) and not helpers and rest and rest >= max(log.woke, wait[1] if wait else 0):
+            state, act, offer = "dormant", "Set to dormant", None
         elif state == "idle" and now - last >= DORMANT:
             state, act = "dormant", "Not used for a while"
         title = log.title or session.get("name") or clip(log.prompt, 60) or "Untitled chat"
         lead = self.row(chat.sid, log, state, act, title=title, label="", lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
-        lead["offer"] = self.kin.offered(chat.sid, log.reply, log.last or 0, now) if state in ("idle", "waiting", "dormant") else None
+        lead["offer"] = offer
         return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
+
+    def asked(self, sid, log, now):
+        """{"after", "ask", "replies"}: what a chat's last reply asks the user, until something is said to it. Only the app has replies to offer."""
+        said, offer = question(log.say), self.kin.offered(sid, log.reply, log.last or 0, now)
+        if offer:
+            return {**offer, "ask": offer["ask"] or said}
+        return {"after": log.reply, "ask": said, "replies": []} if said and log.reply else None
 
     def sub_view(self, aid, sub, session, live, need, now, dismissed=0):
         log, meta = sub["log"], sub["meta"]

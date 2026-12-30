@@ -404,7 +404,7 @@ export function createPane(root, first, {compact = false} = {}) {
 
     const a = known?.a, steps = a?.steps ?? [];
     const early = !t.ready && !t.items.length;  // only Loading until the chat is here
-    v.tasks.hidden = early || !steps.length || !['working', 'thinking', 'waiting', 'needs', 'quiet'].includes(a.state);
+    v.tasks.hidden = early || !steps.length || !!a.offer || !['working', 'thinking', 'waiting', 'needs', 'quiet'].includes(a.state);
     if (!v.tasks.hidden) set(v.tasks, steps.map(s => `<li class="${esc(s.s)}"><i aria-hidden="true">${s.s === 'done' ? icon('check') : ''}</i>${esc(s.t)}<span class="sr">, ${s.s === 'done' ? 'done' : s.s === 'now' ? 'in progress' : 'to do'}</span></li>`).join(''));
     const helpers = a?.lead && a.state === 'waiting' ? known.c.agents.filter(x => !x.lead && ['working', 'thinking', 'waiting', 'needs'].includes(x.state)).length : 0;
     const thinking = (a?.state === 'thinking' || a?.state === 'working') && !t.items.some(i => i.running);
@@ -440,7 +440,7 @@ export function createPane(root, first, {compact = false} = {}) {
     if (!way) return;
     ta.placeholder = `Message ${a.label || String(a.name).split(' ')[0]}`;
     $('.model', root).textContent = [a.model_name, a.effort].filter(Boolean).join(', ');
-    $('.hint', root).textContent = a.asks || waiting(a) ? 'Arrives after you answer above'
+    $('.hint', root).textContent = a.asks || waiting(a) && !a.offer ? 'Arrives after you answer above'
       : {step: 'Arrives at its next step', wake: 'Sending wakes this chat', turn: 'Arrives when this chat next runs'}[way] ?? '';
     const names = picturesOf(id), busy = coming.get(id) ?? 0, pinned = $('.attached', root);
     pinned.hidden = !names.length && !busy;

@@ -72,7 +72,7 @@ What you write reaches a working agent at its next step, and wakes a chat that h
 
 Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so it asks you once for each, unless you add the rule in [Set it up](#set-it-up). A link to a file opens it in VS Code.
 
-When a chat in the Claude app ends on a question, the replies the app offers are above the message box too. A click sends one straight away.
+A chat whose last reply ends on a question needs you until you answer it, with the question above the message box. In the Claude app, the replies it offers are there too, and a click sends one straight away.
 
 **Claude app**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
