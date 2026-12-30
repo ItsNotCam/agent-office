@@ -26,7 +26,7 @@ If it doesn't start, show the error it printed. Don't start the server another w
 
 1. Work out the folder. "This repo" is the main checkout, not a worktree: the parent of `git rev-parse --path-format=absolute --git-common-dir`. For a name, look for that folder. If several match, ask which.
 2. Run `office cover <absolute path>`. Chats opened there or in a folder below it show up within seconds, without a restart. If the office is closed, say so and offer to start it.
-3. Say what they get: rooms, live activity, and the main chat's steps. Helpers' steps, "needs you", notes and stop also need the office hooks in that repo's `.claude/settings.json`. Mention that, but don't add hooks unless the user asks.
+3. Say what they get: rooms, live activity, and the main chat's steps. Helpers' steps, "needs you", messages, answering permissions and stop also need the office hooks in that repo's `.claude/settings.json`. Mention that, but don't add hooks unless the user asks.
 
 If `office status` says "left out: every chat in" that repo, the whole repo was taken out of the office. `office cover` on it brings it back, and `office join` brings back a single chat of it.
 

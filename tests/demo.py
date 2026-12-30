@@ -8,6 +8,7 @@ import os
 import random
 import sqlite3
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -37,6 +38,8 @@ def agent(aid, title, state, act, steps, done, ago, repo, about="", report=False
 
 def chat(cid, title, state, agents, parent=None):
     agents[0].update(lead=True, kind="chat", title=title)
+    for a in agents:
+        a["label"] = "" if a["lead"] else office.transcripts.label(a["title"])
     at = agents[0]["where"]
     home = {"key": f"/home/you/projects/{at['repo']}", "repo": at["repo"]} if at else office.transcripts.ELSEWHERE
     return {"id": cid, "title": title, "home": home, "from": parent and {"id": parent[0], "title": parent[1]}, "reach": state != "closed", "app": "local_demo-" + cid, "state": state,
@@ -94,8 +97,23 @@ def resize(repos):
     CHATS[:] = [c for c in CHATS if c["home"]["key"] in first]
 
 
+CROWD = ["Cart query cache", "Checkout form layout", "Refund rules", "Tax tables for the new regions", "Receipt emails", "Stock counter", "Discount codes", "Address lookup", "Slow order page"]
+
+
+def crowd():
+    """A chat with nine subagents, and one it started with three, to see how a full room holds up."""
+    acts = [("working", "Editing cart.ts"), ("thinking", "Thinking"), ("working", "Running the tests"), ("done", "Finished"), ("needs", "Needs your OK: reset the test shop")]
+    many = [agent(f"a-crowd-{k}", t, *acts[k % 5], ["Look", "Change it", "Test it"], k % 4, 20 + k, "shop", model="Sonnet 5.6", effort="medium") for k, t in enumerate(CROWD)]
+    CHATS.append(chat("c-crowd", "Checkout that never loses a cart", "working", [agent("a-crowd", "", "waiting", "Waiting for 7 subagents", SIGN, 2, 50, "shop"), *many]))
+    CHATS.append(chat("c-kid", "Pay with a gift card", "working", [
+        agent("a-kid", "", "working", "Reading payments.ts", SIGN, 1, 12, "shop"),
+        *(agent(f"a-kid-{k}", t, "working", "Reading", ["Look", "Change it", "Test it"], 1, 9, "shop") for k, t in enumerate(["Check gift card balance", "Split a payment", "Error wording"]))], ("c-crowd", "Checkout that never loses a cart")))
+
+
 if __name__ == "__main__" and len(sys.argv) > 2:
     resize(int(sys.argv[2]))
+if __name__ == "__main__":
+    crowd()
 
 REPORT = """Progress is good: **3 of 6 steps** are done and nothing is stuck.
 
@@ -156,6 +174,63 @@ Error messages next to each field are half done.
 - Try a passkey on a phone"""
 
 
+TALK = """I've changed the form so it asks for **one thing at a time**. The address stays the same, so saved links still work.
+
+```ts
+export async function signIn(email: string, key?: Passkey) {
+  if (!email.includes('@')) throw new FormError('Enter your email address'); // said next to the field
+  return key ? check(key) : askPassword(email);
+}
+```
+
+| Step | Before | Now |
+|---|---|---|
+| Open the page | 1.9 s | 0.8 s |
+| Send the form | 0.7 s | 0.4 s |
+
+1. The `password` step comes second
+2. A passkey skips it
+
+> Nothing is stored until the last step."""
+
+
+def painting():
+    """A small made-up picture, as a PNG in base64."""
+    import base64
+    import struct
+    import zlib
+    rows = b"".join(b"\0" + b"".join(bytes((60 + x * 150 // 320, 90 + y, 190 - x // 4)) if (x // 20 + y // 20) % 2 else b"\xf4\xea\xd2" for x in range(320)) for y in range(160))
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return base64.b64encode(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 320, 160, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")).decode()
+
+
+def talked(a):
+    """The transcript of a made-up agent."""
+    at = [START - 9 * MIN]
+
+    def row(kind, content, step=7000, **more):
+        at[0] += step
+        return {"type": kind, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(at[0] / 1000)), "message": {"role": kind, "content": content}, **more}
+    n = iter(range(99))
+
+    def call(name, args, said="", made=None, content=None, **more):
+        i = f"{a['id']}-{next(n)}"
+        return [row("assistant", [{"type": "tool_use", "id": i, "name": name, "input": args}]), row("user", [{"type": "tool_result", "tool_use_id": i, "content": content or said, **more}], toolUseResult=made)]
+    text = lambda t: row("assistant", [{"type": "text", "text": t}])
+    edit = {"structuredPatch": [{"oldStart": 12, "newStart": 12, "lines": [" export function Form() {", "-  return <Everything/>;", "+  const [step, next] = useStep('email');", "+  return <Step name={step} done={next}/>;", " }"]}]}
+    out = [row("user", a["about"] or "Make signing in simpler: one field at a time, and let people use a passkey."), text("I'll look at how it works today, then change the form."),
+           *call("Read", {"file_path": "/home/you/projects/web-shop/src/sign-in/SignInForm.tsx"}, "x", {"type": "text", "file": {"content": "export function Form() {\n  return <Everything/>;\n}\n", "startLine": 1}}),
+           *call("Edit", {"file_path": "/home/you/projects/web-shop/src/sign-in/SignInForm.tsx"}, "ok", edit),
+           *call("Bash", {"command": "npm test -- sign-in", "description": "Run the sign-in tests"}, "x", {"stdout": "\x1b[31m✗\x1b[0m shows the old button\n\x1b[32m✓\x1b[0m 41 others passed", "stderr": ""}, is_error=True),
+           text(TALK), *call("Read", {"file_path": "/home/you/shot.png"}, content=[{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": painting()}}]),
+           row("user", "Looks good. Can the error sit next to its field?", 60_000)]
+    if a["lead"]:
+        out += [r for b in next(c for c in CHATS if c["agents"][0] is a)["agents"][1:4] for r in call("Agent", {"description": b["title"], "prompt": b["about"]}, "ok", {"agentId": b["id"]})]
+    if a["state"] in ("working", "waiting"):
+        return [*out, text("Yes. I'm moving each message to its field now."), row("assistant", [{"type": "tool_use", "id": "open", "name": "Bash", "input": {"command": "npm run dev", "description": a["act"]}}])]
+    return [*out, text("Done: each message now sits next to the field it's about.")]
+
+
 class Demo:
     """Stands in for the parts of the office that read chats, keep reports and reach agents."""
 
@@ -167,12 +242,21 @@ class Demo:
             office.Names(db, json.load(f)).dress(CHATS)
         self.reports = self.controls = self
         self.asked, self.notes, self.stops, self.wake, self.n = {}, {}, {}, threading.Event(), 0
+        self.folder = tempfile.TemporaryDirectory()
+        self.held = {}  # agent id -> what it asks
         self.asked["c-sign"] = [{"n": 1, "kind": "report", "at": START - 8 * MIN, "state": "complete", "why": None, "body": REPORT, "got": START - 7 * MIN, "late": False}]
 
     def state(self):
         now = int(time.time() * 1000)
         for c in CHATS:
             for a in c["agents"]:
+                if a["state"] == "needs" and a["id"] not in self.held and not a["lead"]:
+                    self.held[a["id"]] = {"key": "ask-" + a["id"], "agent": a["id"], "at": now, "what": "permission", "tool": "Bash", "title": "Bash", "why": a["act"].split(": ")[-1].capitalize(),
+                                          "text": "npm run mail -- --to sample@example.com \\\n  --template sign-in-help", "questions": []}
+                elif a["state"] == "needs" and a["id"] not in self.held:
+                    self.held[a["id"]] = {"key": "ask-" + a["id"], "agent": a["id"], "at": now, "what": "question", "tool": "AskUserQuestion", "title": "", "why": "", "text": "", "questions": [
+                        {"question": a["act"], "header": "Layout", "multi": False, "options": [{"label": "Two columns", "desc": "Fits more on a wide screen"}, {"label": "One column", "desc": "Reads the same everywhere"}]}]}
+                a["asks"] = int(bool(self.held.get(a["id"])))
                 sent, stop = self.notes.get(a["id"], 0), self.stops.get(a["id"], 0)
                 a.update(can=c["state"] != "closed" and a["state"] not in ("done", "stopped") and (a["lead"] or a["state"] != "failed"), note="waiting" if now - sent < 4000 else "delivered" if now - sent < 20000 else None,
                          stop="asked" if now - stop < 15000 else None)
@@ -182,6 +266,8 @@ class Demo:
             if r and r["state"] == "asked" and now - r["at"] > 7000:
                 r.update(state="complete", body=SUMMARY if r["kind"] == "summary" else REPORT, got=now)
             c["asks"] = r and {"n": r["n"], "kind": r["kind"], "at": r["at"], "state": r["state"], "got": r["got"], "open": r["state"] in ("sending", "asked")}
+        for a in (a for c in CHATS for a in c["agents"]):
+            a["way"] = None if not a["can"] else "step" if not a["lead"] or a["state"] in ("working", "thinking", "needs") else "wake"
         a = LIVELY
         a["done"] = 1 + int((now - START) / 15000) % 4
         for k, s in enumerate(a["steps"]):
@@ -201,6 +287,35 @@ class Demo:
 
     def detail(self, aid):
         return {"id": aid, "story": STORY, "files": FILES, "changed": 4, "report": REPORT if aid == "a-look" else None}
+
+    def file(self, aid):
+        path = os.path.join(self.folder.name, aid)
+        a = next((a for c in CHATS for a in c["agents"] if a["id"] == aid), None)
+        if a and not os.path.exists(path):
+            self.write(aid, talked(a))
+        return a and (path, a["lead"])
+
+    def write(self, aid, rows):
+        with open(os.path.join(self.folder.name, aid), "a", encoding="utf-8") as f:
+            f.writelines(json.dumps(r, separators=(",", ":")) + "\n" for r in rows)
+
+    def chat(self, aid, before=None, after=None, file=None):
+        found = self.file(aid)
+        if not found:
+            return None
+        ask = [k for c in CHATS for a in c["agents"] for k in [self.held.get(a["id"])] if k and aid in (a["id"], c["agents"][0]["id"])]
+        return {**office.talk.piece(*found, before, after, file), "lead": found[1], "notes": [], "asks": ask}
+
+    def picture(self, aid, at, n):
+        return office.talk.picture(self.file(aid)[0], at, n)
+
+    def answered(self, key, d):
+        aid = str(key).removeprefix("ask-")
+        if not self.held.get(aid):
+            return "That was already answered."
+        self.held[aid] = None
+        a = next(a for c in CHATS for a in c["agents"] if a["id"] == aid)
+        a.update(state="working", act="Carrying on", last=int(time.time() * 1000))
 
     def dismiss(self, aid):
         next(a for c in CHATS for a in c["agents"] if a["id"] == aid)["state"] = "stopped"
@@ -228,7 +343,12 @@ class Demo:
         return True
 
     def note(self, aid, text):
-        self.notes[aid] = int(time.time() * 1000)
+        self.notes[aid] = now = int(time.time() * 1000)
+        self.file(aid)
+        a, stamp = next(a for c in CHATS for a in c["agents"] if a["id"] == aid), time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+        a["last"] = now
+        self.write(aid, [{"type": "user", "timestamp": stamp, "message": {"content": text}}, {"type": "assistant", "timestamp": stamp, "message": {"content": [{"type": "text", "text": "Got it. (A made-up answer.)"}]}}])
+        return now
 
     def stop(self, aid, lead):
         self.stops[aid] = int(time.time() * 1000)

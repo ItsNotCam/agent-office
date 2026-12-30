@@ -49,11 +49,11 @@ Chats opened there appear within seconds, including ones that are already open. 
 
 **Check it:** `office status` lists the folder, and a chat opened there is on the page. That's the setup finished.
 
-## 4. Optional: steps, "needs you", notes and stop
+## 4. Optional: steps, "needs you", messages, permissions and stop
 
 These need the office's hooks and tools in each project. The agent-office folder already has them. For another project:
 
-1. Merge the `hooks` from [hooks/settings.example.json](hooks/settings.example.json) into that project's `.claude/settings.json`. Keep the hooks that are already there. For just yourself, use `.claude/settings.local.json`.
+1. Merge the `hooks` from [hooks/settings.example.json](hooks/settings.example.json) into that project's `.claude/settings.json`. Keep the hooks that are already there. If the project has the office's hooks from before chats could be answered on the page, replace its `PermissionRequest` one and add `Stop`. For just yourself, use `.claude/settings.local.json`.
 2. Merge the `office` server from [mcp/mcp.example.json](mcp/mcp.example.json) into that project's `.mcp.json`.
 3. Open a **new** chat there. Claude Code may ask you to trust the folder and to allow the `office` server.
 
@@ -61,15 +61,15 @@ The example file also has `permissions` and `enabledMcpjsonServers`, which let a
 
 If the project is shared, remember that `.claude/settings.json` and `.mcp.json` go to everyone. On a computer without the office the hooks do nothing, but the `office` server shows as failed.
 
-## 5. Optional: control agents from a browser
+## 5. Optional: use it from another device
 
-Reading, asking for progress reports and summaries, dismissing subagents that failed, and taking a chat out of the office work straight away on this computer. Sending notes, stopping agents, and opening the office from another device all need pairing.
+On this computer everything works straight away. Opening the office from another device needs pairing.
 
 ```bash
 ~/src/agent-office/bin/office pair
 ```
 
-It prints a link for this computer and, if Tailscale is running, one for your other Tailscale devices. Open the right one in the browser you want to pair. Each link works once, for 10 minutes. `office devices` lists what's paired and `office unpair N` removes one.
+It prints a link for your other Tailscale devices, if Tailscale is running, and one for this computer, which doesn't need it. Open the right one in the browser you want to pair. Each link works once, for 10 minutes. `office devices` lists what's paired and `office unpair N` removes one.
 
 ## 6. Optional: extras
 
@@ -108,4 +108,6 @@ Then delete `~/.config/systemd/user/agent-office.service`, the link `~/.claude/s
 | The `office` tool server failed | The office wasn't set up yet when the chat started. Open a new chat |
 | `/office` isn't known | Open a new chat. If it's still missing, run `office setup` again and read the line about the skill |
 | The page says to pair | Step 5 |
+| "Messages work once the office's hooks are on" | That project needs step 4, and a chat opened after it |
+| A permission shows in the app but not on the page | The project's `PermissionRequest` hook is the old one: step 4 |
 | I moved the agent-office folder | Run `bin/office setup` from its new place, then `office cover` the new path |

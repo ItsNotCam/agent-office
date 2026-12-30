@@ -11,11 +11,12 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 - **Or a city for every repo.** **Group by repo** turns the office into a map: each repo is a city, as big as it has chats, and a railway joins them all. Click a city to see its chats.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and once it has subagents, that becomes a glass corner office in the team's room.
 - **See who needs you.** The sign on each building has the chat's name, in a colour that says how it's doing: green while it works, blue when it's your turn, red when it needs you, amber when something failed, and grey when it's quiet. Permission prompts and questions can also send a desktop notification.
-- **Step in.** Send an agent a note, stop it, or dismiss a subagent that failed. **Leave**, next to **Back to city**, takes a chat out of the office, or a whole repo when you group by repo. Works from your phone too, over Tailscale.
+- **Read and answer your chats.** Open any agent's conversation in a window over the office, with code, changes and pictures. Write to it, allow or deny what it asks for, and answer its questions. It uses the chats you already have in Claude Code and never starts one.
+- **Step in.** Stop an agent, or dismiss a subagent that failed. **Leave**, next to **Back to city**, takes a chat out of the office, or a whole repo when you group by repo. Works from your phone too, over Tailscale.
 - **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
 - **Catch up on a chat.** **Summary**, next to it, asks the chat for its goal, what was completed, where it stopped and what to do next. It wakes the chat for one turn, which uses some of your Claude usage: more for a long chat.
-- **Two views.** The Office is the city above and the rooms inside it. The Board is a plain list, better for reading and for phones.
+- **Three views.** The Office is the city above and the rooms inside it. The Board is a plain list, better for reading and for phones. Chat lists every conversation by repo and building.
 
 It runs on your own computer and uses only Python's standard library: no packages, no build step, no account.
 
@@ -57,7 +58,11 @@ The Claude app stops the program of a chat that hasn't been used for a while. It
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside is one floor plan: each chat's room branches off the room of the chat that started it, down a corridor to its door. Drag to move around, scroll or pinch to zoom, and click a room or its sign to go to it.
 
-**Open chat**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
+The speech bubble on a label opens that agent's chat in a window. A click on another one replaces it, and **+** opens it beside the first. Drag a window by its top, or expand it to fill the page. Right-click a person for the chat, the sidebar or the Claude app. A subagent goes by a word or two on what it's doing; point at it to see its name.
+
+What you write reaches a working agent at its next step, and wakes a chat that has finished its turn. A chat whose program the Claude app has stopped has to be opened there first. Permissions and questions show in the app and on the page at once, and the first answer counts. The page only ever allows something once. Plans are approved in the app.
+
+**Claude app**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
 In any chat, in any folder, `/office` opens the office, `/office cover this repo` adds a project and `/office leave` takes the chat out.
 
@@ -80,7 +85,8 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 
 - The page answers on this computer only. If you use Tailscale, it also answers on your Tailscale address, but only to browsers you've paired. It's never open to your local network.
 - What your agents did is read from `~/.claude` and stays on this computer. The page loads nothing from other sites. With **Real time** weather picked, the office asks Open-Meteo for the weather at your time zone's main city, and sends it nothing else but that city's position.
-- A paired browser can read everything the office shows and can steer your agents. Pair only your own devices.
+- Anyone using a browser on this computer can read the chats the office covers, write to them, and answer their permissions. So can a paired browser elsewhere: pair only your own devices.
+- Commands that an agent runs are refused when they try to answer a permission, write to a chat or stop one. That stops mistakes, not a program that hides where it came from, and not an agent you let use your browser.
 
 ## How it's put together
 
@@ -89,7 +95,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `bin/office` | The command |
 | `server/` | The server. Reads Claude Code's logs and streams changes to the page |
 | `web/` | The page: plain JavaScript modules |
-| `hooks/` | One hook script, for instant updates, notes, stop, and reminding agents to tick off their steps |
+| `hooks/` | One hook script, for instant updates, messages, permissions, stop, and reminding agents to tick off their steps |
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/` | How the sticker characters were made |

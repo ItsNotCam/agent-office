@@ -216,7 +216,8 @@ function blocks(lines, deep, tight = false) {
       const code = [];
       for (i++; i < lines.length && !closes(lines[i], f); i++) code.push(dedent(lines[i], f.pad));
       i++;  // a fence never closed runs to the end
-      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      const lang = l.trim().slice(f.mark.length).trim().split(/\s+/)[0];  // for the chat's highlighter
+      out.push(`<pre${lang ? ` data-lang="${esc(lang)}"` : ''}><code>${esc(code.join('\n'))}</code></pre>`);
     } else if ((m = heading(l))) {
       let t = l.slice(m[0].length).trim(), end = t.length;
       while (t[end - 1] === '#') end--;

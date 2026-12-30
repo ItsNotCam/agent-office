@@ -29,6 +29,9 @@ export function nest(chats) {
   for (const c of chats) add(top(c), 0);
   return out;
 }
+// What an agent goes by: a subagent by a word or two on what it's doing, with its name underneath, and a lead by its name.
+export const called = a => a.label || a.name;
+export const under = (a, c) => a.label ? a.name : c.title;
 export const job = a => a.lead ? 'Leading this chat' : a.title;
 export const current = a => {  // the step it's on, or the next one up
   const k = a.steps.findIndex(s => s.s === 'now');
