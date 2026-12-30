@@ -1,5 +1,5 @@
-// Chat windows floating over the office: drag, resize, expand, one in place of another or side by side. Which are open and
-// where is kept for the tab, because the page loads itself again after an update.
+// Chat windows floating over the office: drag, resize, expand, one in place of another or side by side, or minimized to a list
+// in the corner. Which are open or minimized, and where, is kept for the tab, because the page loads itself again after an update.
 import {$, esc, live, sync} from './common.js';
 import {face} from './cast.js';
 import {icon} from './icons.js';  // close and fold; the rest are drawn here the same way
@@ -12,6 +12,7 @@ const DRAWN = {
   plus: '...##... ...##... ...##... ######## ######## ...##... ...##... ...##...',
   grow: '...##### ......## .....#.# #...#..# #..#...# #.#..... ##...... #####...',
   shrink: '.......# #...#.#. #...##.. #...#### ####...# ..##...# .#.#...# #.......',
+  min: '........ ........ ........ ........ ........ ........ ######## ########',
   house: '...##... ..####.. .######. ######## .##..##. .##..##. .##..##.',
 };
 export const pic = name => `<svg width="${DRAWN[name].indexOf(' ') * 2}" height="${DRAWN[name].split(' ').length * 2}" viewBox="0 0 ${DRAWN[name].indexOf(' ')} ${DRAWN[name].split(' ').length}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${
@@ -19,10 +20,13 @@ export const pic = name => `<svg width="${DRAWN[name].indexOf(' ') * 2}" height=
 const MIN_W = 360, MIN_H = 320, WIDE = 490, HIGH = 660, GAP = 16, TOP = 60;  // `TOP` keeps clear of the search and list buttons
 const stage = document.querySelector('#office .stage');
 const layer = stage.appendChild(Object.assign(document.createElement('div'), {className: 'wins'}));
+const dock = stage.appendChild(Object.assign(document.createElement('ul'), {className: 'mins', hidden: true}));
+dock.setAttribute('aria-label', 'Minimized chats');
 export let opens = 0;  // new windows, so the room makes way again
 const wins = new Map();   // agent id -> {id, el, rect, big, pane, opener}
 const places = new Map(); // where each was last, to come back to
 let z = 0, saved = JSON.parse(sessionStorage.getItem('wins') ?? '[]');
+const mins = new Map(JSON.parse(sessionStorage.getItem('mins') ?? '[]').map(m => [m.id, m]));  // minimized: id -> {id, rect, big}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 const stacked = () => [...wins.values()].sort((p, q) => p.el.style.zIndex - q.el.style.zIndex);
@@ -89,6 +93,39 @@ function header(win) {
     ['who', `<span class="wwho" title="${esc(a.label ? `${a.name}, ${from}` : from)}"><b>${esc(a.label || a.name)}</b><span class="wtitle">${esc(a.label ? `${a.name}, ${from}` : from)}</span></span>`]]);
 }
 
+// Minimized chats wait in the corner, each showing what stage it's at.
+function drawDock() {
+  const rows = [];
+  for (const id of mins.keys()) {
+    const x = who(id);
+    if (!x) continue;  // not loaded yet, or gone: update() takes those out
+    const {a, c} = x, name = esc(a.label || a.name), said = esc(`Restore chat with ${a.label || a.name}, ${c.title}`);
+    rows.push([id, `<li><button class="mopen" data-min="${esc(id)}" title="${said}">${badge(c.state === 'closed' ? {...a, state: 'closed'} : a)}<span class="wface">${face(a)}</span><span class="wwho"><b>${name}</b><span class="wtitle">${esc(c.title)}</span></span></button><button class="wbtn mclose" data-close="${esc(id)}" title="Close" aria-label="Close chat with ${name}">${icon('close')}</button></li>`]);
+  }
+  sync(dock, rows);
+  dock.hidden = !rows.length;
+}
+function keep() {
+  sessionStorage.setItem('mins', JSON.stringify([...mins.values()]));
+  drawDock();
+}
+export function minimize(id) {
+  const win = wins.get(id);
+  if (!win) return;
+  mins.set(id, {id, rect: win.rect, big: win.big});
+  keep();
+  close(id, false);
+  dock.querySelector(`[data-min="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+}
+dock.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.min) return open(b.dataset.min);
+  mins.delete(b.dataset.close);
+  keep();
+  (dock.querySelector('button') ?? $('view')).focus({preventScroll: true});
+});
+
 // A closed window slides back out. One that's replaced waits underneath until the new one has covered it.
 function drop(win, how = 'out') {
   wins.delete(win.id);
@@ -106,7 +143,7 @@ function make(id, rect, opener, still) {
   el.tabIndex = -1;
   el.dataset.id = id;
   el.innerHTML = `<header class="wbar" tabindex="0" title="Drag to move. Arrow keys move, Shift and arrows resize."><span class="whead"></span>
-    <button class="wbtn grow" aria-label="Expand" title="Expand">${pic('grow')}</button><button class="wbtn wclose" aria-label="Close" title="Close">${icon('close')}</button></header>
+    <button class="wbtn wmin" aria-label="Minimize" title="Minimize">${pic('min')}</button><button class="wbtn grow" aria-label="Expand" title="Expand">${pic('grow')}</button><button class="wbtn wclose" aria-label="Close" title="Close">${icon('close')}</button></header>
     <div class="wbody compact"></div>${['n', 's', 'e', 'w', 'sw', 'se'].map(d => `<div class="grip ${d}" data-grip="${d}" aria-hidden="true"></div>`).join('')}`;
   opens++;
   const win = {id, el, opener, big: false};
@@ -130,11 +167,13 @@ export function open(id, {beside = false, opener} = {}) {
     return;
   }
   if (!who(id)) return;
-  const old = !beside && stacked().at(-1);
+  const min = mins.get(id);  // coming back from the corner, it takes nobody's place
+  if (min) mins.delete(id), keep();
+  const old = !beside && !min && stacked().at(-1);
   if (old) drop(old, 'under');
-  const win = make(id, old ? old.rect : null, opener);
+  const win = make(id, old ? old.rect : min?.rect ?? null, opener);
   raise(win);
-  if (old?.big) expand(win, true);
+  if (old?.big || min?.big) expand(win, true);
   win.pane.focus();
 }
 
@@ -165,6 +204,8 @@ export function update() {
     }
     save();
   }
+  for (const id of [...mins.keys()]) if (!who(id)) mins.delete(id);
+  keep();
   for (const win of stacked()) {
     if (who(win.id)) header(win);
     else {
@@ -188,6 +229,7 @@ function wire(win) {
     if (e.defaultPrevented || e.target.closest('dialog')) return;  // something inside had it
     win.big ? expand(win, false) : close(win.id);
   });
+  win.el.querySelector('.wmin').addEventListener('click', () => minimize(win.id));
   win.el.querySelector('.wclose').addEventListener('click', () => close(win.id));
   win.el.querySelector('.grow').addEventListener('click', () => { expand(win); live.draw(); });
   bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) expand(win), live.draw(); });

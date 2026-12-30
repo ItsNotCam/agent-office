@@ -68,7 +68,7 @@ The Claude app stops the program of a chat that hasn't been used for a while. It
 
 A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside is one floor plan: each chat's room branches off the room of the chat that started it, down a corridor to its door. Drag to move around, scroll or pinch to zoom, and click a room or its sign to go to it.
 
-The speech bubble on a label opens that agent's chat in a window. A click on another one replaces it, and **+** opens it beside the first. Drag a window by its top, or expand it to fill the page. Right-click a person for the chat, the sidebar or the Claude app. A subagent goes by a word or two on what it's doing; point at it to see its name.
+The speech bubble on a label opens that agent's chat in a window. A click on another one replaces it, and **+** opens it beside the first. Drag a window by its top, or expand it to fill the page. Minimize it to put it in a list above the zoom buttons, with its stage picture, and click it there to bring it back. Right-click a person for the chat, the sidebar or the Claude app. A subagent goes by a word or two on what it's doing; point at it to see its name.
 
 What you write reaches a working agent at its next step, and wakes a chat that has finished its turn. A chat whose program the Claude app has stopped has to be opened there first. Permissions and questions show in the app and on the page at once, and the first answer counts. The page only ever allows something once. Plans are approved in the app.
 

@@ -31,11 +31,20 @@
 .grip.w{top:10px;bottom:14px;left:-4px;width:8px;cursor:ew-resize}
 .grip.sw{left:-4px;bottom:-4px;width:18px;height:18px;cursor:nesw-resize}
 .grip.se{right:-4px;bottom:-4px;width:18px;height:18px;cursor:nwse-resize}
+/* Minimized chats, stacked in the corner above the zoom buttons */
+.mins{position:absolute;left:14px;bottom:60px;z-index:6;display:flex;flex-direction:column;gap:calc(5*var(--px));width:min(240px,calc(100% - 28px));max-height:calc(100% - 180px);margin:0;padding:var(--px);overflow-y:auto;list-style:none}
+.mins[hidden]{display:none}
+.mins li{display:flex;align-items:center;gap:calc(3*var(--px));padding:calc(2*var(--px));background:var(--card);color:var(--ink);box-shadow:var(--frame)}
+.mins .mopen{flex:1;min-width:0;display:flex;align-items:center;gap:calc(4*var(--px));padding:0;background:none;box-shadow:none;text-align:left;translate:none}
+.mins .mopen:hover{background:var(--tile)}
+.mins .wface :is(.face,img){width:30px;height:30px}
+.mins .wbtn{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0}
 /* Filling the page, a chat is on its own */
 .win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;box-shadow:none;animation:none}
 .win.max .wbar{cursor:default}
 .win.max .grip,.wins.maxed .win:not(.max){display:none}
 /* The search and its results stay above the windows while in use */
 #search:focus-within{z-index:7}
+@media(max-width:1100px){.mins{bottom:106px;max-height:calc(100% - 226px)}}  /* the weather menu takes a second row */
 #tip{z-index:8}
 @media(prefers-reduced-motion:reduce){.win,.win.out{animation:none}}
