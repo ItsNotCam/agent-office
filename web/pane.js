@@ -60,6 +60,7 @@ async function openFile(id, path) {
   if (!r?.ok) toast((await r?.json().catch(() => null))?.error ?? LOST);
 }
 // Pictures waiting to go with a draft: names the office keeps them under, and how many are still on their way to it.
+const met = new Map();  // agent id -> the reply it last answered, whose buttons are done with
 const PICTURES = 5, attached = new Map(), coming = new Map();
 const picturesOf = id => { if (!attached.has(id)) { try { attached.set(id, JSON.parse(sessionStorage.getItem(`pictures:${id}`)) ?? []); } catch { attached.set(id, []); } } return attached.get(id); };
 function keepPictures(id, names) {
@@ -215,6 +216,7 @@ export function createPane(root, first, {compact = false} = {}) {
       <button type="button" class="jump" hidden aria-label="Jump to latest" title="Jump to latest">${icon('down')}<i hidden></i></button>
     </div>
     <div class="dock"><div class="col">
+      <div class="offer" role="group" hidden><p></p><div class="acts"></div></div>
       <p class="sayerr" role="alert"></p>
       <div class="composer">
         <ul class="attached" aria-label="Pictures to send" hidden></ul>
@@ -420,6 +422,14 @@ export function createPane(root, first, {compact = false} = {}) {
     $('.composer', root).hidden = $('.hint', root).hidden = !way;
     const closed = $('.closed', root);
     closed.hidden = !!way;
+    // The replies the app offers under a question, until one is on its way
+    const offer = way && a.offer?.after !== met.get(id) && a.offer, box = $('.offer', root);
+    box.hidden = !offer;
+    if (offer) {
+      $('p', box).textContent = offer.ask;
+      box.setAttribute('aria-label', offer.ask || 'Replies');
+      set($('.acts', box), offer.replies.map((r, i) => `<button type="button" class="${i ? 'deny' : 'solid'}" data-reply="${esc(r)}">${esc(r)}</button>`).join(''));
+    }
     if (!way) set(closed, !a || (!a.lead && ['done', 'stopped', 'closed', 'failed'].includes(a.state)) ? 'Finished, so it can\'t get messages'
       : a.state === 'closed' ? `The Claude app stopped this chat. Open it there to wake it. ${appButton(c)}`
       : 'Messages work once the office\'s hooks are on in this project.');
@@ -432,9 +442,9 @@ export function createPane(root, first, {compact = false} = {}) {
     $('.model', root).textContent = [a.model_name, a.effort].filter(Boolean).join(', ');
     $('.hint', root).textContent = a.asks || waiting(a) ? 'Arrives after you answer above'
       : {step: 'Arrives at its next step', wake: 'Sending wakes this chat', turn: 'Arrives when this chat next runs'}[way] ?? '';
-    const names = picturesOf(id), busy = coming.get(id) ?? 0, box = $('.attached', root);
-    box.hidden = !names.length && !busy;
-    set(box, names.map((p, i) => `<li><img src="${esc(pictureAt(p))}" alt="Picture ${i + 1}"><button type="button" class="unpin" data-name="${esc(p)}" aria-label="Remove picture ${i + 1}" title="Remove">${icon('close')}</button></li>`).join('') + '<li class="coming"><i class="pulse"></i><span class="sr">Adding a picture</span></li>'.repeat(busy));
+    const names = picturesOf(id), busy = coming.get(id) ?? 0, pinned = $('.attached', root);
+    pinned.hidden = !names.length && !busy;
+    set(pinned, names.map((p, i) => `<li><img src="${esc(pictureAt(p))}" alt="Picture ${i + 1}"><button type="button" class="unpin" data-name="${esc(p)}" aria-label="Remove picture ${i + 1}" title="Remove">${icon('close')}</button></li>`).join('') + '<li class="coming"><i class="pulse"></i><span class="sr">Adding a picture</span></li>'.repeat(busy));
     const nothing = !ta.value.trim() && !names.length;
     const stopping = ['working', 'thinking', 'waiting'].includes(a.state) && !a.stop && nothing && !busy;
     $('.stop', root).hidden = !stopping;
@@ -530,14 +540,22 @@ export function createPane(root, first, {compact = false} = {}) {
     if (!text && !names.length || coming.get(key) || !known?.a.way) return;
     keep(key, '');
     keepPictures(key, []);
+    send(key, text, names, () => {
+      const typed = draftOf(key);
+      keep(key, typed ? `${text}\n${typed}` : text);
+      keepPictures(key, [...names, ...picturesOf(key)].slice(0, PICTURES));
+    });
+  }
+  // Also what a button above the message box does. That leaves the draft alone, and the button is still there if it fails.
+  function send(key, text, names = [], back) {
+    met.set(key, known.a.offer?.after);
     unsent.delete(key);
     places.set(key, {stick: true, top: 0});
     toBottom();
     say(key, text, names).catch(() => LOST).then(why => {
       if (!why) return;
-      const typed = draftOf(key);
-      keep(key, typed ? `${text}\n${typed}` : text);
-      keepPictures(key, [...names, ...picturesOf(key)].slice(0, PICTURES));
+      back?.();
+      met.delete(key);
       unsent.set(key, why);
       repaint(key);
     });
@@ -603,6 +621,7 @@ export function createPane(root, first, {compact = false} = {}) {
       unfollow = follow(id, update);
       update();
     } else if (b.matches('[data-pic]')) show(b);
+    else if (b.dataset.reply) send(id, b.dataset.reply);
     else if (b.matches('.unpin')) { keepPictures(id, picturesOf(id).filter(p => p !== b.dataset.name)); ta.focus(); repaint(id); }
     else if (b.matches('.send')) submit();
     else if (b.matches('.stop') && known) askStop(e, known.a, known.c, () => ta.focus());

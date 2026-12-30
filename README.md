@@ -64,6 +64,8 @@ What you write reaches a working agent at its next step, and wakes a chat that h
 
 Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so unless the chat may already read there, it asks you once for each. A link to a file opens it in VS Code.
 
+When a chat in the Claude app ends on a question, the replies the app offers are above the message box too. A click sends one straight away.
+
 **Claude app**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
 In any chat, in any folder, `/office` opens the office, `/office cover this repo` adds a project and `/office leave` takes the chat out.

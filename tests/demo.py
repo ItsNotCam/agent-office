@@ -40,6 +40,8 @@ def chat(cid, title, state, agents, parent=None):
     agents[0].update(lead=True, kind="chat", title=title)
     for a in agents:
         a["label"] = "" if a["lead"] else office.transcripts.label(a["title"])
+    if cid == "c-flaky":
+        agents[0]["offer"] = {"after": "r1", "ask": "Should I commit the fix to main?", "replies": ["Commit changes", "Show me the diff first"]}
     at = agents[0]["where"]
     home = {"key": f"/home/you/projects/{at['repo']}", "repo": at["repo"]} if at else office.transcripts.ELSEWHERE
     return {"id": cid, "title": title, "home": home, "from": parent and {"id": parent[0], "title": parent[1]}, "reach": state != "closed", "app": "local_demo-" + cid, "state": state,

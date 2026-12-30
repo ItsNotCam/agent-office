@@ -1,5 +1,6 @@
 """Which chat a chat belongs under: the one the user nested it under, else the one the Claude desktop app says it was started from,
-else the one its transcript was forked from. Also which chats the app has archived or deleted.
+else the one its transcript was forked from. Also which chats the app has archived or deleted, and the replies it offers when one ends on a
+question.
 
 The app keeps one JSON file per chat. They can be large, so each is read again only after it changed, and not too often.
 Under WSL the app runs in Windows and keeps them on that drive, which is slow, so they're looked at less often.
@@ -13,6 +14,15 @@ import os
 import usage
 
 LOOK, AGAIN = 4_000, 15_000  # ms between looks for new files, and between reads of the same one
+JUST = 60_000  # ms after a reply in which the app may still be writing what it offers under it
+
+
+def offer(box):
+    """What the app offers under a chat's last reply: {"after": the reply's id, "ask", "replies"}, or {}."""
+    if not isinstance(box, dict) or not isinstance(box.get("actions"), list):
+        return {}
+    said = [" ".join(a["label"].split())[:200] for a in box["actions"] if isinstance(a, dict) and isinstance(a.get("label"), str) and a["label"].strip()]
+    return {"after": box.get("afterUuid"), "ask": " ".join(str(box.get("ask") or "").split())[:400], "replies": said[:4]} if said else {}
 
 
 class Kin:
@@ -51,12 +61,7 @@ class Kin:
                 if old and (old[0] == at or now - old[1] < AGAIN):
                     found[path] = old
                     continue
-                with open(path, encoding="utf-8") as f:
-                    d = json.load(f)
-                mine, start = d["cliSessionId"], d.get("spawnedFrom")
-                found[path] = (at, now, {"key": d["sessionId"], "id": mine, "ids": [*(d.get("priorCliSessionIds") or []), *(d.get("priorRemoteCliSessionIds") or []), mine],
-                                         "title": d.get("title") or "", "archived": d.get("isArchived") is True,
-                                         "from": (start.get("sessionId") if isinstance(start, dict) else None) or d.get("forkedFromSessionId")})
+                found[path] = (at, now, self.read(path))
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:  # half written, or not a chat with a transcript yet
                 if old:
                     found[path] = old
@@ -65,6 +70,30 @@ class Kin:
         self.files, self.sure = found, bool(found) and not torn
         self.chats = {c["key"]: c for *_, c in found.values()}
         self.app = {sid: c["key"] for c in self.chats.values() for sid in c["ids"] if isinstance(sid, str)}
+
+    @staticmethod
+    def read(path):
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        mine, start = d["cliSessionId"], d.get("spawnedFrom")
+        return {"key": d["sessionId"], "id": mine, "ids": [*(d.get("priorCliSessionIds") or []), *(d.get("priorRemoteCliSessionIds") or []), mine],
+                "title": d.get("title") or "", "archived": d.get("isArchived") is True, "offer": offer(d.get("answerBox")), "path": path,
+                "from": (start.get("sessionId") if isinstance(start, dict) else None) or d.get("forkedFromSessionId")}
+
+    def offered(self, sid, reply, at, now):
+        """{"after", "ask", "replies"}: the question the app shows under this reply of a chat, with its buttons. None if there isn't one."""
+        c = self.chats.get(self.app.get(sid))
+        if not c or not reply:
+            return None
+        if c["offer"].get("after") != reply and 0 <= now - at < JUST and not c["path"].startswith("/mnt/"):  # it comes a moment after the reply
+            try:
+                was, new = self.files[c["path"]], os.stat(c["path"]).st_mtime_ns
+                if new != was[0]:
+                    c["offer"] = self.read(c["path"])["offer"]
+                    self.files[c["path"]] = (new, now, c)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):  # half written: the next look tries again
+                pass
+        return c["offer"] if c["offer"].get("after") == reply else None
 
     def read_head(self, path):
         """Finds the chat a transcript was forked from, or how far it has got if the transcript has no entry of its own yet."""

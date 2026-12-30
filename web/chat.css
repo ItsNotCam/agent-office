@@ -335,3 +335,9 @@
 .pane.compact .composer:has(.attached:not([hidden])){flex-wrap:wrap}
 .pane.compact .attached{flex:1 0 100%}
 .pane.compact .composer:has(.attached:not([hidden])) textarea{flex:1;width:0}
+/* The replies the app offers under a question */
+.pane .offer{margin:0 2px 10px}
+.pane .offer p{margin:0 0 6px;color:var(--soft);font-size:13px}
+.pane .offer p:empty{display:none}
+.pane .offer .acts{gap:10px;padding:0}
+.pane .offer button{max-width:100%;overflow:hidden;text-overflow:ellipsis}

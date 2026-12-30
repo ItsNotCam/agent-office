@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server"))
+import kin
 import transcripts as T
 
 NOW = 1_800_000_000_000
@@ -295,6 +296,21 @@ class TranscriptTest(Case):
         self.covers = [("chat", "s1"), ("chat", "terminal")]
         self.app("mine", "s1")
         self.assertEqual({c["id"]: c["app"] for c in self.office.poll(NOW)}, {"s1": "local_mine", "terminal": None})
+
+    def test_the_replies_the_app_offers_last_until_something_is_said(self):
+        def box(after, *labels):
+            return {"afterUuid": after, "ask": "Commit it?", "actions": [{"label": x} for x in labels]}
+        self.session("s1", 41, "idle")
+        self.chat(prompt(), {**say("Commit it?"), "uuid": "r1"})
+        self.covers = [("chat", "s1")]
+        self.app("mine", "s1")
+        self.assertIsNone(self.look("s1")["offer"])
+        os.utime(self.app("mine", "s1", answerBox=box("r1", "Commit", " Not  yet ", "")), (1, 1))  # a moment later, sooner than it's read again
+        self.assertEqual(self.look("s1", 1)["offer"], {"after": "r1", "ask": "Commit it?", "replies": ["Commit", "Not yet"]})
+        self.chat({**prompt("no"), "uuid": "u2"}, {**say("Fine."), "uuid": "r2"})
+        self.assertIsNone(self.look("s1", 2)["offer"])
+        for odd in ("x", {}, {"actions": [3, {"label": 4}], "afterUuid": "r2"}, {"actions": None}):
+            self.assertEqual(kin.offer(odd), {})
 
     def test_subchats_follow_their_parent(self):
         self.covers = [("chat", "mum")]

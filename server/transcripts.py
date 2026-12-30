@@ -178,6 +178,7 @@ class Log:
         self.told = {}  # progress reports and summaries: code -> (complete, text, when)
         self.cwd, self.moves, self.reads = None, deque(maxlen=60), deque(maxlen=60)  # folders, oldest first
         self.opened, self.been = {}, {}  # every folder it was open in, and every one it worked in, once each, oldest first
+        self.reply = None  # the id of its last reply, until something is said to it
         self.entry = None  # what it was last used from, such as "cli" or "claude-desktop"
 
     def feed(self, row):
@@ -205,6 +206,7 @@ class Log:
             self.opened.setdefault(cwd)
             if not self.moves or self.moves[-1] != cwd:  # a `cd` already counted
                 self.moves.append(cwd)
+        self.reply = row.get("uuid") if kind == "assistant" else None
         if kind == "assistant":
             self.assistant(row, message, blocks, at)
         else:
@@ -647,6 +649,7 @@ class Office:
         lead = self.row(chat.sid, log, state, act, title=title, label="", lead=True, kind="chat")
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
+        lead["offer"] = self.kin.offered(chat.sid, log.reply, log.last or 0, now) if state in ("idle", "waiting", "dormant") else None
         return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
