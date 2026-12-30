@@ -31,7 +31,7 @@ function untilTrack(line, free, ring) {
 function trees(c, rail, dc) {
   const r = rng(`${c.key} trees`), out = [], road = c.streets.flat().filter((_, n) => n % 3 === 0);
   const taken = (x, y) => c.plots.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 1.95) || road.some(p => far(p, [x, y]) < 1);
-  const railed = p => rail.stops.some(t => far([t.x, t.y], p) < 3.2) || rail.bores.some(b => far([b.x, b.y], p) < b.r) || far([dc.x, dc.y], p) < 6;
+  const railed = p => rail.line.some((q, n) => n % 3 === 0 && far(q, p) < 1.9) || rail.stops.some(t => far([t.x, t.y], p) < 3.2) || rail.bores.some(b => far([b.x, b.y], p) < b.r) || far([dc.x, dc.y], p) < 6;
   for (let n = 0; n < 160 && out.length < 4 + c.used.length; n++) {
     const a = r() * 6.29, d = Math.sqrt(r()) * (c.ext + 2.2), x = Math.cos(a) * d, y = Math.sin(a) * d;
     if (!taken(x, y) && !railed([c.x + x, c.y + y])) out.push([r() < .75 ? 'tree' : 'bush', c.x + x, c.y + y]);
@@ -70,6 +70,14 @@ const wake = (land, awake) => ({...land, awake, yards: land.yards.map(y => Objec
 
 let kept = null, next = null;  // the map on show, and the one that's being painted to take its place
 let show = null;  // draws the map afresh
+// While nobody sees the map, as from a train on it, what moves on it isn't carved and the land stays as it is. Making other land, and the view
+// from the train after it, would stop the train for a quarter of a second each time a chat comes or a repo falls asleep. `held` goes on with
+// what was being made. Whoever shows the map again has to build it afresh.
+let unseen = false, held = null;
+export function hide(to) {
+  unseen = to;
+  if (!to && held) setTimeout(held), held = null;
+}
 let version = null;  // of the installed office. A picture painted by another version isn't used again
 
 // Everything that has to be done for a map, in slices.
@@ -95,6 +103,7 @@ function* painted(map) {
 function work(map, job) {
   const go = got => {
     if (next !== map && kept !== map) return;  // another one is wanted by now
+    if (unseen && kept.picture) return void (held = () => go(got));
     const until = performance.now() + (kept.picture ? 8 : 40);  // with no map to look at, there's little to hold up
     let step = job.next(got);
     while (!step.done && !step.value?.then && performance.now() < until) step = job.next();
@@ -109,6 +118,7 @@ function work(map, job) {
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
 function current(cities) {
+  if (unseen && kept?.picture) return kept;
   const id = JSON.stringify(cities.map(c => [c.key, c.k])), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
   const same = map => map?.id === id && map.look === look;
   if (same(kept)) next = null;
@@ -240,18 +250,26 @@ function moving(s, map, drives) {
       if (u >= deep - HALF) lo = Math.max(lo, (deep - u) * 16), order = ends[1];
     }
     const way = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return [figure({...art(way, lo, hi), way, beam: art === train.front && hi === 99 ? 1.5 : 0}, x, y, track(d) + 1, order)];
+    return [figure({...unseen ? null : art(way, lo, hi), art, way, beam: art === train.front && hi === 99 ? 1.5 : 0}, x, y, track(d) + 1, order)];
   };
   // A car goes there and back, keeping right.
   const car = ({line, art, pace, from}) => {
     const all = line.length - 4, d = (from + s.clock * pace) / .2 % (2 * all), on = d < all, u = on ? d : 2 * all - d, k = 2 + Math.floor(u), f = u % 1, last = line.length - 1;
     const p = line[k], q = line[Math.min(last, k + 1)], a = line[k - 2], b = line[Math.min(last, k + 2)], way = Math.atan2(b[1] - a[1], b[0] - a[0]) + (on ? 0 : Math.PI);
     const x = p[0] + (q[0] - p[0]) * f - Math.sin(way) * .26, y = p[1] + (q[1] - p[1]) * f + Math.cos(way) * .26;
-    return figure({...art(way), way, beam: .75}, x, y, high(x, y) + 1, x + y);
+    return figure({...unseen ? null : art(way), art, way, beam: .75}, x, y, high(x, y) + 1, x + y);
   };
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
+  const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
+  s.trains = {many: trains, coaches, gap: COACH, front, leg: n => times.leg(when(n)), at};
+  // Which train is at this spot on the page, measured from the canvas's corner. They're small, so close by will do.
+  s.train = (left, top) => {
+    const near = t => Math.hypot(s.left + (t.x - t.y) * 16 - left / s.zoom, s.top + (t.x + t.y) * 8 - t.z - 5 - top / s.zoom);
+    const best = s.moving.filter(t => t.train !== undefined).reduce((p, q) => !p || near(q) < near(p) ? q : p, null);
+    return best && near(best) < Math.max(13, 12 / s.zoom) ? best.train : undefined;
+  };
   return () => {
-    const fronts = [...Array(trains)].map((_, n) => times.where((s.clock + times.total * (n + .13) / trains) % times.total) + 1.5 * COACH);
-    return [...still, ...fronts.flatMap(d => coaches.flatMap((art, k) => coach(art, d - k * COACH))), ...drives.map(car)];
+    const running = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH).map(t => Object.assign(t, {train: n, rim: `train:${n}`}))));
+    return [...still, ...running, ...drives.map(car)];
   };
 }

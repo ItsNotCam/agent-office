@@ -95,6 +95,73 @@ try {
 } catch (e) { say(e.stack); }
 """
 
+CAB = """
+import * as land from '/cabland.js';
+import {hide} from '/map.js';
+import {faces} from '/shapes.js';
+import {scatter} from '/paint.js';
+const canvas = document.createElement('canvas'), until = list => new Promise((done, fail) => { setTimeout(() => fail(new Error('never painted')), 20000); build(canvas, list, done); });
+const whole = (mesh, name) => {
+  const v = mesh.v.subarray(0, mesh.n * land.FLOATS);
+  if (!mesh.n || !v.every(Number.isFinite)) say(`${name} is empty or has a corner nowhere`);
+  if (mesh.i.some(k => !(k < mesh.n))) say(`${name} has a side without a corner`);
+};
+try {
+  for (const n of [1, 4, 9]) {
+    localStorage.removeItem('map');
+    const name = `${n} repos`, list = repos(n, name);
+    await until(list);
+    const s = build(canvas, list, () => {}), {rail} = s.site, made = land.build(s.site, new Map(list.map(t => [t.key, t.key]))), {v, i} = made.ground;
+    whole(made.mesh, `${name}: what stands there`), whole(made.pools, `${name}: the light`);
+    for (const all of land.sorted(s).values()) if (all.some(t => faces(t.name))) whole(land.houses(s, all), `${name}: the houses`);
+    if (!v.every(Number.isFinite) || i.some(k => !(k * 6 < v.length))) say(`${name}: the ground has a hole`);
+    if (made.mouths.length !== 2 * rail.bores.length) say(`${name}: a tunnel without two mouths`);
+    for (const b of rail.bores) {
+      const from = b.from * rail.step, to = b.to * rail.step;
+      if (!(made.inside((from + to) / 2) > 0) || made.inside(from - 1) >= 0 || made.inside(to + 1) >= 0) say(`${name}: a tunnel is somewhere else`);
+    }
+    const off = (x, y) => Math.min(...rail.line.map(([p, q]) => Math.hypot(p - x, q - y)));
+    let wild = scatter(s.site.land, undefined, true), step = wild.next();
+    while (!step.done) step = wild.next();
+    for (const t of s.things) if (/^(tree|bush)$/.test(t.name) && off(t.x + .5, t.y + .5) < 1.8) say(`${name}: a tree of a city is on the tracks`);
+    // Nothing may reach over the track, but for the mountain with a tunnel through it. A plant has one corner, in its middle.
+    const spots = [];
+    for (let d = 0; d < rail.long; d += .4) if (made.inside(d) < 0 && made.inside(d + 1.5) < 0 && made.inside(d - 1.5) < 0) spots.push(made.at(d));
+    const {v: all, n: many} = made.mesh, size = land.FLOATS;
+    for (let k = 0; k < many; k++) {
+      const [x, y, z, kind] = [all[k * size], all[k * size + 1], all[k * size + 2], all[k * size + 11]], room = kind === land.KIND.PLANT ? .75 : kind === land.KIND.ROCK ? .5 : 0;
+      if (room && spots.some(p => Math.abs(p.x - x) < room && Math.abs(p.y - y) < room && z > p.z + .05 && z < p.z + 1.2)) { say(`${name}: ${kind === land.KIND.ROCK ? 'a mountain' : 'a plant or a stone'} is on the tracks`); break; }
+    }
+    const parts = land.parted(all.subarray(0, many * size), size, made.mesh.i);
+    if (parts.i.length !== made.mesh.i.length || parts.parts.reduce((sum, p) => sum + p.many, 0) !== parts.i.length) say(`${name}: some of the land is in no part of it`);
+    for (const [u, w, what] of step.value) if (typeof what === 'string' && off(...s.site.land.tile(u, w)) < 1.5) say(`${name}: a ${what} out there is on the tracks`);
+    for (let d = 0, was = made.at(-.25); d < rail.long; d += .25) {
+      const p = made.at(d);
+      if (![p.x, p.y, p.z, p.way].every(Number.isFinite) || Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) > .6) { say(`${name}: the ride jumps`); break; }
+      was = p;
+    }
+    for (let k = 0; k < 60; k++) {
+      s.clock += 2.3, s.tick(.05);
+      for (let t = 0; t < s.trains.many; t++) {
+        const {from, to, left} = s.trains.leg(t);
+        if (!rail.stops.includes(from) || !rail.stops.includes(to) || !(left >= 0 && left < 999)) say(`${name}: a train doesn't know where it's going`);
+      }
+      const one = s.moving.find(t => t.train !== undefined);  // pointing right at a coach finds its train
+      if (one && s.train((s.left + (one.x - one.y) * 16) * s.zoom, (s.top + (one.x + one.y) * 8 - one.z - 5) * s.zoom) !== one.train) say(`${name}: a train can't be pointed at`);
+    }
+    if (s.train(-9999, -9999) !== undefined) say(`${name}: a train where there's none`);
+    // From a train the land stays as it is, however the chats change, and it catches up once the map is back.
+    const more = list.map((t, i) => i ? t : {...t, k: t.k + 1, states: [...t.states, 'working']});
+    hide(true);
+    if (build(canvas, more, () => say(`${name}: other land is made during a ride`)).site !== s.site) say(`${name}: the land changes during a ride`);
+    await new Promise(done => setTimeout(done, 1500));
+    hide(false);
+    await until(more);
+    if (build(canvas, more, () => {}).site.all[0].used.length === s.site.all[0].used.length) say(`${name}: a new chat has no house after a ride`);
+  }
+} catch (e) { say(e.stack); }
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class MapTest(unittest.TestCase):
@@ -103,6 +170,9 @@ class MapTest(unittest.TestCase):
 
     def test_trains_wait_for_their_tracks(self):
         result(self, START + SHOWN + END)
+
+    def test_the_view_from_a_train(self):
+        result(self, START + CAB + END)
 
 
 if __name__ == "__main__":

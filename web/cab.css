@@ -1,0 +1,17 @@
+/* The view from a train's cab, over the map */
+#cab{position:absolute;inset:0;overflow:hidden;background:var(--stage);cursor:grab;touch-action:none;user-select:none}
+#cab:active{cursor:grabbing}
+#cab canvas{position:absolute;left:0;top:0;image-rendering:pixelated}
+#cab-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){#cab{animation:board .35s ease-out}}
+@keyframes board{from{opacity:0;scale:1.06}}
+/* Only what still makes sense in there stays: the way back, the time of day and the weather */
+.stage.riding>:is(#view,#empty,#search,#zoom,#by-repo,#cast,#reports,#leave){visibility:hidden;opacity:0}
+.stage.riding>#hour{left:calc(14px + 92*var(--px))}
+.stage.riding>#weather{left:14px}
+.stage.riding>#weather-on{left:211px}
+@media (min-width:980px){  /* beside the clock, where they don't cover the desk */
+  .stage.riding>#weather{left:537px;top:14px;bottom:auto}
+  .stage.riding>#weather-on{left:734px;top:14px;bottom:auto}
+}
+#no-cab{position:absolute;left:50%;top:14px;translate:-50% 0;z-index:3;margin:0;padding:6px 10px;font-size:13px;font-weight:600;color:#fff;background:#b8402f}

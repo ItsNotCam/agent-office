@@ -223,6 +223,17 @@ export class Scene {
     c.globalAlpha = 1;
   }
 
+  // The same around what moves, such as the coaches of one train, each with a picture of its own.
+  rim(parts, glow) {
+    const {c} = this;
+    c.globalAlpha = glow;
+    for (const {img, ax, ay, x, y, z = 0} of parts) {
+      const [a, b] = px(x, y, z);
+      c.drawImage(this.outline(img, img.width, img.height, 2, false, m => m.drawImage(img, 0, 0)), this.snap(this.left + a - ax, true) - 2, this.snap(this.top + b - ay, true) - 2);
+    }
+    c.globalAlpha = 1;
+  }
+
   // Brings the light up on whoever is `lit` and down on the rest. True while it's still changing.
   ease(dt) {
     if (this.lit !== undefined && !this.glow.has(this.lit)) this.glow.set(this.lit, 0);
@@ -364,6 +375,7 @@ export class Scene {
     hour?.beams(c, this);
     for (const t of all) {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
+      if (this.glow.has(t.rim) && !edged.has(t.rim)) edged.add(t.rim), this.rim(all.filter(o => o.rim === t.rim), this.glow.get(t.rim));
       if (t.moves) c.globalAlpha = t.fade;
       if (hour) this.lighted(hour, t);
       else if (t.img) this.figure(t);

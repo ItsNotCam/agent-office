@@ -23,14 +23,19 @@ const turns = ([from, span], patch, b, early = 0) => cap(Math.round((from - earl
 const patchAt = (p, x, y) => (p[tiled(x, y * 2)] * 2 + p[tiled(x * 3 + y * 2 >> 2, y * 3 - x >> 1)]) / 3;
 
 let lying = 0;  // how much snow lies, from 0 to 1
+export const depth = () => lying;
 const goal = () => Math.round(lying * MOST);
 // From one step to the next: one at a time as it snows, but in a few strides when there's a lot to catch up with.
 const toward = (at, to) => Math.abs(to - at) < 4 ? at + Math.sign(to - at) : at + Math.sign(to - at) * Math.ceil(Math.abs(to - at) / 5);
 
-// Lets snow build up and melt, and brings the snow on this scene up to date. With no time passed it only does the latter.
-export function step(scene, dt) {
+// Lets snow build up and melt.
+export function fall(dt) {
   if (calm()) lying = now.snow ? .6 : 0;
   else lying = cap(lying + dt * (now.kind === 'snow' ? 1 / 150 : now.kind === 'off' ? -1 / 3 : -(1 + now.rain * 1.5) / 110));
+}
+// Does that, and brings the snow on this scene up to date. With no time passed it only does the latter.
+export function step(scene, dt) {
+  fall(dt);
   dress(scene, dt);
   settle(scene, dt);
 }

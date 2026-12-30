@@ -1,5 +1,6 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
 import {$, CROWN, SAY, appLink, bar, calm, called, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import * as cab from './cab.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
@@ -205,7 +206,7 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
   scene.tick?.(0);  // it was built at time 0: put what moves where it is now, or the first picture has the trains back at their start
   if (under === floor && !scene.backdrop) scene.ground = ground;
-  if (outside()) { const s = scene; s.air = dt => { snow.step(s, dt); if (s.site) daylight.step(dt); }; }
+  if (outside()) { const s = scene; s.air = dt => { cab.riding() ? snow.fall(dt) : snow.step(s, dt); if (s.site) daylight.step(dt); }; }
   if (scene.site) scene.hour = daylight.hour;
   $('scene').toggleAttribute('data-drawing', !!scene.site && !scene.backdrop?.reach);  // the map shows all at once
 }
@@ -325,7 +326,7 @@ function runs(t) {
   const {busy, failed, said} = rack.of(t.chats);
   return `<button class="tag runs ${failed ? 'failed' : 'quiet'}" data-chat="${esc(TOWN + t.key)}" data-agent="${RUNS}" aria-label="${esc(`${t.repo} data center, ${said}`)}">${SERVER}<b>${onMap() ? busy : esc(said)}</b></button>`;
 }
-const RUNS = 'runs', SERVER = '<svg viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="#767b8d" d="M0 0h8v3H0zM0 4h8v3H0z"/><path fill="#7fd6bd" d="M1 1h2v1H1zM1 5h2v1H1z"/><path fill="#2c2a38" d="M4 1h3v1H4zM4 5h3v1H4z"/></svg>';
+const TRAIN = 'train:', RUNS = 'runs', SERVER = '<svg viewBox="0 0 8 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="#767b8d" d="M0 0h8v3H0zM0 4h8v3H0z"/><path fill="#7fd6bd" d="M1 1h2v1H1zM1 5h2v1H1z"/><path fill="#2c2a38" d="M4 1h3v1H4zM4 5h3v1H4z"/></svg>';
 
 // The map of all the cities. Which chats are in one is for inside.
 function drawMap() {
@@ -337,6 +338,7 @@ function drawMap() {
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
+  if (cab.riding()) return;  // its signs are out of sight
   const z = scene.zoom, here = all.filter(t => scene.towns[t.key]), running = here.filter(t => { const {busy, failed} = rack.of(t.chats); return busy || failed; });  // a new city shows once it's painted
   $('tags').className = `floor map${z < .42 ? ' afar' : ''}`;
   $('tags').style.setProperty('--most', `${Math.round(Math.max(64, Math.min(230, 150 * z)))}px`);
@@ -614,6 +616,7 @@ function light() {
 export function draw() {
   fams = families(rooms());
   const c = room();
+  if (cab.riding() && !onMap()) getOff();  // they went somewhere else, or the last chat closed
   if (cur && !inCenter() && !c) return go(null);  // the chat left while we were in its room
   if (grouped && c) moveTo(homeOf(c.id));  // however we got to its room, it's in its own repo's city
   if (!cur && town !== null && !cities().some(t => t.key === town)) {  // the last chat of this repo left
@@ -624,7 +627,7 @@ export function draw() {
   const had = $('scene').contains(document.activeElement);
   $('view').classList.toggle('inside', !!cur);
   $('back').hidden = !cur;
-  $('to-map').hidden = !!cur || town === null;
+  $('to-map').hidden = !cab.riding() && (!!cur || town === null);
   $('by-repo').hidden = !!cur || town !== null;
   $('hour').hidden = !onMap();
   $('weather').hidden = $('weather-on').hidden = !outside();
@@ -639,8 +642,8 @@ export function draw() {
   drawPanel();
   light();
   drawTip();
-  scene.draw();
-  sky.over(outside() ? scene : null);
+  if (!cab.riding()) scene.draw();  // from a train nobody sees the map, and painting it takes a while
+  sky.over(outside() && !cab.riding() ? scene : null);
   sky.follow();
   wake();
 }
@@ -737,6 +740,7 @@ export function jumpRepo(key) {
   go(null, key);
 }
 export function leave() {
+  if (cab.riding()) return getOff(), live.draw();
   const was = cur ? main(cur) : TOWN + town, keys = document.activeElement.matches(':focus-visible');
   go(null, cur ? town : null);
   if (keys) focus('tags', 'chat', was);
@@ -754,6 +758,8 @@ function under(e) {
     return {chat: on.chat, agent: ours || on.agent !== rack.ID ? on.agent : undefined, drawn: true};
   }
   const id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
+  const train = id === undefined && onMap() ? scene.train?.(x, y) : undefined;
+  if (train !== undefined) return {chat: TRAIN + train, drawn: true};
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, agent: id === TOWN + town ? RUNS : undefined, drawn: true};
 }
 function point(e) {
@@ -761,6 +767,7 @@ function point(e) {
   const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns,.badge-pic'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
   $('view').classList.toggle('on', !!on?.drawn);
   $('view').classList.toggle('out', on?.agent === exit.ID);
+  $('view').title = on?.chat.startsWith(TRAIN) ? 'Ride this train' : '';
   if (same) return;
   hover = on;
   tip = on?.drawn && !button && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
@@ -770,10 +777,29 @@ function point(e) {
 }
 function pick({chat: c, agent: a}) {
   if (a === exit.ID) return leave();
+  if (c.startsWith(TRAIN)) return getOn(+c.slice(TRAIN.length));
   if (c.startsWith(TOWN)) return c === TOWN + town ? undefined : go(null, c.slice(TOWN.length));
   if (a?.startsWith('run:') && c === center.ID) return a.length > 4 ? visit(a.slice(4), rack.ID) : undefined;  // a task server: that chat's own rack
   if (a && c === center.ID) return;  // a gauge: all there is to know is in the list already
   a ? visit(c, a) : c === cur ? undefined : go(c);
+}
+
+// Into the cab of a train on the map, and out again.
+function getOn(n) {
+  hover = tip = null;
+  $('view').title = '';
+  const names = new Map(cities().map(t => [t.key, t.repo])), could = cab.board(n, () => scene, names);
+  $('view').parentElement.classList.toggle('riding', could);
+  map.hide(could);
+  $('no-cab').hidden = could;
+  if (!could) $('no-cab').textContent = "This browser can't show the view from the train. It needs WebGL 2.", setTimeout(() => { $('no-cab').hidden = true; }, 6000);
+  live.draw();
+}
+function getOff() {
+  cab.leave(), map.hide(false);
+  made = '';  // the land may be another by now
+  scene?.tick?.(0);
+  $('view').parentElement.classList.remove('riding');
 }
 
 // The right-click menu on someone, their label or row, or a building's sign, which stands for its main chat.
@@ -822,7 +848,7 @@ export function start() {
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || o.hidden || e.target.closest?.('select')) return;
     if (sel) closePanel();
-    else if (cur || town !== null) leave();
+    else if (cab.riding() || cur || town !== null) leave();
   });
   for (const kind of ['pointermove', 'pointerleave']) v.addEventListener(kind, e => {
     clouds.point(kind === 'pointermove' && e.pointerType !== 'touch' ? {x: e.clientX, y: e.clientY} : null);
@@ -950,7 +976,7 @@ export function start() {
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };
   ready.then(() => scene?.draw());
-  wake = run(() => o.hidden ? null : scene, calm);
+  wake = run(() => o.hidden || cab.riding() ? null : scene, calm);  // on a train, the cab keeps the map going
   const again = () => { if (!o.hidden && live.ver) draw(); };
   document.addEventListener('usage', again);
   new ResizeObserver(again).observe(v);

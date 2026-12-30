@@ -24,7 +24,7 @@ function goal() {
 }
 let state = [...DAY, 0], was = state, gone = 1, made = 0;  // the light there is, what it's easing from, how far that is, and when pictures were last made for it
 let inks = null;  // for each amount of red, green and blue what's left of it, or null by day
-export const now = {tint: '', veil: null, haze: ''};  // the colour to multiply a picture by, and a see-through one that does about the same to something pale and is quicker to lay over it, or null by day
+export const now = {tint: '', veil: null, haze: '', light: [...DAY, 0]};  // the colour to multiply a picture by, and a see-through one that does about the same to something pale and is quicker to lay over it, or null by day
 
 export function pick(to) { kind = HOLD[to] ? to : 'real', was = state, gone = 0; }
 // Moves the light on. A change of more than a little takes two seconds.
@@ -33,6 +33,7 @@ export function step(dt) {
   if (gone >= 1 && to.some((v, k) => Math.abs(v - state[k]) > .05)) was = state, gone = 0;
   gone = calm() ? 1 : Math.min(1, gone + dt / 2);
   state = gone < 1 ? to.map((v, k) => was[k] + (v - was[k]) * soft(gone)) : to;
+  now.light = state;
   const rgb = state.slice(0, 3).map(v => Math.round(v * 100) / 100), day = rgb.every(v => v === 1), stamp = day ? '' : [...rgb, Math.round(state[3] * 50)].join(), t = performance.now();
   if (hour.stamp === stamp || gone < 1 && t - made < 100) return;
   hour.stamp = stamp, made = t;
@@ -93,6 +94,8 @@ function lights(key, all, w) {
   if (key.endsWith('-base')) return only(v => LOBBY.has(v) ? warm(v) : 0);
   return key.startsWith('fan-roof') ? only(v => LAMP.has(v) ? v : 0) : null;
 }
+// The same for a sprite by its name: its lights as one number a pixel, or null.
+export const glowing = name => lights(name, sprite(name), WHERE[name][2]);
 // A picture in the light of the hour, without its own lights (`dark`) and with them (`bright`): a sprite by its name, or a picture that isn't from the sheet.
 const pictures = new Map();
 let others = new WeakMap();  // the ones not from the sheet, for as long as anything still uses them

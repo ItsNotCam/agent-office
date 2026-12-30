@@ -5,8 +5,8 @@ import {BAYER, rng} from './ground.js';
 const cap = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), any = (lo, hi) => lo + Math.random() * (hi - lo), times = (n, f) => Array.from({length: n}, (_, k) => f(k));
 const sheetOf = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
 // Colours from hot to cold, for fire, water and the tails of stars.
-const HOT = [0xffffff, 0xfff2b8, 0xffd458, 0xffa02e, 0xea5a1e, 0xa82c16, 0x5e1a14], WET = [0xffffff, 0xd6ecfb, 0x9accee, 0x5c9fd6, 0x356fa8];
-const TAILS = [[0xffffff, 0xd8eeff, 0x9accff, 0x5b93e6, 0x3a5fb4], [0xffffff, 0xfff0b0, 0xffc64e, 0xf0852c, 0xb04420]], SMOKE = [[0x6a6370, 0x4c4653, 0x342f3b], [0xe6eef7, 0xbccadb, 0x93a5bd]];
+export const HOT = [0xffffff, 0xfff2b8, 0xffd458, 0xffa02e, 0xea5a1e, 0xa82c16, 0x5e1a14], WET = [0xffffff, 0xd6ecfb, 0x9accee, 0x5c9fd6, 0x356fa8];
+export const TAILS = [[0xffffff, 0xd8eeff, 0x9accff, 0x5b93e6, 0x3a5fb4], [0xffffff, 0xfff0b0, 0xffc64e, 0xf0852c, 0xb04420]], SMOKE = [[0x6a6370, 0x4c4653, 0x342f3b], [0xe6eef7, 0xbccadb, 0x93a5bd]];
 const at = (list, cold) => list[cap(Math.floor(cold * list.length), 0, list.length - 1)];
 // Ways to go, with a length of 1: stars glide, rocks fall. Everything below that has three numbers has one for each size, small to large.
 const GLIDE = [-.88, .475], FALL = [-.5, .866], STAR = [34, 58, 88], ROCK = [1.8, 3.2, 5], FIRE = [34, 58, 92], BLAST = [8, 15, 25], RING = [15, 30, 52], MARK = [6, 11, 18];

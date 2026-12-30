@@ -3,16 +3,17 @@ import {WHERE} from './atlas.js';
 import {BAYER, CELL, STAGE, hills, rgb, rng, thin} from './ground.js';
 import {mountain} from './mountain.js';
 
-const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
-const CROPS = [[0x5a4227, 0x6b4f2c], [0x3f7038, 0x4e8440], [0x8a6f2e, 0xa1843a], [0x35623a, 0x457a42]].map(p => p.map(rgb));
+export const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
+export const CROPS = [[0x5a4227, 0x6b4f2c], [0x3f7038, 0x4e8440], [0x8a6f2e, 0xa1843a], [0x35623a, 0x457a42]].map(p => p.map(rgb));
 // From here on colours are packed into one number each, as the picture has them.
 const pack = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, packed = list => list.map(h => pack(rgb(h)));
-// Streets and paving: dim where every chat is dormant, brighter where any is awake.
-const [ASLEEP, AWAKE] = [[0x34333f, 0x393945, 0x474755, 0x23222b, 0x4b4840], [0x56566a, 0x5e5f74, 0x9091a6, 0x3b3b4a, 0xe8c266]].map(list => {
+// Streets and paving, as paving stones, paler ones, curb, road and the line on it: dim where every chat is dormant, brighter where any is awake.
+export const PAVING = [[0x34333f, 0x393945, 0x474755, 0x23222b, 0x4b4840], [0x56566a, 0x5e5f74, 0x9091a6, 0x3b3b4a, 0xe8c266]], DIRT = 0x4a4234;
+const [ASLEEP, AWAKE] = PAVING.map(list => {
   const [pave, paler, curb, road, line] = packed(list);
   return {pave: [pave, paler], curb, road, line};
 });
-const [TRACK, SLEEPER, RAIL, COPE] = packed([0x4a4234, 0x64503f, 0xaab0c0, 0xaaa190]), BALLAST = packed([0x3b3841, 0x45414a]);
+const [TRACK, SLEEPER, RAIL, COPE] = packed([DIRT, 0x64503f, 0xaab0c0, 0xaaa190]), BALLAST = packed([0x3b3841, 0x45414a]);
 const STONE = packed([0x8d8577, 0x7b7468, 0x69635a]), DIM = packed([0x4a4640, 0x3f3b37]);  // a bridge's wall in front, and the one behind it
 
 // What's at a spot of the finished picture, for snow to lie on: CLEAR stays bare, which is water, track, and the sides of trees and mountains. TOP is the top
@@ -229,16 +230,18 @@ function* built(land, {east, south, glow}, from, kind) {
 
 // ---------- woods, sheep, and mountains at the back and the sides ----------
 
-function* grow(c, sheet, land, from, kind) {
+// What grows and stands out there, as [u, v, sprite or picture, height]. `hidden(u, v, at)` says what's behind a hill, and so left out. A mountain
+// fades into the dark at the edge of the map, unless they're to be `plain`.
+export function* scatter(land, hidden = () => false, plain = false) {
   const {W, H, tile, rim, edge, field, rise, pond, clear, wet, fields} = land, r = rng('trees'), woods = hills('woods', 9), dry = (u, v) => field(pond, u, v) < -.3;
-  const all = [];  // [u, v, sprite or picture, height]
+  const all = [];
   for (let py = 0; py < H; py += 11) for (let px = 0; px < W; px += 20) {
     const u = px + r() * 20, v = py + r() * 11, bush = r() < .2, luck = r();
     if (luck > .85 || field(clear, u, v) < 1.3 || field(wet, u, v) < .5 || !dry(u, v) || !dry(u, v - 9) || !dry(u - 7, v - 5) || !dry(u + 7, v - 5) || edge(u, v) < .1) continue;
     const [x, y] = tile(u, v), dense = woods(x, y);
     if (luck > (dense > .56 ? .85 : dense > .5 ? .35 : .045) || fields.some(q => Math.hypot(q.x - x, q.y - y) < q.near * .9)) continue;
     const z = field(rise, u, v), at = Math.round(v - z) - 2;
-    if (at < 0 || at < H && from[(at >> 1) * (W / 2) + (u >> 1)] * 2 > v + 8) continue;  // behind a hill
+    if (hidden(u, v, at)) continue;
     all.push([u, v, bush ? 'bush' : 'tree', z]);
   }
   yield;
@@ -256,9 +259,13 @@ function* grow(c, sheet, land, from, kind) {
     if (!dry(u, v) || !dry(u - wide * .7, v) || !dry(u + wide * .7, v) || !dry(u, v - 14)) continue;
     if (peaks.some(q => Math.abs(q.u - u) < (q.wide + wide) * .62 && Math.abs(q.v - v) < 30)) continue;
     peaks.push({u, v, wide});
-    all.push([u, v, mountain(m, wide, high, edge(u, v - high)), field(rise, u, v)]);
+    all.push([u, v, Object.assign(mountain(m, wide, high, plain ? 1 : edge(u, v - high)), {wide, high}), field(rise, u, v)]);
     yield;
   }
+  return all;
+}
+function* grow(c, sheet, land, from, kind) {
+  const {W, H, edge} = land, all = yield* scatter(land, (u, v, at) => at < 0 || at < H && from[(at >> 1) * (W / 2) + (u >> 1)] * 2 > v + 8);
   const dim = dimmed(sheet, ['tree', 'bush', 'sheep']);
   for (const [u, v, what, z] of all.sort((p, q) => p[1] - q[1])) {
     if (what.width) { c.globalAlpha = 1, c.drawImage(what, Math.round(u - what.width / 2), Math.round(v - z - what.height + 16)); continue; }

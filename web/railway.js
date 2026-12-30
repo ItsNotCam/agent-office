@@ -222,7 +222,12 @@ export function timetable({stops, long}) {
     legs.push({t, from: s.at, d, ramp, v, up, flat, go: t + DWELL, end: t + DWELL + 2 * up + flat});
     t = legs.at(-1).end;
   });
-  return {total: t, where: now => {
+  // Which stop it's at or was at last, the one after it, and how many seconds until it leaves or gets there.
+  const leg = now => {
+    const n = legs.findLastIndex(l => l.t <= now), stopped = now <= legs[n].go;
+    return {from: stops[n], to: stops[(n + 1) % stops.length], stopped, left: (stopped ? legs[n].go : legs[n].end) - now};
+  };
+  return {total: t, leg, where: now => {
     const l = legs.findLast(l => l.t <= now), u = now - l.go;
     if (u <= 0) return l.from;
     return l.from + (u < l.up ? GAIN * u * u / 2 : u < l.up + l.flat ? l.ramp + (u - l.up) * l.v : l.d - GAIN * Math.max(0, l.end - now) ** 2 / 2);

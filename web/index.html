@@ -18,10 +18,16 @@
 <link rel="stylesheet" href="/windows.css">
 <link rel="stylesheet" href="/chats.css">
 <link rel="stylesheet" href="/stage.css">
+<link rel="stylesheet" href="/cab.css">
 <!-- Asked for at once, or each would wait for the file that names it. pixel/build.py keeps the picture's address. -->
 <link rel="preload" as="image" href="/img/atlas.webp?v=36e12cb45b">
 <link rel="modulepreload" href="/atlas.js">
 <link rel="modulepreload" href="/board.js">
+<link rel="modulepreload" href="/cab.js">
+<link rel="modulepreload" href="/cabin.js">
+<link rel="modulepreload" href="/cabland.js">
+<link rel="modulepreload" href="/cabmeteors.js">
+<link rel="modulepreload" href="/cabshaders.js">
 <link rel="modulepreload" href="/cast.js">
 <link rel="modulepreload" href="/chats.js">
 <link rel="modulepreload" href="/city.js">
@@ -57,6 +63,7 @@
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/room.js">
 <link rel="modulepreload" href="/scene.js">
+<link rel="modulepreload" href="/shapes.js">
 <link rel="modulepreload" href="/sky.js">
 <link rel="modulepreload" href="/snow.js">
 <link rel="modulepreload" href="/stage.js">
@@ -87,6 +94,8 @@
     <div id="view" tabindex="-1">
       <div id="scene" role="group" aria-label="Office"><div id="world"><canvas id="picture" aria-hidden="true"></canvas><canvas id="sky" aria-hidden="true" hidden></canvas></div><div id="tags"></div></div>
     </div>
+    <div id="cab" role="group" aria-label="View from the train" hidden><span id="cab-said" role="status"></span></div>
+    <p id="no-cab" role="alert" hidden></p>
     <div id="empty" hidden><img src="/img/icon.webp" alt=""><h2>No active chats</h2><p>Open a chat in a covered folder and it appears here automatically.</p></div>
     <div id="search" role="search"><input id="search-field" type="text" role="combobox" aria-label="Search chats, names, repos, branches and tasks" aria-controls="search-results" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Search  ( Ctrl+F )"><ul id="search-results" role="listbox" aria-label="Results" hidden></ul></div>
     <div id="zoom" class="seg"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
