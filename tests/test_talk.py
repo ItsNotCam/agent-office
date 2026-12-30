@@ -1,6 +1,8 @@
 import json
 import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -8,6 +10,7 @@ import unittest
 import unittest.mock
 
 import test_controls
+import test_hooks
 from test_controls import controls, office
 from test_transcripts import prompt, say, stamp
 
@@ -343,6 +346,17 @@ class WakeTest(test_controls.Base):
         self.assertEqual((self.asleep(), self.bell()), ("turn", None))  # it could go on for ever
         self.steer.note("s1", "hello?")
         self.assertEqual((self.asleep(), self.bell()), ("wake", True))
+
+    def test_a_one_off_command_is_left_alone(self):
+        script = "import subprocess, sys; sys.exit(subprocess.run([sys.executable, '-I', '-S', sys.argv[1], sys.argv[2]], stdin=sys.stdin).returncode)"
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "OFFICE_PORT": str(self.port), "OFFICE_DATA": self.data}
+        for word, event in (("wait", "Stop"), ("hold", "PermissionRequest")):
+            d = json.dumps({"hook_event_name": event, "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"}}).encode()
+            run = lambda *args, **kw: subprocess.run([sys.executable, "-c", script, test_hooks.HOOK, word, *args], input=d, env=env, capture_output=True, **kw)
+            self.assertEqual(run("-p", "Say hi", timeout=5).stdout, b"")
+            for stays in ([], ["-p", "--input-format", "stream-json"], ["-p", "--input-format=stream-json"]):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    run(*stays, timeout=1)
 
     def test_the_script(self):
         out, d = [], {"hook_event_name": "Stop", "session_id": "s1"}

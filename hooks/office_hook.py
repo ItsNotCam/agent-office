@@ -9,6 +9,7 @@ pending with a file in <data>/pending, so calls about to be made cost nothing wi
 Two events run it with a word after it, and then it stays:
   hold  (PermissionRequest) waits for an answer given on the page. Claude Code asks in the app at the same time, takes the first answer, and ends this script if that wasn't ours.
   wait  (Stop) waits for a note to a chat that is between turns. Ending with code 2 then gives the chat a turn.
+Neither stays for a one-off `claude -p`, which would then never end.
 """
 import os
 import sys
@@ -104,6 +105,24 @@ def hold(d, token, parent):
         return
 
 
+def one_off():
+    """Whether this is a `claude -p` that ends with its answer. Nobody can write to it, and it can't end before its hooks do.
+    How it was started says so: the environment of one that an agent runs is that of the agent's own chat."""
+    pid = os.getppid()
+    try:
+        for _ in range(4):
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = f.read().decode("utf-8", "replace").split("\0")
+            if os.path.basename(args[0]) not in ("sh", "bash", "dash", "zsh"):
+                said = " ".join(args).replace("=", " ")
+                return ("-p" in args or "--print" in args) and "--input-format stream-json" not in said  # with that, it stays for more
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return False
+
+
 def wait(raw):
     """Stay until the office has a note for this chat, its next turn ends, or Claude Code goes. Returns whether to wake it."""
     import json
@@ -141,6 +160,8 @@ def wait(raw):
 
 def main():
     raw = sys.stdin.buffer.read()
+    if len(sys.argv) > 1 and one_off():
+        return
     if sys.argv[1:] == ["wait"]:
         if wait(raw):
             sys.stderr.write(NUDGE)
