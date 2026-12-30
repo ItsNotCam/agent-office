@@ -20,8 +20,34 @@ export const pic = name => `<svg width="${DRAWN[name].indexOf(' ') * 2}" height=
 const MIN_W = 360, MIN_H = 320, WIDE = 490, HIGH = 660, GAP = 16, TOP = 60;  // `TOP` keeps clear of the search and list buttons
 const stage = document.querySelector('#office .stage');
 const layer = stage.appendChild(Object.assign(document.createElement('div'), {className: 'wins'}));
-const dock = stage.appendChild(Object.assign(document.createElement('ul'), {className: 'mins', hidden: true}));
-dock.setAttribute('aria-label', 'Minimized chats');
+const dock = stage.appendChild(Object.assign(document.createElement('div'), {className: 'mins', hidden: true}));
+dock.innerHTML = '<ul aria-label="Minimized chats"></ul><div class="mgrip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the minimized chats" title="Drag to resize. Left and right arrows too."></div>';
+const [docked, edge] = dock.children;
+
+// The list is as wide as it was last dragged, here or in any other tab.
+const NARROW = 180, BROAD = 640;
+function widen(w) {
+  w = Math.round(Math.max(NARROW, Math.min(w, BROAD, (stage.clientWidth || BROAD + 28) - 28)));
+  dock.style.width = `${w}px`;
+  return w;
+}
+if (localStorage.getItem('mins-width')) dock.style.width = `${Number(localStorage.getItem('mins-width')) || 240}px`;  // the stylesheet keeps it on the page
+const wider = w => localStorage.setItem('mins-width', widen(w));
+edge.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  e.preventDefault();
+  edge.setPointerCapture(e.pointerId);
+  const from = dock.offsetWidth, x0 = e.clientX, stop = new AbortController();
+  edge.addEventListener('pointermove', m => wider(from + m.clientX - x0), {signal: stop.signal});
+  edge.addEventListener('lostpointercapture', () => stop.abort(), {once: true});
+});
+edge.addEventListener('keydown', e => {
+  const d = {ArrowLeft: -16, ArrowRight: 16}[e.key];
+  if (!d) return;
+  e.preventDefault();
+  e.stopPropagation();
+  wider(dock.offsetWidth + d);
+});
 export let opens = 0;  // new windows, so the room makes way again
 const wins = new Map();   // agent id -> {id, el, rect, big, pane, opener}
 const places = new Map(); // where each was last, to come back to
@@ -102,7 +128,7 @@ function drawDock() {
     const {a, c} = x, what = a.lead ? c.title : job(a), name = esc(what), said = esc(`Restore ${what}`);  // what it's for, not who has it
     rows.push([id, `<li><button class="mopen" data-min="${esc(id)}" title="${said}">${badge(c.state === 'closed' ? {...a, state: 'closed'} : a)}<span class="wface">${face(a)}</span><span class="mname">${name}</span></button><button class="wbtn mclose" data-close="${esc(id)}" title="Close" aria-label="Close ${name}">${icon('close')}</button></li>`]);
   }
-  sync(dock, rows);
+  sync(docked, rows);
   dock.hidden = !rows.length;
 }
 function keep() {

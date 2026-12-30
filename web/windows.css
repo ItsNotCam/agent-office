@@ -32,13 +32,16 @@
 .grip.sw{left:-4px;bottom:-4px;width:18px;height:18px;cursor:nesw-resize}
 .grip.se{right:-4px;bottom:-4px;width:18px;height:18px;cursor:nwse-resize}
 /* Minimized chats, stacked in the corner above the zoom buttons */
-.mins{position:absolute;left:14px;bottom:60px;z-index:6;display:flex;flex-direction:column;gap:calc(5*var(--px));width:min(240px,calc(100% - 28px));max-height:calc(100% - 180px);margin:0;padding:var(--px);overflow-y:auto;list-style:none}
+.mins{position:absolute;left:14px;bottom:60px;z-index:6;display:flex;flex-direction:column;width:240px;max-width:calc(100% - 28px);max-height:calc(100% - 180px)}
+.mins ul{display:flex;flex-direction:column;gap:calc(5*var(--px));min-height:0;margin:0;padding:var(--px);overflow-y:auto;list-style:none}
+.mgrip{position:absolute;top:0;bottom:0;right:-8px;width:8px;cursor:ew-resize;touch-action:none}
+.mgrip:is(:hover,:active,:focus-visible){background:var(--fill);outline:0}
 .mins[hidden]{display:none}
 .mins li{display:flex;align-items:center;gap:calc(3*var(--px));padding:calc(2*var(--px));background:var(--card);color:var(--ink);box-shadow:var(--frame)}
 .mins .mopen{flex:1;min-width:0;display:flex;align-items:center;gap:calc(4*var(--px));padding:0;background:none;box-shadow:none;text-align:left;translate:none}
 .mins .mopen:hover{background:var(--tile)}
 .mins .wface :is(.face,img){width:30px;height:30px}
-.mins .mname{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--label)}
+.mins .mname{min-width:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--label)}
 .mins .wbtn{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0}
 /* Filling the page, a chat is on its own */
 .win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;box-shadow:none;animation:none}
