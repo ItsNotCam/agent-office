@@ -203,6 +203,7 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   const {clock = 0, glow = new Map(), dusk = new Map(), lit, ground, under} = scene ?? {};
   made = key;
   scene = Object.assign(build(), {clock, glow, dusk, lit, under: floor});
+  scene.tick?.(0);  // it was built at time 0: put what moves where it is now, or the first picture has the trains back at their start
   if (under === floor && !scene.backdrop) scene.ground = ground;
   if (outside()) { const s = scene; s.air = dt => { snow.step(s, dt); if (s.site) daylight.step(dt); }; }
   if (scene.site) scene.hour = daylight.hour;
