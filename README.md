@@ -2,7 +2,13 @@
 
 A local web page that shows your Claude Code agents at work in a pixel art city. Every chat has a room in one of the buildings, and every agent in it, subagents included, has a desk.
 
-![A pixel art city with a building for each chat, and a sidebar listing what each agent is working on](docs/office.jpg)
+![A tour of the office: the map, into a city, into a chat's room, and the chat opening in a window](docs/tour.gif)
+
+| The map: a city for every repo | A city: a building for every chat |
+|---|---|
+| ![A pixel art map of four cities joined by a railway, each with a sign for its repo](docs/office.jpg) | ![A city block with a building for each chat, the ones that need you marked in red](docs/city.jpg) |
+| **Answer it from the office** | **Or read every chat in one place** |
+| ![A room with agents at their desks beside a chat window asking to allow a command](docs/chat-window.jpg) | ![The Chat view, with chats listed by repo, a conversation, and its steps and changed files](docs/chat-view.jpg) |
 
 *Made-up agents, for show.*
 
