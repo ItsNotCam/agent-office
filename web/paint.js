@@ -157,7 +157,8 @@ function* streetsOf({W, H, dot, yards, streets}) {
 
 // The streets lifted to the height of the land, and the railway on top.
 function* built(land, {east, south, glow}, from, kind) {
-  const {W, H, cols, rise, field, over, run, natural, bored, bridge, spans, line} = land, N = line.length, flat = yield* streetsOf(land);
+  const {W, H, cols, rise, field, over, run, natural, bored, bridge, spans, line} = land, N = line.length;
+  let flat = yield* streetsOf(land);
   yield;
   const works = sheetOf(W, H), c = works.getContext('2d'), image = c.createImageData(W, H), d = new Uint32Array(image.data.buffer);
   const blend = (p, bright, f) => {  // a packed colour in this light, faded into the dark
@@ -177,6 +178,7 @@ function* built(land, {east, south, glow}, from, kind) {
       if (v + 1 < H && flat[k + W]) d[(v + 1) * W + i] = ink;  // so a slope has no gaps
     }
   }
+  flat = null;  // as big as the map, and done with
 
   const spot = (u, v, p, f) => { if (u >= 0 && v >= 0 && u < W && v < H) d[v * W + u] = blend(p, 1, f), kind[(v >> 1) * (W / 2) + (u >> 1)] = CLEAR; };
   // Bridges: stone arches down to the ground or the water. `t` is how far along its arch a spot is.

@@ -123,6 +123,15 @@ class TranscriptTest(Case):
         self.write(path, line[40:] + "\nnot json\n", "a")
         self.assertEqual(self.look("s1")["act"], "Later")
 
+    def test_only_rows_that_say_something_are_read(self):
+        path = f".claude/projects/{T.slug(REPO)}/s1.jsonl"
+        self.chat(prompt(), {"type": "file-history-snapshot"}, {"type": "custom-title", "customTitle": "Shop fix"})
+        self.write(path, json.dumps(say("Done"), separators=(",", ":")) + "\n", "a")  # as Claude Code writes it
+        with mock.patch.object(T.json, "loads", wraps=json.loads) as loads:
+            tail = T.Tail(os.path.join(self.home, path), T.Log(True))
+            tail.poll()
+        self.assertEqual((loads.call_count, tail.log.title, tail.log.say, tail.pos), (3, "Shop fix", "Done", os.path.getsize(tail.path)))
+
     def test_subagent_life(self):
         meta = {"agentType": "general-purpose", "description": "Check links"}
         self.chat(prompt(), use("Agent", {"description": "Check links"}))

@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server"))
 import processes  # noqa: E402
@@ -208,8 +209,11 @@ class Processes(unittest.TestCase):
             def sessions(_):
                 return {SID: self.session}
 
-        seen = processes.Rack(self.proc).all(Office(), START + 100_000)
+        office, rack = Office(), processes.Rack(self.proc)
+        with mock.patch.object(office, "sessions", wraps=office.sessions) as sessions, mock.patch.object(rack, "net", wraps=rack.net) as net:
+            seen = rack.all(office, START + 100_000)
         self.assertEqual([c["id"] for c in seen["chats"]], [SID])
+        self.assertEqual((sessions.call_count, net.call_count), (1, 1))  # not once for each chat
 
 
 if __name__ == "__main__":

@@ -8,22 +8,32 @@ const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 
 export const sheet = Object.assign(new Image(), {src: SHEET});
 export const ready = sheet.decode();
-let dots = null;  // the sheet's pixels, to tell what's under the pointer
-const pixels = () => {
-  const k = Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1]}).getContext('2d', {willReadFrequently: true});
+let dots = null;  // how solid each pixel of the sheet is, to tell what's under the pointer
+const solid = () => {
+  const [width, height] = SIZE, k = Object.assign(document.createElement('canvas'), {width, height}).getContext('2d', {willReadFrequently: true});
   k.drawImage(sheet, 0, 0);
-  return k;
+  const d = k.getImageData(0, 0, width, height).data, out = new Uint8Array(width * height);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3];
+  k.canvas.width = 0;  // its memory goes back right away
+  return out;
 };
-let grey = null;  // the sheet again with its colours and lights gone, for what's dormant. Made when first needed.
-export function greyed() {
-  if (grey || !sheet.complete || !sheet.naturalWidth) return grey;
-  const k = pixels(), all = k.getImageData(0, 0, ...SIZE), d = all.data;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
-    const v = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
-    [d[i], d[i + 1], d[i + 2]] = [34 + v * .56, 33 + v * .56, 47 + v * .6];
+let grey = null;  // the sheet again with its colours and lights gone, for what's dormant
+const greys = new Set();  // the sprites that are on it so far: each is made when first needed
+export function greyed(name) {
+  if (!sheet.complete || !sheet.naturalWidth) return null;
+  grey ??= Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1]}).getContext('2d', {willReadFrequently: true});
+  if (!greys.has(name)) {
+    const [x, y, w, h] = WHERE[name];
+    grey.drawImage(sheet, x, y, w, h, x, y, w, h);
+    const all = grey.getImageData(x, y, w, h), d = all.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
+      const v = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2];
+      [d[i], d[i + 1], d[i + 2]] = [34 + v * .56, 33 + v * .56, 47 + v * .6];
+    }
+    grey.putImageData(all, x, y);
+    greys.add(name);
   }
-  k.putImageData(all, 0, 0);
-  return grey = k.canvas;
+  return grey.canvas;
 }
 
 export class Scene {
@@ -235,13 +245,13 @@ export class Scene {
 
   // Which group of things is at this spot on the page, to the pixel. The one in front wins.
   what(left, top) {
-    dots ??= pixels().getImageData(0, 0, ...SIZE);
+    dots ??= solid();
     const x = Math.floor(left / this.zoom), y = Math.floor(top / this.zoom);
     return [...this.things].sort((a, b) => a.order - b.order).findLast(t => {
       if (t.group === undefined) return false;
       const [sx, sy, w, h, ax, ay] = WHERE[t.name], [a, b] = px(t.x, t.y, t.z);
       const u = x - Math.round(this.left + a - ax), v = y - Math.round(this.top + b - ay);
-      return u >= 0 && v >= 0 && u < w && v < h && dots.data[((sy + v) * dots.width + sx + u) * 4 + 3] > 0;
+      return u >= 0 && v >= 0 && u < w && v < h && dots[(sy + v) * SIZE[0] + sx + u] > 0;
     })?.group;
   }
 
@@ -309,7 +319,8 @@ export class Scene {
   // Puts the floor on the canvas, in place of what was there. Enlarging it takes a while, so once the view holds still an enlarged copy is kept.
   underlay(l, t, w, h) {
     const {c, ground, canvas, times} = this, key = [l, t, w, h, times, this.frost?.stamp, this.hour?.stamp].join(), size = [w * times, h * times];
-    if (!ground) return c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, ...size);
+    const drop = kept => { if (kept) kept.width = 0, kept.of = null; };  // gives back its memory, and lets go of the floor it was made from
+    if (!ground) return drop(canvas.kept), c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, ...size);
     const paint = k => {
       k.setTransform(1, 0, 0, 1, 0, 0);
       k.imageSmoothingEnabled = false;
@@ -323,7 +334,10 @@ export class Scene {
     if (kept.of !== ground || kept.key !== key) {
       const still = this.was === key;
       this.was = key;
-      if (!still) return paint(c);
+      if (!still) {
+        if (kept.of !== ground || kept.width !== size[0] || kept.height !== size[1]) drop(kept);
+        return paint(c);
+      }
       if (kept.width !== size[0] || kept.height !== size[1]) Object.assign(kept, {width: size[0], height: size[1]});
       paint(kept.getContext('2d'));
       Object.assign(kept, {of: ground, key});
@@ -339,6 +353,7 @@ export class Scene {
     this.sitters = [];
     this.crown = null;
     this.paint();
+    this.hour?.turn();
     this.air?.(0);  // a new scene has its snow from the start
     this.underlay(l, t, r - l, b - t);
     c.setTransform(this.times, 0, 0, this.times, -l * this.times, -t * this.times);
@@ -354,10 +369,10 @@ export class Scene {
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
-      const dusk = !hour && this.dusk.get(t.group);
-      if (dusk && greyed()) {
+      const dusk = !hour && this.dusk.get(t.group), dark = dusk && greyed(t.dark ?? t.name);
+      if (dark) {
         c.globalAlpha = dusk;
-        this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, grey);
+        this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, dark);
         c.globalAlpha = 1;
       }
       const cap = !t.moves && this.caps?.where.get(t.img ?? t.name);
@@ -422,10 +437,12 @@ export class Scene {
   }
 
   // Any size fits. The scene is drawn enlarged by a whole number that is at least big enough, and the browser then
-  // shrinks that a little. So edges stay sharp and pixels stay even in between steps. Huge ones are enlarged by the browser instead.
+  // shrinks that a little. So edges stay sharp and pixels stay even in between steps. Only a little over a whole number, it's
+  // enlarged from the one below instead: a canvas four times the size isn't worth it. Huge ones are enlarged by the browser too:
+  // `most` is how many pixels the canvas may have, a few times what's on the screen.
   // Only the part of it that's on the page is drawn. `seen` is that part and `all` as far as you can scroll, both as
   // [left, top, right, bottom] on the page from the scene's corner. True when the canvas moved or changed, so it needs drawing.
-  size(zoom, seen, all) {
+  size(zoom, seen, all, most = Math.min(12e6, 3 * innerWidth * innerHeight * (window.devicePixelRatio || 1) ** 2)) {
     const [l, t, r, b] = this.bounds, far = all.map((v, k) => (k < 2 ? Math.floor : Math.ceil)(v / zoom));
     const [lo, hi, from, to] = [[Math.max(l, far[0]), Math.max(t, far[1])], [Math.min(r, far[2]), Math.min(b, far[3])], seen.slice(0, 2).map(v => v / zoom), seen.slice(2).map(v => v / zoom)];
     const wide = [0, 1].map(k => Math.min(hi[k] - lo[k], (Math.ceil((to[k] - from[k]) / STEP) + 1) * STEP));
@@ -433,7 +450,7 @@ export class Scene {
     // The floor is painted a bit further than needed, and never less than before, so it's seldom painted again.
     const had = this.reach ?? this.ground?.reach ?? [Infinity, Infinity, -Infinity, -Infinity];
     this.reach = [...lo.map((v, k) => Math.max([l, t][k], Math.min(had[k], Math.floor(v / 128) * 128))), ...hi.map((v, k) => Math.min([r, b][k], Math.max(had[k + 2], Math.ceil(v / 128) * 128)))];
-    const want = Math.max(1, Math.ceil(zoom * (window.devicePixelRatio || 1) - .02)), times = Math.min(want, Math.max(1, Math.floor(Math.sqrt(12e6 / (wide[0] * wide[1])))));
+    const want = Math.max(1, Math.ceil(zoom * (window.devicePixelRatio || 1) - .25)), times = Math.min(want, Math.max(1, Math.floor(Math.sqrt(most / (wide[0] * wide[1])))));
     const key = [zoom, times, ...at, ...wide, all[0], all[1]].join(), {canvas} = this;
     Object.assign(this, {zoom, times, part: [...at, at[0] + wide[0], at[1] + wide[1]]});
     if (canvas.key === key) return false;
@@ -450,14 +467,19 @@ export class Scene {
 
 // Keeps whatever `now()` returns moving: every frame while light comes up or goes down, 30 pictures a second while
 // anyone is on the move, and otherwise 12, which is plenty for pixel art and easy on the battery. A scene can ask for
-// more time between two pictures, in ms, with `pace`.
+// more time between two pictures, in ms, with `pace`. While another window has the focus, it's 6. With nothing on show
+// it stops, and what's returned starts it again.
 export function run(now, calm) {
-  let last = performance.now(), seen = last;
+  let last = performance.now(), seen = last, going = 0;
+  const wake = () => { going ||= requestAnimationFrame(tick); };
   const tick = at => {
-    requestAnimationFrame(tick);
-    const s = now(), still = calm(), frame = Math.min(.1, (at - seen) / 1000);
-    seen = at;
+    going = 0;
+    const s = now();
     if (!s || !s.canvas.offsetParent) return;
+    wake();
+    if (!document.hasFocus() && at - last < 160) return;
+    const still = calm(), frame = Math.min(.1, (at - seen) / 1000);
+    seen = at;
     const glowing = s.ease(still ? 9 : frame), wait = still || !(s.tick && !s.easy || s.each || s.people.some(p => p.trip)) ? 80 : s.pace ?? 32;
     if (at - last < wait) return glowing && s.draw();
     const dt = Math.min(.25, (at - last) / 1000);
@@ -466,5 +488,6 @@ export function run(now, calm) {
     else if (s.each) s.each(dt), s.draw();
     else if (glowing) s.draw();
   };
-  requestAnimationFrame(tick);
+  wake();
+  return wake;
 }

@@ -91,7 +91,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `office nest CHILD PARENT` | Put one chat in another's building, by their IDs from `office chats`. `office nest --clear CHILD` undoes it |
 | `office notify on`, `office notify off` | Desktop notifications |
 | `office pair`, `office devices`, `office unpair N` | Browsers that may control agents |
-| `office update` | Run the tests, then install this folder's version |
+| `office update` | Run the tests, then install this folder's version, showing each step and how long it took |
 
 `office` is short for `bin/office` in this folder. `bin/office` by itself lists everything.
 
@@ -114,6 +114,6 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/` | How the sticker characters were made |
 | `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py`. Only changing them needs Pillow and NumPy |
-| `tests/` | `python3 -m unittest discover -s tests`. `python3 tests/demo.py` opens an office of made-up chats to try things in |
+| `tests/` | `python3 -B tests/run.py` runs them all, several at a time (`-j 1` for one by one). `office update` runs the same. `python3 tests/demo.py` opens an office of made-up chats to try things in |
 
 The running office is a copy in `~/.local/share/agent-office/app`, so editing this folder can't break it. `office update` installs your changes.

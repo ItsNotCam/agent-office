@@ -46,14 +46,25 @@ WHO = {
 
 def who(args):
     """(answer, is it an error)"""
-    import urllib.error
-    import urllib.parse
-    import urllib.request
+    import _socket  # urllib would load OpenSSL, which this server then holds for as long as the chat lasts
     ask = args.get("name") if isinstance(args, dict) else None
     ask = ask.strip() if isinstance(ask, str) else ""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/who?{urllib.parse.urlencode({'name': ask})}", timeout=3) as r:
-            got = json.load(r)
+        quoted = "".join(f"%{b:02X}" for b in ask.encode())  # every byte, so nothing can end the line
+        s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        try:
+            s.settimeout(3)
+            s.connect(("127.0.0.1", PORT))
+            s.sendall(f"GET /api/who?name={quoted} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nConnection: close\r\n\r\n".encode())
+            reply = b""
+            while part := s.recv(65536):
+                reply += part
+        finally:
+            s.close()
+        head, _, body = reply.partition(b"\r\n\r\n")
+        if b" 200 " not in head.split(b"\r\n")[0]:
+            raise OSError("the office didn't answer")
+        got = json.loads(body)
     except (OSError, ValueError):
         return "The Agent Office isn't open, so nobody can be looked up.", True
     if not got["found"]:

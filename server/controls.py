@@ -172,18 +172,19 @@ class Controls:
     def dress(self, chats, now):
         """Add "can", "note" and "stop" to every agent, and lift the stop of a helper that has ended."""
         with self.lock:
+            # Each agent's note that says most: one still waiting if there is one, else the latest. The big number puts waiting ones on top.
+            notes = {a: sent for a, sent, _ in self.rows("select agent, sent, max((sent is null) * (1 << 62) + n) from notes group by agent")}
+            stops = dict(self.rows("select agent, refused from stops"))
             for c in chats:
                 for i, a in enumerate(c["agents"]):
                     closed = c.get("state") == "closed"
-                    if i and (closed or a["state"] in GONE):
+                    if i and (closed or a["state"] in GONE) and stops.pop(a["id"], None) is not None:
                         self.clear(a["id"])
                     ended = closed or a["state"] in GONE or (i > 0 and a["state"] == "failed")
                     a["can"] = c.get("id") in self.heard and not ended and bool(ID.fullmatch(a["id"]))
-                    last = self.rows("select sent from notes where agent = ? order by sent is null desc, n desc limit 1", a["id"])
-                    sent = last[0][0] if last else 0
-                    a["note"] = "waiting" if sent is None else "delivered" if last and now - sent < SHOWN else None
-                    stop = self.rows("select refused from stops where agent = ?", a["id"])
-                    a["stop"] = ("refused" if stop[0][0] else "asked") if stop else None
+                    sent = notes.get(a["id"], 0)
+                    a["note"] = "waiting" if sent is None else "delivered" if a["id"] in notes and now - sent < SHOWN else None
+                    a["stop"] = ("refused" if stops[a["id"]] else "asked") if a["id"] in stops else None
 
     # Waking a chat between turns. Its last turn left a script running (office_hook.py wait), which ends when its bell file appears.
     # Claude Code then gives the chat a turn, and the note goes along with that as with any other.

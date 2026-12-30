@@ -1,3 +1,4 @@
+import gzip
 import http.client
 import json
 import os
@@ -6,6 +7,7 @@ import tempfile
 import threading
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server"))
 import office
@@ -63,9 +65,10 @@ class ServerTest(unittest.TestCase):
         self.db.close()
         self.tmp.cleanup()
 
-    def get(self, path, host=None):
+    def get(self, path, host=None, **headers):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        c.request("GET", path, headers={"Host": host or f"127.0.0.1:{self.port}"})
+        headers = {k.replace("_", "-"): v for k, v in headers.items()}
+        c.request("GET", path, headers={"Host": host or f"127.0.0.1:{self.port}", **headers})
         r = c.getresponse()
         self.addCleanup(c.close)
         return r
@@ -79,6 +82,26 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get("/api/state", host="evil.example:8770").status, 403)
         for path in ("/../server/office.py", "/img/../../server/office.py", "/office.db", "/img/%2e%2e/index.html"):
             self.assertEqual(self.get(path).status, 404, path)
+
+    def test_files_are_zipped_and_only_sent_again_once_changed(self):
+        with tempfile.TemporaryDirectory() as web, mock.patch.object(office, "WEB", web):
+            def write(text):
+                with open(web + "/a.js", "w") as f:
+                    f.write(text)
+            write("let a = 1;\n" * 200)
+            r = self.get("/a.js")
+            plain, tag = r.read(), r.headers["ETag"]
+            self.assertEqual((r.status, r.headers["Content-Encoding"], r.headers["Cache-Control"], r.headers["Vary"]), (200, None, "no-cache", "Accept-Encoding"))
+            r = self.get("/a.js", Accept_Encoding="gzip, br")
+            zipped = r.headers["ETag"]
+            self.assertEqual((r.headers["Content-Encoding"], gzip.decompress(r.read())), ("gzip", plain))
+            self.assertNotEqual(tag, zipped)
+            r = self.get("/a.js", Accept_Encoding="gzip", If_None_Match=zipped)
+            self.assertEqual((r.status, r.read(), r.headers["X-Content-Type-Options"]), (304, b"", "nosniff"))
+            self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+            write("let b = 2;\n" * 300)
+            r = self.get("/a.js", If_None_Match=tag)
+            self.assertEqual((r.status, r.read()), (200, b"let b = 2;\n" * 300))
 
     def test_events_stream_changes(self):
         r = self.get("/api/events")
@@ -95,6 +118,25 @@ class ServerTest(unittest.TestCase):
         with self.assertRaises(AttributeError):
             self.live.tick()
         self.assertEqual(self.live.body, before)
+
+
+class MainTest(unittest.TestCase):
+    def test_the_page_can_take_out_a_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            opened, open_db = [], office.open_db
+            def db(data=tmp):
+                opened.append(open_db(data))
+                return opened[-1]
+            self.addCleanup(lambda: [d.close() for d in opened])
+            self.addCleanup(setattr, office.Handler, "live", office.Handler.live)
+            self.addCleanup(setattr, office.Handler, "token", office.Handler.token)
+            with mock.patch.object(office, "DATA", tmp), mock.patch.object(office, "HOME", tmp), mock.patch.object(office, "open_db", db), \
+                    mock.patch.object(office, "token", lambda: "t"), mock.patch.object(office, "Server"), mock.patch.object(office.threading, "Thread"):
+                office.main()
+            live = office.Handler.live
+            live.chats = [{"id": "s1", "home": {"key": "/src/shop", "repo": "shop"}}]
+            self.assertIsNone(live.leave_repo("/src/shop"))
+            self.assertIn(("away", "/src/shop"), office.covers(opened[0]))
 
 
 if __name__ == "__main__":

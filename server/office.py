@@ -7,6 +7,8 @@ Someone at this computer, or in a paired browser, may also read a chat (talk.py)
 agents or stop them (controls.py), and answer what they ask for (asks.py).
 """
 import contextlib
+import functools
+import gzip
 import hashlib
 import hmac
 import json
@@ -428,8 +430,29 @@ def launch(url):
         return False
 
 
+STATIC = {}  # path -> (when changed and size, {encoding: (bytes, ETag)})
+
+
+def static(path):
+    """A page's file as {"": (bytes, ETag)}, with "gzip" too where that makes it smaller. Read again only after it changed."""
+    st = os.stat(path)
+    stamp = st.st_mtime_ns, st.st_size
+    kept = STATIC.get(path)
+    if not kept or kept[0] != stamp:
+        with open(path, "rb") as f:
+            raw = f.read()
+        tag = hashlib.sha256(raw).hexdigest()[:16]
+        found = {"": (raw, f'"{tag}"')}
+        small = None if path.endswith(".webp") else gzip.compress(raw, 6, mtime=0)
+        if small and len(small) < len(raw):
+            found["gzip"] = small, f'"{tag}-gz"'
+        kept = STATIC[path] = stamp, found
+    return kept[1]
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True  # else a reused connection stalls 40 ms between the headers and the body
     live = None
     port = PORT
     token = None  # without one, the hook script can't post
@@ -450,6 +473,27 @@ class Handler(BaseHTTPRequestHandler):
         self.guard()
         self.end_headers()
         self.wfile.write(body)
+
+    def asset(self, path, kind, cache):
+        """A static file, zipped for a browser that takes that, and only its ETag if the browser has it already."""
+        found = static(path)
+        coding = "gzip" if "gzip" in found and re.search(r"\bgzip\b(?!\s*;\s*q=0(?![.\d]))", self.headers.get("Accept-Encoding", "")) else ""
+        body, tag = found[coding]
+        same = tag in [t.strip().removeprefix("W/") for t in self.headers.get("If-None-Match", "").split(",")]
+        self.send_response(304 if same else 200)
+        if not same:
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            if coding:
+                self.send_header("Content-Encoding", coding)
+        self.send_header("ETag", tag)
+        if "gzip" in found:
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Cache-Control", cache)
+        self.guard()
+        self.end_headers()
+        if not same:
+            self.wfile.write(body)
 
     def guard(self):
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -700,10 +744,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, found[1], found[0], "private, max-age=86400") if found else self.reply(404, "Not found")
         path = {"/": "/index.html", "/pair": "/pair.html"}.get(url.path, url.path)
         if url.path != "/pair.html" and path in ("/index.html", "/pair.html") or FILES.fullmatch(path):
+            keep = path.endswith(".webp") and url.query.startswith("v=")  # its address changes with the version
             try:
-                with open(WEB + path, "rb") as f:
-                    keep = path.endswith(".webp") and url.query.startswith("v=")  # its address changes with the version
-                    return self.reply(200, f.read(), TYPES[os.path.splitext(path)[1]], "max-age=31536000, immutable" if keep else "no-cache")
+                return self.asset(WEB + path, TYPES[os.path.splitext(path)[1]], "max-age=31536000, immutable" if keep else "no-cache")
             except OSError:
                 pass
         self.reply(404, "Not found")
@@ -780,7 +823,7 @@ def main():
     rooms.dismissed = steer.dismissed
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
-                                      reports.Reports(open_db(), DATA), lambda sid: leave(db, sid), lambda key, ids: leave_repo(db, key, ids)), token()
+                                      reports.Reports(open_db(), DATA), functools.partial(leave, db), functools.partial(leave_repo, db)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

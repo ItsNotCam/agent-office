@@ -44,9 +44,10 @@ function shape(look, n) {
 const all = Array.from({length: MOST}, (_, n) => ({u: (.5 + n * .7548776662) % 1, v: (.5 + n * .569840291) % 1, kind: n * 4 % KINDS, on: 0}));
 const blown = [0, 0], hole = {x: 0, y: 0, open: 0, at: 0};
 const toward = (v, goal, most) => v + Math.max(-most, Math.min(most, goal - v));
-let pointer = null, grey = 0;
+let pointer = null, grey = 0, stirred = false;  // `stirred` while the opening is still on the move
 
-export const point = at => { pointer = at; };  // {x, y} on the page, or null when it's elsewhere
+export const point = at => { pointer = at, stirred = true; };  // {x, y} on the page, or null when it's elsewhere
+export const parting = () => stirred;
 // Moves them on. `cloud` is how much of the sky they fill, from 0 to 1, or null for none at all, and `wind` is in the drawing's pixels a second.
 export function step(dt, {cloud, wind, gloomy}) {
   blown[0] += wind[0] * dt, blown[1] += wind[1] * dt;
@@ -58,10 +59,13 @@ export function aim(s) {
   const now = performance.now(), dt = Math.min(.1, (now - hole.at) / 1000), fresh = !hole.open;
   hole.at = now;
   hole.open = toward(hole.open, +!!pointer, dt / .2);
+  stirred = hole.open !== +!!pointer;
   if (!pointer) return;
   const [l, t] = s.part, box = s.canvas.getBoundingClientRect(), near = fresh ? 1 : 1 - Math.exp(-dt / .07);
-  hole.x += (l + (pointer.x - box.left) / s.zoom - hole.x) * near;
-  hole.y += (t + (pointer.y - box.top) / s.zoom - hole.y) * near;
+  const x = l + (pointer.x - box.left) / s.zoom, y = t + (pointer.y - box.top) / s.zoom;
+  hole.x += (x - hole.x) * near;
+  hole.y += (y - hole.y) * near;
+  stirred ||= Math.hypot(x - hole.x, y - hole.y) > 1;
 }
 
 // ---------- drawing ----------

@@ -87,11 +87,12 @@ function work(map, job) {
     let step;
     do step = job.next(); while (!step.done && performance.now() < until);
     if (!step.done) return void setTimeout(go);
-    map.picture = step.value;
+    map.picture = step.value, map.rough = null;
     kept = map, next = null;
     show();
   };
-  const start = () => setTimeout(go, 220);  // whatever is on the page by now has faded in first
+  // Whatever is on the page by now has faded in first. With a map already there, more changes may follow, and only the last is painted.
+  const start = () => setTimeout(go, kept.picture ? 1200 : 220);
   sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.

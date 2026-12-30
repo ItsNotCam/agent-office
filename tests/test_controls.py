@@ -246,6 +246,17 @@ class StopTest(Base):
         self.stop()
         self.assertIn("Use tabs", self.tool()["permissionDecisionReason"])
 
+    def test_only_a_stop_that_is_there_is_lifted(self):
+        self.live.tick()
+        chats = [{"id": "s1", "state": "closed", "agents": [{"id": "s1", "state": "closed"}, {"id": "a1", "state": "done"}, {"id": "a2", "state": "done"}]}]
+        self.steer.stop("a1", False)
+        with mock.patch.object(self.steer, "clear", wraps=self.steer.clear) as clear:
+            self.steer.dress(chats, 0)
+            self.steer.dress(chats, 0)
+        clear.assert_called_once_with("a1")
+        self.assertEqual([a["stop"] for a in chats[0]["agents"]], [None, None, None])
+        self.assertFalse(self.marker("a1"))
+
     def test_writing_to_it_ends_the_stop(self):
         self.stop()
         self.tool()

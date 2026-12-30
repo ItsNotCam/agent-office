@@ -10,11 +10,15 @@ parent is the last other chat named before the fork's own first entry. That part
 import glob
 import json
 import os
+import re
 
 import usage
 
 LOOK, AGAIN = 4_000, 15_000  # ms between looks for new files, and between reads of the same one
 JUST = 60_000  # ms after a reply in which the app may still be writing what it offers under it
+
+
+SID = re.compile(rb'"sessionId": ?"([^"]*)"')
 
 
 def offer(box):
@@ -107,6 +111,8 @@ class Kin:
                     if not line.endswith(b"\n"):  # half written
                         break
                     pos += len(line)
+                    if all(found == (last or "").encode() for found in SID.findall(line)):
+                        continue  # it names no chat but the one already known, so it isn't worth reading
                     try:
                         row = json.loads(line)
                     except ValueError:

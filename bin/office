@@ -5,7 +5,7 @@
   office up                 start it, and keep it running after a reboot
   office down               stop it and don't start it again
   office status             is it running, what does it cover, and what was taken out
-  office update             run the tests, then install this folder's version
+  office update             run the tests, then install this folder's version, saying how far it is
   office cover PATH         show every chat opened in a folder, and bring back repos there that were taken out
   office uncover PATH       stop showing them
   office chats              every chat that's open, with its ID
@@ -27,6 +27,7 @@
   office devices            which browsers are paired
   office unpair N|all       remove one, or all of them
 """
+import contextlib
 import glob
 import os
 import shutil
@@ -86,9 +87,23 @@ def answers(tries=1):
 
 def install():
     """Copy this folder's version into place. The running office never reads the folder being edited."""
-    tests = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"], cwd=REPO, capture_output=True, text=True)
-    if tests.returncode:
-        sys.exit(tests.stderr + "\nTests failed, so the installed version was left alone.")
+    with step("Testing"):
+        if subprocess.run([sys.executable, "-B", os.path.join(REPO, "tests/run.py")], cwd=REPO).returncode:  # it says how far it is, and shows what failed
+            sys.exit("\nTests failed, so the installed version was left alone.")
+    with step("Copying"):
+        copy()
+
+
+@contextlib.contextmanager
+def step(name):
+    """Says what's being done, and once it has worked, how long it took."""
+    print(f"{name}...", flush=True)
+    began = time.monotonic()
+    yield
+    print(f"{name} took {time.monotonic() - began:.1f} s.", flush=True)
+
+
+def copy():
     new, old = APP + ".new", APP + ".old"
     for folder in (new, old):
         shutil.rmtree(folder, ignore_errors=True)
@@ -175,10 +190,13 @@ def up():
 
 
 def update():
+    began = time.monotonic()
     shortcut()
     install()
     if running():
-        start(["restart"])
+        with step("Restarting"):
+            start(["restart"])
+        print(f"Updated in {time.monotonic() - began:.1f} s.")
     else:
         print("Installed. The office is closed; `office up` opens it.")
 

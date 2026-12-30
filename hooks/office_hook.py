@@ -4,7 +4,7 @@ Standard library only. Always exits 0, prints nothing unless there is a line, an
 gives up after a second. With the office closed it leaves at once.
 
 It also carries the user's notes and stops. The office marks an agent that has one
-pending with a file in <data>/pending, so calls about to be made cost nothing without it.
+pending with a file in <data>/pending. With none there, the shell command for calls about to be made and prompts doesn't even start this script.
 
 Two events run it with a word after it, and then it stays:
   hold  (PermissionRequest) waits for an answer given on the page. Claude Code asks in the app at the same time, takes the first answer, and ends this script if that wasn't ours.
@@ -66,22 +66,27 @@ def anything():
 
 def post(path, news, token, wait=None):
     """The office's answer. With `wait`, it may take as long as it likes, and wait() says every second whether to go on."""
+    import _socket  # socket itself takes far longer to load
     import json
-    import select
-    import socket
     body = json.dumps(news).encode()
-    with socket.create_connection(("127.0.0.1", PORT)) as s:
+    s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+    try:
+        s.connect(("127.0.0.1", PORT))
         s.sendall(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nX-Office-Token: {token}\r\n"
                   f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
         got = b""
         while True:
-            while wait and not select.select([s], [], [], 1)[0]:
-                if not wait():
-                    os._exit(0)
+            if wait:
+                import select
+                while not select.select([s], [], [], 1)[0]:
+                    if not wait():
+                        os._exit(0)
             part = s.recv(4096)
             if not part:
                 break
             got += part
+    finally:
+        s.close()
     head, _, reply = got.partition(b"\r\n\r\n")
     if not head:
         raise OSError("the office closed")
@@ -123,11 +128,19 @@ def one_off():
     return False
 
 
+def session(raw):
+    """The chat's id. Claude Code puts it first, so the script that stays for hours need not load json to read it."""
+    head = b'{"session_id":"'
+    if raw.startswith(head):
+        return raw[len(head):raw.find(b'"', len(head))].decode("ascii", "replace")
+    import json
+    return json.loads(raw).get("session_id")
+
+
 def wait(raw):
     """Stay until the office has a note for this chat, its next turn ends, or Claude Code goes. Returns whether to wake it."""
-    import json
     import time
-    parent, chat = os.getppid(), json.loads(raw).get("session_id")
+    parent, chat = os.getppid(), session(raw)
     if not named(chat) or not os.path.isdir(DATA):
         return False
     with open("/proc/self/stat") as f:
@@ -175,9 +188,9 @@ def main():
         return  # leave before loading anything
     with open(os.path.join(DATA, "token"), encoding="utf-8") as f:
         token = f.read().strip()
-    import signal
-    signal.signal(signal.SIGALRM, lambda *_: os._exit(0))
-    signal.setitimer(signal.ITIMER_REAL, 1)
+    import _signal  # as with _socket
+    _signal.signal(_signal.SIGALRM, lambda *_: os._exit(0))
+    _signal.setitimer(_signal.ITIMER_REAL, 1)
     import json
     d = json.loads(raw)
     if quiet and not marked(d.get("agent_id") or d.get("session_id")):
@@ -195,7 +208,7 @@ def main():
         news["auto"] = True  # not typed by the user, so it lifts no stop
     answer = post("/api/hook", news, token)
     if sys.argv[1:] == ["hold"] and d.get("hook_event_name") == "PermissionRequest":
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        _signal.setitimer(_signal.ITIMER_REAL, 0)
         return hold(d, token, parent)
     line = SAY.get(answer.get("say"))
     if line:

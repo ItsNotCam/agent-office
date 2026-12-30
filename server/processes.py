@@ -229,7 +229,7 @@ class Rack:
         self.last = {}  # chat id -> (when, what was seen), so several pages looking cost one look
         self.whole = 0, None
 
-    def of(self, office, sid, now, every=None):
+    def of(self, office, sid, now, shared=None):
         """Chat `sid`'s rack, or None for a chat the office doesn't show."""
         chat = office.chats.get(sid)
         if not chat:
@@ -238,9 +238,10 @@ class Rack:
         if now - at < 1500:
             return seen
         from transcripts import alive  # it imports us, so not at the top
-        session = office.sessions().get(sid) or {}
+        sessions, every, net = shared or (office.sessions(), None, None)
+        session = sessions.get(sid) or {}
         jobs = {sid: chat.log.jobs, **{aid: s["log"].jobs for aid, s in chat.subs.items()}}
-        seen = self.look(sid, session, alive(session, self.procs.proc), jobs, now, os.path.join(office.claude, "sessions"), every)
+        seen = self.look(sid, session, alive(session, self.procs.proc), jobs, now, os.path.join(office.claude, "sessions"), every, net)
         self.last = {k: v for k, v in self.last.items() if now - v[0] < 60_000}
         self.last[sid] = now, seen
         return seen
@@ -250,13 +251,17 @@ class Rack:
         at, seen = self.whole
         if now - at < 2500:
             return seen
-        every = self.procs.all()
-        chats = [self.of(office, sid, now, every) for sid in list(office.chats)]
+        shared = office.sessions(), self.procs.all(), self.net()  # read once for all the racks
+        chats = [self.of(office, sid, now, shared) for sid in list(office.chats)]
         chats = [c for c in chats if c["now"] or c["other"] or any(t["state"] in ("running", "failed") or t["procs"] for t in c["tasks"])]
         self.whole = now, {"chats": chats}
         return self.whole[1]
 
-    def look(self, sid, session, live, jobs, now, sessions=None, every=None):
+    def net(self):
+        """(what listens on which port, when the computer started)"""
+        return self.procs.listening(), self.procs.boot()
+
+    def look(self, sid, session, live, jobs, now, sessions=None, every=None, net=None):
         """Everything chat `sid` is running. `jobs` maps each of its agents' ids to that one's Jobs."""
         every = self.procs.all() if every is None else every
         root = int(session["pid"]) if live else None
@@ -323,7 +328,7 @@ class Rack:
                     return owner[pid]
                 pid = every[pid]["ppid"]
 
-        listening, boot = self.procs.listening(), self.procs.boot()
+        listening, boot = net or self.net()
         groups, loose = {}, []
         for pid in sorted(inside | away, key=lambda x: (every[x]["start"], x)):
             if pid in helpers:

@@ -1,4 +1,5 @@
 """Labels that must stay readable at every window size, checked on the made-up office in a headless browser. Skipped where there's none."""
+import json
 import os
 import shutil
 import subprocess
@@ -13,10 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import demo  # noqa: E402
 
 CHROME = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser"))), None)
+SIZES = [(1920, 1080), (1440, 900), (1300, 820), (900, 760), (600, 800), (390, 800)]
 START = """
 const bad = new Set(), wait = ms => new Promise(r => setTimeout(r, ms));
 for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, e => fetch(`/done?${encodeURIComponent(`the check broke: ${e.message ?? e.reason?.stack}`)}`));
-const SIZES = [[1920, 1080], [1440, 900], [1300, 820], [900, 760], [600, 800], [390, 800]];
 const busy = new Set();
 // Opens the office at some size and place, and hands over its page once the labels are there.
 // No button may lie over another.
@@ -106,7 +107,8 @@ await fetch(`/done?${encodeURIComponent([...bad].join('|'))}`);
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class LabelsTest(unittest.TestCase):
-    def check(self, script, repos=None):
+    def check(self, script, repos=None, size=None):  # one window size, or all of them
+        sizes = f"const SIZES = {json.dumps([size] if size else SIZES)};"
         for kept, put in ((demo.CHATS, demo.CHATS.extend), (demo.WHERE, demo.WHERE.update)):
             self.addCleanup(put, kept.copy())
             self.addCleanup(kept.clear)
@@ -128,7 +130,7 @@ class LabelsTest(unittest.TestCase):
                 if path == "/check.html":
                     return self.reply(200, '<!DOCTYPE html><meta charset="utf-8"><body><script type="module" src="/check.js"></script>', "text/html; charset=utf-8")
                 if path == "/check.js":
-                    return self.reply(200, START + script + END, "text/javascript; charset=utf-8")
+                    return self.reply(200, sizes + START + script + END, "text/javascript; charset=utf-8")
                 if path == "/many":
                     many[:] = [c["id"] for c in demo.CHATS if c["state"] != "closed"] if said == "1" else []
                     return self.reply(200, "")
@@ -155,24 +157,16 @@ class LabelsTest(unittest.TestCase):
                 browser.wait()
         self.assertEqual(found, [], "\n" + "\n".join(found))
 
-    def test_every_sign_in_the_city_can_be_read_at_every_size(self):
-        self.check(CITY)
 
-    def test_six_cities_on_the_map_have_a_sign_at_every_size(self):
-        self.check(REPOS, 6)
-
-    def test_twelve_cities_on_the_map_have_a_sign_at_every_size(self):
-        self.check(REPOS, 12)
-
-    def test_every_sign_in_the_city_of_one_repo_can_be_read_at_every_size(self):
-        self.check(TOWN)
-
-    def test_labels_in_the_data_center_fit_at_every_size(self):
-        self.check(CENTER)
-
-    def test_labels_in_a_room_fit_at_every_size(self):
-        self.check(ROOMS)
-
+# A test for each check at each size, each with a browser of its own, so they can run side by side.
+for name, script, repos in (("every_sign_in_the_city_can_be_read", CITY, None),
+                            ("six_cities_on_the_map_have_a_sign", REPOS, 6),
+                            ("twelve_cities_on_the_map_have_a_sign", REPOS, 12),
+                            ("every_sign_in_the_city_of_one_repo_can_be_read", TOWN, None),
+                            ("labels_in_the_data_center_fit", CENTER, None),
+                            ("labels_in_a_room_fit", ROOMS, None)):
+    for w, h in SIZES:
+        setattr(LabelsTest, f"test_{name}_at_{w}x{h}", lambda self, script=script, repos=repos, size=(w, h): self.check(script, repos, size))
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@
           {
             "type": "command",
             "timeout": 5,
-            "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"
+            "command": "f=\"$HOME/.local/share/agent-office/app/hooks/office_hook.py\"; for p in \"${OFFICE_DATA:-$HOME/.local/share/agent-office}\"/pending/*; do if [ -e \"$p\" ]; then /usr/bin/python3 -I -S \"$f\" 2>/dev/null; exit 0; fi; done; exec cat >/dev/null"
           }
         ]
       }
@@ -39,7 +39,7 @@
           {
             "type": "command",
             "timeout": 5,
-            "command": "/usr/bin/python3 -I -S \"$HOME/.local/share/agent-office/app/hooks/office_hook.py\" 2>/dev/null || true"
+            "command": "f=\"$HOME/.local/share/agent-office/app/hooks/office_hook.py\"; for p in \"${OFFICE_DATA:-$HOME/.local/share/agent-office}\"/pending/*; do if [ -e \"$p\" ]; then /usr/bin/python3 -I -S \"$f\" 2>/dev/null; exit 0; fi; done; exec cat >/dev/null"
           }
         ]
       }

@@ -202,6 +202,7 @@ const valueOf = h => [...h.picks, h.other ? h.text.trim() : ''].filter(Boolean).
 const answersOf = node => [...node.querySelectorAll('fieldset')].map(f => [f._question, valueOf(readQuestion(f))]);
 
 let serial = 0;
+const KEPT = 3;  // how many chats a pane keeps built, to switch back to at once
 
 export function createPane(root, first, {compact = false} = {}) {
   const n = ++serial, abort = new AbortController(), timers = new Set(), views = new Map(), loading = new Set();
@@ -707,7 +708,15 @@ export function createPane(root, first, {compact = false} = {}) {
       id = next;
       wasShown = false;
       ta._for = null;
-      if (!views.has(id)) views.set(id, makeView());
+      const mine = views.get(id) ?? makeView();
+      views.delete(id);
+      views.set(id, mine);  // the latest one last
+      for (const [key, old] of views) {  // only the last few chats stay built
+        if (views.size <= KEPT) break;
+        for (const acts of old.node.querySelectorAll('.acts')) cancel(acts._t), guard.unobserve(acts);
+        old.node.remove();
+        views.delete(key);
+      }
       view().node.hidden = false;
       unfollow = follow(id, update);
       look();

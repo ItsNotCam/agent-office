@@ -87,11 +87,12 @@ const feed = new EventSource('/api/events');
 feed.onmessage = e => {
   const s = JSON.parse(e.data);
   if (live.ver && live.ver !== s.ver) return location.reload();  // a new version was installed
+  const first = !live.ver;
   live.ver = s.ver;
   live.chats = s.chats;
   warm();
   $('lost').hidden = true;
-  draw();
+  first ? requestAnimationFrame(() => setTimeout(draw)) : draw();  // the first drawing takes a while, so the page is painted before it
   load(view === 'office' ? [office.opened()] : view === 'board' ? board.wanted() : [chatView.current()]);
 };
 feed.onerror = () => { $('lost').hidden = false; };

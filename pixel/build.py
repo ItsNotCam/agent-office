@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,10 +34,15 @@ with open(WEB + "/img/atlas.webp", "wb") as f:
     f.write(out.getvalue())
 with open(os.path.join(os.path.dirname(HERE), "cast/cast.json"), encoding="utf-8") as f:
     cast = [m["art"] for m in json.load(f)]
+version = hashlib.sha256(out.getvalue()).hexdigest()[:10]
 with open(WEB + "/atlas.js", "w", encoding="utf-8") as f:
     f.write("// Made by pixel/build.py. Where each sprite is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].\n")
-    f.write(f"export const SHEET = '/img/atlas.webp?v={hashlib.sha256(out.getvalue()).hexdigest()[:10]}', SIZE = {json.dumps(sheet.size)};\n")
+    f.write(f"export const SHEET = '/img/atlas.webp?v={version}', SIZE = {json.dumps(sheet.size)};\n")
     f.write(f"export const CAST = {json.dumps(cast)};\nexport const WHERE = {json.dumps(where, separators=(',', ':'))};\n")
+with open(WEB + "/index.html", encoding="utf-8") as f:
+    page = f.read()  # which asks for the sheet early, by the same address
+with open(WEB + "/index.html", "w", encoding="utf-8") as f:
+    f.write(re.sub(r"/img/atlas\.webp\?v=\w+", f"/img/atlas.webp?v={version}", page))
 x, y, w, h = where["icon"][:4]
 sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
 button.sheet().save(WEB + "/img/back.webp", "WEBP", lossless=True)

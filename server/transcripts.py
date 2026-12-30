@@ -10,6 +10,7 @@ import os
 import re
 from collections import Counter, deque
 from datetime import datetime
+from functools import lru_cache
 
 import kin
 import reports
@@ -24,6 +25,8 @@ KEEP = 24 * 3600_000  # ms a closed chat stays on the board
 LAG = 10_000  # ms the transcript may trail a hook
 MOVES = 10  # how many of an agent's latest moves say where it works
 CD = re.compile(r'''\s*cd\s+(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;&|<>()-][^\s"'$`;&|<>()]*))\s*(?:&&|;|\n|$)''')
+# The rows a Log reads. A look for these costs far less than reading the line, and a nested one only means it's read after all.
+WORTH = re.compile(rb'"type": ?"(?:user|assistant|attachment|queue-operation|custom-title)"')
 ASKS = {"AskUserQuestion": "Has a question for you", "ExitPlanMode": "Wants you to approve the plan"}
 
 
@@ -58,6 +61,7 @@ def clip(text, size=160):
     return text if len(text) <= size else text[: size - 1].rstrip() + "…"
 
 
+@lru_cache(4096)  # asked for every helper on every poll, of text that doesn't change
 def about(prompt, size=280):
     """What a helper was asked to do: the opening of its instructions, in whole sentences where they fit."""
     lines = [x for x in prompt.strip().split("\n") if not re.match(r"\s*(#|```)", x)]
@@ -107,6 +111,7 @@ FILLER = set("""a about across against all an and any are as at be by do does ea
     this to up via was what when where whether which who why with within""".split())
 
 
+@lru_cache(4096)
 def label(title):
     """One or two words for a task: what it's about, without what's to be done to it."""
     words = [re.sub(r"['’]s$|[^\w.+#/-]+$|^[^\w.#/]+", "", w) for w in str(title or "").split()]
@@ -150,18 +155,20 @@ class Tail:
                 return
             with open(self.path, "rb") as f:
                 f.seek(self.pos)
-                data = f.read(st.st_size - self.pos)
+                for line in f:  # one at a time: a transcript can be hundreds of megabytes
+                    if not line.endswith(b"\n"):  # half written
+                        break
+                    self.pos += len(line)
+                    if not WORTH.search(line):
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(row, dict):
+                        self.log.feed(row)
         except OSError:
             return
-        end = data.rfind(b"\n") + 1
-        self.pos += end
-        for line in data[:end].split(b"\n"):
-            try:
-                row = json.loads(line) if line else None
-            except ValueError:
-                continue
-            if isinstance(row, dict):
-                self.log.feed(row)
 
 
 class Log:
@@ -427,21 +434,29 @@ class Office:
         """Covered chat id -> transcript path. A chat that belongs under another one is in or out with it, unless it was set itself."""
         self.kin.look(now)
         projects = glob.escape(self.claude) + "/projects/"
-        files, covers = [], self.covers()
+        files, covers, every = [], self.covers(), {}
         told = {value: kind for kind, value in covers if kind in ("chat", "left")}
+
+        def named(sid):
+            """The transcripts with this id. All are listed once a look, not once for each id."""
+            if not every:
+                for file in glob.glob(projects + "*/*.jsonl"):
+                    every.setdefault(os.path.basename(file)[:-6], []).append(file)
+            return every.get(sid, [])
+
         for kind, value in covers:
             if kind in ("left", "away"):
                 continue
             if kind == "chat":
                 for sid in [value, *self.kin.below(value)]:
-                    files += glob.glob(f"{projects}*/{glob.escape(sid)}.jsonl")
+                    files += named(sid)
                 continue
             files += glob.glob(f"{projects}{slug(value)}/*.jsonl")
             files += glob.glob(f"{projects}{slug(value)}--claude-worktrees-*/*.jsonl")
             for sid, s in sessions.items():
                 cwd = str(s.get("cwd") or "")
                 if cwd == value or cwd.startswith(value + "/"):
-                    files += glob.glob(f"{projects}*/{glob.escape(sid)}.jsonl")
+                    files += named(sid)
         out = {}
         for file in set(files):
             sid = os.path.basename(file)[:-6]

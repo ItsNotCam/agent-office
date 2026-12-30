@@ -96,19 +96,24 @@ function lights(key, all, w) {
 // A picture in the light of the hour, without its own lights (`dark`) and with them (`bright`): a sprite by its name, or a picture that isn't from the sheet.
 const pictures = new Map();
 let others = new WeakMap();  // the ones not from the sheet, for as long as anything still uses them
+// Tinting them all at once holds the page up, so a drawing only spends this long on it, in ms. The rest keep the light they had until
+// a later one, and the light they're brought to stays the same until all of them that show have it.
+const SPEND = 10;
+let want = {stamp: '', inks: null}, spent = 0, behind = false;
 function shaded(key, asleep = false) {
   const id = asleep ? `${key} asleep` : key, all = typeof key === 'string' ? pictures : others;
   let p = all.get(id);
   if (!p) {
-    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed() : sheet), shine = asleep ? null : lights(key, from, w);
+    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed(key) : sheet), shine = asleep ? null : lights(key, from, w);
     all.set(id, p = {w, h, all: from, shine, dark: blank(w, h), bright: shine && blank(w, h)});
   }
-  if (p.stamp === hour.stamp) return p;
-  const [r, g, b] = inks, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
+  if (p.stamp === want.stamp) return p;
+  if (p.stamp && spent > SPEND && !calm()) return behind = true, p;
+  const t = performance.now(), [r, g, b] = want.inks, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
   p.all.forEach((v, k) => { if (v) out[k] = v & 0xff000000 | b[v >> 16 & 255] << 16 | g[v >> 8 & 255] << 8 | r[v & 255]; });
   p.dark.getContext('2d').putImageData(image, 0, 0);
   if (p.shine) p.shine.forEach((v, k) => { if (v) out[k] = v; }), p.bright.getContext('2d').putImageData(image, 0, 0);
-  p.stamp = hour.stamp;
+  p.stamp = want.stamp, spent += performance.now() - t;
   return p;
 }
 
@@ -153,6 +158,11 @@ function lampsOf({left, top, site: {all: cities, rail, land}}) {
 const coat = document.createElement('canvas');
 export const hour = {
   stamp: '',  // changes with the light, and is empty by day
+  // A new drawing begins.
+  turn() {
+    if (!behind) want = {stamp: hour.stamp, inks};
+    behind = false, spent = 0;
+  },
   // Puts the light of the hour over the ground on `k`, and the pools of light of all lamps on it.
   ground(k, scene, l, t) {
     const {width: w, height: h} = k.canvas, z = scene.times;

@@ -434,6 +434,44 @@ class ScriptTest(Case):
         self.assertIn(STEPS, line["additionalContext"])
         self.assertEqual(set(out.values()), {""})
 
+    def test_nothing_pending_starts_no_python(self):
+        with open(EXAMPLE, encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+        command = hooks["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertEqual(command, hooks["UserPromptSubmit"][0]["hooks"][0]["command"])
+        app = self.home + "/.local/share/agent-office/app/hooks"
+        os.makedirs(app)
+        with open(app + "/office_hook.py", "w") as f:
+            f.write("import sys; print('ran', len(sys.stdin.read()))")
+        big = "x" * 1_000_000  # more than a pipe holds, so it has to be read
+
+        def run(**env):
+            r = subprocess.run(["/bin/sh", "-c", command], input=big, capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "HOME": self.home, **env}, timeout=10)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            return r.stdout
+
+        self.assertEqual(run(), "")  # no folder
+        data = self.home + "/.local/share/agent-office"
+        other = self.home + "/other data"
+        os.makedirs(data + "/pending"), os.makedirs(other + "/pending")
+        self.assertEqual(run(), "")  # an empty one
+        open(other + "/pending/a1", "w").close()
+        self.assertEqual(run(), "")
+        self.assertEqual(run(OFFICE_DATA=other), f"ran {len(big)}\n")
+        open(data + "/pending/s1", "w").close()
+        self.assertEqual(run(), f"ran {len(big)}\n")
+        self.assertEqual(run(OFFICE_DATA=""), f"ran {len(big)}\n")
+        os.remove(app + "/office_hook.py")
+        self.assertEqual(run(), "")  # gone: Python would end with 2, which blocks the call
+
+    def test_the_session_is_read_without_json(self):
+        load = importlib.util.spec_from_file_location("office_hook", HOOK)
+        hook = importlib.util.module_from_spec(load)
+        load.loader.exec_module(hook)
+        for given in (b'{"session_id":"s1","x":1}', b'{"x":1,"session_id":"s1"}', b'{ "session_id": "s1" }'):
+            self.assertEqual(hook.session(given), "s1")
+        self.assertFalse(hook.named(hook.session(b'{"session_id":"cut sho')))
+
     def test_reminder_reaches_the_agent(self):
         self.hooks.calls["a1"] = office.NO_STEPS - 1
         line = json.loads(self.run_hook(event("PostToolUse in a helper"))[0])["hookSpecificOutput"]
@@ -571,6 +609,14 @@ class InstallTest(unittest.TestCase):
             cli.hooks(["on"])
             self.assertTrue(on())
             self.assertEqual(len(read()["hooks"]["Stop"]), 3)
+            older = read()  # as installed before the shell looked for something pending
+            older["hooks"]["PreToolUse"] = [{"hooks": [dict(older["hooks"]["SessionStart"][0]["hooks"][0])]}]
+            with open(file, "w", encoding="utf-8") as f:
+                json.dump(older, f)
+            self.assertFalse(on())
+            cli.hooks(["on"])
+            self.assertTrue(on())
+            self.assertEqual(len(read()["hooks"]["PreToolUse"]), 1)
             cli.hooks(["off"])
             self.assertEqual(read(), {**before, "hooks": {"Stop": [other, other], "Other": [other]}})
 
@@ -712,7 +758,7 @@ class InstallTest(unittest.TestCase):
                 commands = {h["command"] for groups in json.load(f)["hooks"].values() for g in groups for h in g["hooks"]}
             with open(os.path.join(REPO, "mcp/mcp.example.json"), encoding="utf-8") as f:
                 server = json.load(f)["mcpServers"]["office"]["args"][-1]
-            self.assertEqual(len(commands), 3)  # one for most events, and those that wait for an answer or a note
+            self.assertEqual(len(commands), 4)  # most events, those only worth it with something pending, and those that wait for an answer or a note
             for path in (*(c.split('"')[1].replace("$HOME", tmp) for c in commands), server.replace("${HOME}", tmp)):
                 self.assertTrue(os.path.isfile(path), path)
 

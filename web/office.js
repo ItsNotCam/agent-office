@@ -36,6 +36,7 @@ let scene = null, made = '';  // the drawing on show, and what it was made from
 let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
 let aim = null;  // while zooming: the spot of the drawing {u, v} that stays at {x, y} on the page
 let aside = null;  // how the room has moved over for the chat windows: {left, fit, shift}
+let wake = () => {};  // starts the animation again, once there's something to show
 let touched = false, opens = 0;  // whether they've zoomed or dragged since a chat window last opened
 
 let fams = [];     // the chats, those in one building together
@@ -223,7 +224,6 @@ function label(rows, places, heads) {
     const half = size[k][0] / 2 + 6;
     return [Math.max(half - side, Math.min(wide + side - half, x)), y];
   });
-  const put = (el, x, y) => { el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translateX(-50%)`; };
   if (tags.classList.contains('floor')) clearSigns(all, size, at);
   all.forEach((el, k) => { if (!heads?.[k]) put(el, ...at[k]); });
   if (heads) keepApart(all, size, at, heads);
@@ -240,6 +240,17 @@ function clearSigns(all, size, at) {
     at[k] = [s.x, s.y];
   });
 }
+function put(el, x, y) {
+  el.put = [x, y, scene.zoom];
+  el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translateX(-50%)`;
+}
+// While a zoom glides, labels just ride along. They're placed properly once it settles.
+function ride() {
+  for (const el of $('tags').children) if (el.put) {
+    const [x, y, z] = el.put, k = scene.zoom / z;
+    el.style.transform = `translate(${Math.round(x * k)}px,${Math.round(y * k)}px) translateX(-50%)`;
+  }
+}
 let placed = {key: '', spots: new Map()};  // where the labels of people were last put
 function keepApart(all, size, at, heads) {
   const z = scene.zoom, v = $('view'), s = $('scene'), wide = scene.w * z, tiny = $('tags').classList.contains('tiny');
@@ -250,7 +261,7 @@ function keepApart(all, size, at, heads) {
   all.forEach((el, k) => {
     const [w, h] = size[k], [x, y] = at[k], head = heads[k];
     if (!head) return blocks.push({x: x - w / 2, y: y - (getComputedStyle(el).translate.includes('-100%') ? h : 0) + up, w, h});  // some stand on their spot
-    if (tiny && !el.querySelector('.needs,.failed')) return void (el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translateX(-50%)`, el.firstElementChild.hidden = true);
+    if (tiny && !el.querySelector('.needs,.failed')) return void (put(el, x, y), el.firstElementChild.hidden = true);
     people.push({el, id: head.id, w, h, hx: head.x, hy: head.y + up, want: {x: x - w / 2, y: y + up}});
   });
   const key = JSON.stringify([z, lo, hi, up, blocks, people.map(o => [o.id, o.want, o.w, o.h])], (_, n) => typeof n === 'number' ? Math.round(n * 100) / 100 : n);
@@ -264,7 +275,7 @@ function keepApart(all, size, at, heads) {
   }
   for (const o of people) {
     const [dx, dy] = placed.spots.get(o.id), x = o.want.x + dx * z, y = o.want.y + dy * z, mid = x + o.w / 2;
-    o.el.style.transform = `translate(${Math.round(mid)}px,${Math.round(y - up)}px) translateX(-50%)`;
+    put(o.el, mid, y - up);
     // A line back to the person when the label had to move away
     const px = Math.max(x + 6, Math.min(o.hx, x + o.w - 6)), py = o.hy < y ? y : o.hy > y + o.h ? y + o.h : y + o.h / 2;
     const ey = o.hy + (o.hy < y ? 12 * z : o.hy > y + o.h ? -18 * z : 0), long = Math.hypot(o.hx - px, ey - py), line = o.el.firstElementChild;
@@ -618,6 +629,7 @@ export function draw() {
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
   leaving(c, !cur && town !== null ? cities().find(t => t.key === town) : null);
   const fam = c && family(c.id);
+  if (!(fam?.length > 1)) wings.clear();  // their canvases go back once we've left
   fam?.length > 1 ? drawWings(c, fam) : c ? drawRoom(c) : inCenter() ? drawCenter() : onMap() ? drawMap() : drawFloor();
   if (had && document.activeElement === document.body) $('view').focus({preventScroll: true});  // the focused desk has left
   $('empty').hidden = rooms().length > 0 || inCenter();
@@ -627,6 +639,7 @@ export function draw() {
   drawTip();
   scene.draw();
   sky.over(outside() ? scene : null);
+  wake();
 }
 
 function moveTo(key) {
@@ -849,8 +862,8 @@ export function start() {
     const left = Math.log(goal / zoom);
     if (calm() || Math.abs(left) < .004) zoom = goal, easing = 0;
     else zoom *= Math.exp(left * (1 - Math.exp(-15 * dt))), easing = requestAnimationFrame(glide);
-    draw();
-    if (!easing) aim = null;
+    if (easing) resize(), ride(), scene.draw(), drawTip();  // on the way there, nothing is built or measured again
+    else draw(), aim = null;
   };
   // Zooms to `to`, taking what's at `from` on the page to `at`. With neither, it's going back to fit.
   const zoomTo = (to, at, from = at) => {
@@ -934,7 +947,7 @@ export function start() {
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };
   ready.then(() => scene?.draw());
-  run(() => o.hidden ? null : scene, calm);
+  wake = run(() => o.hidden ? null : scene, calm);
   const again = () => { if (!o.hidden && live.ver) draw(); };
   document.addEventListener('usage', again);
   new ResizeObserver(again).observe(v);

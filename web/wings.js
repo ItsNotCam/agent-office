@@ -96,12 +96,13 @@ export class Wings extends Scene {
       if (!open.has(`${x},${y + 1}`)) this.sprite('lip-r', x, y + 1.06);
       if (!open.has(`${x + 1},${y}`)) this.sprite('lip-l', x + 1.06, y);
     }
+    const area = this.rooms.reduce((n, r) => n + r.w * r.h, 0);  // their canvases share so many pixels, by size
     for (const room of this.back) {
       const s = room.scene;
       s.zoom = this.zoom;
       if (room.x > r || room.x + room.w < l || room.y > b || room.y + room.h < t) continue;
       const all = [0, 0, room.w * this.zoom, room.h * this.zoom];
-      s.size(this.zoom, all, all);
+      s.size(this.zoom, all, all, 12e6 * room.w * room.h / area);
       s.draw();
       c.imageSmoothingEnabled = s.times > this.times;
       c.filter = room.dormant ? 'grayscale(.9) brightness(.65)' : 'none';
