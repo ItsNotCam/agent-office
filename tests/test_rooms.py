@@ -92,7 +92,7 @@ window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 33); 
 document.body.innerHTML = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html').body.innerHTML;
 document.getElementById('office').hidden = false;
 sessionStorage.clear();
-sessionStorage.setItem('room', 'chat-1');
+sessionStorage.setItem('room', 'chat-1'), localStorage.setItem('by-repo', 'false');  // these chats have no repo
 const {live} = await import('/common.js'), office = await import('/office.js');
 const bad = [], say = m => bad.push(m), wait = ms => new Promise(done => setTimeout(done, ms));
 const agent = (id, state = 'working') => ({id, state, lead: id === 'lead', name: id, art: 'nomi', title: id, act: '', steps: [], done: 0, since: 0, last: Date.now(), at: 0});

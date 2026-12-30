@@ -15,11 +15,13 @@ const title = () => $('title').textContent, here = () => [sessionStorage.getItem
 const chats = async () => (await (await fetch('/api/state')).json()).chats, away = id => f.contentWindow.fetch('/api/leave-repo', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
 const SHOP = '/home/you/projects/web-shop', all = await chats(), shop = all.filter(c => c.home.key === SHOP).map(c => c.id), repos = new Set(all.map(c => c.home.key));
 
-await until('the city', () => $('tags')?.children.length > 2);
-if (signs().some(id => id.startsWith('town:'))) say('repos have cities before anyone asked for it');
+await until('the map', () => signs().some(id => id.startsWith('town:')));  // it opens grouped by repo
+$('by-repo').click();
+await until('one city', () => signs().length > 2 && !signs().some(id => id.startsWith('town:')));
 $('by-repo').click();
 await until('the map', () => signs().filter(id => id.startsWith('town:')).length === repos.size);
 if (signs().some(id => shop.includes(id))) say('the map shows chats');
+await until('the buttons to leave', () => sign(`town:${SHOP}`).querySelector('.leave'));  // once the page knows it may
 if (sign('town:elsewhere').querySelector('.leave') || !sign(`town:${SHOP}`).querySelector('.leave')) say('the wrong cities can leave');
 if ($('side').querySelectorAll('.town').length !== repos.size) say('the list has other repos than the map');
 
@@ -58,8 +60,23 @@ await until('its city without it', () => !here()[1] && signs().length && !sign(o
 key('Escape');
 await until('the map once more', () => !here()[0]);
 
-// Straight to someone who needs you: the way back is through their own repo.
+// The chat of someone who needs you opens where you are. So does the one behind a city's picture.
+const win = () => f.contentDocument.querySelector('.win'), needy = all.flatMap(c => c.agents).filter(a => a.state === 'needs').map(a => a.id);
 $('need').click();
+await until('the chat of who needs you', win);
+if (here()[0] || here()[1]) say('answering someone took us elsewhere');
+win().querySelector('.wclose').click();
+await until('no chat', () => !win());
+const picture = sign(`town:${SHOP}`).querySelector('.badge-pic');
+if (!needy.includes(picture.dataset.win)) say('the picture of a city is not of who needs you');
+picture.click();
+await until('the chat behind the picture', win);
+win().querySelector('.wclose').click();
+await until('no chat again', () => !win());
+// Straight to them from the Board: the way back is through their own repo.
+$('show-board').click();
+await until('the Board', () => $('board').querySelector(`[data-agent="${needy[0]}"] button`));
+$('board').querySelector(`[data-agent="${needy[0]}"] button`).click();
 await until('who needs you', () => here()[1]);
 const home = all.find(c => c.id === here()[1])?.home.key;
 if (here()[0] !== home) say(`${here()[1]} is of ${home}, and not ${here()[0]}`);

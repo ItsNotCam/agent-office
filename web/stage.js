@@ -42,7 +42,11 @@ function paths(art) {
 }
 const draw = name => `<svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><g>${paths(ART[name])}</g>${name === 'working' ? `<g class="turned">${paths(TURNED)}</g>` : ''}</svg>`;
 const picture = name => drawn.get(name) ?? drawn.set(name, draw(name)).get(name);
-export const badge = a => {
-  const name = stage(a);
-  return `<span class="badge-pic ${YOURS.has(name) ? 'yours' : ''} st-${name}" title="${esc(word(a))}">${picture(name)}<span class="sr">${esc(word(a))}</span></span>`;
+export const yours = a => YOURS.has(stage(a));
+// With `to`, a click on it opens the agent's chat.
+export const badge = (a, to = false) => {
+  const name = stage(a), look = `badge-pic ${YOURS.has(name) ? 'yours' : ''} st-${name}`;
+  if (!to) return `<span class="${look}" title="${esc(word(a))}">${picture(name)}<span class="sr">${esc(word(a))}</span></span>`;
+  const said = esc(`${word(a)}. Chat with ${a.label || a.name}`);
+  return `<button class="${look}" tabindex="-1" data-win="${esc(a.id)}" title="${said}" aria-label="${said}">${picture(name)}</button>`;  // the keyboard has the speech bubble for this
 };

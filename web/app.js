@@ -65,8 +65,10 @@ addEventListener('hashchange', () => {
   if (live.ver) load([chatView.current()]);
 });
 $('need').onclick = () => {  // pressed again, it moves on to the next one waiting
-  const all = waiting(), from = view === 'chat' ? chatView.current() : office.opened(), {a, c} = all[(all.findIndex(x => x.a.id === from) + 1) % all.length];
-  view === 'chat' ? location.hash = `chat/${a.id}` : visit(c.id, a.id);
+  const all = waiting(), from = view === 'chat' ? chatView.current() : windows.front(), {a} = all[(all.findIndex(x => x.a.id === from) + 1) % all.length];
+  if (view === 'chat') return location.hash = `chat/${a.id}`;
+  if (view !== 'office') show('office');
+  windows.open(a.id, {opener: $('need')});
 };
 addEventListener('click', async e => {
   const link = e.target.closest?.('[data-open]');

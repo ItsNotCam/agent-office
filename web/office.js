@@ -21,12 +21,12 @@ import {ready, run} from './scene.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
 import * as weather from './weather.js';
-import {badge} from './stage.js';
+import {badge, yours} from './stage.js';
 import * as windows from './windows.js';
 import {Wings} from './wings.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
-let grouped = localStorage.getItem('by-repo') === 'true';  // whether every repo is a city of its own, on a map of them all
+let grouped = localStorage.getItem('by-repo') !== 'false';  // whether every repo is a city of its own, on a map of them all
 let town = grouped ? sessionStorage.getItem('town') : null;  // the repo whose city we're in, or null on the map and when they're not grouped
 let sel = null;    // the agent whose details are open
 let list = JSON.parse(localStorage.getItem('list') ?? String(matchMedia('(max-width:820px)').matches));  // whether the sidebar stays out. Details slide it out either way.
@@ -303,7 +303,7 @@ function drawFloor() {
   const order = [...all].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
   const rows = order.map(f => {
     const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, first = f.flatMap(([m]) => present(m)).sort((p, q) => rank(p) - rank(q))[0] ?? hero(worst), q = state === 'working' || state === 'thinking' ? total(c) : null;
-    return [`card:${c.id}`, `<div class="plate house ${LEVEL[state] ?? ''}" ${ids(c)}>${badge(first)}<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${SAY[state]}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}"><b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>${chatButtons(c.agents[0])}</div>`];
+    return [`card:${c.id}`, `<div class="plate house ${LEVEL[state] ?? ''}" ${ids(c)}>${badge(first, true)}<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${SAY[state]}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}"><b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>${chatButtons(yours(first) ? first : c.agents[0])}</div>`];
   });
   label([t ? [`runs:${t.key}`, runs(t)] : [`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...t ? scene.own : scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
 }
@@ -331,7 +331,7 @@ function drawMap() {
   label([[`card:${center.ID}`, center.sign(stats)], ...running.map(t => [`runs:${t.key}`, runs(t)]), ...here.map(t => {
     const {look, said} = mood(t);
     const first = t.chats.flatMap(present).sort((p, q) => rank(p) - rank(q))[0];
-    return [`town:${t.key}`, `<div class="plate" data-chat="${esc(TOWN + t.key)}">${first ? badge(first) : ''}<button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" title="${esc(`${t.repo}, ${said}`)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>${out(t)}</div>`];
+    return [`town:${t.key}`, `<div class="plate" data-chat="${esc(TOWN + t.key)}">${first ? badge(first, true) : ''}<button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" title="${esc(`${t.repo}, ${said}`)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>${out(t)}</div>`];
   })], [scene.spot(...scene.center.sign), ...running.map(t => scene.spot(...scene.towns[t.key].hut)), ...signs]);
 }
 // There's more of the map to show than when it was last built. It fades in over what was there.
@@ -404,7 +404,7 @@ function tags(c, here, spot, s) {
   const seats = order.map(a => seatOf(c.id, spot[a.id]));
   return {at: seats.map(t => s.spot(...t.tag, 6)), heads: seats.map((t, k) => { const [x, y] = s.spot(...t.sit, 12); return {id: order[k].id, x, y}; }), rows: order.map(a => {
     const q = pct(a), said = [a.label, a.name, SAY[a.state], q == null ? '' : `${q}%`].filter(Boolean).join(', ');  // one line: the hover card says the rest
-    return [`tag:${a.id}`, `<div class="tagbox person" ${ids(c, a)}><i class="lead" hidden></i>${badge(a)}<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, a.label || short(a))}</b>${q == null ? '' : bar(q)}</button>${chatButtons(a)}</div>`];
+    return [`tag:${a.id}`, `<div class="tagbox person" ${ids(c, a)}><i class="lead" hidden></i>${badge(a, true)}<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, a.label || short(a))}</b>${q == null ? '' : bar(q)}</button>${chatButtons(a)}</div>`];
   })};
 }
 
@@ -438,7 +438,7 @@ function drawWings(c, fam) {
   roomTags(z);
   for (const f of built) {
     const on = tags(f.c, f.here, f.spot, f.scene), ours = f.id === c.id;
-    rows.push([`wing:${f.id}`, `<div class="tagbox wingbox${f.deep ? '' : ' root'}" ${ids(f.c)}>${badge(hero(f.c))}<button class="tag wing${f.deep ? '' : ' root'}${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''} title="${esc(`${f.c.title}, ${say(f.c)}`)}" aria-label="${esc(`${f.c.title}, ${say(f.c)}`)}"><b>${f.deep ? '' : CROWN}${esc(f.c.title)}</b></button>${chatButtons(f.c.agents[0])}</div>`], ...on.rows);
+    rows.push([`wing:${f.id}`, `<div class="tagbox wingbox${f.deep ? '' : ' root'}" ${ids(f.c)}>${badge(hero(f.c), true)}<button class="tag wing${f.deep ? '' : ' root'}${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''} title="${esc(`${f.c.title}, ${say(f.c)}`)}" aria-label="${esc(`${f.c.title}, ${say(f.c)}`)}"><b>${f.deep ? '' : CROWN}${esc(f.c.title)}</b></button>${chatButtons(yours(hero(f.c)) ? hero(f.c) : f.c.agents[0])}</div>`], ...on.rows);
     at.push(scene.from(f, f.scene.spot(0, 0, 70)), ...on.at.map(p => scene.from(f, p)));  // its sign goes over the corner of its back walls
     heads[rows.length - on.rows.length - 1] = null;
     on.heads.forEach((h, k) => { const [x, y] = scene.from(f, [h.x, h.y]); heads[rows.length - on.rows.length + k] = {id: h.id, x, y}; });
@@ -737,7 +737,7 @@ function under(e) {
 }
 function point(e) {
   if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return;  // a mouse click, already covered by the pointer
-  const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
+  const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns,.badge-pic'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
   $('view').classList.toggle('on', !!on?.drawn);
   $('view').classList.toggle('out', on?.agent === exit.ID);
   if (same) return;

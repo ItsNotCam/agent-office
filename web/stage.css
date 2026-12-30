@@ -2,6 +2,8 @@
 .badge-pic{position:relative;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;background:#1b1a26}
 .badge-pic.yours{background:#fff3cf}
 .badge-pic svg{display:block}
+button.badge-pic{padding:0;cursor:pointer}
+.badge-pic:is(button):hover{--line:#ffab2e}
 .badge-pic .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .badge-pic .c-k{fill:#1d1626}.badge-pic .c-w{fill:#e9e6f2}.badge-pic .c-r{fill:#d43c2c}.badge-pic .c-o{fill:#f0a23c}.badge-pic .c-y{fill:#ffc933}
 .badge-pic .c-g{fill:#5fd08a}.badge-pic .c-b{fill:#6ea8f5}.badge-pic.yours .c-b{fill:#2f6fd0}.badge-pic .c-s{fill:#c3c5d6}.badge-pic .c-n{fill:#c98a4b}
