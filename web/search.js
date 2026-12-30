@@ -82,6 +82,7 @@ box.addEventListener('focusout', () => setTimeout(() => {
 // Keys typed here are for the search: Escape clears it rather than leaving the room.
 field.addEventListener('keydown', e => {
   e.stopPropagation();
+  if (finds(e)) e.preventDefault();  // already here, so the browser's own find stays shut
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     at = (at + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % (found.length || 1);
@@ -101,9 +102,11 @@ list.addEventListener('click', e => {
   const row = e.target.closest('[role=option]');
   if (row) take(found[[...list.children].indexOf(row)]);
 });
+const finds = e => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f';
 addEventListener('keydown', e => {
-  const middle = e.code === 'Space' && e.shiftKey;  // Shift+Space opens it in the middle of the screen, / where it is
-  if (!middle && e.key !== '/' || $('office').hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea,select,dialog')) return;
+  const middle = finds(e);  // Ctrl+F opens it in the middle of the screen, / where it is
+  const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select');
+  if (!middle && !slash || $('office').hidden || e.target.closest?.('dialog')) return;
   e.preventDefault();
   box.classList.toggle('middle', middle);
   field.focus();
