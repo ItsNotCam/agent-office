@@ -2,6 +2,7 @@
 // What belongs to a chat rather than a place (draft, scroll, open rows, half-made answers) is kept here, so every pane agrees.
 import {SAY, appLink, called, esc, under} from './common.js';
 import {face} from './cast.js';
+import {unheard} from './controls.js';
 import {icon} from './icons.js';
 import {askStop} from './menu.js';
 import {renderCall, renderImage, renderMarkdown, wireRender} from './render.js';
@@ -432,7 +433,7 @@ export function createPane(root, first, {compact = false} = {}) {
     }
     if (!way) set(closed, !a || (!a.lead && ['done', 'stopped', 'closed', 'failed'].includes(a.state)) ? 'Finished, so it can\'t get messages'
       : a.state === 'closed' ? `The Claude app stopped this chat. Open it there to wake it. ${appButton(c)}`
-      : 'Messages work once the office\'s hooks are on in this project.');
+      : unheard());
     const draft = draftOf(id);
     if (ta.value !== draft) ta.value = draft;
     const why = unsent.get(id) ?? '', line = $('.sayerr', root);

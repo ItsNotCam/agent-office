@@ -51,9 +51,17 @@ Chats opened there appear within seconds, including ones that are already open. 
 
 ## 4. Optional: steps, "needs you", messages, permissions and stop
 
-These need the office's hooks and tools in each project. The agent-office folder already has them. For another project:
+**Messages, permissions, "needs you" and stop**, in every project at once:
 
-1. Merge the `hooks` from [hooks/settings.example.json](hooks/settings.example.json) into that project's `.claude/settings.json`. Keep the hooks that are already there. If the project has the office's hooks from before chats could be answered on the page, replace its `PermissionRequest` one and add `Stop`. For just yourself, use `.claude/settings.local.json`.
+```bash
+~/.local/share/agent-office/office hooks on
+```
+
+It adds the office's hooks to `~/.claude/settings.json` and leaves everything else in there alone. A chat that's already open doesn't need a restart, only one message in the Claude app. `office hooks off` takes them out again. For the chats opened in one folder only, add its path: `office hooks on ~/src/shop`.
+
+**Steps of helpers** also need the office's tools, in each project. The agent-office folder already has them. For another project:
+
+1. Skip this if you ran the command above. Otherwise merge the `hooks` from [hooks/settings.example.json](hooks/settings.example.json) into that project's `.claude/settings.json`. Keep the hooks that are already there. If the project has the office's hooks from before chats could be answered on the page, replace its `PermissionRequest` one and add `Stop`. For just yourself, use `.claude/settings.local.json`.
 2. Merge the `office` server from [mcp/mcp.example.json](mcp/mcp.example.json) into that project's `.mcp.json`.
 3. Open a **new** chat there. Claude Code may ask you to trust the folder and to allow the `office` server.
 
@@ -95,7 +103,7 @@ git -C ~/src/agent-office pull
 ~/src/agent-office/bin/office down
 ```
 
-Then delete `~/.config/systemd/user/agent-office.service`, the link `~/.claude/skills/office`, `~/.local/share/agent-office` (agents' names, covered folders and paired devices) and this folder. Take the hooks and the `office` server out of any project you added them to.
+Then delete `~/.config/systemd/user/agent-office.service`, the link `~/.claude/skills/office`, `~/.local/share/agent-office` (agents' names, covered folders and paired devices) and this folder. Run `office hooks off` before that, and take the hooks and the `office` server out of any project you added them to.
 
 ## Troubleshooting
 
@@ -109,6 +117,6 @@ Then delete `~/.config/systemd/user/agent-office.service`, the link `~/.claude/s
 | The `office` tool server failed | The office wasn't set up yet when the chat started. Open a new chat |
 | `/office` isn't known | Open a new chat. If it's still missing, run `office setup` again and read the line about the skill |
 | The page says to pair | Step 5 |
-| "Messages work once the office's hooks are on" | That project needs step 4, and a chat opened after it |
+| "To message this chat from here, send it one message in the Claude app first" | Do that. If it stays, run `office hooks on` (step 4) |
 | A permission shows in the app but not on the page | The project's `PermissionRequest` hook is the old one: step 4 |
 | I moved the agent-office folder | Run `bin/office setup` from its new place, then `office cover` the new path |

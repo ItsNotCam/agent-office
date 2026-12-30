@@ -458,6 +458,16 @@ class Office:
                 out[sid] = (at, file)
         return self.staying({sid: file for sid, (_, file) in out.items()})
 
+    def takes(self, sid, cwd):
+        """Whether a chat that has only just been opened in this folder is one to show."""
+        within = lambda folder: (cwd + "/").startswith(folder + "/")
+        covers = self.covers()
+        if ("left", sid) in covers:
+            return False
+        if sid in self.chats or ("chat", sid) in covers:
+            return True
+        return any(kind == "repo" and within(value) for kind, value in covers) and not any(kind == "away" and within(value) for kind, value in covers)
+
     def staying(self, paths):
         """Leaves out the chats of repos that left, except one that was added itself or belongs under one that was."""
         covers = self.covers()

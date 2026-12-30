@@ -5,16 +5,20 @@ import {$, LEFT, esc, live} from './common.js';
 let paired = null;  // null until the office has said
 const allowed = () => live.local || paired;  // this computer needs no pairing
 let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss', 'leave' or 'leave-repo'}
+// Why a chat that's open can't be messaged: the office hasn't heard from its hooks
+export const unheard = () => 'To message this chat from here, send it one message in the Claude app first.'
+  + (live.hooks ? '' : ' If this stays, run <code>~/.local/share/agent-office/office hooks on</code> once: it covers every project.');
 const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
 
 async function me() {
   try {
     const r = await fetch('/api/me');
     if (!r.ok) return;
-    const {paired: is, local} = await r.json();
-    if (is === paired && local === live.local) return;
+    const {paired: is, local, hooks} = await r.json();
+    if (is === paired && local === live.local && hooks === live.hooks) return;
     paired = is;
     live.local = local;
+    live.hooks = hooks;
     live.draw();
   } catch { /* coming back to the page asks again */ }
 }
@@ -98,7 +102,7 @@ async function dismiss(id) {
 function steering(a, c) {
   if (gone(a) || a.asleep) return [];
   if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
-  if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
+  if (!a.can) return only(a.id, unheard());
   if (paired === null) return [];
   if (!allowed()) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
   const id = esc(a.id), busy = sending.has(a.id);

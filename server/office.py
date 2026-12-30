@@ -35,6 +35,7 @@ import reports  # noqa: E402
 import talk  # noqa: E402
 import processes  # noqa: E402
 import usage  # noqa: E402
+import wiring  # noqa: E402
 
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("OFFICE_DATA") or os.path.join(HOME, ".local/share/agent-office")
@@ -143,7 +144,7 @@ class Hooks:
             self.office.inbox.append((now, d))
             return None
         if event == "SessionStart":
-            return "hello" if chat else None
+            return "hello" if chat and (not d.get("cwd") or self.office.takes(chat, str(d["cwd"]))) else None
         known = self.office.chats.get(chat)
         if known and not aid and d.get("helper"):
             return "helper"
@@ -661,6 +662,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/api/me":
             me = {"paired": self.paired(), "local": self.local()}
+            if self.local() or me["paired"]:
+                me["hooks"] = wiring.on(wiring.path(HOME))  # so the page can say how to turn messages on
             return self.reply(200, json.dumps(me), "application/json")  # the pairing page asks too
         if url.path in ("/api/hook", "/api/who") and not self.local():
             return self.refuse(403, "only from this laptop")

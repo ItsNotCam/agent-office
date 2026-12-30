@@ -22,7 +22,7 @@ import office_mcp
 import test_transcripts as base
 from test_transcripts import NOW, prompt, result, say, stamp, use
 
-HOOK = os.path.join(REPO, "hooks/office_hook.py")
+HOOK, EXAMPLE = (os.path.join(REPO, "hooks", name) for name in ("office_hook.py", "settings.example.json"))
 with open(os.path.join(HERE, "hook_inputs.json"), encoding="utf-8") as f:
     REAL = json.load(f)  # what Claude Code 2.1.352 really sent, ids and paths replaced
 STEPS = "mcp__office__office_steps"
@@ -258,6 +258,10 @@ class ReminderTest(Case):
         self.assertEqual(self.hooks.answer({"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Agent", "helper": "a1"}, self.now),
                          {"say": "helper", "name": helper, "lead": lead})
         self.assertEqual(self.hooks.answer({"hook_event_name": "SessionStart"}, self.now), {"say": None})
+        start = lambda sid, cwd: self.hooks.answer({"hook_event_name": "SessionStart", "session_id": sid, "cwd": cwd}, self.now)["say"]
+        with mock.patch.object(self.office, "covers", lambda: [("away", "/src/shop/old"), ("chat", "c1"), ("left", "l1"), ("repo", "/src/shop")]):
+            said = [start(*x) for x in (("n1", "/src/shop"), ("n1", "/src/shop/web"), ("c1", "/else"), ("n1", "/src/shopping"), ("n1", "/src/shop/old"), ("l1", "/src/shop"))]
+        self.assertEqual(said, ["hello", "hello", "hello", None, None, None])  # chats the office doesn't show aren't told about it
 
     def test_no_steps_three_times_at_most(self):
         self.assertEqual(self.work(60), [(5, "steps"), (10, "steps"), (15, "steps")])
@@ -534,6 +538,54 @@ class InstallTest(unittest.TestCase):
         load.exec_module(cli)
         return cli
 
+    def test_hooks_for_every_project(self):
+        cli = self.cli()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ), mock.patch.object(cli.office, "HOME", tmp), mock.patch("builtins.print"):
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            file, other = tmp + "/.claude/settings.json", {"hooks": [{"type": "command", "command": "mine"}]}
+            read = lambda: json.loads(open(file, encoding="utf-8").read())
+            on = lambda: cli.wiring.on(file)
+            cli.hooks(["off"])
+            self.assertFalse(os.path.exists(file))
+            cli.hooks(["on"])
+            self.assertTrue(on())
+            with open(EXAMPLE, encoding="utf-8") as f:
+                self.assertEqual(read(), {"hooks": json.load(f)["hooks"]})
+            cli.hooks(["off"])
+            self.assertEqual(read(), {})
+
+            before = {"model": "é", "hooks": {"Stop": [other], "Other": [other]}}
+            with open(file, "w", encoding="utf-8") as f:
+                json.dump(before, f)
+            os.chmod(file, 0o640)
+            cli.hooks(["on"])
+            once = read()
+            cli.hooks(["on"])  # never twice
+            self.assertEqual(read(), once)
+            self.assertEqual((once["model"], once["hooks"]["Stop"][0], len(once["hooks"]["Stop"]), os.stat(file).st_mode & 0o777), ("é", other, 2, 0o640))
+            once["hooks"]["Stop"][1]["hooks"][0]["timeout"] = 1  # as an older version had it, next to one of the user's
+            once["hooks"]["Stop"][1]["hooks"].append(other["hooks"][0])
+            with open(file, "w", encoding="utf-8") as f:
+                json.dump(once, f)
+            self.assertFalse(on())
+            cli.hooks(["on"])
+            self.assertTrue(on())
+            self.assertEqual(len(read()["hooks"]["Stop"]), 3)
+            cli.hooks(["off"])
+            self.assertEqual(read(), {**before, "hooks": {"Stop": [other, other], "Other": [other]}})
+
+            for broken in ("{", "[]", '{"hooks": []}', '{"hooks": {"Stop": 1}}'):
+                with open(file, "w", encoding="utf-8") as f:
+                    f.write(broken)
+                self.assertRaises(SystemExit, cli.hooks, ["on"])
+                self.assertEqual(open(file, encoding="utf-8").read(), broken)
+            self.assertRaises(SystemExit, cli.hooks, ["maybe"])
+
+            os.mkdir(tmp + "/shop")
+            cli.hooks(["on", tmp + "/shop"])
+            self.assertTrue(cli.wiring.on(tmp + "/shop/.claude/settings.local.json"))
+            self.assertRaises(SystemExit, cli.hooks, ["on", tmp + "/none"])
+
     def test_links(self):
         cli = self.cli()
         with tempfile.TemporaryDirectory() as tmp:
@@ -656,7 +708,7 @@ class InstallTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=0)):
             cli.APP = tmp + "/.local/share/agent-office/app"
             cli.install()
-            with open(os.path.join(REPO, "hooks/settings.example.json"), encoding="utf-8") as f:
+            with open(EXAMPLE, encoding="utf-8") as f:
                 commands = {h["command"] for groups in json.load(f)["hooks"].values() for g in groups for h in g["hooks"]}
             with open(os.path.join(REPO, "mcp/mcp.example.json"), encoding="utf-8") as f:
                 server = json.load(f)["mcpServers"]["office"]["args"][-1]

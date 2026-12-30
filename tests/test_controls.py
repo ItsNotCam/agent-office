@@ -349,9 +349,12 @@ class GuardTest(Base):
         self.assertEqual(self.control("note", {"id": "a1", "text": "x"}, ip="127.0.0.2", Cookie=None)[0], 403)
         self.assertEqual(self.control("note", {"id": "a1", "text": "x"}, ip="127.0.0.2")[0], 200)
         me = lambda **kw: json.loads(self.request("GET", "/api/me", **kw)[1])
-        self.assertEqual(me(Cookie=None), {"paired": False, "local": True})
+        on = mock.patch.object(office.wiring, "on", return_value=True)
+        on.start()
+        self.addCleanup(on.stop)
+        self.assertEqual(me(Cookie=None), {"paired": False, "local": True, "hooks": True})
         self.assertEqual(me(ip="127.0.0.2", Cookie=None), {"paired": False, "local": False})
-        self.assertEqual(me(ip="127.0.0.2"), {"paired": True, "local": False})
+        self.assertEqual(me(ip="127.0.0.2"), {"paired": True, "local": False, "hooks": True})
 
     def test_pairing_page_loads_unpaired(self):
         """One refused file, even one imported by an import, and the whole page stays blank."""

@@ -183,6 +183,8 @@ def main():
     if quiet and not marked(d.get("agent_id") or d.get("session_id")):
         return
     news = {k: cut(d[k]) for k in SENT if d.get(k)}
+    if d.get("hook_event_name") == "SessionStart":
+        news["cwd"] = d.get("cwd")  # too new for the office to know whether it covers it
     args = d.get("tool_input")
     if d.get("hook_event_name") == "PermissionRequest" and isinstance(args, dict):
         news["tool_input"] = {k: cut(args[k]) for k in ARGS if k in args}

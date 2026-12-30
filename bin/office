@@ -9,6 +9,9 @@
   office cover PATH         show every chat opened in a folder, and bring back repos there that were taken out
   office uncover PATH       stop showing them
   office chats              every chat that's open, with its ID
+  office hooks on           turn on messages, permissions and "needs you", for every project at once. Open chats don't need a restart
+  office hooks off          take the hooks for that out again. Without a word: are they on?
+  office hooks on|off PATH  the same for the chats opened in one folder
   office leave [ID]         take one chat out of the office. Without an ID, the chat this runs in
   office join [ID]          bring it back, or show a chat whose folder isn't covered or whose repo was taken out. Opens the office if it's closed
   office wait TEXT          say what this chat is waiting for, shown until its next turn
@@ -40,6 +43,7 @@ import notify  # noqa: E402
 import office  # noqa: E402
 import repos  # noqa: E402
 import transcripts  # noqa: E402
+import wiring  # noqa: E402
 
 APP = os.path.join(office.DATA, "app")
 UNIT = "agent-office.service"
@@ -190,6 +194,31 @@ def status():
     for kind, value in office.covers(db):
         print(f"  {dict(chat='covers chat', repo='covers every chat in', left='left out: chat', away='left out: every chat in')[kind]} {value}")
     print(notify.describe(db))
+    print("Messages and permissions: " + ("on in every project" if wiring.on(wiring.path(office.HOME)) else "only in projects with the office's own hooks. `office hooks on` turns them on in every project"))
+
+
+def suggest():
+    if not wiring.on(wiring.path(office.HOME)):
+        print("To message these chats and answer them from the office, run this once: office hooks on")
+
+
+def hooks(args):
+    if args and args[0] not in ("on", "off") or len(args) > 2:
+        sys.exit(__doc__)
+    folder = os.path.realpath(args[1]) if len(args) == 2 else None
+    if folder and not os.path.isdir(folder):
+        sys.exit(f"No such folder: {args[1]}")
+    file, where = wiring.path(office.HOME, folder), f"for chats opened in {folder}" if folder else "in every project"
+    if not args:
+        return print("On in every project." if wiring.on(file) else "Off, except in projects with the office's own hooks. `office hooks on` turns them on in every project.")
+    try:
+        changed = wiring.turn(file, args[0] == "on")
+    except ValueError:
+        sys.exit(f"Left alone, because it isn't valid settings: {file}")
+    if args[0] == "off":
+        return print(f"Taken out of {file}. Hooks in other settings stay." if changed else f"They weren't on in {file}.")
+    print(f"On {where}: {file}" if changed else f"Already on {where}.")
+    print("A chat that's already open can be messaged once it has run again: send it one message in the Claude app.")
 
 
 def cover(args, add=True):
@@ -213,6 +242,7 @@ def cover(args, add=True):
     db.commit()
     if there:
         print(f"Covered: {path}")
+        suggest()
     for key in back:
         print(f"Back in the office: {key}")
 
@@ -261,6 +291,7 @@ def join(args):
         db.execute("insert or ignore into covers values ('chat', ?)", (sid,))
     db.commit()
     print(f"In the office: {sid}")
+    suggest()
     up()  # nobody joins an office that stays closed
 
 
@@ -371,7 +402,7 @@ if __name__ == "__main__":
     command, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
     actions = {"setup": setup, "up": up, "down": down, "status": status, "update": update,
                "cover": lambda: cover(rest), "uncover": lambda: cover(rest, add=False),
-               "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
+               "hooks": lambda: hooks(rest), "chats": chats, "leave": lambda: leave(rest), "join": lambda: join(rest),
                "wait": lambda: wait(rest), "dormant": lambda: dormant(rest), "nest": lambda: nest(rest),
                "notify": lambda: notifications(rest),
                "pair": pair, "devices": devices, "unpair": lambda: unpair(rest)}
