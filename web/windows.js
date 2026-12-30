@@ -77,6 +77,9 @@ function expand(win, big = !win.big) {
   save();
 }
 
+// An expanded chat hides everything else, so it makes way for what's to be seen next to it.
+export const shrink = () => { for (const w of wins.values()) if (w.big) expand(w, false); };
+
 function header(win) {
   const x = who(win.id);
   if (!x) return;

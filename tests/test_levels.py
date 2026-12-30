@@ -10,7 +10,7 @@ const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 
 document.body.append(f);
 const $ = id => f.contentDocument.getElementById(id), shown = id => $(id).checkVisibility(), say = m => bad.add(m);
 const until = async (what, test) => { for (let n = 0; n < 200; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
-const signs = () => [...$('tags').children].filter(e => e.dataset.chat && !e.dataset.agent).map(e => e.dataset.chat), sign = id => [...$('tags').children].find(e => e.dataset.chat === id && !e.dataset.agent);
+const signs = () => [...$('tags')?.children ?? []].filter(e => e.dataset.chat && !e.dataset.agent).map(e => e.dataset.chat), sign = id => [...$('tags').children].find(e => e.dataset.chat === id && !e.dataset.agent);
 const title = () => $('title').textContent, here = () => [sessionStorage.getItem('town'), sessionStorage.getItem('room')], key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', {key: k}));
 const chats = async () => (await (await fetch('/api/state')).json()).chats, away = id => f.contentWindow.fetch('/api/leave-repo', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id})});
 const SHOP = '/home/you/projects/web-shop', all = await chats(), shop = all.filter(c => c.home.key === SHOP).map(c => c.id), repos = new Set(all.map(c => c.home.key));

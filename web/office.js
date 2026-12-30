@@ -703,12 +703,17 @@ function closePanel() {
   live.draw();
   if (inside) focus(list ? 'side' : 'tags', 'agent', was);
 }
-// What the search goes to: a room, someone in it, or a repo's city.
+// What the search goes to: someone in their room, with their details and chat open, or a repo's city. The Chat view goes to just the room.
 export const repos = () => (fams = families(rooms()), cities());
+export function toRoom(chatId) {
+  if (chat(chatId) && cur !== chatId) go(chatId);
+}
 export function jump(chatId, agentId) {
-  if (!chat(chatId)) return;  // it left while the results were up
-  if (agentId) return visit(chatId, agentId);
-  if (cur !== chatId) go(chatId);
+  const c = chat(chatId), id = agentId ?? c?.agents[0].id;
+  if (!c) return;  // it left while the results were up
+  windows.shrink();
+  visit(chatId, id);
+  windows.open(id);  // last, so you can type to them straight away
 }
 export const toCity = key => go(null, grouped ? key : null);
 export function jumpRepo(key) {

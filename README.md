@@ -56,6 +56,8 @@ It lets Claude read the folder that pasted pictures go in, in every project, and
 
 In the Office, scroll or pinch to zoom in, and drag to move around. Double-click empty ground or press 0 to fit it to the window again. **Show list** slides out a sidebar with everyone in it.
 
+Ctrl+F or / searches chats, names, repos, branches and tasks. Enter adds that chat to what's on screen, in a window beside any others. Shift+Enter goes to its room and opens its details and chat. Each result has a button for both.
+
 Point at a building to see how its chat is doing. Click it to go in, and an agent or the server rack to see its details. With only one agent in the building, their details open as you go in. **Back to city**, the room's door or Escape takes you out again. The menu at the bottom right changes how agents look: people, animal coworkers, robots or stickers.
 
 The office opens on a map with a city for every repo. **Group by repo**, at the bottom right, turns that off and on, and your browser remembers it. A city's sign has the repo's name, in the colour of whoever needs you first, and its own small data center counts what its chats are running. Click a city to go in, and **Back to map** or Escape to come out. The arrow beside a city's sign takes the repo out of the office, after asking. `office cover` brings it back. Cities keep their place as chats open and close. A chat is in the city of the repo it was opened in. One that was opened outside a repo is in the city of the first one it works in, until it moves to a repo's folder. Before either, it's in **Elsewhere**.

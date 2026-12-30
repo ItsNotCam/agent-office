@@ -80,7 +80,7 @@ addEventListener('click', async e => {
 });
 office.start();
 board.start(visit);
-chatView.start({office: then => { show('office'); then(); }, visit: (c, a) => office.visit(c, a), room: id => office.jump(id), city: key => office.toCity(key)});
+chatView.start({office: then => { show('office'); then(); }, visit: (c, a) => office.visit(c, a), room: id => office.toRoom(id), city: key => office.toCity(key)});
 show(view);
 
 const feed = new EventSource('/api/events');
