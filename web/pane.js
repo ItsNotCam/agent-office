@@ -443,7 +443,7 @@ export function createPane(root, first, {compact = false} = {}) {
     ta.placeholder = `Message ${a.label || String(a.name).split(' ')[0]}`;
     $('.model', root).textContent = [a.model_name, a.effort].filter(Boolean).join(', ');
     $('.hint', root).textContent = a.asks || waiting(a) && !a.offer ? 'Arrives after you answer above'
-      : {step: 'Arrives at its next step', wake: 'Sending wakes this chat', turn: 'Arrives when this chat next runs'}[way] ?? '';
+      : {step: 'Arrives at its next step', wake: 'Sending wakes this chat', start: 'Sending starts this chat again, outside the Claude app', turn: 'Arrives when this chat next runs'}[way] ?? '';
     const names = picturesOf(id), busy = coming.get(id) ?? 0, pinned = $('.attached', root);
     pinned.hidden = !names.length && !busy;
     set(pinned, names.map((p, i) => `<li><img src="${esc(pictureAt(p))}" alt="Picture ${i + 1}"><button type="button" class="unpin" data-name="${esc(p)}" aria-label="Remove picture ${i + 1}" title="Remove">${icon('close')}</button></li>`).join('') + '<li class="coming"><i class="pulse"></i><span class="sr">Adding a picture</span></li>'.repeat(busy));

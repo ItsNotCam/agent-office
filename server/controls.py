@@ -63,6 +63,7 @@ class Controls:
     def __init__(self, db, data):
         self.db, self.folder = db, os.path.join(data, "pending")
         self.ears, self.bells = os.path.join(data, "listening"), os.path.join(data, "wake")
+        self.wakes = False  # whether a stopped chat can be started
         self.nudged = {}  # chat id -> (the note it was woken for, how often, when)
         self.lock = threading.RLock()
         self.wrong = []  # when wrong codes came in
@@ -202,7 +203,9 @@ class Controls:
         """Say how a message would reach each agent, and wake the chats that are between turns with one waiting."""
         for c in chats:
             for i, a in enumerate(c["agents"]):
-                if not a["can"]:
+                if not i and c.get("state") == "closed" and self.wakes and ID.fullmatch(a["id"]):
+                    a["way"] = "start"  # its program has stopped, and a message starts it again (wake.py)
+                elif not a["can"]:
                     a["way"] = None
                 elif i or a["state"] not in ASLEEP and not a.get("offer"):  # one that asked you something is between turns too
                     a["way"] = "step"

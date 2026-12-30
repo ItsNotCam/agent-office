@@ -106,7 +106,7 @@ export async function say(id, text, pictures = []) {
   tell(t);
   const got = await post('/api/note', {id, text, pictures});
   t.early = t.early.filter(m => m !== mine);
-  if (!got.error && !t.notes.some(n => n.n === got.n)) t.notes = [...t.notes, {n: got.n, text, pasted: pictures, at: mine.at, sent: null}];
+  if (got.n && !t.notes.some(n => n.n === got.n)) t.notes = [...t.notes, {n: got.n, text, pasted: pictures, at: mine.at, sent: null}];
   tell(t);
   return got.error ?? null;
 }

@@ -37,6 +37,7 @@ import reports  # noqa: E402
 import talk  # noqa: E402
 import processes  # noqa: E402
 import usage  # noqa: E402
+import wake  # noqa: E402
 import wiring  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -247,9 +248,12 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None, waker=None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
+        self.waker = waker  # starts a chat whose program has stopped
+        if controls:
+            controls.wakes = bool(waker)
         self.take_out = leave  # takes the chat with this id out of the office
         self.take_repo_out = leave_repo  # the same for a repo's key, the ids of its chats, and those that stay
         self.racks = processes.Rack(getattr(office, "proc", "/proc"))
@@ -394,6 +398,17 @@ class Live:
         if self.office.inbox or told or (self.controls and len(self.controls.heard) != heard):
             self.wake.set()
         return answer
+
+    def start(self, sid, text):
+        """Wake a stopped chat with this message. Returns why not, or None."""
+        with self.lock:
+            found = self.office.file(sid)
+        if not found or not found[1]:
+            return "That chat isn't in the office."
+        running = lambda: transcripts.alive(self.office.sessions().get(sid) or {}, self.office.proc)
+        why = self.waker.wake(sid, found[0], text, running)
+        self.wake.set()
+        return why
 
     def folders(self, aid):
         with self.lock:
@@ -620,7 +635,8 @@ class Handler(BaseHTTPRequestHandler):
         if not control:
             return self.pair(d)
         agent, lead = self.find(d.get("id"))
-        if not agent or not agent.get("can"):
+        stopped = self.path == "/api/note" and bool(agent) and agent.get("way") == "start"
+        if not agent or not (agent.get("can") or stopped):
             return self.refuse(400, "can't reach that agent")
         if self.path == "/api/stop":
             self.live.controls.stop(agent["id"], lead)
@@ -637,7 +653,13 @@ class Handler(BaseHTTPRequestHandler):
                 text.encode()
             except UnicodeError:
                 return self.refuse(400, "not text")
-            n = self.live.controls.note(agent["id"], PASTED.add(text, pictures))
+            if stopped:  # it goes along with starting the chat, and there's no note to keep
+                why = self.live.start(agent["id"], PASTED.add(text, pictures))
+                if why:
+                    return self.refuse(400, why)
+                n = None
+            else:
+                n = self.live.controls.note(agent["id"], PASTED.add(text, pictures))
         self.live.wake.set()
         self.reply(200, json.dumps({"ok": True, **({"n": n} if n else {})}), "application/json")
 
@@ -823,7 +845,8 @@ def main():
     rooms.dismissed = steer.dismissed
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
-                                      reports.Reports(open_db(), DATA), functools.partial(leave, db), functools.partial(leave_repo, db)), token()
+                                      reports.Reports(open_db(), DATA), functools.partial(leave, db), functools.partial(leave_repo, db),
+                                      wake.Waker()), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":
