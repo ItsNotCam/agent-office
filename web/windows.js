@@ -1,6 +1,6 @@
 // Chat windows floating over the office: drag, resize, expand, one in place of another or side by side, or minimized to a list
 // in the corner. Which are open or minimized, and where, is kept for the tab, because the page loads itself again after an update.
-import {$, esc, live, sync} from './common.js';
+import {$, esc, job, live, sync} from './common.js';
 import {face} from './cast.js';
 import {icon} from './icons.js';  // close and fold; the rest are drawn here the same way
 import {createPane} from './pane.js';
@@ -99,8 +99,8 @@ function drawDock() {
   for (const id of mins.keys()) {
     const x = who(id);
     if (!x) continue;  // not loaded yet, or gone: update() takes those out
-    const {a, c} = x, name = esc(a.label || a.name), said = esc(`Restore chat with ${a.label || a.name}, ${c.title}`);
-    rows.push([id, `<li><button class="mopen" data-min="${esc(id)}" title="${said}">${badge(c.state === 'closed' ? {...a, state: 'closed'} : a)}<span class="wface">${face(a)}</span><span class="wwho"><b>${name}</b><span class="wtitle">${esc(c.title)}</span></span></button><button class="wbtn mclose" data-close="${esc(id)}" title="Close" aria-label="Close chat with ${name}">${icon('close')}</button></li>`]);
+    const {a, c} = x, what = a.lead ? c.title : job(a), name = esc(what), said = esc(`Restore ${what}`);  // what it's for, not who has it
+    rows.push([id, `<li><button class="mopen" data-min="${esc(id)}" title="${said}">${badge(c.state === 'closed' ? {...a, state: 'closed'} : a)}<span class="wface">${face(a)}</span><span class="mname">${name}</span></button><button class="wbtn mclose" data-close="${esc(id)}" title="Close" aria-label="Close ${name}">${icon('close')}</button></li>`]);
   }
   sync(dock, rows);
   dock.hidden = !rows.length;

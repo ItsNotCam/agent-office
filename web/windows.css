@@ -38,6 +38,7 @@
 .mins .mopen{flex:1;min-width:0;display:flex;align-items:center;gap:calc(4*var(--px));padding:0;background:none;box-shadow:none;text-align:left;translate:none}
 .mins .mopen:hover{background:var(--tile)}
 .mins .wface :is(.face,img){width:30px;height:30px}
+.mins .mname{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--label)}
 .mins .wbtn{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0}
 /* Filling the page, a chat is on its own */
 .win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;box-shadow:none;animation:none}
