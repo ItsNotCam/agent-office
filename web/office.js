@@ -9,7 +9,7 @@ import {controls, leaveRepo, leaving, settled} from './controls.js';
 import * as center from './datacenter.js';
 import * as daylight from './daylight.js';
 import * as exit from './exit.js';
-import {dissolve} from './fade.js';
+import {appear, dissolve} from './fade.js';
 import {families} from './families.js';
 import {apart, unstack} from './labels.js';
 import * as map from './map.js';
@@ -206,6 +206,7 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
   if (under === floor && !scene.backdrop) scene.ground = ground;
   if (outside()) { const s = scene; s.air = dt => { snow.step(s, dt); if (s.site) daylight.step(dt); }; }
   if (scene.site) scene.hour = daylight.hour;
+  $('scene').toggleAttribute('data-drawing', !!scene.site && !scene.backdrop?.reach);  // the map shows all at once
 }
 
 const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"` : ''}`;
@@ -331,7 +332,7 @@ function drawMap() {
   center.grow({busy, failed});
   forget(all.map(t => t.key));
   const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
-  make(['map', from, busy, failed], 'map', () => map.build($('picture'), from, painted));
+  make(['map', from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
@@ -350,7 +351,7 @@ function painted() {
   if (!scene?.towns) return;
   made = '';
   if ($('office').hidden) return;
-  const fade = dissolve($('picture'));
+  const first = $('scene').hasAttribute('data-drawing'), fade = first ? () => appear($('scene')) : dissolve($('picture'));
   draw();
   fade();
 }

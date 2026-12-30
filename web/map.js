@@ -2,6 +2,7 @@
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
 import {rng, survey} from './ground.js';
+import {save, saved} from './mapcache.js';
 import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
 import {STEP, band, even, railway, timetable} from './railway.js';
@@ -69,6 +70,7 @@ const wake = (land, awake) => ({...land, awake, yards: land.yards.map(y => Objec
 
 let kept = null, next = null;  // the map on show, and the one that's being painted to take its place
 let show = null;  // draws the map afresh
+let version = null;  // of the installed office. A picture painted by another version isn't used again
 
 // Everything that has to be done for a map, in slices.
 function* make(map, awake) {
@@ -77,22 +79,32 @@ function* make(map, awake) {
   yield;
   map.works ??= works(map);
   yield;
-  return Object.assign(yield* cover(paint(sheet, map.land), map.land), {reach: map.area});
+  return Object.assign(yield* cover(painted(map), map.land), {reach: map.area});
+}
+// The land of a map as a picture: the one that was kept, or a new one.
+function* painted(map) {
+  const key = version && JSON.stringify([version, map.id, map.look, map.all.map(c => [c.x, c.y])]);
+  let picture = key && (yield saved(key));  // a promise, which `work` waits for
+  if (!picture) {
+    picture = yield* paint(sheet, map.land);
+    if (key) save(key, picture);
+  }
+  return picture;
 }
 // Does it while the page goes on, and then has the map shown.
 function work(map, job) {
-  const go = () => {
+  const go = got => {
     if (next !== map && kept !== map) return;  // another one is wanted by now
-    const until = performance.now() + 8;
-    let step;
-    do step = job.next(); while (!step.done && performance.now() < until);
-    if (!step.done) return void setTimeout(go);
+    const until = performance.now() + (kept.picture ? 8 : 40);  // with no map to look at, there's little to hold up
+    let step = job.next(got);
+    while (!step.done && !step.value?.then && performance.now() < until) step = job.next();
+    if (!step.done) return void (step.value?.then ? step.value.then(go) : setTimeout(go));
     map.picture = step.value, map.rough = null;
     kept = map, next = null;
     show();
   };
-  // Whatever is on the page by now has faded in first. With a map already there, more changes may follow, and only the last is painted.
-  const start = () => setTimeout(go, kept.picture ? 1200 : 220);
+  // With a map already there, more changes may follow, and only the last is painted.
+  const start = () => setTimeout(go, kept.picture ? 1200 : 0);
   sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
@@ -116,9 +128,9 @@ function current(cities) {
 // ---------- the map ----------
 
 // `cities` is [{key, k: how many chats, states: one per chat, run: {busy, failed} of what they run}], in an order that never changes.
-// `again` is called once there's more to show, and should build it afresh.
-export function build(canvas, cities, again) {
-  show = again;
+// `again` is called once there's more to show, and should build it afresh. With a `ver`, finished maps are kept for the next load.
+export function build(canvas, cities, again, ver) {
+  show = again, version = ver;
   const map = current(cities), {all, dc, rail, origin, size, area, land, picture} = map, {high} = land, s = new Scene(canvas, 1, 1);
   Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}, site: map});
   const drives = [], fans = [];
