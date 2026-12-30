@@ -42,6 +42,14 @@ Then open http://127.0.0.1:8770. The office shows only chats opened in folders y
 ~/src/agent-office/bin/office cover ~/src/my-project
 ```
 
+**If you'll paste pictures into chats:** Claude asks before it opens each one. To stop that, add this to `~/.claude/settings.json`. If the file already has `permissions`, add the rule to its `allow` list instead.
+
+```json
+"permissions": { "allow": ["Read(~/.local/share/agent-office/pasted/**)"] }
+```
+
+It lets Claude read the folder that pasted pictures go in, in every project, and nothing else.
+
 [SETUP.md](SETUP.md) has the rest: live updates and controls for your own projects, phone access, and what to do when something is wrong.
 
 ## Everyday use
@@ -62,7 +70,7 @@ The speech bubble on a label opens that agent's chat in a window. A click on ano
 
 What you write reaches a working agent at its next step, and wakes a chat that has finished its turn. A chat whose program the Claude app has stopped has to be opened there first. Permissions and questions show in the app and on the page at once, and the first answer counts. The page only ever allows something once. Plans are approved in the app.
 
-Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so unless the chat may already read there, it asks you once for each. A link to a file opens it in VS Code.
+Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so it asks you once for each, unless you add the rule in [Set it up](#set-it-up). A link to a file opens it in VS Code.
 
 When a chat in the Claude app ends on a question, the replies the app offers are above the message box too. A click sends one straight away.
 

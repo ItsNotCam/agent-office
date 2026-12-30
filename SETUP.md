@@ -74,6 +74,7 @@ It prints a link for your other Tailscale devices, if Tailscale is running, and 
 ## 6. Optional: extras
 
 - **Desktop notifications** need `notify-send` (`libnotify` on Fedora and Arch, `libnotify-bin` on Debian and Ubuntu). They're on by default. `office notify off` stops them.
+- **Pictures without asking.** Claude asks before it opens each picture pasted into a message. To stop that, the user adds the rule under [Set it up](README.md#set-it-up) in the README to `~/.claude/settings.json` themselves. If you are Claude, show them the rule and leave the file alone.
 - **Keep it open while logged out**, for a computer you only reach remotely: `loginctl enable-linger`.
 
 ## Update
