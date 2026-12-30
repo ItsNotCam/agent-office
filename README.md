@@ -55,7 +55,7 @@ The map and its cities have weather, for show, from fog to a meteor storm. It ch
 
 The Claude app stops the program of a chat that hasn't been used for a while. Its building then stays, dark, for a day after the chat's last activity. A new message in the chat wakes it, and **Leave** takes it out sooner. A chat you archive or delete in the app goes at once, and comes back if you unarchive it. A chat you closed in a terminal stays that long too.
 
-A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside, their rooms are stacked on top of each other, with the chat that started them all on the ground floor and the elevator up the side. Scroll to look up and down the building, and click a floor or its sign to ride there. Ctrl and scroll, or pinch, to zoom.
+A chat and the chats started from it, its forks included, or nested under it with `office nest`, share one building that spans several blocks. Inside is one floor plan: each chat's room branches off the room of the chat that started it, down a corridor to its door. Drag to move around, scroll or pinch to zoom, and click a room or its sign to go to it.
 
 **Open chat**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 

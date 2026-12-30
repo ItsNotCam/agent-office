@@ -232,12 +232,17 @@
 #tip .tr p{margin:0;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr .bar{margin-block:4px 2px}
 
-/* In a building with several chats, each floor of the tower has a sign. The elevator is at ours. */
-.room .tag.storey{cursor:pointer;background:#545767;--top:#75798a}
-.room .tag.storey.here{--line:#eba349;cursor:default}
-.room .tag.storey.needs{background:#b8402f;--top:#e0735a}
-.room .tag.storey small{display:block}
-.room .tag.storey{max-width:240px}
+/* In a building with several chats, each room of the floor plan has a sign. Ours is outlined. */
+.room .tag.wing{cursor:pointer;background:#545767;--top:#75798a}
+.room .tag.wing.here{--line:#eba349;cursor:default}
+.room .tag.wing.needs{background:#b8402f;--top:#e0735a}
+.room .tag.wing{max-width:240px}
+#tags .tag.wing{translate:0 -100%}
+/* The chat that started them all: a gold sign, a size up, and a gold base under its room */
+.room .tag.wing.root{--line:#4a2c08;--top:#ffe3a0;background:#f6c445;color:#2c1c05;font-size:calc(1.3*var(--t));max-width:360px;z-index:1}
+.room .tag.wing.root small{color:#5a420f}
+.room .tag.wing.root:is(.hl,:hover){background:#ffd566}
+.room .tag.wing.root.needs{background:#b8402f;--top:#e0735a;color:#fff}
 .who{display:flex;flex:none}
 .who :is(.face,img){--s:1.5;width:27px;height:27px;object-fit:contain;margin-left:-9px}
 #tip .fl{display:flex;gap:10px;justify-content:space-between;margin-top:5px;font-size:14px}

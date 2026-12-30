@@ -1,5 +1,5 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
-import {$, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import {$, CROWN, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
@@ -18,8 +18,8 @@ import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
-import {Tower} from './tower.js';
 import * as weather from './weather.js';
+import {Wings} from './wings.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
 let grouped = localStorage.getItem('by-repo') === 'true';  // whether every repo is a city of its own, on a map of them all
@@ -115,7 +115,7 @@ const tallView = () => $('view').offsetHeight > $('view').offsetWidth * .95;
 // How many screen pixels one pixel of the drawing gets.
 function measure() {
   const v = $('view'), wide = v.offsetWidth - 12, high = v.offsetHeight - 12, bars = tallView() ? 128 : Math.min(88, high * .14);  // the city keeps clear of the buttons along the top and bottom
-  const base = scene.storey ? Math.max(.5, Math.min(wide / scene.w, high / Math.min(scene.h, 1.4 * scene.tallest), 2.4)) : scene.tops || scene.towns ? Math.max(scene.towns ? .3 : .4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
+  const base = scene.wing ? Math.max(.45, Math.min(wide / scene.w, high / scene.h, 2.4)) : scene.tops || scene.towns ? Math.max(scene.towns ? .3 : .4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
   goal = within(goal);
@@ -132,8 +132,8 @@ function resize() {
   const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, h / zoom);
   const size = [w, h, mx, my, v.clientWidth, v.clientHeight].join();
   if (recenter || s.size !== size) {
-    const ours = scene.storey?.(cur);  // a tower is scrolled to our floor, and then left where you put it
-    const [x, y] = recenter && ours ? [.5, (ours.y + ours.h / 2) / scene.h] : recenter || zoom === 1 && !ours ? [.5, .5] : s.middle;  // what was in the middle of the view stays there
+    const ours = scene.wing?.(cur);  // a floor plan too big for the view starts at our room, and is then left where you put it
+    const [x, y] = recenter && ours ? [(ours.x + ours.w / 2) / scene.w, (ours.y + ours.h / 2) / scene.h] : recenter || zoom === 1 && !ours ? [.5, .5] : s.middle;  // what was in the middle of the view stays there
     s.style.width = `${w}px`;
     s.style.height = `${h}px`;
     s.style.margin = zoom > 1 ? `${my}px ${mx}px` : '';  // fitted, the stylesheet centres it
@@ -309,19 +309,20 @@ function tags(c, here, spot, s) {
   })};
 }
 
-// Every room of a building with several chats, stacked. Whoever comes and goes is shown on our floor, and only its rack is read.
-let floors = new Map();  // chat id -> {scene, made, figures}, kept between drawings
-function drawTower(c, fam) {
-  if (scene?.house !== fam[0][0].id) scene = new Tower($('picture'), fam[0][0].id), floors = new Map();
+// Every room of a building with several chats, branching off one another. Whoever comes and goes is shown on our floor, and only its rack is read.
+let wings = new Map();  // chat id -> {scene, made, figures}, kept between drawings
+function drawWings(c, fam) {
+  if (scene?.house !== fam[0][0].id) scene = new Wings($('picture'), fam[0][0].id), wings = new Map();
   made = '';  // whatever is drawn next is built again
-  const built = fam.map(([m]) => {
+  const built = fam.map(([m, deep]) => {
     const ours = m.id === c.id, here = ours ? [...present(m), ...leavers(m)] : present(m), {spot, team} = places(m.id, here, here.length === 1);
-    const f = floors.get(m.id) ?? {canvas: document.createElement('canvas'), figures: new Map()}, key = JSON.stringify(team), fresh = key !== f.made;
+    const place = deep ? s => s : exit.place;  // only the first room's door leads out, the others open on a corridor
+    const f = wings.get(m.id) ?? {canvas: document.createElement('canvas'), figures: new Map()}, key = JSON.stringify(team), fresh = key !== f.made;
     if (fresh) {
       const {clock = 0, glow = new Map()} = f.scene ?? {};
-      Object.assign(f, {made: key, scene: Object.assign(exit.place(rack.place(furnish(f.canvas, m.id, team))), {clock, glow})});
+      Object.assign(f, {made: key, scene: Object.assign(place(rack.place(furnish(f.canvas, m.id, team))), {clock, glow})});
     }
-    floors.set(m.id, Object.assign(f, {id: m.id, c: m, here, spot, dormant: m.state === 'dormant', figures: settle(m.id, here, spot, f.figures)}));
+    wings.set(m.id, Object.assign(f, {deep, id: m.id, c: m, here, spot, dormant: m.state === 'dormant', figures: settle(m.id, here, spot, f.figures)}));
     Object.assign(f.scene, {people: [...f.figures.values()], each: null, over: null, tick: null});
     if (ours) {
       rack.dress(f.scene);
@@ -330,17 +331,18 @@ function drawTower(c, fam) {
     } else if (f.scene.rack) f.scene.rack.thing.name = rack.lights(0, 0, f.scene.rack.side);
     return f;
   });
-  figures = floors.get(c.id).figures;
-  scene.stack(built, c.id);
+  figures = wings.get(c.id).figures;
+  scene.arrange(built, c.id);
   resize();
   const z = scene.zoom, rows = [], at = [];
+  for (const f of built) f.scene.zoom = z;  // so what's asked of a room is in the drawing's own measure, before it's first drawn
   roomTags(z);
-  for (const [k, f] of built.entries()) {
+  for (const f of built) {
     const on = tags(f.c, f.here, f.spot, f.scene), ours = f.id === c.id;
-    rows.push([`floor:${f.id}`, `<button class="tag storey${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''}><b>${k + 1} · ${esc(f.c.title)}</b><small>${esc(say(f.c))}</small></button>`], ...on.rows);
-    at.push(scene.from(f, [f.w * z * .2, (f.h - 46) * z]), ...on.at.map(p => scene.from(f, p)));
+    rows.push([`wing:${f.id}`, `<button class="tag wing${f.deep ? '' : ' root'}${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''}><b>${f.deep ? '' : CROWN}${esc(f.c.title)}</b><small>${esc(say(f.c))}</small></button>`], ...on.rows);
+    at.push(scene.from(f, f.scene.spot(0, 0, 70)), ...on.at.map(p => scene.from(f, p)));  // its sign goes over the corner of its back walls
     if (ours && f.scene.rack) rows.push([`tag:${rack.ID}`, rack.tag(f.c)]), at.push(scene.from(f, rack.top(f.scene)));
-    if (ours) rows.push(['exit', exit.tag]), at.push(scene.from(f, exit.spot(f.scene)));
+    if (f.scene.exit) rows.push(['exit', exit.tag]), at.push(scene.from(f, exit.spot(f.scene)));
   }
   label(rows, at);
 }
@@ -486,7 +488,7 @@ function light() {
   }
   const lit = (cur ? hover?.agent ?? sel : hover && main(hover.chat)) ?? undefined;
   if (!scene || scene.lit === lit) return;
-  exit.open(scene.storey?.(cur).scene ?? scene, lit === exit.ID);
+  exit.open(scene.wing?.(fams && main(cur)).scene ?? scene, lit === exit.ID);
   scene.lit = lit;  // the drawing brings the light up and down by itself
 }
 
@@ -510,7 +512,7 @@ export function draw() {
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
   leaving(c, !cur && town !== null ? cities().find(t => t.key === town) : null);
   const fam = c && family(c.id);
-  fam?.length > 1 ? drawTower(c, fam) : c ? drawRoom(c) : inCenter() ? drawCenter() : onMap() ? drawMap() : drawFloor();
+  fam?.length > 1 ? drawWings(c, fam) : c ? drawRoom(c) : inCenter() ? drawCenter() : onMap() ? drawMap() : drawFloor();
   if (had && document.activeElement === document.body) $('view').focus({preventScroll: true});  // the focused desk has left
   $('empty').hidden = rooms().length > 0 || inCenter();
   drawSide();
@@ -531,7 +533,7 @@ let moving = false;
 function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : null) {
   const level = (room, t) => +(t !== null) + +!!room, inward = level(id, into) > level(cur, town), left = town, mark = (room, t, map) => !map ? main(room) : room === center.ID ? room : TOWN + t;
   const was = cur, v = $('view'), old = $('picture'), at = old.getBoundingClientRect(), from = corner(), stage = v.parentElement.getBoundingClientRect();
-  const riding = !!(id && was && id !== was && family(id)?.length > 1 && main(id) === main(was));  // to another floor of the tower we're looking at
+  const riding = !!(id && was && id !== was && family(id)?.length > 1 && main(id) === main(was));  // to another room of the floor plan we're looking at
   const smooth = !riding && !calm() && scene && (was !== id || into !== town) && at.width && !v.parentElement.closest('[hidden]');
   let ghost, middle = inward && scene?.box(mark(id, into, !!scene.towns));
   if (smooth) {
@@ -571,11 +573,12 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   $('scene').style.transformOrigin = home ? `${home[0]}px ${home[1]}px` : '';
   $('scene').animate([{opacity: 0, transform: scale}, {opacity: 1, transform: 'none'}], slide);
 }
-// Scrolls a floor of the tower to the middle.
+// Scrolls a room of the floor plan to the middle.
 function reveal(id) {
-  if (!scene?.storey?.(id)) return;
-  const v = $('view'), f = scene.storey(id), y = corner().top + (f.y + f.h / 2) * scene.zoom - v.getBoundingClientRect().top;
-  v.scrollBy({top: y - v.clientHeight / 2, behavior: calm() ? 'auto' : 'smooth'});
+  const r = scene?.wing?.(id);
+  if (!r) return;
+  const v = $('view'), at = corner(), seen = v.getBoundingClientRect(), z = scene.zoom;
+  v.scrollBy({left: at.left + (r.x + r.w / 2) * z - seen.left - v.clientWidth / 2, top: at.top + (r.y + r.h / 2) * z - seen.top - v.clientHeight / 2, behavior: calm() ? 'auto' : 'smooth'});
 }
 const focus = (box, key, id) => [...$(box).querySelectorAll(`[data-${key}]`)].find(e => e.dataset[key] === id && e.tabIndex >= 0)?.focus();
 
@@ -606,10 +609,10 @@ function under(e) {
   if (el) return {chat: el.dataset.chat || cur, agent: el.dataset.agent, drawn: $('scene').contains(el)};
   if (e.target !== $('picture') || !scene || e.clientX === undefined) return null;
   const {left, top} = corner(), x = e.clientX - left, y = e.clientY - top;
-  if (scene.storey) {  // pointing at another floor is pointing at that chat; its door and rack are just part of it
+  if (scene.wing) {  // pointing at another room is pointing at that chat; its rack is just part of it
     const on = scene.hit(x, y), ours = on?.chat === cur;
     if (!on || ours && on.agent === undefined) return null;
-    return {chat: on.chat, agent: ours || on.agent !== rack.ID && on.agent !== exit.ID ? on.agent : undefined, drawn: true};
+    return {chat: on.chat, agent: ours || on.agent !== rack.ID ? on.agent : undefined, drawn: true};
   }
   const id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, agent: id === TOWN + town ? RUNS : undefined, drawn: true};
@@ -621,7 +624,7 @@ function point(e) {
   $('view').classList.toggle('out', on?.agent === exit.ID);
   if (same) return;
   hover = on;
-  tip = on?.drawn && on.agent !== exit.ID && !(scene?.storey && !on.agent) &&  // a floor has its sign, and needs no card
+  tip = on?.drawn && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
      e.pointerType !== 'touch' && !$('view').classList.contains('drag') ? on : null;
   drawTip();
   light();
@@ -713,7 +716,7 @@ export function start() {
 
   // The wheel zooms around the pointer. A pinch on a trackpad arrives as a wheel with Ctrl held, in much smaller steps.
   v.addEventListener('wheel', e => {
-    if (!e.ctrlKey && (scene?.storey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) return;  // sideways scrolls as usual, and a tower up and down
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;  // sideways scrolls as usual
     e.preventDefault();
     const d = e.deltaY * [1, 33, 300][e.deltaMode], most = e.ctrlKey ? 25 : 200;
     zoomTo(goal * Math.exp(-Math.max(-most, Math.min(most, d)) * (e.ctrlKey ? .01 : .0018)), [e.clientX, e.clientY]);

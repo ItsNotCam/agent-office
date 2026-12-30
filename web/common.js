@@ -45,7 +45,7 @@ const clock = at => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute
 // A small picture drawn in rows of pixels, in the colour of the text around it.
 const path = rows => rows.split(' ').map((row, y) => [...row.matchAll(/#+/g)].map(m => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('');
 const pixels = (rows, cls = 'mark') => `<svg class="${cls}" viewBox="0 0 7 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${path(rows)}"/></svg>`;
-const CROWN = `<svg class="crown" viewBox="0 0 9 7" fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="Lead"><path d="${
+export const CROWN = `<svg class="crown" viewBox="0 0 9 7" fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="Lead"><path d="${
   path('#...#...# ##.#.#.## #.#...#.# #.......# #.......# #.......# #########')}"/><path d="${path('......... ....#.... .#.###.#. .#######. .#######. .#######.')}"/></svg>`;
 export const short = a => a.name.replace(/ ([A-Z])[a-z]+$/, ' $1.');  // "Fennel B.", for the office, where room is tight
 export const name = (a, said = a.name) => (a.lead ? CROWN : '') + esc(said) + (a.temp ? '<span class="temp">TEMP</span>' : '');
