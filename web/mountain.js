@@ -1,5 +1,5 @@
 // A mountain in pixel art: a jagged outline, a lit side and a shaded one, gullies, and snow on top.
-import {STAGE, rgb} from './ground.js';
+import {STAGE, pen, rgb, sheetOf} from './ground.js';
 
 const LIT = [0x7d7f8a, 0x6b6d79, 0x5a5c68].map(rgb), SHADED = [0x3f404d, 0x353643, 0x2b2c38].map(rgb);
 const WHITE = [0xe6ecf4, 0xc3cfe0].map(rgb), BLUE = [0x8797b6, 0x6d7d9e].map(rgb);  // snow in the light, and in the shade
@@ -7,7 +7,7 @@ const FOOT = [0x356336, 0x2b5531].map(rgb), INK = rgb(0x17151f);
 
 // `r` rolls its dice, and `f` fades it into the dark around the map, from 1 to 0. Each of its pixels, which `wide` and `high` count, is two by two in the picture.
 export function mountain(r, wide, high, f) {
-  const W = wide + 4, H = high + 14, small = Object.assign(document.createElement('canvas'), {width: W, height: H}), c = small.getContext('2d'), image = c.createImageData(W, H), d = image.data;
+  const W = wide + 4, H = high + 14, small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = image.data;
   const put = (x, y, ink) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     const k = (y * W + x) * 4;
@@ -69,7 +69,7 @@ export function mountain(r, wide, high, f) {
   peak(top, 2, Math.round(top * .82), Math.round((W - top) * .82), base);
   if (r() < .75) peak(Math.round(W * (r() < .5 ? .3 : .64)), Math.round(high * (.6 + r() * .1)), Math.round(W * .2), Math.round(W * .2), base + 1);
   c.putImageData(image, 0, 0);
-  const out = Object.assign(document.createElement('canvas'), {width: W * 2, height: H * 2}), k = out.getContext('2d');
+  const out = sheetOf(W * 2, H * 2), k = pen(out);
   k.imageSmoothingEnabled = false;
   k.drawImage(small, 0, 0, W * 2, H * 2);
   return out;
