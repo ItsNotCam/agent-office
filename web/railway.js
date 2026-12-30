@@ -50,11 +50,20 @@ function bend(points, round, rounds) {
       if (p.fixed) return;
       const [a, b, c, d] = [-2, -1, 1, 2].map(o => was[(k + o + L) % L]);
       for (const i of [0, 1]) p[i] += ((4 * (b[i] + c[i]) - a[i] - d[i]) / 6 * .8 + (b[i] + c[i]) / 2 * .2 - p[i]) * .7;
-      if (n % 5 === 0) was.forEach(([x, y], o) => { const gap = Math.abs(o - k); if (Math.min(gap, L - gap) > 9) clear(p, x, y, 5.5); });  // two stretches of it never crowd each other
+      if (n % 5 === 0) was.forEach(([x, y], o) => { if (o % 3) return; const gap = Math.abs(o - k); if (Math.min(gap, L - gap) > 9) clear(p, x, y, 5.5); });  // two stretches of it never crowd each other
       for (const [x, y, r] of round) clear(p, x, y, r);
     });
   }
   return points;
+}
+// Where two stretches of this closed line run across each other, or false.
+export function crosses(line) {
+  const p = line.filter((_, k) => k % 8 === 0), N = p.length, side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < N; i++) for (let j = i + 2; j < N - (i ? 0 : 1); j++) {
+    const [a, b, c, d] = [p[i], p[i + 1], p[j], p[(j + 1) % N]];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return a;
+  }
+  return false;
 }
 // The same line with its points evenly spaced.
 export function even(points, step, closed) {
@@ -112,23 +121,52 @@ function tunnels(line, all, stops, dc) {
   return out;
 }
 
-// The whole railway: its line, the stations in the order the trains reach them, `at` being how far along it, and its tunnels.
-export function railway(all, dc) {
-  const way = all.length > 2 ? trip(all.map(c => [c.x, c.y])) : all.map((_, k) => k), stops = stations(all, dc, way), points = [];
+// Round the back of every city: in the order of `way`, the line comes to each one, goes round the side that faces away from the others
+// and leaves to go on to the next. The station is at the back. `extra` is how far round, each way, on top of what it has to turn anyway.
+function around(all, way, extra) {
+  const n = way.length, mids = way.map(i => [all[i].x, all[i].y]), unit = (p, q) => { const d = far(p, q) || 1; return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; };
+  const hand = mids.reduce((sum, a, k) => { const b = mids[(k + 1) % n]; return sum + a[0] * b[1] - a[1] * b[0]; }, 0) < 0 ? -1 : 1;
+  return way.map((i, k) => {
+    const c = all[i], r = rng(`${c.key} round`), into = unit(mids[(k + n - 1) % n], mids[k]), on = unit(mids[k], mids[(k + 1) % n]);
+    const turn = n > 2 ? Math.atan2(into[0] * on[1] - into[1] * on[0], into[0] * on[0] + into[1] * on[1]) * hand : Math.PI;
+    // Halfway between the two ways out of the city that the line takes, on the other side.
+    const back = n > 2 ? Math.atan2(into[1], into[0]) + hand * (turn / 2 - Math.PI / 2) : Math.atan2(mids[k][1] - mids[1 - k][1], mids[k][0] - mids[1 - k][0]);
+    const dir = [Math.cos(back), Math.sin(back)], rad = Math.max(c.ext + 2.5, Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9) + r() * 1.5;
+    const half = Math.max(.5, Math.min(2.6, turn / 2 + extra[i] * (.85 + r() * .15)));
+    return {key: c.key, x: c.x + dir[0] * rad, y: c.y + dir[1] * rad, dir, along: [-dir[1] * hand, dir[0] * hand], city: c, at0: i, rad, hand, from: back, half};
+  });
+}
+// A curve from `a` to `b` that leaves going `u` and arrives going `v`, without its two ends.
+function curve(points, a, u, b, v) {
+  const d = far(a, b), pull = Math.max(7, d * .9), steps = Math.max(5, Math.round((d + pull * .4) / .95));
+  for (let g = 1; g < steps; g++) {
+    const f = g / steps, h1 = 2 * f ** 3 - 3 * f * f + 1, h2 = f ** 3 - 2 * f * f + f, h3 = 3 * f * f - 2 * f ** 3, h4 = f ** 3 - f * f;
+    points.push([0, 1].map(i => h1 * a[i] + h2 * u[i] * pull + h3 * b[i] + h4 * v[i] * pull));
+  }
+}
+// The line through these stations, in their order.
+function lay(all, dc, stops) {
+  const points = [], straight = s => { for (let u = -END; u <= END + .01; u += END / 3) points.push(Object.assign([s.x + s.along[0] * u, s.y + s.along[1] * u], {fixed: true})); };
+  // Part of the way round a city, from one angle to another: the points of it, and the ways it starts and ends.
+  const arc = ({city, rad}, from, to) => {
+    const at = t => [city.x + Math.cos(t) * rad, city.y + Math.sin(t) * rad], many = Math.max(2, Math.round(Math.abs(to - from) * rad / .95));
+    for (let f = 0; f <= many; f++) points.push(at(from + (to - from) * f / many));
+  };
+  const spot = ({city, rad}, t) => [city.x + Math.cos(t) * rad, city.y + Math.sin(t) * rad], way = t => [-Math.sin(t), Math.cos(t)];
   stops.forEach((s, k) => {
     const next = stops[(k + 1) % stops.length];
-    for (let u = -END; u <= END + .01; u += END / 3) points.push(Object.assign([s.x + s.along[0] * u, s.y + s.along[1] * u], {fixed: true}));
-    if (stops.length === 1) {  // round its only city
-      const c = all[0], r = Math.hypot(s.x - c.x, s.y - c.y), hand = Math.sign(s.dir[0] * s.along[1] - s.dir[1] * s.along[0]), from = Math.atan2(s.dir[1], s.dir[0]), gap = 3.6 / r, arc = 2 * Math.PI - 2 * gap, many = Math.round(arc * r);
-      for (let f = 0; f <= many; f++) { const t = from + hand * (gap + arc * f / many); points.push([c.x + Math.cos(t) * r, c.y + Math.sin(t) * r]); }
-      return;
-    }
-    // A curve that leaves one station and reaches the next going straight on.
-    const a = [s.x + s.along[0] * END, s.y + s.along[1] * END], b = [next.x - next.along[0] * END, next.y - next.along[1] * END], d = far(a, b), pull = Math.max(7, d * .9), steps = Math.max(5, Math.round((d + pull * .4) / .95));
-    for (let g = 1; g < steps; g++) {
-      const f = g / steps, h1 = 2 * f ** 3 - 3 * f * f + 1, h2 = f ** 3 - 2 * f * f + f, h3 = 3 * f * f - 2 * f ** 3, h4 = f ** 3 - f * f;
-      points.push([0, 1].map(i => h1 * a[i] + h2 * s.along[i] * pull + h3 * b[i] + h4 * next.along[i] * pull));
-    }
+    straight(s);
+    const a = [s.x + s.along[0] * END, s.y + s.along[1] * END], b = [next.x - next.along[0] * END, next.y - next.along[1] * END];
+    if (stops.length === 1) {  // round its only city, in and out
+      const c = all[0], r = rng(`${s.key} to ${s.key}`), rad = Math.hypot(s.x - c.x, s.y - c.y), hand = Math.sign(s.dir[0] * s.along[1] - s.dir[1] * s.along[0]), from = Math.atan2(s.dir[1], s.dir[0]), gap = 3.6 / rad, sweep = 2 * Math.PI - 2 * gap;
+      const lobes = 3 + Math.floor(r() * 2), many = Math.round(sweep * (rad + 4));
+      for (let f = 0; f <= many; f++) { const t = from + hand * (gap + sweep * f / many), out = rad + Math.sin(Math.PI * lobes * f / many) ** 2 * 8; points.push([c.x + Math.cos(t) * out, c.y + Math.sin(t) * out]); }
+    } else if (s.city) {
+      const off = q => q.hand * END / q.rad, out = s.from + s.hand * s.half, back = next.from - next.hand * next.half, on = (q, t) => way(t).map(v => v * q.hand);
+      arc(s, s.from + off(s), out);
+      curve(points, spot(s, out), on(s, out), spot(next, back), on(next, back));
+      arc(next, back, next.from - off(next));
+    } else curve(points, a, s.along, b, next.along);
   });
   bend(points, [...all.map(c => [c.x, c.y, c.ext + 2]), [dc.x, dc.y, 6]], 160);
   bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
@@ -136,6 +174,26 @@ export function railway(all, dc) {
   for (let k = 0; k < 2; k++) {  // every point becomes the mean of those around it
     const N = line.length, mean = (n, i) => { let t = 0; for (let o = -5; o <= 5; o++) t += line[(n + o + N) % N][i] / 11; return t; };
     line = even(line.map((_, n) => [mean(n, 0), mean(n, 1)]), STEP, true);
+  }
+  return line;
+}
+
+// The whole railway: its line, the stations in the order the trains reach them, `at` being how far along it, and its tunnels.
+export function railway(all, dc) {
+  const way = all.length > 2 ? trip(all.map(c => [c.x, c.y])) : all.map((_, k) => k), extra = all.map(() => 1.6);
+  let stops, line = null;
+  // It winds as far round each city as it can: where it runs across itself, the city next to that gets less of it.
+  for (let tries = 0; all.length > 1 && !line && tries <= all.length * 2; tries++) {
+    stops = around(all, way, extra), line = lay(all, dc, stops);
+    const at = crosses(line);
+    if (!at) break;
+    const near = all.map((c, i) => i).filter(i => extra[i] > 0).sort((i, j) => far([all[i].x, all[i].y], at) - far([all[j].x, all[j].y], at))[0];
+    if (near !== undefined) extra[near] -= .55;
+    line = null;
+  }
+  if (!line) {  // only one city, or no way to wind round them: the shortest way past
+    stops = stations(all, dc, way);
+    line = lay(all, dc, stops);
   }
   for (const s of stops) s.at = line.reduce((best, p, k) => far(p, [s.x, s.y]) < far(line[best], [s.x, s.y]) ? k : best, 0) * STEP;
   stops.sort((p, q) => p.at - q.at);
