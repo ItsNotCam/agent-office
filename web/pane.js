@@ -352,7 +352,7 @@ export function createPane(root, first, {compact = false} = {}) {
     for (const item of t.items) {
       let node = v.items.get(item.id);
       if (!node) {
-        node = el(`<div class="item it-${esc(item.kind)}${v.last ? ' in' : ''}"></div>`);
+        node = el(`<div class="item it-${esc(item.kind)}${v.last ? ' arrive' : ''}"></div>`);
         node.dataset.item = item.id;
         v.items.set(item.id, node);
         if (item.kind === 'brief') v.briefs.add(node);

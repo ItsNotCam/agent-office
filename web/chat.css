@@ -33,7 +33,7 @@
 .pane .older{display:block;margin:0 auto 18px;font:var(--label)}
 .pane .items{display:flex;flex-direction:column;gap:16px;min-width:0}
 .pane .item{min-width:0;overflow-wrap:anywhere}
-.pane .item.in{animation:chat-fade .15s ease-out}
+.pane .item.arrive{animation:chat-fade .15s ease-out}
 @keyframes chat-fade{from{opacity:0}}
 @keyframes chat-pulse{50%{opacity:.3}}
 .pane .note{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0;color:var(--soft);font:var(--label)}

@@ -202,7 +202,7 @@ export function sync(box, rows) {
 // The chat's own page in the Claude app. Only on the computer the office runs on, where that app has the chat.
 // The office opens it. The link itself is for when that fails.
 export const appLink = c => live.local && c.app ? `claude://claude.ai/epitaxy/${encodeURIComponent(c.app)}` : null;
-export const openChat = c => appLink(c) ? `<a class="open" data-open="${esc(c.id)}" href="${esc(appLink(c))}" aria-label="${esc(`Open ${c.title} in the Claude app`)}">Open chat</a>` : '';
+export const openChat = c => appLink(c) ? `<a class="open" data-open="${esc(c.id)}" href="${esc(appLink(c))}" aria-label="${esc(`Open ${c.title} in the Claude app`)}">Claude app</a>` : '';
 
 // One pixel of the page's drawing, in whole pixels of the screen: two, or as near as a scaled or zoomed screen gets.
 export const dot = {size: 2};

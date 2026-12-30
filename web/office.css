@@ -33,7 +33,7 @@
 .tag.dormant .bar i{background:#6d6a7a}
 /* Signs on the roofs: one line, in the colour of how the chat is doing */
 .floor .tag{--line:#0c1f17;--rim:#5d9a63;display:flex;gap:calc(3*var(--px));max-width:var(--most);margin-top:calc(-20*var(--px));padding:calc(1.5*var(--px)) calc(4*var(--px)) calc(2.5*var(--px));background:#25503a;color:#f3f8e6;box-shadow:var(--frame),inset 0 0 0 var(--px) var(--rim)}
-.floor .tag::after{content:'';position:absolute;left:calc(50% - var(--px));top:calc(100% + var(--px));width:calc(2*var(--px));height:calc(3*var(--px));background:var(--line)}  /* the post it stands on */
+.floor .tag::after{content:'';position:absolute;left:calc(50% - var(--px));top:calc(100% + var(--px));width:calc(2*var(--px));height:calc(3*var(--px) + var(--lift,0px));background:var(--line);pointer-events:none}  /* the post it stands on */
 .floor .tag:hover,.floor .tag.hl{background:#2f6a49}
 .floor .tag>i{flex:none;font:inherit}
 .floor .tag.needs{--line:#3c0f12;--rim:#e0735a;background:#b8402f}
@@ -52,6 +52,8 @@
 .plate{position:absolute;left:0;top:0;margin-top:calc(-20*var(--px))}
 .plate .tag{position:relative;margin:0}
 .plate:is(:hover,:focus-within,.hl){z-index:3}
+/* A building's sign, with its chat buttons on the right */
+.plate>.tbtns{position:absolute;left:calc(100% + var(--px));top:0;bottom:0;display:flex}
 .leave{--line:#15111d;display:grid;place-items:center;width:calc(15*var(--px));padding:0;background:#545767;box-shadow:var(--frame),inset 0 var(--px) #75798a}
 .leave svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
 .leave:hover:not(:disabled){background:#75798a}
@@ -79,9 +81,49 @@
 #tags .tag.way:is(:hover,.hl){background:#2f6a49}
 .slim .tag{padding:var(--px) calc(2*var(--px)) calc(1.5*var(--px))}
 .room.slim .tag:has(.crown){max-width:calc(1.28*var(--most) + 22px)}
-.room.slim .tag small{display:none}
-.floor.slim .tag.hl{max-width:none}
 .tiny .tag:not(.needs,.failed,.hl,.way){visibility:hidden}
+.tiny .tagbox:not(:has(.needs,.failed,.hl)){visibility:hidden}
+/* A label in a room with its chat buttons beside it */
+.tagbox{position:absolute;left:0;top:0;display:flex;align-items:stretch;gap:var(--px)}
+.tagbox .tag{position:relative}
+.tagbox .tag,.plate.house .tag{min-height:28px;align-content:center}
+.tagbox .tag.hl,.plate.house .tag.hl{translate:none}  /* lifted, it would come apart from its buttons */
+/* The stage picture at the left end of a label or sign, as tall as it */
+.plate{display:flex;align-items:stretch;gap:var(--px)}
+.tagbox>.badge-pic,.plate>.badge-pic{height:auto;box-shadow:var(--frame)}
+.badge-pic:has(+.tag.hl){--line:#ffab2e}
+.tiny .plate>.badge-pic:not(.yours){visibility:hidden}
+.tagbox:is(.hl,:hover,:focus-within){z-index:3}
+.tagbox.root{z-index:1}
+#tags .tagbox .tag.wing{translate:none}
+#tags .wingbox{translate:0 -100%}
+#tags.busy .person .tag{max-width:170px}
+.room.slim .tag small{display:none}
+.tbtns{display:flex;gap:var(--px)}
+/* One piece with the label: as tall, a line apart, and the same colours */
+#tags .tbtns button{display:grid;place-items:center;min-width:28px;min-height:28px;padding:0 var(--px);color:#efe7d9;background:#252430;box-shadow:var(--frame),inset 0 var(--px) var(--top,#545363);translate:none}
+#tags .tbtns button:is(:hover,:focus-visible){background:#343341}
+#tags .tbtns button:focus-visible{--line:#ffab2e;outline:0;z-index:1}
+.tag.hl+.tbtns button{--line:#ffab2e}
+.tag.needs+.tbtns button{--top:#e0735a}
+#tags .tag.needs+.tbtns button{color:#fff;background:#b8402f}
+#tags .tag.dormant+.tbtns button{--top:#3f3e4d;color:#a9a3b0;background:#1c1b25}
+#tags .tag.wing+.tbtns button{--top:#75798a;background:#545767}
+#tags .tag.wing.needs+.tbtns button{--top:#e0735a;background:#b8402f}
+#tags .tag.wing.root+.tbtns button{--line:#4a2c08;--top:#ffe3a0;color:#2c1c05;background:#f6c445}
+#tags .tag.wing.root.needs+.tbtns button{color:#fff;--top:#e0735a;background:#b8402f}
+#tags.floor .tbtns button{--line:#0c1f17;--rim:#5d9a63;color:#f3f8e6;background:#25503a;box-shadow:var(--frame),inset 0 0 0 var(--px) var(--rim)}
+#tags.floor .tag.needs+.tbtns button{--line:#3c0f12;--rim:#e0735a;background:#b8402f}
+#tags.floor .tag.failed+.tbtns button{--line:#33200a;--rim:#dca348;color:#fff;background:#96601c}
+#tags.floor .tag.idle+.tbtns button{--line:#141c2c;--rim:#8bb0cf;color:#fff;background:#385070}
+#tags.floor .tag:is(.quiet,.dormant)+.tbtns button{--line:#0f0d16;--rim:#545363;color:#c9c3ce;background:#252430}
+#tags.floor .tag.hl+.tbtns button{--line:#ffab2e}
+.tbtns svg{display:block}
+/* With several about, a label is short until it's pointed at or has the focus */
+#tags.busy .person .bar,#tags.busy .person:not(:hover,:focus-within) .tbtns,#tags.busy.measure .person .tbtns{display:none}
+/* A line back to whoever a label had to move away from */
+.lead{position:absolute;z-index:-1;height:2px;margin-top:-1px;transform-origin:0 50%;background:#d8d2c4;box-shadow:0 0 0 1px #0f0d16;pointer-events:none}
+.tagbox:is(.hl,:hover,:focus-within) .lead{background:#ffab2e}
 /* Icons for the computer's readings, made by pixel/icons.py */
 .ic{display:inline-block;flex:none;width:16px;height:16px;background:url(/img/stats.webp) 0 0/112px 16px no-repeat;image-rendering:pixelated}
 .ic-gpu{background-position-x:-16px}
@@ -198,6 +240,9 @@
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:6px 0 0;font-size:14px}
 .facts dt{color:var(--soft);font:var(--label)}
 .facts dd{position:relative;margin:0;font-weight:600;line-height:calc(12*var(--px));overflow-wrap:anywhere}
+#panel .acts{display:flex;flex-wrap:wrap;gap:calc(5*var(--px));margin:10px var(--px) 8px}
+.acts .answer,.ask button{--lit:#e0735a;--dim:#641f29;--face:#b8402f;--face2:#c24a3b;color:#fff}
+.ask button{--face:#7c2a22;--face2:#641f29}
 .about{margin:5px 0 8px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 #tip .about{font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .act{color:var(--soft);margin:5px 0 0;overflow-wrap:anywhere}
@@ -240,7 +285,6 @@
 #tags .tag.wing{translate:0 -100%}
 /* The chat that started them all: a gold sign, a size up, and a gold base under its room */
 .room .tag.wing.root{--line:#4a2c08;--top:#ffe3a0;background:#f6c445;color:#2c1c05;font-size:calc(1.3*var(--t));max-width:360px;z-index:1}
-.room .tag.wing.root small{color:#5a420f}
 .room .tag.wing.root:is(.hl,:hover){background:#ffd566}
 .room .tag.wing.root.needs{background:#b8402f;--top:#e0735a;color:#fff}
 .who{display:flex;flex:none}
@@ -277,7 +321,7 @@
   #to-map:not([hidden])~#leave{top:calc(14px + var(--px));gap:0}
   #to-map:not([hidden])~#leave>:last-child{font-size:0}
   #leave-why{top:118px}
-  .stage:has(+#drawer:not(.shut)) .room:not(.dc) .tag:not(.way){display:none}  /* the list has their names */
+  .stage:has(+#drawer:not(.shut)) .room:not(.dc) :is(.tagbox,.tag:not(.way)){display:none}  /* the list has their names */
 }
 
 /* Easing */
@@ -289,3 +333,4 @@
 .wr,.rks{transition:background .16s,box-shadow .16s}
 .ghost{position:absolute;pointer-events:none}
 .stage{overflow:hidden}
+@media(max-width:800px){.plate.house .tbtns{display:none}.plate.house>.badge-pic{width:20px}.plate.house>.badge-pic svg{width:12px;height:12px}}  /* a small city has no room for more than its signs */

@@ -51,6 +51,7 @@ body>header{position:relative;z-index:6;background:var(--card);box-shadow:0 var(
 .views{margin-left:auto}
 #count,#from,#lost{font:var(--label)}
 :is(#count,#from){color:var(--soft)}
+@media(max-width:1400px){#open:not([hidden])~#count{display:none}}  /* in a room, whose people you can see: its buttons need the space */
 #from{flex:1 1 40px;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* takes what's left of the line */
 #lost{color:var(--bad)}
 main{flex:1;min-height:0;display:flex}

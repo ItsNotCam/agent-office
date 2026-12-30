@@ -127,7 +127,7 @@ function summary(calls) {
 function fold(t) {
   const w = who(t.id), a = w?.a, items = [], results = new Map(), noted = new Set();
   const name = w && !a.lead ? w.c.agents[0].name : '';
-  let start = null, over = null, work = null, last = -1;
+  let start = null, briefed = t.lead, over = null, work = null, last = -1;
   for (const e of t.events) if (e.k === 'result') results.set(e.id, e);
   t.events.forEach((e, i) => { if (['over', 'user', 'end', 'lead'].includes(e.k)) last = i; });  // a call before this that has no result won't get one
   const push = item => { work = null; items.push(item); return item; };
@@ -144,8 +144,9 @@ function fold(t) {
     if (['user', 'lead', 'note', 'news', 'end'].includes(e.k)) finish();
     if (e.k === 'user') {
       start = e.at;
-      if (!t.lead && e.o < 1 && t.from === 0) push({id, kind: 'brief', from: name, md: e.text});
+      if (!briefed && !t.more) push({id, kind: 'brief', from: name, md: e.text});
       else push({id, kind: 'user', text: e.text, at: e.at, images: image(t.id, e)});
+      briefed = true;
     } else if (e.k === 'lead') {
       start ??= e.at;
       push({id, kind: 'brief', from: name, md: e.text});

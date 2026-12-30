@@ -1,5 +1,5 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
-import {$, CROWN, SAY, bar, calm, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import {$, CROWN, SAY, appLink, bar, calm, called, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
@@ -11,7 +11,9 @@ import * as daylight from './daylight.js';
 import * as exit from './exit.js';
 import {dissolve} from './fade.js';
 import {families} from './families.js';
+import {apart, unstack} from './labels.js';
 import * as map from './map.js';
+import {openMenu} from './menu.js';
 import {forget, spread} from './plots.js';
 import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
@@ -19,6 +21,8 @@ import {ready, run} from './scene.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
 import * as weather from './weather.js';
+import {badge} from './stage.js';
+import * as windows from './windows.js';
 import {Wings} from './wings.js';
 
 let cur = sessionStorage.getItem('room');  // the room we're in (a chat id), or null on the floor
@@ -31,6 +35,8 @@ let tip = null;    // the same, when it came from the drawing and so gets a hove
 let scene = null, made = '';  // the drawing on show, and what it was made from
 let zoom = 1, goal = 1, limit = [1, 1], recenter = true, dragged = 0;
 let aim = null;  // while zooming: the spot of the drawing {u, v} that stays at {x, y} on the page
+let aside = null;  // how the room has moved over for the chat windows: {left, fit, shift}
+let touched = false, opens = 0;  // whether they've zoomed or dragged since a chat window last opened
 
 let fams = [];     // the chats, those in one building together
 const family = id => fams.find(f => f.some(([c]) => c.id === id));
@@ -114,7 +120,7 @@ const within = z => Math.min(limit[1], Math.max(limit[0], z));
 const tallView = () => $('view').offsetHeight > $('view').offsetWidth * .95;
 // How many screen pixels one pixel of the drawing gets.
 function measure() {
-  const v = $('view'), wide = v.offsetWidth - 12, high = v.offsetHeight - 12, bars = tallView() ? 128 : Math.min(88, high * .14);  // the city keeps clear of the buttons along the top and bottom
+  const v = $('view'), wide = (aside?.fit ? aside.left : v.offsetWidth) - 12, high = v.offsetHeight - 12, bars = tallView() ? 128 : Math.min(88, high * .14);  // the city keeps clear of the buttons along the top and bottom
   const base = scene.wing ? Math.max(.45, Math.min(wide / scene.w, high / scene.h, 2.4)) : scene.tops || scene.towns ? Math.max(scene.towns ? .3 : .4, Math.min(wide / scene.w, (high - bars) / scene.h, 2.4)) : Math.max(.5, Math.min(wide / scene.w, high / scene.h, 3));
   limit = [1, Math.max(1, 6 / base)];  // fitting the window is as far out as it goes
   zoom = within(zoom);
@@ -124,9 +130,35 @@ function measure() {
   return base * zoom;
 }
 
+// How far the picture sits to the left of the middle, for the chat windows. Zoomed in, it's scrolled like any other.
+const shift = () => zoom <= 1 && aside?.shift || 0;
+// A room moves aside for the chats that are open, as long as it stays big enough to read. Else it slides so whoever is being read
+// stays in view. Never against a zoom or a drag of their own: then it stays where it is.
+function makeWay() {
+  const covered = cur && !inCenter() ? windows.cover() : 0, v = $('view'), W = v.offsetWidth, high = v.offsetHeight - 12, left = W - covered;
+  if (windows.opens !== opens) opens = windows.opens, touched = false;
+  if (!covered) return aside = null;
+  if (touched || zoom > 1 || goal > 1) return;
+  if (left > 420 && Math.min((left - 12) / scene.w, high / scene.h) >= .9) return aside = {left, fit: true, shift: -covered / 2};
+  if (left <= 300) return aside = null;
+  const w = scene.w * Math.max(.5, Math.min((W - 12) / scene.w, high / scene.h, 3)), at = readingAt();
+  const x = w <= left || at === null ? (left - w) / 2 : Math.max(left - w - 16, Math.min(16, left / 2 - at / scene.w * w));
+  aside = {left, shift: Math.round(x - Math.max(0, (W - w) / 2))};
+}
+// How far across the drawing the person in the front chat sits, or their chat's lead if they've gone.
+function readingAt() {
+  const front = windows.front(), ids = [front, rooms().find(c => c.agents.some(a => a.id === front))?.id];
+  for (const id of ids) for (const r of scene.rooms ?? [{x: 0, scene, figures}]) {
+    const p = r.figures.get(id);
+    if (p) return r.x + r.scene.left + (p.x - p.y) * 16;
+  }
+  return null;
+}
 // Once zoomed in, the picture can be moved around, but always covers at least where it lay when fitted. So it can't be
 // lost, and whatever you zoom on can stay under the pointer. The margins are what give it that room to move.
 function resize() {
+  const had = shift();
+  makeWay();
   const scale = measure(), v = $('view'), s = $('scene'), w = scene.w * scale, h = scene.h * scale;
   const spare = (seen, fitted) => zoom > 1 ? Math.max(0, (seen - fitted) / 2) : 0;
   const mx = spare(v.clientWidth, w / zoom), my = spare(v.clientHeight, h / zoom);
@@ -142,6 +174,9 @@ function resize() {
     v.scrollTop = my + y * h - v.clientHeight / 2;
     recenter = false;
   }
+  const by = shift();
+  s.style.translate = by ? `${by}px 0` : '';
+  if (by !== had && zoom === 1 && !calm()) s.animate([{translate: `${had}px 0`}, {translate: `${by}px 0`}], {duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)'});
   if (aim) {
     const {left, top} = corner();
     v.scrollLeft -= aim.x - left - aim.u * scale;
@@ -156,7 +191,8 @@ function look() {
   const v = $('view'), {w, h, mx, my} = $('scene'), x = Math.max(mx, (v.clientWidth - w) / 2), y = Math.max(my, (v.clientHeight - h) / 2);
   $('scene').middle = [(v.scrollLeft + v.clientWidth / 2 - mx) / w, (v.scrollTop + v.clientHeight / 2 - my) / h];
   Object.assign($('world').style, {left: `${-x}px`, top: `${-y}px`, width: `${w + 2 * x}px`, height: `${h + 2 * y}px`});
-  return scene.size(measure(), [v.scrollLeft - x, v.scrollTop - y, v.scrollLeft - x + v.clientWidth, v.scrollTop - y + v.clientHeight], [-x, -y, w + x, h + y]);
+  const l = v.scrollLeft - x - shift();
+  return scene.size(measure(), [l, v.scrollTop - y, l + v.clientWidth, v.scrollTop - y + v.clientHeight], [-x, -y, w + x, h + y]);
 }
 
 // Build the drawing again only when what it's made from has changed.
@@ -174,16 +210,77 @@ function make(from, floor, build) {  // `floor` is what its floor alone depends 
 const ids = (c, a) => `data-chat="${esc(c.id)}"${a ? ` data-agent="${esc(a.id)}"` : ''}`;
 
 // Labels are ordinary text over the drawing, so they stay sharp. They're also what the keyboard moves between.
-function label(rows, places) {
-  sync($('tags'), rows);
-  const all = [...$('tags').children], half = all.map(el => el.offsetWidth / 2 + 6), wide = scene.w * scene.zoom, side = zoom > 1 ? Infinity : Math.max(0, ($('view').clientWidth - wide) / 2);
-  all.forEach((el, k) => {  // with everything in view, none hangs over the edge
-    const [x, y] = places[k];
-    el.style.transform = `translate(${Math.round(Math.max(half[k] - side, Math.min(wide + side - half[k], x)))}px,${Math.round(y)}px) translateX(-50%)`;
+// In a room, `heads` says who each belongs to, where one does, as {id, x, y}: those are kept off each other, faces and signs.
+function label(rows, places, heads) {
+  const tags = $('tags');
+  tags.classList.toggle('busy', !!heads && heads.filter(Boolean).length > 3);  // with several about, they're short until pointed at
+  sync(tags, rows);
+  for (const tag of tags.querySelectorAll(':scope>.plate>.tag')) tag.style.maxWidth = '';  // measured whole
+  if (tags.querySelector('.person:is(:hover,:focus-within)')) tags.classList.add('measure');  // one that's grown is measured short
+  const all = [...tags.children], size = all.map(el => [el.offsetWidth, el.offsetHeight]), wide = scene.w * scene.zoom, side = zoom > 1 ? Infinity : Math.max(0, ($('view').clientWidth - wide) / 2);
+  tags.classList.remove('measure');
+  const at = places.map(([x, y], k) => {  // with everything in view, none hangs over the edge
+    const half = size[k][0] / 2 + 6;
+    return [Math.max(half - side, Math.min(wide + side - half, x)), y];
+  });
+  const put = (el, x, y) => { el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translateX(-50%)`; };
+  if (tags.classList.contains('floor')) clearSigns(all, size, at);
+  all.forEach((el, k) => { if (!heads?.[k]) put(el, ...at[k]); });
+  if (heads) keepApart(all, size, at, heads);
+}
+// Signs in a city or on the map, kept off each other with their pictures and buttons showing.
+function clearSigns(all, size, at) {
+  const signs = all.map((el, k) => {
+    const [w, h] = size[k], tag = el.querySelector(':scope>.tag'), buttons = el.querySelector(':scope>.tbtns');
+    return {el, tag, x: at[k][0], y: at[k][1], w, h, extra: buttons ? buttons.offsetWidth + 2 : 0, least: tag ? w - Math.max(0, tag.offsetWidth - 64) : w};
+  });
+  unstack(signs).forEach((s, k) => {
+    if (s.tag && s.cut) s.tag.style.maxWidth = `${Math.floor(s.tag.offsetWidth - s.cut)}px`;
+    s.el.style.setProperty('--lift', `${Math.round(s.lift)}px`);  // its post reaches down to where it stood
+    at[k] = [s.x, s.y];
   });
 }
+let placed = {key: '', spots: new Map()};  // where the labels of people were last put
+function keepApart(all, size, at, heads) {
+  const z = scene.zoom, v = $('view'), s = $('scene'), wide = scene.w * z, tiny = $('tags').classList.contains('tiny');
+  // Where they may go, from the scene's corner: what's in view when fitted, beside any chat windows. Zoomed in, anywhere.
+  const near = zoom <= 1, left = near ? s.offsetLeft + shift() - v.scrollLeft : 0, up = near ? s.offsetTop - v.scrollTop : 400;
+  const lo = near ? aside && !aside.fit && aside.left < wide ? 0 : -left : -400, hi = near ? aside && !aside.fit && aside.left < wide ? wide : (aside?.left ?? v.clientWidth) - left : wide + 400;
+  const people = [], blocks = [];
+  all.forEach((el, k) => {
+    const [w, h] = size[k], [x, y] = at[k], head = heads[k];
+    if (!head) return blocks.push({x: x - w / 2, y: y - (getComputedStyle(el).translate.includes('-100%') ? h : 0) + up, w, h});  // some stand on their spot
+    if (tiny && !el.querySelector('.needs,.failed')) return void (el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translateX(-50%)`, el.firstElementChild.hidden = true);
+    people.push({el, id: head.id, w, h, hx: head.x, hy: head.y + up, want: {x: x - w / 2, y: y + up}});
+  });
+  const key = JSON.stringify([z, lo, hi, up, blocks, people.map(o => [o.id, o.want, o.w, o.h])], (_, n) => typeof n === 'number' ? Math.round(n * 100) / 100 : n);
+  if (key !== placed.key) {
+    for (const o of people) {
+      const was = placed.spots.get(o.id);
+      if (was) o.prev = {x: o.want.x + was[0] * z, y: o.want.y + was[1] * z};
+    }
+    apart(people, blocks, z, lo, hi, near ? v.clientHeight : scene.h * z + 800);
+    placed = {key, spots: new Map(people.map(o => [o.id, [(o.x - o.want.x) / z, (o.y - o.want.y) / z]]))};
+  }
+  for (const o of people) {
+    const [dx, dy] = placed.spots.get(o.id), x = o.want.x + dx * z, y = o.want.y + dy * z, mid = x + o.w / 2;
+    o.el.style.transform = `translate(${Math.round(mid)}px,${Math.round(y - up)}px) translateX(-50%)`;
+    // A line back to the person when the label had to move away
+    const px = Math.max(x + 6, Math.min(o.hx, x + o.w - 6)), py = o.hy < y ? y : o.hy > y + o.h ? y + o.h : y + o.h / 2;
+    const ey = o.hy + (o.hy < y ? 12 * z : o.hy > y + o.h ? -18 * z : 0), long = Math.hypot(o.hx - px, ey - py), line = o.el.firstElementChild;
+    line.hidden = Math.hypot(dx, dy) * z < 6 || long < 14;
+    if (!line.hidden) Object.assign(line.style, {left: `calc(50% + ${px - mid}px)`, top: `${py - y}px`, width: `${long}px`, transform: `rotate(${Math.atan2(ey - py, o.hx - px)}rad)`});
+  }
+}
 
-const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'}, MARK = {needs: '!', failed: '×', idle: '✓'};
+// The chat buttons beside a label: in place of the window in front, and once one is open, beside it.
+function chatButtons(a) {
+  const id = esc(a.id), who = `Chat with ${a.label || a.name}`;
+  return `<span class="tbtns"><button class="bubble-btn" data-win="${id}" title="${esc(who)}" aria-label="${esc(who)}">${windows.pic('bubble')}</button>${
+    windows.any() && !windows.has(a.id) ? `<button class="plus" data-add="${id}" title="${esc(`${who} in another window`)}" aria-label="${esc(`${who} in another window`)}">${windows.pic('plus')}</button>` : ''}</span>`;
+}
+
+const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
 // Every building has a sign on its roof with its name, in the colour of whoever needs you first. The rest is on its card.
 function drawFloor() {
   const t = town === null ? null : cities().find(t => t.key === town), all = t ? fams.filter(f => f[0][0].home.key === town) : fams;
@@ -202,11 +299,11 @@ function drawFloor() {
   resize();
   const wide = 224 * scene.zoom;  // from one building to the next in its row
   $('tags').className = `floor${wide < 270 ? ' slim' : ''}`;
-  $('tags').style.setProperty('--most', `${Math.round(Math.max(56, Math.min(300, wide - 14)))}px`);
+  $('tags').style.setProperty('--most', `${Math.round(Math.max(56, Math.min(300, wide - 40)))}px`);
   const order = [...all].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
   const rows = order.map(f => {
-    const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, q = state === 'working' || state === 'thinking' ? total(c) : null;
-    return [`card:${c.id}`, `<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}">${MARK[state] ? `<i>${MARK[state]}</i>` : ''}<b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>`];
+    const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, first = f.flatMap(([m]) => present(m)).sort((p, q) => rank(p) - rank(q))[0] ?? hero(worst), q = state === 'working' || state === 'thinking' ? total(c) : null;
+    return [`card:${c.id}`, `<div class="plate house ${LEVEL[state] ?? ''}" ${ids(c)}>${badge(first)}<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${SAY[state]}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}"><b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>${chatButtons(c.agents[0])}</div>`];
   });
   label([t ? [`runs:${t.key}`, runs(t)] : [`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...t ? scene.own : scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
 }
@@ -233,7 +330,8 @@ function drawMap() {
   const signs = here.map(t => scene.spot(...scene.towns[t.key].sign));
   label([[`card:${center.ID}`, center.sign(stats)], ...running.map(t => [`runs:${t.key}`, runs(t)]), ...here.map(t => {
     const {look, said} = mood(t);
-    return [`town:${t.key}`, `<div class="plate" data-chat="${esc(TOWN + t.key)}"><button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>${out(t)}</div>`];
+    const first = t.chats.flatMap(present).sort((p, q) => rank(p) - rank(q))[0];
+    return [`town:${t.key}`, `<div class="plate" data-chat="${esc(TOWN + t.key)}">${first ? badge(first) : ''}<button class="tag ${look}" data-chat="${esc(TOWN + t.key)}" title="${esc(`${t.repo}, ${said}`)}" aria-label="${esc(`${t.repo}, ${count(t.chats.length, 'chat')}, ${said}`)}"><b>${esc(t.repo)}</b></button>${out(t)}</div>`];
   })], [scene.spot(...scene.center.sign), ...running.map(t => scene.spot(...scene.towns[t.key].hut)), ...signs]);
 }
 // There's more of the map to show than when it was last built. It fades in over what was there.
@@ -276,9 +374,9 @@ function drawRoom(c) {
   if (made !== before) reroute(scene, scene.people, c.id);
   resize();
   act(scene, figures, c.id);
-  const z = scene.zoom, {rows, at} = tags(c, here, spot, scene);
+  const z = scene.zoom, {rows, at, heads} = tags(c, here, spot, scene);
   roomTags(z);
-  label(rows.concat(scene.rack ? [[`tag:${rack.ID}`, rack.tag(c)]] : [], [['exit', exit.tag]]), at.concat(scene.rack ? [rack.top(scene)] : [], [exit.spot(scene)]));
+  label(rows.concat(scene.rack ? [[`tag:${rack.ID}`, rack.tag(c)]] : [], [['exit', exit.tag]]), at.concat(scene.rack ? [rack.top(scene)] : [], [exit.spot(scene)]), heads);
 }
 // Where everyone in a room sits.
 function places(id, here, own) {
@@ -303,9 +401,10 @@ function roomTags(z) {
 // The labels of those at their desks, the lead first: what they say, and where on `s` they go.
 function tags(c, here, spot, s) {
   const order = here.filter(a => !away(a.id)).sort((p, q) => q.lead - p.lead || spot[p.id] - spot[q.id]);
-  return {at: order.map(a => s.spot(...seatOf(c.id, spot[a.id]).tag, 6)), rows: order.map(a => {
-    const q = pct(a), said = [a.name, SAY[a.state], q == null ? '' : `${q}%`, line(a)].filter(Boolean).join(', ');
-    return [`tag:${a.id}`, `<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, short(a))}</b><small>${esc(line(a))}</small>${q == null ? '' : bar(q)}</button>`];
+  const seats = order.map(a => seatOf(c.id, spot[a.id]));
+  return {at: seats.map(t => s.spot(...t.tag, 6)), heads: seats.map((t, k) => { const [x, y] = s.spot(...t.sit, 12); return {id: order[k].id, x, y}; }), rows: order.map(a => {
+    const q = pct(a), said = [a.label, a.name, SAY[a.state], q == null ? '' : `${q}%`].filter(Boolean).join(', ');  // one line: the hover card says the rest
+    return [`tag:${a.id}`, `<div class="tagbox person" ${ids(c, a)}><i class="lead" hidden></i>${badge(a)}<button class="tag ${LEVEL[a.state] ?? ''}" ${ids(c, a)} aria-label="${esc(said)}"><b>${name(a, a.label || short(a))}</b>${q == null ? '' : bar(q)}</button>${chatButtons(a)}</div>`];
   })};
 }
 
@@ -334,17 +433,19 @@ function drawWings(c, fam) {
   figures = wings.get(c.id).figures;
   scene.arrange(built, c.id);
   resize();
-  const z = scene.zoom, rows = [], at = [];
+  const z = scene.zoom, rows = [], at = [], heads = [];
   for (const f of built) f.scene.zoom = z;  // so what's asked of a room is in the drawing's own measure, before it's first drawn
   roomTags(z);
   for (const f of built) {
     const on = tags(f.c, f.here, f.spot, f.scene), ours = f.id === c.id;
-    rows.push([`wing:${f.id}`, `<button class="tag wing${f.deep ? '' : ' root'}${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''}><b>${f.deep ? '' : CROWN}${esc(f.c.title)}</b><small>${esc(say(f.c))}</small></button>`], ...on.rows);
+    rows.push([`wing:${f.id}`, `<div class="tagbox wingbox${f.deep ? '' : ' root'}" ${ids(f.c)}>${badge(hero(f.c))}<button class="tag wing${f.deep ? '' : ' root'}${ours ? ' here' : ''} ${LEVEL[hero(f.c).state] ?? ''}" ${ids(f.c)}${ours ? ' aria-current="true"' : ''} title="${esc(`${f.c.title}, ${say(f.c)}`)}" aria-label="${esc(`${f.c.title}, ${say(f.c)}`)}"><b>${f.deep ? '' : CROWN}${esc(f.c.title)}</b></button>${chatButtons(f.c.agents[0])}</div>`], ...on.rows);
     at.push(scene.from(f, f.scene.spot(0, 0, 70)), ...on.at.map(p => scene.from(f, p)));  // its sign goes over the corner of its back walls
+    heads[rows.length - on.rows.length - 1] = null;
+    on.heads.forEach((h, k) => { const [x, y] = scene.from(f, [h.x, h.y]); heads[rows.length - on.rows.length + k] = {id: h.id, x, y}; });
     if (ours && f.scene.rack) rows.push([`tag:${rack.ID}`, rack.tag(f.c)]), at.push(scene.from(f, rack.top(f.scene)));
     if (f.scene.exit) rows.push(['exit', exit.tag]), at.push(scene.from(f, exit.spot(f.scene)));
   }
-  label(rows, at);
+  label(rows, at, rows.map((_, k) => heads[k]));
 }
 
 function drawCenter() {
@@ -420,12 +521,13 @@ function drawPanel() {
   if (rk) return sync($('panel'), rack.panel(room()));
   if (!a) return;
   sync($('panel'), [
-    ['top', `<div class="top">${face(a)}<div><h2>${name(a)}</h2><p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
+    ['top', `<div class="top">${face(a)}<div><h2>${a.label ? esc(a.label) : name(a)}</h2>${a.label ? `<p>${name(a)}</p>` : ''}<p>${since(a)}</p><p>${esc(c.title)}</p>${c.from ? `<p>from ${esc(c.from.title)}</p>` : ''}</div><button id="close" aria-label="Close details">×</button></div>`],
     ['job', `<p class="job">${esc(job(a))}</p>`],
     ...a.about ? [['about', `<p class="about">${esc(a.about)}</p>`]] : [],
-    ...openChat(c) ? [['open', `<p>${openChat(c)}</p>`]] : [],
+    ['open', `<p class="acts"><button${a.asks > 0 ? ' class="answer"' : ''} data-win="${esc(a.id)}">${a.asks > 0 ? 'Answer' : 'Chat'}</button>${
+      openChat(c)}</p>`],
     ['facts', facts(a)],
-    ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b><p>Answer it in the chat.</p></div>` : doing(a)],
+    ['now', a.state === 'needs' ? `<div class="ask"><b>${esc(a.act)}</b>${a.asks > 0 ? `<p><button data-win="${esc(a.id)}">Answer it in the chat</button></p>` : '<p>Answer it in the chat.</p>'}</div>` : doing(a)],
     ...controls(a, c),
     ['steps', q == null ? '<p class="act">No steps listed, so no progress bar.</p>' : `<div>${progress(q)}${steps(a)}</div>`],
     ['report', `<div>${report(a)}</div>`],
@@ -457,7 +559,11 @@ function cityCard(t, what) {
 function drawTip() {
   const t = $('tip'), stats = tip?.chat === center.ID, repo = tip && cityOf(tip.chat), c = tip && (stats || repo || chat(tip.chat)), rk = tip?.agent === rack.ID, a = tip?.agent && (stats || rk || (repo ? rack.of(repo.chats).lines.length > 0 : agent(tip.agent)));
   const id = tip && (tip.agent ?? tip.chat), same = e => repo ? e.dataset.chat === tip.chat && e.dataset.agent === tip.agent : (e.dataset.agent ?? e.dataset.chat) === id, tagged = tip && [...$('tags').children].find(same), drawn = tip && !repo && !(!cur && family(id)?.length > 1) && scene?.box(id);  // a big building's card goes by its label, and so does a city's
-  const spots = tagged ? [tagged, ...tagged.querySelectorAll('.leave')].map(e => e.getBoundingClientRect()) : [];
+  const spots = tagged ? [tagged, ...tagged.querySelectorAll('.leave,.tbtns')].map(e => e.getBoundingClientRect()).filter(r => r.width) : [];
+  if (tagged?.querySelector('.tbtns')?.offsetWidth === 0) {  // buttons that come out on pointing: leave them their room
+    const r = spots[0];
+    spots.push({left: r.left - 34, top: r.top, right: r.right + 66, bottom: r.bottom});
+  }
   if (drawn) {
     const {left: l, top: u} = corner();
     spots.push({left: l + drawn[0], top: u + drawn[1], right: l + drawn[2], bottom: u + drawn[3]});
@@ -517,8 +623,8 @@ export function draw() {
   $('empty').hidden = rooms().length > 0 || inCenter();
   drawSide();
   drawPanel();
-  drawTip();
   light();
+  drawTip();
   scene.draw();
   sky.over(outside() ? scene : null);
 }
@@ -553,7 +659,7 @@ function go(id, into = !id ? town : grouped && id !== center.ID ? homeOf(id) : n
   sel = only.length === 1 ? only[0].id : null;
   hover = tip = null;
   if (sel) $('panel').scrollTop = 0;
-  if (!riding) zoom = goal = 1, aim = null, recenter = true;
+  if (!riding) zoom = goal = 1, aim = null, recenter = true, aside = null, touched = false;
   id ? sessionStorage.setItem('room', id) : sessionStorage.removeItem('room');
   moving = true;
   live.draw();
@@ -604,6 +710,7 @@ export function jump(chatId, agentId) {
   if (agentId) return visit(chatId, agentId);
   if (cur !== chatId) go(chatId);
 }
+export const toCity = key => go(null, grouped ? key : null);
 export function jumpRepo(key) {
   if (!grouped) $('by-repo').click();  // only grouped by repo does one have a city
   go(null, key);
@@ -630,15 +737,15 @@ function under(e) {
 }
 function point(e) {
   if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return;  // a mouse click, already covered by the pointer
-  const on = /out|leave/.test(e.type) ? null : under(e), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === !!on?.drawn;
+  const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
   $('view').classList.toggle('on', !!on?.drawn);
   $('view').classList.toggle('out', on?.agent === exit.ID);
   if (same) return;
   hover = on;
-  tip = on?.drawn && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
+  tip = on?.drawn && !button && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
      e.pointerType !== 'touch' && !$('view').classList.contains('drag') ? on : null;
+  light();  // first: a label lit up may grow, and the card goes beside it as it then is
   drawTip();
-  light();
 }
 function pick({chat: c, agent: a}) {
   if (a === exit.ID) return leave();
@@ -648,20 +755,49 @@ function pick({chat: c, agent: a}) {
   a ? visit(c, a) : c === cur ? undefined : go(c);
 }
 
+// The right-click menu on someone, their label or row, or a building's sign, which stands for its main chat.
+function rightClick(e) {
+  if (e.target.closest('.wins')) return;
+  const on = under(e), c = on && rooms().find(c => on.agent ? c.agents.some(a => a.id === on.agent) : c.id === on.chat);
+  const a = on?.agent ? c?.agents.find(a => a.id === on.agent) : c?.agents[0], id = a?.id;
+  if (!a) return;
+  e.preventDefault();
+  hover = tip = null;
+  drawTip();
+  light();
+  const opener = e.target.closest('button'), app = appLink(c);
+  openMenu(e, on.agent ? called(a) : c.title, [
+    ['Chat', () => windows.open(id, {opener})],
+    ...windows.any() && !windows.has(id) ? [['Chat in another window', () => windows.open(id, {beside: true, opener})]] : [],
+    ['Sidebar', () => visit(c.id, id)],
+    ...app ? [['Claude app', () => {  // by way of a link like any other, which app.js opens
+      const link = Object.assign(document.createElement('a'), {href: app, hidden: true});
+      link.dataset.open = c.id;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }]] : [],
+  ]);
+}
+
 export function start() {
   const o = $('office'), v = $('view');
   for (const kind of ['pointermove', 'pointerleave', 'focusin', 'focusout']) o.addEventListener(kind, point);
   o.addEventListener('click', e => {
     const panned = dragged > 5;
     dragged = 0;
+    if (e.target.closest('.wins')) return;  // a chat looks after itself
     if (e.target.closest('#close')) return closePanel();
     if (e.target.closest('[data-leave-repo]')) return;  // it asks first, see controls.js
     if (panned && v.contains(e.target)) return;
+    const chatting = e.target.closest('[data-win],[data-add]');
+    if (chatting) return windows.open(chatting.dataset.win ?? chatting.dataset.add, {beside: !!chatting.dataset.add || e.ctrlKey || e.metaKey, opener: chatting});
     const on = under(e), keys = on && !on.agent && e.detail === 0;  // Enter or Space rather than a click
     if (on) pick(on);
-    if (keys) $('tags').firstElementChild?.focus();
+    if (keys) $('tags').querySelector('button:not([tabindex="-1"])')?.focus();
     else if (!on && sel && v.contains(e.target)) closePanel();
   });
+  o.addEventListener('contextmenu', rightClick);
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || o.hidden || e.target.closest?.('select')) return;
     if (sel) closePanel();
@@ -678,6 +814,7 @@ export function start() {
       dragged = Math.max(dragged, Math.abs(f.clientX - x) + Math.abs(f.clientY - y));
       if (dragged <= 5) return;
       v.classList.add('drag');
+      touched = true;
       hover = tip = null;
       drawTip();
       light();
@@ -714,6 +851,7 @@ export function start() {
   const zoomTo = (to, at, from = at) => {
     if (!scene) return;
     goal = within(to < 1.001 ? 1 : to);  // rounding can leave it a hair off fit
+    touched = goal > 1;  // back to fitting, the room makes way by itself again
     if (goal === zoom && !easing && at === from) return;
     const {left, top} = corner();
     aim = at ? {x: at[0], y: at[1], u: (from[0] - left) / scene.zoom, v: (from[1] - top) / scene.zoom} : null;

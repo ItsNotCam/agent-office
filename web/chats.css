@@ -1,0 +1,53 @@
+/* The Chat view: the list, the conversation, and what goes with it. The conversation itself is the pane's, see chat.css. */
+#chat{min-height:0}
+#chat .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#chat-list{flex:none;width:288px;overflow-y:auto;overscroll-behavior:contain;background:var(--card);box-shadow:inset calc(-1*var(--px)) 0 var(--line);padding:4px 8px 16px}
+#chat-list h2{margin:10px 0 2px}
+#chat-list h3{display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:0 8px;color:var(--soft)}
+#chat-list h3.here{color:var(--ink)}
+#chat-list h3 span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chat :is(.cr-repo,.chatrow,.morerow,.crumb,.kin,.mine){display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:6px 8px;font:inherit;color:inherit;background:none;box-shadow:none;text-align:left;translate:none}
+#chat :is(.cr-repo,.chatrow,.morerow,.kin,.mine):hover{background:var(--tile)}
+#chat .chatrow[aria-current]{background:var(--tile);box-shadow:inset calc(1.5*var(--px)) 0 var(--fill)}
+#chat .chatrow:focus-visible{outline-offset:calc(-1*var(--px))}
+#chat .cr-repo{font:var(--label)}
+.cr-repo .chev{display:block;flex:none;transition:transform .12s}
+.cr-repo[aria-expanded=true] .chev{transform:rotate(90deg)}
+.cr-repo .chev svg,#chat-list h3 svg{display:block;flex:none}
+.rname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcount{color:var(--soft)}
+.badge{padding:0 calc(3*var(--px)) var(--px);color:#fff;background:#b8402f}
+.chatrow :is(.face,img){flex:none;width:36px;height:36px;--s:2;object-fit:contain}
+.cr-who{flex:1;min-width:0;display:grid}
+.cr-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-who b{font:var(--label);line-height:20px}
+#chat .chatrow.kid{padding-left:20px}
+#chat .chatrow.sub{padding-left:32px}
+.chatrow.shut>*{opacity:.55}
+#chat .morerow{padding-left:32px;font-size:13px;color:var(--soft)}
+#chat-list .pulse{flex:none;display:inline-block;width:7px;height:7px;background:var(--fill)}
+
+#chat-mid{flex:1;min-width:0;display:flex;flex-direction:column}
+#chat-head{flex:none;display:flex;align-items:center;gap:calc(6*var(--px));padding:8px 14px;box-shadow:0 var(--px) var(--rule)}
+#chat-path{flex:1;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#chat #chat-path .crumb{width:auto;flex:0 1 auto;padding:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+#chat .crumb:hover{color:var(--ink);text-decoration:underline}
+#chat-path .slash{color:var(--soft)}
+#chat-path .now{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#chat-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+#chat-none{margin:40px auto;max-width:320px;text-align:center;color:var(--soft);font-weight:600}
+
+#chat-side{flex:none;width:300px;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px;background:var(--card);box-shadow:inset var(--px) 0 var(--line)}
+#chat-side section+section,#chat-side .branch+section{margin-top:18px}
+#chat-side h2{color:var(--soft);margin-bottom:6px}
+#chat-side :is(p,ul){margin:0;padding:0;list-style:none}
+#chat-side li{font-size:13px}
+#chat-side .branch{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.changed-row{display:flex;gap:6px;align-items:baseline;white-space:nowrap;line-height:22px}
+.changed-row span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.changed-row em{flex:1 100 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-style:normal;font-size:12px;color:var(--soft)}
+#chat .kin :is(.face,img){flex:none;width:36px;height:36px;--s:2;object-fit:contain}
+.kin>span:not(.face){flex:1;min-width:0;display:grid}
+.kin>span:not(.face) *{overflow-wrap:anywhere}
+.kin em{font-style:normal;font-size:12px;color:var(--soft)}
+#chat .mine{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px}

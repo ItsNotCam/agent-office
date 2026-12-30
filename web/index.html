@@ -14,11 +14,15 @@
 <link rel="stylesheet" href="/reports.css">
 <link rel="stylesheet" href="/rack.css">
 <link rel="stylesheet" href="/search.css">
+<link rel="stylesheet" href="/chat.css">
+<link rel="stylesheet" href="/windows.css">
+<link rel="stylesheet" href="/chats.css">
+<link rel="stylesheet" href="/stage.css">
 </head>
 <body>
 <header>
   <h1 id="title">Agent Office</h1>
-  <a id="open" class="open" hidden>Open chat</a>
+  <a id="open" class="open" hidden>Claude app</a>
   <button id="ask" hidden>Progress report</button>
   <button id="sum" hidden>Summary</button>
   <button id="asked" aria-controls="reports" hidden></button>
@@ -26,7 +30,7 @@
   <span id="from" hidden></span>
   <button id="need" hidden></button>
   <span id="lost" role="status" hidden>Connection lost. Reconnecting.</span>
-  <span class="seg views"><button id="show-office">Office</button><button id="show-board">Board</button></span>
+  <span class="seg views"><button id="show-office">Office</button><button id="show-board">Board</button><button id="show-chat">Chat</button></span>
 </header>
 <main id="office" hidden>
   <div class="stage">
@@ -68,6 +72,15 @@
     <p id="none" hidden>No active chats. Open a chat in a covered folder and it appears here automatically.</p>
     <details id="shut" hidden><summary></summary><div id="shut-chats"></div></details>
   </div>
+</main>
+<main id="chat" hidden>
+  <nav id="chat-list" aria-label="Chats"></nav>
+  <section id="chat-mid" aria-label="Conversation">
+    <div id="chat-head"><h2 id="chat-path"></h2><a id="chat-app" class="open" hidden>Claude app</a><button id="chat-side-button" aria-pressed="true" aria-controls="chat-side">Side panel</button></div>
+    <div id="chat-pane"></div>
+    <p id="chat-none" hidden>No active chats. Open a chat in a covered folder and it appears here automatically.</p>
+  </section>
+  <aside id="chat-side" aria-label="About this chat"></aside>
 </main>
 <script type="module" src="/app.js"></script>
 <script type="module" src="/usage.js"></script>

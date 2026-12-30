@@ -1,0 +1,41 @@
+/* Chat windows over the office. What's inside them is the pane's, see chat.css. */
+.wins{position:absolute;inset:0;pointer-events:none;isolation:isolate;z-index:6}
+.wins.maxed{position:fixed;z-index:20}
+.win{position:absolute;display:flex;flex-direction:column;pointer-events:auto;background:var(--card);color:var(--ink);box-shadow:var(--frame),0 8px 0 2px #0005;animation:win-in .26s cubic-bezier(.2,.8,.2,1)}
+.win.front{box-shadow:var(--frame),0 8px 0 2px #0007}
+.win.still{animation:none}
+.win:focus-visible{outline:var(--px) solid var(--go);outline-offset:var(--px)}
+.win.out{animation:win-out .17s ease-in forwards}
+.win.gone{pointer-events:none}
+@keyframes win-in{from{transform:translateX(var(--off))}}
+@keyframes win-out{to{transform:translateX(var(--off))}}
+.wbar{flex:none;display:flex;align-items:center;gap:calc(4*var(--px));height:50px;padding:0 calc(5*var(--px)) 0 calc(4*var(--px));background:var(--face);box-shadow:inset 0 var(--px) var(--lit),inset 0 calc(-1*var(--px)) var(--dim),0 var(--px) var(--line);cursor:move;user-select:none;touch-action:none;white-space:nowrap}
+.wbar:focus-visible{outline-offset:calc(-2*var(--px))}
+.win.front .wbar{--lit:#64b5a4;--dim:#10292f;--face:#256666;color:#fff}
+.whead{flex:1;min-width:0;display:flex;align-items:center;gap:calc(4*var(--px))}
+.wface{flex:none;display:block}
+.wface :is(.face,img){display:block;width:36px;height:36px;--s:2;object-fit:contain}
+.wwho{flex:1;min-width:0;display:grid}
+.wwho :is(b,span){overflow:hidden;text-overflow:ellipsis}
+.wwho b{font:var(--label);line-height:20px}
+.wtitle{font-size:12px;line-height:15px;color:var(--soft)}
+.win.front .wtitle{color:#cfe6e0}
+.wbar .wbtn{flex:none;display:grid;place-items:center;width:30px;height:28px;padding:0;--face:light-dark(#dde1e8,#62667a);--face2:light-dark(#eef0f4,#75798a);color:light-dark(#22232f,#efe7d9)}
+.wbar .wclose:hover{--face2:#b8402f;color:#fff}
+.wbtn svg{display:block}
+.wbody{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:var(--px);overflow:clip}
+.grip{position:absolute;touch-action:none}
+.grip.n{left:10px;right:10px;top:-3px;height:6px;cursor:ns-resize}
+.grip.s{left:14px;right:14px;bottom:-4px;height:8px;cursor:ns-resize}
+.grip.e{top:10px;bottom:14px;right:-4px;width:8px;cursor:ew-resize}
+.grip.w{top:10px;bottom:14px;left:-4px;width:8px;cursor:ew-resize}
+.grip.sw{left:-4px;bottom:-4px;width:18px;height:18px;cursor:nesw-resize}
+.grip.se{right:-4px;bottom:-4px;width:18px;height:18px;cursor:nwse-resize}
+/* Filling the page, a chat is on its own */
+.win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;box-shadow:none;animation:none}
+.win.max .wbar{cursor:default}
+.win.max .grip,.wins.maxed .win:not(.max){display:none}
+/* The search and its results stay above the windows while in use */
+#search:focus-within{z-index:7}
+#tip{z-index:8}
+@media(prefers-reduced-motion:reduce){.win,.win.out{animation:none}}

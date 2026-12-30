@@ -3,6 +3,7 @@
 import {$, LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
+const allowed = () => live.local || paired;  // this computer needs no pairing
 let asking = null;  // what the open dialog is about: {id, what: 'stop', 'dismiss', 'leave' or 'leave-repo'}
 const drafts = new Map(), sending = new Set(), stopping = new Set(), failed = new Map();
 
@@ -45,9 +46,9 @@ export function controls(a, c) {
 const gone = a => LEFT.has(a.state) || a.state === 'closed';
 const may = (a, what) => what === 'leave' ? a.lead : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
 
-// A helper that failed keeps its desk until it's dismissed. That only tidies the page, so this computer needs no pairing for it.
+// A helper that failed keeps its desk until it's dismissed. That only tidies the page.
 function dismissal(a) {
-  if (!may(a, 'dismiss') || !(live.local || paired)) return [];
+  if (!may(a, 'dismiss') || !allowed()) return [];
   const busy = sending.has(a.id), why = failed.get(a.id);
   return [[`dismiss:${a.id}`, `<div class="ctl-dismiss"><button data-dismiss="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Dismissing' : 'Dismiss'}</button><p>Clears its desk. Its log stays on the Board.</p>${
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
@@ -55,7 +56,7 @@ function dismissal(a) {
 
 // A button's attributes when it takes a repo out, {key, repo, chats}, or null when that can't be done: chats elsewhere have no repo.
 const REPO = 'leave repo';
-export const leaveRepo = t => t.key === 'elsewhere' || !(live.local || paired) ? null
+export const leaveRepo = t => t.key === 'elsewhere' || !allowed() ? null
   : `data-leave-repo="${esc(t.key)}" data-repo="${esc(t.repo)}" data-many="${t.chats.length}" title="Takes this repo out of the office. Its chats keep running." aria-label="${esc(`Take ${t.repo} out of the office`)}"${sending.has(REPO) ? ' disabled' : ''}`;
 
 // Forgets why a repo couldn't leave, once that's no longer on show.
@@ -63,7 +64,7 @@ export const settled = () => failed.delete(REPO);
 
 // The button in the corner of a room, or of the city of `t`. Like dismissing, leaving only tidies the page.
 export function leaving(c, t) {
-  const a = c?.agents[0], can = t ? !!leaveRepo(t) : !!a && may(a, 'leave') && !!(live.local || paired), key = c ? `leave ${c.id}` : REPO, busy = sending.has(key), why = (can || !c) && failed.get(key);
+  const a = c?.agents[0], can = t ? !!leaveRepo(t) : !!a && may(a, 'leave') && !!allowed(), key = c ? `leave ${c.id}` : REPO, busy = sending.has(key), why = (can || !c) && failed.get(key);
   if (asking?.what === 'leave' && (!can || asking.id !== a?.id)) dialog.close();
   $('leave').hidden = !can;
   $('leave-why').hidden = !why;
@@ -99,7 +100,7 @@ function steering(a, c) {
   if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
   if (!a.can) return only(a.id, 'Notes and stop only work in chats where the office hooks are on.');
   if (paired === null) return [];
-  if (!paired) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
+  if (!allowed()) return only(a.id, 'To use controls here, run <code>bin/office pair</code> in the agent-office folder and open the link it prints.');
   const id = esc(a.id), busy = sending.has(a.id);
   const when = ['idle', 'dormant', 'failed'].includes(a.state) ? 'Arrives when you next message that chat' : 'Arrives at its next step';
   const state = {waiting: 'Waiting to be delivered', delivered: 'Delivered'}[a.note];

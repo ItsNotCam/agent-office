@@ -2,11 +2,16 @@
 import {$, appLink, calm, isOpen, live, load, present} from './common.js';
 import * as board from './board.js';
 import {warm} from './cast.js';
+import * as chatView from './chats.js';
 import {up} from './datacenter.js';
 import * as office from './office.js';
+import {updatePanes} from './pane.js';
 import * as reports from './reports.js';
+import * as windows from './windows.js';
 
+const linked = () => /^#chat(\/|$)/.test(location.hash) && decodeURIComponent(location.hash.slice(6));  // false, or the chat an address asks for
 let view = localStorage.getItem('view') ?? (matchMedia('(max-width:640px)').matches ? 'board' : 'office');
+if (linked() !== false) view = 'chat', chatView.show(linked());
 
 const waiting = () => live.chats.filter(isOpen).flatMap(c => c.agents.filter(a => a.state === 'needs').map(a => ({a, c}))).sort((p, q) => p.a.since - q.a.since);
 
@@ -26,13 +31,17 @@ function draw() {
   $('need').hidden = !need;
   $('need').textContent = `${need} need${need === 1 ? 's' : ''} you`;
   document.title = need ? `(${need}) Agent Office` : 'Agent Office';
-  view === 'office' ? office.draw() : board.draw();
+  windows.update();
+  view === 'office' ? office.draw() : view === 'board' ? board.draw() : chatView.draw();
+  updatePanes();
 }
 
 function show(which) {
   view = which;
   localStorage.setItem('view', view);
-  for (const v of ['office', 'board']) {
+  if (view !== 'chat' && linked() !== false) history.replaceState(null, '', location.pathname + location.search);
+  if (view === 'chat' && linked() === false) history.replaceState(null, '', `#chat/${chatView.current() ?? ''}`);
+  for (const v of ['office', 'board', 'chat']) {
     if (v === view && $(v).hidden && live.ver && !calm()) $(v).animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: 'ease-out'});
     $(v).hidden = v !== view;
     $(`show-${v}`).setAttribute('aria-pressed', v === view);
@@ -47,9 +56,17 @@ function visit(chat, agent) {
 live.draw = draw;
 $('show-office').onclick = () => show('office');
 $('show-board').onclick = () => show('board');
+$('show-chat').onclick = () => show('chat');
+addEventListener('hashchange', () => {
+  const id = linked();
+  if (id === false) return;
+  chatView.show(id);
+  show('chat');
+  if (live.ver) load([chatView.current()]);
+});
 $('need').onclick = () => {  // pressed again, it moves on to the next one waiting
-  const all = waiting(), {a, c} = all[(all.findIndex(x => x.a.id === office.opened()) + 1) % all.length];
-  visit(c.id, a.id);
+  const all = waiting(), from = view === 'chat' ? chatView.current() : office.opened(), {a, c} = all[(all.findIndex(x => x.a.id === from) + 1) % all.length];
+  view === 'chat' ? location.hash = `chat/${a.id}` : visit(c.id, a.id);
 };
 addEventListener('click', async e => {
   const link = e.target.closest?.('[data-open]');
@@ -59,9 +76,10 @@ addEventListener('click', async e => {
   const r = await fetch('/api/open', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id: link.dataset.open})}).catch(() => null);
   if (!r?.ok) location.href = href;
 });
-show(view);
 office.start();
 board.start(visit);
+chatView.start({office: then => { show('office'); then(); }, visit: (c, a) => office.visit(c, a), room: id => office.jump(id), city: key => office.toCity(key)});
+show(view);
 
 const feed = new EventSource('/api/events');
 feed.onmessage = e => {
@@ -72,6 +90,6 @@ feed.onmessage = e => {
   warm();
   $('lost').hidden = true;
   draw();
-  load(view === 'office' ? [office.opened()] : board.wanted());
+  load(view === 'office' ? [office.opened()] : view === 'board' ? board.wanted() : [chatView.current()]);
 };
 feed.onerror = () => { $('lost').hidden = false; };
