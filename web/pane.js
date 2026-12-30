@@ -5,7 +5,7 @@ import {face} from './cast.js';
 import {icon} from './icons.js';
 import {askStop} from './menu.js';
 import {renderCall, renderImage, renderMarkdown, wireRender} from './render.js';
-import {answer, follow, older, say, thread, who} from './talk.js';
+import {answer, follow, older, paste, pictureAt, say, thread, who} from './talk.js';
 
 export const el = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 // Replace what's in `node` only when it differs, keeping the folds, sideways scroll and focus inside it.
@@ -54,6 +54,30 @@ function keep(id, text) {
   drafts.set(id, text);
   try { text ? sessionStorage.setItem(`draft:${id}`, text) : sessionStorage.removeItem(`draft:${id}`); } catch { /* full or blocked: it lasts until a reload */ }
 }
+// A link to a file opens it in VS Code.
+async function openFile(id, path) {
+  const r = await fetch('/api/open-file', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id, path})}).catch(() => null);
+  if (!r?.ok) toast((await r?.json().catch(() => null))?.error ?? LOST);
+}
+// Pictures waiting to go with a draft: names the office keeps them under, and how many are still on their way to it.
+const PICTURES = 5, attached = new Map(), coming = new Map();
+const picturesOf = id => { if (!attached.has(id)) { try { attached.set(id, JSON.parse(sessionStorage.getItem(`pictures:${id}`)) ?? []); } catch { attached.set(id, []); } } return attached.get(id); };
+function keepPictures(id, names) {
+  attached.set(id, names);
+  try { names.length ? sessionStorage.setItem(`pictures:${id}`, JSON.stringify(names)) : sessionStorage.removeItem(`pictures:${id}`); } catch { /* they last until a reload */ }
+}
+async function attach(id, files) {
+  const room = PICTURES - picturesOf(id).length - (coming.get(id) ?? 0), some = files.slice(0, Math.max(0, room));
+  if (files.length > some.length) toast(`A message can have ${PICTURES} pictures`);
+  coming.set(id, (coming.get(id) ?? 0) + some.length);
+  repaint(id);
+  await Promise.all(some.map(async file => {
+    const got = await paste(file);
+    coming.set(id, coming.get(id) - 1);
+    if (got.name) keepPictures(id, [...picturesOf(id), got.name]); else toast(got.error);
+    repaint(id);
+  }));
+}
 const LOST = 'Couldn\'t reach the office';
 const MAX = 8000;
 
@@ -80,7 +104,7 @@ function makeViewer() {
     if (e.target.closest('.vclose') || e.target.matches('.viewer, .vstage')) viewer.close();
     else if (e.target.closest('.vprev')) turn(shot - 1);
     else if (e.target.closest('.vnext')) turn(shot + 1);
-    else if (e.target.closest('.vimg')) zoom(!viewer.classList.contains('full'));
+    else if (e.target.closest('.vimg')) zoom(!viewer.classList.contains('zoomed'));
   });
   viewer.addEventListener('keydown', e => {
     e.stopPropagation();  // Escape closes the picture, not the window behind it
@@ -90,8 +114,10 @@ function makeViewer() {
   viewer.addEventListener('close', () => { opener?.focus({preventScroll: true}); opener = owner = null; pics = []; });
 }
 function zoom(on) {
-  viewer.classList.toggle('full', on);
-  $('.vimg', viewer).setAttribute('aria-label', on ? 'Fit to window' : 'Show actual size');
+  const img = $('.vimg img', viewer), wide = img.clientWidth;
+  viewer.classList.toggle('zoomed', on);
+  img.style.width = on ? `${Math.max(img.naturalWidth, 2 * wide)}px` : '';  // a small one is already at its own size
+  $('.vimg', viewer).setAttribute('aria-label', on ? 'Fit to window' : 'Zoom in');
 }
 function turn(to) {
   shot = (to + pics.length) % pics.length;
@@ -191,6 +217,7 @@ export function createPane(root, first, {compact = false} = {}) {
     <div class="dock"><div class="col">
       <p class="sayerr" role="alert"></p>
       <div class="composer">
+        <ul class="attached" aria-label="Pictures to send" hidden></ul>
         <textarea rows="1" maxlength="${MAX}" aria-label="Message"></textarea>
         <div class="boxfoot"><span class="model"></span><span class="count" hidden></span>
           <button type="button" class="stop" aria-label="Stop" title="Stop" hidden><i></i></button>
@@ -405,10 +432,14 @@ export function createPane(root, first, {compact = false} = {}) {
     $('.model', root).textContent = [a.model_name, a.effort].filter(Boolean).join(', ');
     $('.hint', root).textContent = a.asks || waiting(a) ? 'Arrives after you answer above'
       : {step: 'Arrives at its next step', wake: 'Sending wakes this chat', turn: 'Arrives when this chat next runs'}[way] ?? '';
-    const stopping = ['working', 'thinking', 'waiting'].includes(a.state) && !a.stop && !ta.value.trim();
+    const names = picturesOf(id), busy = coming.get(id) ?? 0, box = $('.attached', root);
+    box.hidden = !names.length && !busy;
+    set(box, names.map((p, i) => `<li><img src="${esc(pictureAt(p))}" alt="Picture ${i + 1}"><button type="button" class="unpin" data-name="${esc(p)}" aria-label="Remove picture ${i + 1}" title="Remove">${icon('close')}</button></li>`).join('') + '<li class="coming"><i class="pulse"></i><span class="sr">Adding a picture</span></li>'.repeat(busy));
+    const nothing = !ta.value.trim() && !names.length;
+    const stopping = ['working', 'thinking', 'waiting'].includes(a.state) && !a.stop && nothing && !busy;
     $('.stop', root).hidden = !stopping;
     $('.send', root).hidden = stopping;
-    $('.send', root).disabled = !ta.value.trim();
+    $('.send', root).disabled = nothing || busy > 0;
     const count = $('.count', root);
     count.hidden = ta.value.length < MAX - 500;
     count.textContent = `${ta.value.length.toLocaleString('en')} / ${MAX.toLocaleString('en')}`;
@@ -495,16 +526,18 @@ export function createPane(root, first, {compact = false} = {}) {
   }
 
   function submit() {
-    const text = ta.value.trim(), key = id;
-    if (!text || !known?.a.way) return;
+    const text = ta.value.trim(), key = id, names = picturesOf(key);
+    if (!text && !names.length || coming.get(key) || !known?.a.way) return;
     keep(key, '');
+    keepPictures(key, []);
     unsent.delete(key);
     places.set(key, {stick: true, top: 0});
     toBottom();
-    say(key, text).catch(() => LOST).then(why => {
+    say(key, text, names).catch(() => LOST).then(why => {
       if (!why) return;
       const typed = draftOf(key);
       keep(key, typed ? `${text}\n${typed}` : text);
+      keepPictures(key, [...names, ...picturesOf(key)].slice(0, PICTURES));
       unsent.set(key, why);
       repaint(key);
     });
@@ -537,6 +570,8 @@ export function createPane(root, first, {compact = false} = {}) {
 
   on(root, 'click', e => {
     const b = e.target.closest('button');
+    const linked = e.target.closest('.md-file');
+    if (linked) return void openFile(id, linked.dataset.file);
     if (!b) { if (e.target.closest('.composer')) ta.focus(); return; }
     const node = b.closest('.item'), item = node?._item;
     if (b.matches('[data-choice], .sendans')) {
@@ -568,6 +603,7 @@ export function createPane(root, first, {compact = false} = {}) {
       unfollow = follow(id, update);
       update();
     } else if (b.matches('[data-pic]')) show(b);
+    else if (b.matches('.unpin')) { keepPictures(id, picturesOf(id).filter(p => p !== b.dataset.name)); ta.focus(); repaint(id); }
     else if (b.matches('.send')) submit();
     else if (b.matches('.stop') && known) askStop(e, known.a, known.c, () => ta.focus());
   });
@@ -584,11 +620,28 @@ export function createPane(root, first, {compact = false} = {}) {
   on(log, 'input', weigh);
   on(log, 'change', weigh);
   on(log, 'keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('.md-file')) return void openFile(id, e.target.dataset.file);
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !e.target.matches('.opt input[type=text]')) return;
     e.preventDefault();
     $('.sendans', e.target.closest('.item')).click();
   });
   on(ta, 'input', () => { keep(id, ta.value); unsent.delete(id); repaint(id); });
+  const images = data => [...data?.files ?? []].filter(f => f.type.startsWith('image/'));
+  on(root, 'paste', e => {
+    const some = images(e.clipboardData);
+    const text = type => e.clipboardData.getData(type);
+    if (!some.length || !known?.a.way || text('text/plain') && text('text/html')) return;  // cells copied from a spreadsheet bring a picture of themselves too
+    e.preventDefault();
+    attach(id, some);
+  });
+  on(root, 'dragover', e => { if (known?.a.way && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  on(root, 'drop', e => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();  // or the browser would leave the office for the file
+    const some = images(e.dataTransfer);
+    if (some.length && known?.a.way) attach(id, some); else toast('Only pictures can be added');
+    ta.focus();
+  });
   on(ta, 'keydown', e => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();

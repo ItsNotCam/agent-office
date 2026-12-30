@@ -89,14 +89,24 @@ async function post(path, body) {
 }
 const sentence = s => { s = String(s || 'That didn\'t work'); return s[0].toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.'); };
 
+export const pictureAt = name => `/api/paste?n=${encodeURIComponent(name)}`;
+// Hands the office a picture for a message. Returns {name} or {error}.
+export async function paste(file) {
+  if (file.size > 10 * 2 ** 20) return {error: 'A picture can be up to 10 MB.'};
+  try {
+    const r = await fetch('/api/paste', {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-Office': '1'}, body: file}), got = await r.json();
+    return r.ok ? got : {error: got.error === 'pair' ? 'Pair this browser first.' : sentence(got.error)};
+  } catch { return {error: 'The office isn\'t running.'}; }
+}
+
 let sent = 0;
-export async function say(id, text) {
-  const t = get(id), mine = {id: `new${++sent}`, text, at: Date.now()};
+export async function say(id, text, pictures = []) {
+  const t = get(id), mine = {id: `new${++sent}`, text, pasted: pictures, at: Date.now()};
   t.early.push(mine);
   tell(t);
-  const got = await post('/api/note', {id, text});
+  const got = await post('/api/note', {id, text, pictures});
   t.early = t.early.filter(m => m !== mine);
-  if (!got.error && !t.notes.some(n => n.n === got.n)) t.notes = [...t.notes, {n: got.n, text, at: mine.at, sent: null}];
+  if (!got.error && !t.notes.some(n => n.n === got.n)) t.notes = [...t.notes, {n: got.n, text, pasted: pictures, at: mine.at, sent: null}];
   tell(t);
   return got.error ?? null;
 }
@@ -111,6 +121,7 @@ export const stop = async id => (await post('/api/stop', {id})).error ?? null;
 /* ---------- from events to what's drawn ---------- */
 const span = ms => ms < 1000 ? '' : ms < 60e3 ? `${Math.round(ms / 1000)} s` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${Math.floor(ms / 3600e3)} h ${Math.round(ms % 3600e3 / 60e3)} min`;
 const image = (id, e) => (e.images ?? []).map(p => ({src: `/api/chat/image?${new URLSearchParams({id, at: e.o, n: p.n})}`, w: p.w, h: p.h, alt: 'Image'}));
+const pasted = m => (m.pasted ?? []).map(n => ({src: pictureAt(n), alt: 'Image you sent'}));
 const WORDS = {bash: ['Ran', 'command'], read: ['Read', 'file'], edit: ['Edited', 'file'], write: ['Wrote', 'file'], search: ['Searched', 'time'], web: ['Looked at', 'page'], helper: ['Sent', 'message'], other: ['Used', 'other tool']};
 
 function summary(calls) {
@@ -137,7 +148,7 @@ function fold(t) {
   };
   const alive = !!a && BUSY.has(a.state);
   const notes = new Map(t.notes.map(n => [n.n, n]));
-  const user = (n, extra) => ({id: `n${n.n}`, kind: 'user', text: n.text, at: n.at, images: [], via: 'page', delivery: n.sent && Date.now() - n.sent < 8000 ? 'delivered' : undefined, ...extra});
+  const user = (n, extra) => ({id: `n${n.n}`, kind: 'user', text: n.text, at: n.at, images: pasted(n), via: 'page', delivery: n.sent && Date.now() - n.sent < 8000 ? 'delivered' : undefined, ...extra});
 
   t.events.forEach((e, i) => {
     const id = `e${e.o}.${e.i}`;
@@ -154,7 +165,7 @@ function fold(t) {
       start ??= e.at;
       const mine = (e.notes ?? []).map(n => notes.get(n)).filter(n => n && !noted.has(n.n));
       for (const n of mine) { noted.add(n.n); push(user(n)); }
-      if (!e.notes?.length) push({id, kind: 'user', text: e.text, at: e.at, images: [], via: 'page'});
+      if (!e.notes?.length) push({id, kind: 'user', text: e.text, at: e.at, images: pasted(e), via: 'page'});
     } else if (e.k === 'news') start ??= e.at;
     else if (e.k === 'say') push({id, kind: 'say', md: e.md, at: e.at});
     else if (e.k === 'end') {
@@ -207,6 +218,6 @@ function fold(t) {
   }
   if (a?.state === 'needs' && !a.asks && !t.asks.length) items.push({id: 'elsewhere', kind: 'elsewhere', text: a.act});
   for (const n of t.notes) if (!n.sent && !noted.has(n.n)) items.push(user(n, {delivery: {step: 'step', wake: 'waking'}[a?.way] ?? 'turn'}));
-  for (const m of t.early) items.push({id: m.id, kind: 'user', text: m.text, at: m.at, images: [], via: 'page', delivery: 'sending'});
+  for (const m of t.early) items.push({id: m.id, kind: 'user', text: m.text, at: m.at, images: pasted(m), via: 'page', delivery: 'sending'});
   return items;
 }

@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(APP, "server"))
@@ -30,6 +30,7 @@ import caller  # noqa: E402
 import controls  # noqa: E402
 import forecast  # noqa: E402
 import notify  # noqa: E402
+import pasted  # noqa: E402
 import reports  # noqa: E402
 import talk  # noqa: E402
 import processes  # noqa: E402
@@ -49,6 +50,7 @@ BIGGEST = 256 * 1024  # bytes in one hook message
 SMALL = 64 * 1024  # bytes in one message from a page
 RETRY = 30  # seconds between looks for Tailscale
 CONTROLS = ("/api/note", "/api/stop", "/api/answer")
+PASTED = pasted.Pasted(os.path.join(DATA, "pasted"))
 PAIR_FILES = ("/pair.css", "/pair.js", "/common.css", "/common.js", "/markdown.js", "/img/letters.ttf")  # and what pair.html names. common.js imports markdown.js
 
 
@@ -313,7 +315,9 @@ class Live:
         for e in piece["events"]:
             if e["k"] == "note":  # one line of the transcript can hold several, and more than notes
                 e["notes"] = [n["n"] for n in notes if controls.NOTE + n["text"] in e["text"]]
-                e["text"] = e["text"].removeprefix(controls.NOTE)
+                e["text"], e["pasted"] = pasted.split(e["text"].removeprefix(controls.NOTE))
+        for n in notes:
+            n["text"], n["pasted"] = pasted.split(n["text"])
         return {**piece, "lead": found[1], "notes": notes, "asks": [{"key": a["key"], "agent": a["agent"], "at": a["at"], **a["view"]} for a in self.asks.of() if aid in (a["agent"], a["chat"])]}
 
     def picture(self, aid, at, n):
@@ -388,9 +392,28 @@ class Live:
             self.wake.set()
         return answer
 
+    def folders(self, aid):
+        with self.lock:
+            return self.office.folders(aid)
+
     def who(self, ask):
         found, others = self.names.find(ask, self.chats)
         return {"found": found, "others": others}
+
+
+def place(link, folders):
+    """(the file a link such as src/a.py:12 or a%20b.md#L3 means, ":12" or ""), or None."""
+    if not isinstance(link, str) or not link or "\0" in link:
+        return None
+    link = link.removeprefix("file://")
+    for text in dict.fromkeys((link, unquote(link))):
+        path, line = re.fullmatch(r"(.*?)(?:(?::|#L)(\d+)(?:[:-]L?\d+)*)?", text, re.DOTALL).groups()
+        for path, line in ((text, None), (path, line)):  # a name may end that way itself
+            for folder in [""] if path.startswith(("/", "~/")) else folders:
+                full = os.path.normpath(os.path.join(folder, os.path.expanduser(path)))
+                if path and os.path.isabs(full) and os.path.exists(full):
+                    return full, f":{line}" if line else ""
+    return None
 
 
 def launch(url):
@@ -471,9 +494,27 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path in ("/api/hook", "/api/hold"):
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/open-file", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
             return self.post_page()
+        if self.path == "/api/paste":
+            return self.paste()
         self.refuse(404, "not found")
+
+    def paste(self):
+        """A picture for a message that's still being written. Returns the name to send it by."""
+        size = self.headers.get("Content-Length", "")
+        if self.headers.get("Origin") not in [f"http://{h}" for h in self.hosts()] or self.headers.get("X-Office") != "1":
+            return self.refuse(403, "wrong origin")
+        if not self.local() and not self.paired():
+            return self.refuse(403, "pair")
+        if self.wary and self.local() and caller.agent(self.client_address[1], self.port):
+            return self.refuse(403, "an agent can't do that: it's for the user")
+        if not size.isdecimal() or int(size) > pasted.BIGGEST:
+            return self.refuse(413, "a picture can be up to 10 MB")
+        name = PASTED.keep(self.rfile.read(int(size)))
+        if not name:
+            return self.refuse(400, "only PNG, JPEG, GIF and WebP pictures work")
+        self.reply(200, json.dumps({"name": name}), "application/json")
 
     def post_hook(self):
         if not self.local():
@@ -517,6 +558,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(400, "bad or too big message")
         if self.path == "/api/open":
             return self.open(d)
+        if self.path == "/api/open-file":
+            return self.open_file(d)
         if self.path == "/api/report":
             return self.easy(self.live.ask, d)
         if self.path == "/api/summary":
@@ -540,13 +583,16 @@ class Handler(BaseHTTPRequestHandler):
         else:
             text = d.get("text")
             text = text.strip() if isinstance(text, str) else ""
-            if not 1 <= len(text) <= controls.LONGEST:
+            pictures = d.get("pictures") or []
+            if not isinstance(pictures, list) or len(pictures) > pasted.MOST or not all(PASTED.get(p) for p in pictures):
+                return self.refuse(400, "a picture is gone: paste it again")
+            if len(text) > controls.LONGEST or not (text or pictures):
                 return self.refuse(400, "a message is 1 to 8,000 characters")
             try:
                 text.encode()
             except UnicodeError:
                 return self.refuse(400, "not text")
-            n = self.live.controls.note(agent["id"], text)
+            n = self.live.controls.note(agent["id"], PASTED.add(text, pictures))
         self.live.wake.set()
         self.reply(200, json.dumps({"ok": True, **({"n": n} if n else {})}), "application/json")
 
@@ -559,6 +605,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(404, "the Claude app doesn't have that chat")
         if not launch("claude://claude.ai/epitaxy/" + app):
             return self.refuse(500, "couldn't open the Claude app")
+        self.reply(200, json.dumps({"ok": True}), "application/json")
+
+    def open_file(self, d):
+        """Show a file that a chat links to in VS Code, which is on this computer. It's only ever shown, never run."""
+        if not self.local():
+            return self.refuse(403, "only from this computer")
+        if self.wary and caller.agent(self.client_address[1], self.port):
+            return self.refuse(403, "an agent can't do that: it's for the user")
+        found = place(d.get("path"), self.live.folders(d.get("id")))
+        if not found:
+            return self.refuse(404, "That file isn't there any more")
+        if not launch("vscode://file" + quote(found[0]) + found[1]):
+            return self.refuse(500, "Couldn't open VS Code")
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
     def easy(self, act, d):
@@ -633,6 +692,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, json.dumps(found), "application/json") if found else self.reply(404, "No such agent")
         if url.path in ("/api/chat", "/api/chat/image"):
             return self.chat(url.path, parse_qs(url.query))
+        if url.path == "/api/paste":
+            found = PASTED.get(parse_qs(url.query).get("n", [""])[0])
+            return self.reply(200, found[1], found[0], "private, max-age=86400") if found else self.reply(404, "Not found")
         path = {"/": "/index.html", "/pair": "/pair.html"}.get(url.path, url.path)
         if url.path != "/pair.html" and path in ("/index.html", "/pair.html") or FILES.fullmatch(path):
             try:

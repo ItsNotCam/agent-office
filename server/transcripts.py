@@ -699,6 +699,14 @@ class Office:
                 return chat.subs[aid]["tail"].path, False
         return None
 
+    def folders(self, aid):
+        """Where an agent has worked, the latest first: what the paths it writes may be relative to."""
+        for chat in self.chats.values():
+            log = chat.log if chat.sid == aid else chat.subs.get(aid, {}).get("log")
+            if log:
+                return list(dict.fromkeys(f for f in [log.cwd, *reversed(log.opened), *reversed(chat.log.opened)] if f))
+        return []
+
     def detail(self, aid):
         """What one agent has been doing, the files it changed, and its final report."""
         for chat in self.chats.values():

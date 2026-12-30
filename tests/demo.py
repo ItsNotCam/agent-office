@@ -243,8 +243,12 @@ class Demo:
         self.reports = self.controls = self
         self.asked, self.notes, self.stops, self.wake, self.n = {}, {}, {}, threading.Event(), 0
         self.folder = tempfile.TemporaryDirectory()
+        office.PASTED.folder = os.path.join(self.folder.name, "pasted")
         self.held = {}  # agent id -> what it asks
         self.asked["c-sign"] = [{"n": 1, "kind": "report", "at": START - 8 * MIN, "state": "complete", "why": None, "body": REPORT, "got": START - 7 * MIN, "late": False}]
+
+    def folders(self, aid):
+        return []  # its files are made up
 
     def state(self):
         now = int(time.time() * 1000)
@@ -347,7 +351,7 @@ class Demo:
         self.file(aid)
         a, stamp = next(a for c in CHATS for a in c["agents"] if a["id"] == aid), time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
         a["last"] = now
-        self.write(aid, [{"type": "user", "timestamp": stamp, "message": {"content": text}}, {"type": "assistant", "timestamp": stamp, "message": {"content": [{"type": "text", "text": "Got it. (A made-up answer.)"}]}}])
+        self.write(aid, [{"type": "user", "timestamp": stamp, "message": {"content": office.pasted.split(text)[0] or "(A picture)"}}, {"type": "assistant", "timestamp": stamp, "message": {"content": [{"type": "text", "text": "Got it. (A made-up answer.)"}]}}])
         return now
 
     def stop(self, aid, lead):

@@ -191,6 +191,7 @@
 .pane .md blockquote{padding:0 0 0 14px;border-left:4px solid var(--edge);color:var(--soft)}
 .pane .md blockquote>:last-child{margin-bottom:0}
 .pane .md a{color:var(--go);text-underline-offset:2px}
+.pane .md .md-file{text-decoration:underline;cursor:pointer}
 .pane .md :is(em,i),.pane .t-com{font-synthesis:style}
 .pane .md :is(strong,b){font-synthesis:weight;font-weight:700}
 .pane .md hr{border:0;border-top:var(--px) solid var(--rule);margin:22px 0}
@@ -315,8 +316,8 @@
 .viewer .vstage{flex:1;min-height:0;display:flex;overflow:auto}
 .viewer .vimg{margin:auto;display:flex;line-height:0;cursor:zoom-in}
 .viewer .vimg img{max-width:calc(100vw - 128px);max-height:calc(100vh - 112px)}
-.viewer.full .vimg{cursor:zoom-out}
-.viewer.full .vimg img{max-width:none;max-height:none}
+.viewer.zoomed .vimg{cursor:zoom-out}
+.viewer.zoomed .vimg img{max-width:none;max-height:none}
 .viewer .vcap{display:flex;justify-content:center;gap:16px;font-size:14px}
 .viewer .vnum{color:#b5adb8;white-space:nowrap;font:var(--label)}
 .viewer :is(.vnav,.vclose){position:absolute;display:grid;place-items:center;width:44px;height:44px;padding:0 0 3px}
@@ -325,3 +326,12 @@
 .viewer .vnext{right:12px}
 .viewer .vclose{top:8px;right:12px}
 .viewer.one .vnav{display:none}
+/* Pictures waiting to be sent */
+.pane .attached{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:0;list-style:none}
+.pane .attached[hidden]{display:none}
+.pane .attached li{position:relative;width:64px;height:64px;display:grid;place-items:center;background:var(--card);box-shadow:var(--frame)}
+.pane .attached img{width:100%;height:100%;object-fit:cover}
+.pane .attached .unpin{position:absolute;top:-4px;right:-4px;width:22px;height:22px;padding:0;display:grid;place-items:center}
+.pane.compact .composer:has(.attached:not([hidden])){flex-wrap:wrap}
+.pane.compact .attached{flex:1 0 100%}
+.pane.compact .composer:has(.attached:not([hidden])) textarea{flex:1;width:0}

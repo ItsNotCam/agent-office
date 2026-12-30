@@ -1,5 +1,5 @@
 // Markdown to HTML, for agents' reports. The text is untrusted: every piece of it goes through esc, the only
-// attributes built from it are an http(s) link's href and a list's start number, and nothing is ever loaded.
+// attributes built from it are an http(s) link's href, the path of a link to a file and a list's start number, and nothing is ever loaded.
 // Parsing is one pass with no regex that can backtrack far, and nesting is capped, so a huge or broken report can't hang the page.
 import {esc} from './common.js';  // common.js imports us back, which is fine: neither calls the other while loading
 
@@ -70,6 +70,9 @@ function target(s, from) {
   }
   return null;
 }
+// A link to a file in the chat's folder. The office opens it, see app.js. Other targets, such as mailto: and #here, lead nowhere on this page.
+const isFile = url => url && url[0] !== '#' && !url.startsWith('//') && (!/^[a-z][a-z\d+.-]*:/i.test(url) || /^[^:]*\.[^:]*:\d+(?:[:-]\d+)*$/.test(url));
+const fileLink = url => `<a class="md-file" role="link" tabindex="0" data-file="${esc(url)}" title="${esc(url)}">`;
 const anchor = url => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">`;
 
 const TOKEN = /\\[!-\/:-@[-`{-~]|`+|\*+|_+|!?\[|\]\(|https?:\/\/[^\s<>`"[\]]+|\n/gi;
@@ -148,10 +151,11 @@ function inline(s) {
         const o = open[k], to = target(s, end);
         open.length = k;  // emphasis left open inside the brackets stays as written
         have = o.have;
-        if (to && /^https?:\/\/./i.test(to.url)) {
+        if (to?.url) {
           while (links.length && links.at(-1) > o.i) out[links.pop()] = '', out[links.pop()] = '';  // no links inside links
-          out[o.i] = anchor(to.url);
-          out.push('</a>');
+          const web = /^https?:\/\/./i.test(to.url), leads = web || isFile(to.url);
+          out[o.i] = web ? anchor(to.url) : leads ? fileLink(to.url) : `<span title="${esc(to.url)}">`;
+          out.push(leads ? '</a>' : '</span>');
           end = to.end;
           links.push(out.length - 1, o.i);
         } else out.push(tok);
