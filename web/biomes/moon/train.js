@@ -18,8 +18,8 @@ export default {
     SHADE: `const vec3 SHADE[2] = vec3[2](${list(HUES.SHADE)});`,
     FROST: `const vec3 FROST[3] = vec3[3](${list(HUES.FROST)});`,
     ROCKS: `const vec3 ROCKS[6] = vec3[6](SHADE[1], ${list(HUES.DUST.slice(0, 5))});`,  // what cabshaders.js colours any mountain with
-    LEAF: `const vec3 LEAF[4] = vec3[4](${list([0x27512f, 0x36703c, 0x4f8a42, 0x7fb45a].map(rgb))});`,
-    BLOOM: `const vec3 BLOOM[4] = vec3[4](${list([0xa8587a, 0xd4809c, 0xeba7b8, 0xf8d4dc].map(rgb))});`,
+    LEAF: `const vec3 LEAF[4] = vec3[4](${list([0x24352c, 0x334a3a, 0x456049, 0x5d7b5b].map(rgb))});`,
+    PINE: `const vec3 PINE[4] = vec3[4](${list([0x1f2f27, 0x2c4233, 0x3c5541, 0x506c50].map(rgb))});`,
     EARTH: `const vec2 EARTH = vec2(.62, -.52);`,  // which way the Earth is
     // Craters in squares of \`cell\` tiles, some of them left out: a pale rim, a black crescent under the wall on the side of the sun, a pale one across from it.
     pits: `vec3 pits(vec3 c, vec2 p, float cell, float some, float fade) {
@@ -75,14 +75,14 @@ export default {
     if (what == 2) n = normalize(floor(n * 2.4 + .5) + vec3(.01, 0, .02));  // it has flat sides
     float light = dot(n, normalize(vec3(-.55, .62, .5)));
     if (what == 2) c = light < -.05 ? SHADE[1] : light < .3 ? DUST[1] : light < .62 ? DUST[3] : light < .85 ? DUST[4] : DUST[6];
-    else if (part == 1) c = vec3(.87, .88, .92) * (n.z > .5 ? 1. : light < 0. ? .55 : .85);
+    else if (part == 1) c = vec3(.52, .53, .6) * (n.z > .5 ? 1. : light < 0. ? .55 : .85);
     else if (part == 2) {
       vec2 d = floor((at.xy - v_foot.xy) * 18.);
       float luck = hash(d + seed * 9.);
-      c = what == 5 ? mix(vec3(.23, .56, .72), vec3(.63, .89, .95), step(.62, noise((at.xy - v_foot.xy) * vec2(7., 12.) + u_on.w * .7))) : what == 4 ? luck > .72 ? vec3(.95, .58, .28) : luck > .6 ? vec3(.98, .9, .75) : LEAF[1 + int(luck * 3.)] : vec3(.37, .24, .2);
+      c = what == 5 ? mix(vec3(.23, .56, .72), vec3(.63, .89, .95), step(.62, noise((at.xy - v_foot.xy) * vec2(7., 12.) + u_on.w * .7))) : what == 4 ? LEAF[1 + int(luck * 3.)] : vec3(.37, .24, .2);
     } else {
       int tone = clamp(int(floor(light * 1.6 + 1.7 + (grit - .5) * .9 + (at.z - v_foot.z) / size * .5)), 0, 3);
-      c = what == 3 ? BLOOM[tone] : LEAF[tone];
+      c = what == 3 ? PINE[tone] : LEAF[tone];
     }
     if (v_kind.z > .5) c = vec3(.133, .129, .184) + dot(c, vec3(.3, .59, .11)) * vec3(.56, .56, .6);`,
   horizon: ``,  // it's in the sky
@@ -147,10 +147,10 @@ export default {
     if (kind < 1.5) {
       float turn = uv.x - 2.2, low = uv.y - turn * .12;
       if (side > 0. && abs(turn) < .42 && (low > .5 && low < .6 || low > .64 && low < .665) && b < .8) c += vec3(.3) * u_tint;
-      if (kind > .5) c += vec3(1., .66, .3) * night * (.05 + floor(rim * 4. + b) / 4. * .3 + .1 * (1. - uv.y));
+      if (kind > .5) c += vec3(1., .66, .3) * night * (.025 + floor(rim * 4. + b) / 4. * .27 + .05 * (1. - uv.y));
     } else {
       if (side > 0. && uv.y > .3 && uv.y < .42 && n.z > .4 && n.z < .8) c += vec3(.22) * u_tint;
-      c += vec3(1., .7, .36) * night * (.04 + rim * .14);
+      c += vec3(1., .7, .36) * night * (.025 + rim * .12);
     }
     return vec4(c, a);
   }`,

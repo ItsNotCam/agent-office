@@ -23,15 +23,15 @@ function camps({W, H, tile, edge, field}, clear, homes, far) {
   return out;
 }
 
-// Finds room for the craters, the largest first: a small one may lie in a large one, or on its rim. `fresh` ones have bright rays all round.
+// Finds room for the craters, the largest first. There are few, as the cities are what's looked at: a small one may lie in a large one, or on its rim. `fresh` ones have bright rays all round.
 function craters({W, H, tile, edge}, homes, places, far) {
   const r = rng('craters'), all = [], million = W * H / 1e6;
-  const size = n => n < million * 1.3 ? 5.6 + r() * 4.4 : 3.1 + r() ** 1.4 * 2.4;
-  for (let n = 0, tries = 0; n < million * 6.5 && tries < 6000; tries++) {
+  const size = n => n < million * .75 ? 5.6 + r() * 4.4 : 3.1 + r() ** 1.4 * 2.4;
+  for (let n = 0, tries = 0; n < million * 2.5 && tries < 6000; tries++) {
     const u = r() * W, v = r() * H, [x, y] = tile(u, v), s = size(n);
     if (homes.some(d => hypot(d[0] - x, d[1] - y) < d[2] + 3 + s * 1.15) || places.some(p => hypot(p.x - x, p.y - y) < p.wide + s * 1.2)) continue;
     if (all.some(q => { const d = hypot(q.x - x, q.y - y); return s > q.s * .42 ? d < (s + q.s) * 1.12 : d > q.s * .72 && d < q.s * 1.1 + s; })) { if (tries % 40 === 39) n++; continue; }
-    all.push({x, y, s, p: r() * 6.28, q: r() * 6.28, fresh: s < 5.4 && r() < .34 && edge(u, v) > .5, old: r() < .3, ice: r() < .3}), n++;
+    all.push({x, y, s, p: r() * 6.28, q: r() * 6.28, fresh: s < 5.4 && r() < .3 && edge(u, v) > .5, old: r() < .3, ice: r() < .3}), n++;
   }
   return all;
 }
@@ -51,11 +51,11 @@ function rille({W, H, tile}, homes) {
 export function lie(g, {clear, rise, pond, green, mean}, {levels, streets, rail}) {
   const {cells, cols, rows, X, Y, at} = g, homes = domes(levels), line = rail.line.filter((_, n) => n % 6 === 0);
   const far = (x, y) => { let d = 1e9; for (const p of line) { const u = p[0] - x, v = p[1] - y, e = u * u + v * v; if (e < d) d = e; } return Math.sqrt(d); };
-  const places = camps(g, clear, homes, far), holes = craters(g, homes, places, far), bump = hills('hills', 6.5), swell = hills('swell', 17), sea = hills('seas', 15), tone = hills('tone', 5), wrinkle = hills('wrinkle', 9);
+  const places = camps(g, clear, homes, far), holes = craters(g, homes, places, far), bump = hills('hills', 6.5), swell = hills('swell', 17), sea = hills('seas', 15), tone = hills('tone', 12), wrinkle = hills('wrinkle', 9);
   for (let k = 0; k < cells; k++) {
     const x = X[k], y = Y[k], rough = ease((sea(x, y) - .4) / .12), free = ease((clear[k] - 2) / 7), ridge = Math.max(0, 1 - Math.abs(wrinkle(x, y) - .5) * 26);
-    rise[k] = mean(x, y) + ((bump(x, y) - .4) * 26 * rough + (swell(x, y) - .5) * 30 + ridge * ridge * 5 * (1 - rough)) * free;
-    green[k] = .9 + rough * 1.2 + (tone(x, y) - .5) * 1.1;
+    rise[k] = mean(x, y) + ((bump(x, y) - .4) * 15 * rough + (swell(x, y) - .5) * 30 + ridge * ridge * 2 * (1 - rough)) * free;
+    green[k] = 1.2 + rough * .9 + (tone(x, y) - .5) * .8;
   }
   const around = (x, y, r, tell) => {  // every cell less than `r` tiles away
     const [u, v] = at(x, y), a = r * 22.7 / 8, i1 = Math.min(cols - 1, floor(u / 8 + a)), j1 = Math.min(rows - 1, floor(v / 8 + a / 2));
@@ -74,7 +74,7 @@ export function lie(g, {clear, rise, pond, green, mean}, {levels, streets, rail}
       } else if (t < 2.1) rise[k] += lip * (1 - ease((t - 1) / 1.1)), green[k] += (1 - ease((t - 1) / .8)) * (q.old ? .3 : .9 - side * .9);
       if (q.fresh && t > .9) {  // what flew out of it lies in rays
         const ray = Math.max(0, sin(a * 5 + q.p) * .5 + sin(a * 9 + q.q) * .35 + sin(a * 17 + q.p * 3) * .3);
-        green[k] += ray * 2.6 * (1 - ease((t - 1) / (top - 1)));
+        green[k] += ray * 1.7 * (1 - ease((t - 1) / (top - 1)));
       }
     });
   }
@@ -152,7 +152,7 @@ const NIGHT = 7, COLD = 9, PALEST = 6;
 export function pick(deep, tint, i, v, b) {
   const p = patches(), slow = p[tiled(i >> 1, v)];
   if (deep < LIT + (b - .5) * .3) return deep > ICE ? NIGHT : slow > .8 ? COLD + 2 : slow > .5 ? COLD + 1 : COLD;
-  return cap(floor(tint + (slow - .5) * .7 + (b - .5) * .34 + .5), 0, PALEST);  // flat patches, that only mix where they meet
+  return cap(floor(tint + (slow - .5) * .22 + (b - .5) * .3 + .5), 0, PALEST);  // flat patches, that only mix where they meet
 }
 export const coarse = (deep, tint) => deep < LIT ? NIGHT : cap(round(tint), 0, PALEST);
 
@@ -240,7 +240,7 @@ function lying(land) {
   const level = (u, v) => Math.abs(field(rise, u + 8, v) - field(rise, u - 8, v)) < 7 && field(rise, u, v + 10) - field(rise, u, v - 4) < 6;
   const free = (x, y, more) => !homes.some(d => hypot(d[0] - x, d[1] - y) < d[2] + .8 + more) && !places.some(p => hypot(p.x - x, p.y - y) < p.wide - .4);
   for (let py = 0; py < H; py += 15) for (let px = 0; px < W; px += 28) {
-    const u = px + r() * 28, v = py + r() * 15, luck = r(), kind = r(), [x, y] = tile(u, v), much = cluster(x, y) > .68 ? .24 : .01;
+    const u = px + r() * 28, v = py + r() * 15, luck = r(), kind = r(), [x, y] = tile(u, v), much = cluster(x, y) > .72 ? .16 : 0;
     if (luck > much || edge(u, v) < .1 || field(clear, u, v) < 1 || field(pond, u, v) < LIT || !level(u, v) || !free(x, y, .4)) continue;
     all.push([u, v, ROCKS[kind < .4 ? 2 : kind < .62 ? 5 : kind < .8 ? 0 : kind < .92 ? 1 : kind < .97 ? 3 : 4], field(rise, u, v)]);
   }
@@ -298,9 +298,9 @@ export function over(c, land) {
     if (field(rise, u, v + 6) - field(rise, u, v - 6) > 9) continue;
     c.globalAlpha = edge(u, v) * (q.old ? .3 : sun > -.2 ? .85 : .6), c.fillStyle = '#ecebef', c.fillRect(round(u / 2) * 2, round((v - field(rise, u, v)) / 2) * 2 - 2, 2, q.old ? 2 : 4);
   }
-  const had = [], large = floor(W * H / 60000), holes = [];
-  for (let n = 0, many = W * H / 9000; n < many; n++) {
-    const luck = r(), w = n < large ? 13 + floor(r() ** 1.5 * 20) : luck < .4 ? 3 : luck < .8 ? 4 + floor(r() * 4) : 8 + floor(r() * 5), kind = floor(r() * 8);
+  const had = [], large = floor(W * H / 150000), holes = [];
+  for (let n = 0, many = W * H / 46000; n < many; n++) {
+    const luck = r(), w = n < large ? 13 + floor(r() ** 1.5 * 20) : luck < .5 ? 5 + floor(r() * 3) : 8 + floor(r() * 5), kind = floor(r() * 8);
     for (let tries = n < large ? 12 : 1; tries; tries--) {
       const u = r() * W, v = r() * H, [x, y] = tile(u, v), wide = w / 11.3;
       if (edge(u, v) < .08 || field(clear, u, v) < .4 + wide * 1.05 || field(pond, u, v) < LIT + .4 || !free(x, y, wide)) continue;

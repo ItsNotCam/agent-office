@@ -131,6 +131,7 @@ try {
 
 CAB = """
 import * as land from '/cabland.js';
+import {central} from '/biomes.js';
 import {hide} from '/map.js';
 import {faces} from '/shapes.js';
 import {scatter} from '/paint.js';
@@ -150,7 +151,7 @@ try {
     for (const all of land.sorted(s).values()) if (all.some(t => faces(t.name))) {
       const near = land.houses(s, all), far = land.houses(s, all, true);
       whole(near, `${name}: the houses`), whole(far, `${name}: the houses from afar`);
-      if (!all[0].name.startsWith('dc') && far.n > near.n * .7) say(`${name}: the houses from afar have ${far.n} corners, and the others ${near.n}`);
+      if (!central(all[0].name) && far.n > near.n * .7) say(`${name}: the houses from afar have ${far.n} corners, and the others ${near.n}`);
     }
     // Each part holds the same faces for every way to look, and the nearest come first.
     const {mesh: rock, parts: rocks} = made.detailed, spans = rocks.flatMap(p => p.levels.map(l => [l.from, l.many])), sides = land.ordered(rock.v, rock.i, spans), every = rock.i.length;

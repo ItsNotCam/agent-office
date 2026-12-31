@@ -43,7 +43,7 @@ const STATES = ['working', 'idle', 'needs', 'working', 'dormant', 'thinking', 'w
 const repos = n => NAMES.slice(0, n).map((name, i) => { const k = [9, 6, 4, 3, 3, 2, 2, 1, 1, 1, 5, 2][i]; return {key: `/src/${name}`, k, states: Array.from({length: k}, (_, j) => STATES[(i * 3 + j) % 10]), run: {busy: (i * 5) % 4, failed: +(i === 4)}}; });
 async function painted(list) {
   let done = false, s;
-  const again = () => { s = map.build(document.createElement('canvas'), list, again); done ||= !!s.backdrop.reach && s.site.all.length === list.length && !!s.site.hung === trains.hung(); };
+  const again = () => { s = map.build(document.createElement('canvas'), list, again); done ||= !!s.backdrop.reach && s.site.all.length === list.length && s.site.type === trains.running(); };
   again();
   for (let n = 0; !done; n++) { if (n > 1500) throw new Error('the map was never painted'); await rest(20); }
   return map.build(document.createElement('canvas'), list, again);
