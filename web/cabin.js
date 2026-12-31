@@ -227,10 +227,10 @@ function hoods() {
 // The windows. All of what's behind one is a little paler, which the shaders of the world outside see to, as painting that over it would be a second
 // time for most of the picture. Only the light that slants over the glass is here, cut out of it in stripes, as [from, to] of each `1 / SLANT`.
 const STRIPES = [[.3, .4], [.44, .465]], SLANT = 1.1;
-function glass(windscreen) {
+function glass(windscreen, open) {
   const s = new Shape(), more = {kind: KIND.GLASS};
   for (const four of windscreen) s.side(four, '#ffffff', more);
-  for (const k of [1, -1]) for (const [a, b] of [[BACK, POST[0]], [POST[1], .95]]) s.side([[a, k * .985, SILL], [b, k * .985, SILL], [b === .95 ? .74 : b, k * .985, TOP], [a, k * .985, TOP]], '#ffffff', more);
+  if (!open) for (const k of [1, -1]) for (const [a, b] of [[BACK, POST[0]], [POST[1], .95]]) s.side([[a, k * .985, SILL], [b, k * .985, SILL], [b === .95 ? .74 : b, k * .985, TOP], [a, k * .985, TOP]], '#ffffff', more);
   const v = [], i = [], along = p => (p[6] + p[7] * .8) * SLANT, corner = k => s.v.slice(k * FLOATS, k * FLOATS + FLOATS);
   // What's left of a face past `at`, or before it.
   const cut = (all, at, past) => all.flatMap((p, n) => {
@@ -337,7 +337,7 @@ export class Cabin {
       show(this.levers[k], [q, 0, r, 0, 1, 0, -r, 0, q], onDesk(x, 38));
     });
     const hung = +s.site.hung, custom = this.custom;
-    this.cab = custom ? this.own[hung] ??= {room: this.put(furnished(custom, !!hung)), stripes: this.put(glass(custom.panes(!!hung)))} : this.cabs[hung], show(this.cab.room);
+    this.cab = custom ? this.own[hung] ??= {room: this.put(furnished(custom, !!hung)), stripes: this.put(glass(custom.panes(!!hung), custom.open))} : this.cabs[hung], show(this.cab.room);
     // The wipers rest along the bottom of the windscreen until something falls. That leans back as it goes up.
     const swing = .07 + (1 - Math.cos(this.wipe)) / 2 * 1.75, [q, r] = [Math.cos(swing), Math.sin(swing)], [a, b] = [-.369, .929];
     if (s.site.hung) for (const y of wipers ? [-.5, .02] : []) show(this.wiper, [.62, 0, 0, 0, q * .62, r * .62, 0, -r * .62, q * .62], [1.4, y, -.44]);
@@ -435,6 +435,7 @@ export class Cabin {
     const wide = Math.floor(sw / 6);
     Object.keys(SIGNS).forEach((kind, k) => sign(c, kind, sx + k * wide + ((wide - 13) >> 1), false));
     if (!slim) for (let k = 0; k < 10; k++) button(c, k, false);
+    this.custom?.wear?.(c, box, [PW, PH], slim);
     return all;
   }
 }

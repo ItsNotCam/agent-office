@@ -277,7 +277,7 @@ biome's map.
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
 | `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
-| `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers}` | the cab you sit in. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
+| `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers, open, wear}` | the cab you sit in, `open` if its sides have no glass. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
 
 What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
 whether the line is a beam overhead. `map.autos` and `map.afloat` are what drives and floats, `paint.paving`, `dirt` and `crops` colour streets
