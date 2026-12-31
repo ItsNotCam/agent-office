@@ -1,6 +1,6 @@
 // The land of the map in 3D, for the view from a train's cab: the ground, the line, its bridges and tunnels, the houses and the woods.
 import {WHERE} from './atlas.js';
-import {CELL, rgb, rng} from './ground.js';
+import {BANK as SUNK, CELL, rgb, rng} from './ground.js';
 import {glowing} from './daylight.js';
 import {CROPS, DIRT, PAVING, scatter} from './paint.js';
 import {faces} from './shapes.js';
@@ -235,7 +235,7 @@ function ground({land, rail: {line}}) {
   });
   for (let k = 0; k < cells; k++) {
     const c = k % cols, r = Math.floor(k / cols), e = c && c < cols - 1 ? (rise[k + 1] - rise[k - 1]) / 16 : 0, s = r && r < rows - 1 ? (rise[k + cols] - rise[k - cols]) / 32 : 0;
-    v.set([X[k], Y[k], low[k] / 16, pond[k], green[k], e * .62 - s * .16], k * 6);
+    v.set([X[k], Y[k], (low[k] - (pond[k] > -.4 ? SUNK : 0)) / 16, pond[k], green[k], e * .62 - s * .16], k * 6);
   }
   const under = new Map(), below = k => {  // the same corner, but lower
     if (!under.has(k)) {

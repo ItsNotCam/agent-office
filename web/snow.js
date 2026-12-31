@@ -117,7 +117,7 @@ function mapBed(of, land) {
 const FLOORS = {pave: PAVED, grass: LAND, dirt: LAND, water: CLEAR}, INSIDE = 8;
 function cityBed({ground: of, floor, land, left, top, fade}) {
   const [l, t, r, b] = of.reach, wide = Math.ceil((r - l) / 2), high = Math.ceil((b - t) / 2), around = land(l, t, r, b), kinds = new Map();
-  for (const {name, x, y} of around.filter(f => f.z === undefined)) kinds.set(`${x},${y}`, FLOORS[name] ?? BUSY);
+  for (const {name, x, y} of around.filter(f => f.z === undefined && !f.name.startsWith('bank-'))) kinds.set(`${x},${y}`, FLOORS[name] ?? BUSY);
   for (const {name, x, y} of floor) if (name in FLOORS || /^(road|zebra)/.test(name)) kinds.set(`${x},${y}`, (FLOORS[name] ?? BUSY) | INSIDE);
   const spots = [...kinds.keys()].map(k => k.split(',').map(Number)), [x0, y0, x1, y1] = [Math.min, Math.min, Math.max, Math.max].map((f, n) => spots.reduce((m, p) => f(m, p[n % 2]), 0));
   const deep = y1 - y0 + 1, tiles = new Uint8Array((x1 - x0 + 1) * deep);  // the same in one row, since it's looked up for every spot

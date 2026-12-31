@@ -80,17 +80,22 @@ function land(s, n, from, parks, mine) {
       if (!seen.has(key)) seen.add(key), put.push(...made.get(key).put);
       return made.get(key);
     };
+    // What's on the tile, off the buildings' own.
+    const floor = (x, y) => {
+      const park = parks.on(x, y), i = Math.floor(x / PITCH), j = Math.floor(y / PITCH);
+      if (park) return get(park, () => furnish(park, parks.on)).ground(x, y);
+      if (road(x) || road(y)) return street(x, y, parks);
+      const {lake, ground} = get(`${i},${j}`, () => `${i},${j}` === stop ? SQUARE(i, j) : outside(i, j, from, Math.min(i, j) >= 0 && Math.max(i, j) < n));
+      return lake && inner(x) && inner(y) ? 'water' : ground;
+    };
+    const dry = (x, y) => mine(x, y) || floor(x, y) !== 'water';
     const [x0, x1, y0, y1] = [(l - s.left) / 16 - 3, (r - s.left) / 16 + 3, (t - s.top) / 8 - 3, (b - s.top) / 8 + 8];  // the least and most of x - y, then of x + y
     for (let x = Math.floor((x0 + y0) / 2); x <= (x1 + y1) / 2; x++) for (let y = Math.floor(Math.max(y0 - x, x - x1)); y <= Math.min(y1 - x, x - x0); y++) {
       if (Math.hypot(x + .5 - mid, y + .5 - mid) > to + 1 || mine(x, y)) continue;
-      const park = parks.on(x, y), i = Math.floor(x / PITCH), j = Math.floor(y / PITCH);
-      let name = street(x, y, parks);
-      if (park) name = get(park, () => furnish(park, parks.on)).ground(x, y);
-      else if (!road(x) && !road(y)) {
-        const {lake, ground} = get(`${i},${j}`, () => `${i},${j}` === stop ? SQUARE(i, j) : outside(i, j, from, Math.min(i, j) >= 0 && Math.max(i, j) < n));
-        name = lake && inner(x) && inner(y) ? 'water' : ground;
-      }
+      const name = floor(x, y);
       tiles.push({x, y, name});
+      const sides = name === 'water' ? dry(x - 1, y) + 2 * dry(x, y - 1) + 4 * dry(x - 1, y - 1) : 0;  // the water lies low, so the sides at the back show
+      if (sides) tiles.push({x, y, name: `bank-${sides}`});
     }
     return [...tiles, ...put.sort((p, q) => !!p.z - !!q.z || (p.z ? p.x + p.y - q.x - q.y : 0))];
   };

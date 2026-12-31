@@ -132,6 +132,7 @@ API(lie) void lie(i32 from, i32 to, f32 *X, f32 *Y, f32 *clear, f32 *wet, f64 *l
 }
 
 // ---------- the picture ----------
+#define BANK 8  // as in web/ground.js
 
 
 static inline u32 part(f64 dark, f64 v, f64 f) { return (u32)__builtin_nearbyint(dark + (v - dark) * f); }
@@ -142,15 +143,17 @@ API(wild) void wild(const Wild *l, i32 from, i32 to) {
   for (i32 i = from; i < to; i++) {
     i32 left = i >> 2; f64 p = (i & 3) / 4.;
     for (i32 m = 0; m < 6; m++) { const f32 *f = l->maps[m] + left; f32 *out = C[m]; for (i32 j = 0; j < rows; j++, f += l->cols) out[j] = f[0] * (1 - p) + f[1] * p; }
-    for (i32 j = 0, last = -1; j < h; j++) {
-      i32 n = j >> 2; f64 g = (j & 3) / 4., r = 1 - g; i32 row = (i32)ROUND(j - (up[n] * r + up[n + 1] * g) / 2);
-      if (row <= last && last >= 0) continue;
+    for (i32 j = 0, last = -1, pool = 0; j < h; j++) {
+      i32 n = j >> 2; f64 g = (j & 3) / 4., r = 1 - g, deep = po[n] * r + po[n + 1] * g; i32 row = (i32)ROUND(j - (up[n] * r + up[n + 1] * g - (deep > 0 ? BANK : 0)) / 2);
+      i32 hides = pool && deep <= 0;
+      if (row <= last && last >= 0 && !hides) continue;
       i32 k = j * w + i, crop = l->crops[k], dark = l->shadow[k];
-      f64 deep = po[n] * r + po[n + 1] * g, tint = gr[n] * r + gr[n + 1] * g, f = br[n] * r + br[n + 1] * g, slope = (ea[n] * r + ea[n + 1] * g) * .62 - (so[n] * r + so[n + 1] * g) * .16;
+      f64 tint = gr[n] * r + gr[n + 1] * g, f = br[n] * r + br[n + 1] * g, slope = (ea[n] * r + ea[n + 1] * g) * .62 - (so[n] * r + so[n + 1] * g) * .16;
       u8 what = deep > 0 ? 0 : 4;
-      for (i32 v = last + 1 > 0 ? last + 1 : 0, m = v * w + i; v <= row && v < h; v++, m += w) {
+      for (i32 v = (row < last + 1 ? row : last + 1) > 0 ? (row < last + 1 ? row : last + 1) : 0, m = v * w + i; v <= (row > last ? row : last) && v < h; v++, m += w) {
         f64 b = l->bayer[(v & 3) * 4 + (i & 3)]; i32 ink, light = 3;
-        if (deep > 0) ink = (i32)min(2, max(0, __builtin_floor(2.4 - deep * 2.2 + b)));
+        if (deep > 0 && !pool && last >= 0 && v < row) ink = 16 + (v - last > 1 + b);
+        else if (deep > 0) ink = (i32)min(2, max(0, __builtin_floor(2.4 - deep * 2.2 + b)));
         else {
           ink = deep > -.28 ? 3 : crop ? crop : 4 + (i32)max(0, min(3, __builtin_floor(tint + b * .5 + .25)));
           light = (i32)max(0, min(6, ROUND(slope * 6 + (b - .5) * .3) + 3));
@@ -159,7 +162,7 @@ API(wild) void wild(const Wild *l, i32 from, i32 to) {
         l->dots[m] = f == 1 ? l->whole[q] : 0xff000000u | part(S2, c[2], f) << 16 | part(S1, c[1], f) << 8 | part(S0, c[0], f);
         l->from[m] = j, l->kind[m] = what;
       }
-      if (row > last) last = row;
+      if (row > last) last = row, pool = deep > 0;
     }
   }
 }

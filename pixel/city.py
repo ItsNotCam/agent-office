@@ -1,7 +1,8 @@
 """The city: streets, and office buildings put together from a ground floor, one floor for the main agent and each subagent, and a roof."""
 import numpy as np
+from PIL import Image
 
-from engine import LEFT, NAMES, RIGHT, TOP, Sprite, noise
+from engine import LEFT, NAMES, PAL, RIGHT, TOP, Sprite, noise
 from tiles import both, keep
 
 A, B = 3, 45   # a building fills this much of its 3 by 3 tiles
@@ -23,7 +24,51 @@ tile("zebra-y", "floor", lambda f, x, y, z: np.where((np.floor(x) % 4 < 2) & (y 
 keep(Sprite("pave", outline=False).box(0, 0, -1, 16, 16, 2, "steel", lambda f, x, y, z: np.where(f == TOP, -1 * ((np.floor(x) % 8 == 0) | (np.floor(y) % 8 == 0)), 0), -2, line=False))
 keep(Sprite("grass", outline=False).box(0, 0, -1, 16, 16, 2, "moss", lambda f, x, y, z: (noise(np.floor(x), np.floor(y)) > .9) * 1, -1, line=False))
 keep(Sprite("dirt", outline=False).box(0, 0, -1, 16, 16, 2, "wood", lambda f, x, y, z: (noise(np.floor(x / 2), np.floor(y)) > .8) * -1, -2, line=False))
-keep(Sprite("pond", (2, 2), outline=False).ball(16, 16, 1, 14, "navy", ry=11, rz=.6, lit=0, line=False).ball(18, 14, 1.3, 8, "navy", ry=5, rz=.5, lit=1, line=False))
+
+
+SUNK = 5  # how many pixels water in a city lies below the ground round it
+
+
+class Pond(Sprite):
+    """The water, seen lower down: what's left above it at the back is the side of the hole."""
+
+    def draw(self):
+        im, at = super().draw()
+        a = np.array(im)
+        full = a[..., 3] > 0
+        low = np.zeros_like(full)
+        low[SUNK:] = full[:-SUNK]
+        lip = full & ~np.vstack([np.zeros_like(full[:1]), full[:-1]])
+        a[full & ~low, :3] = PAL["wood"][1]
+        a[lip, :3] = PAL["wood"][3]
+        return Image.fromarray(a), at
+
+
+class Bank:
+    """The sides of a lake along one tile of its water, to lay over that tile. `dry` says which of the tiles behind it, towards -x (1), -y (2)
+    and both (4), aren't water."""
+
+    def __init__(self, dry):
+        self.name, self.foot, self.dry = f"bank-{dry}", (1, 1), dry
+
+    def draw(self):
+        a = np.zeros((16, 32, 4), np.uint8)
+        for row in range(16):
+            for col in range(32):
+                x, y = row + .5 + (col - 15.5) / 2, row + .5 - (col - 15.5) / 2
+                if not (0 < x < 16 and 0 < y < 16):
+                    continue
+                for down in range(1, SUNK + 1):  # along the line of sight, to the water
+                    u, v = x - down, y - down
+                    if self.dry & {(False, False): 0, (True, False): 1, (False, True): 2, (True, True): 4}[u < 0, v < 0]:
+                        side = RIGHT if u < v else LEFT
+                        a[row, col] = (*PAL["wood"][3 if down == 1 else 1 if side == RIGHT else 2], 255)
+                        break
+        ys, xs = np.nonzero(a[..., 3])
+        return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]), (int(16 - xs.min()), int(-ys.min()))
+
+
+keep(Pond("pond", (2, 2), outline=False).ball(16, 16, 1, 14, "navy", ry=11, rz=.6, lit=0, line=False).ball(18, 14, 1.3, 8, "navy", ry=5, rz=.5, lit=1, line=False))
 
 
 # ---------- buildings ----------
@@ -308,6 +353,8 @@ flat("court", 60, 40, "teal", lambda f, x, y, z: np.where((np.abs(x - 30) > 27) 
 flat("bays", 72, 72, "floor", lambda f, x, y, z: np.where((np.floor(x) % 12 == 0) & (np.abs(y - 36) > 12) & (x > 5), 2, 0), -1)
 ripple = lambda f, x, y, z: (noise(np.floor(x / 5), np.floor(y), 4) > .9).astype(int)
 keep(Sprite("water", outline=False).box(0, 0, -1, 16, 16, 1, "navy", ripple, -2, line=False))
+for dry in range(1, 8):
+    keep(Bank(dry))
 keep(Sprite("bush").ball(8, 8, 3, 3.4, "leaf", lit=-1, rz=3))
 
 

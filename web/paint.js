@@ -1,11 +1,12 @@
 // Paints the land of a map: meadows, woods, fields and water, and on them the cities' streets and the railway.
 import {WHERE} from './atlas.js';
 import {fast, plain} from './fast.js';
-import {BAYER, CELL, STAGE, hills, patches, pen, rgb, rng, sheetOf, thin, tiled} from './ground.js';
+import {BANK, BAYER, CELL, STAGE, hills, patches, pen, rgb, rng, sheetOf, thin, tiled} from './ground.js';
 import {mountain} from './mountain.js';
 import {solids} from './shapes.js';
 
 export const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
+const EARTH = [0x3d2c22, 0x523b29].map(rgb);  // the side of a bank
 export const CROPS = [[0x5a4227, 0x6b4f2c], [0x3f7038, 0x4e8440], [0x8a6f2e, 0xa1843a], [0x35623a, 0x457a42]].map(p => p.map(rgb));
 // From here on colours are packed into one number each, as the picture has them.
 const pack = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, packed = list => list.map(h => pack(rgb(h)));
@@ -85,7 +86,7 @@ function packet(quick, whole, more) {
 // ---------- wild land, lifted to its height ----------
 
 // Each of its pixels is two by two of the map's. `from` says which row of the flat map each of them shows, so that later on it's known what's behind a hill.
-const INKS = [...WATER, SHORE, ...GRASS, ...CROPS.flat()], WET = 0, SAND = 3, GREEN = 4, CROP = 8;
+const INKS = [...WATER, SHORE, ...GRASS, ...CROPS.flat(), ...EARTH], WET = 0, SAND = 3, GREEN = 4, CROP = 8, BARE = 16;
 function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green}, {east, south, glow}, kind, quick) {
   const w = W / 2, h = H / 2, take = quick?.take ?? plain, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
   for (const q of fields) {
@@ -123,14 +124,16 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
       const left = i >> 2, part = (i & 3) / 4;
       for (let m = 0; m < 6; m++) { const f = maps[m], out = columns[m]; for (let j = 0, k = left; j < rows; j++, k += cols) out[j] = f[k] * (1 - part) + f[k + 1] * part; }
       // From the back to the front, so what's nearer covers what's behind it.
-      for (let j = 0, last = -1; j < h; j++) {
-        const n = j >> 2, g = (j & 3) / 4, r = 1 - g, row = Math.round(j - (up[n] * r + up[n + 1] * g) / 2);
-        if (row <= last && last >= 0) continue;  // hidden behind what's in front of it
-        const k = j * w + i, deep = po[n] * r + po[n + 1] * g, tint = gr[n] * r + gr[n + 1] * g, f = br[n] * r + br[n + 1] * g, slope = (ea[n] * r + ea[n + 1] * g) * .62 - (so[n] * r + so[n + 1] * g) * .16;
+      for (let j = 0, last = -1, pool = false; j < h; j++) {
+        const n = j >> 2, g = (j & 3) / 4, r = 1 - g, deep = po[n] * r + po[n + 1] * g, row = Math.round(j - (up[n] * r + up[n + 1] * g - (deep > 0 ? BANK : 0)) / 2);
+        const hides = pool && deep <= 0;  // the near bank of water, which covers some of what's behind it
+        if (row <= last && last >= 0 && !hides) continue;  // hidden behind what's in front of it
+        const k = j * w + i, tint = gr[n] * r + gr[n + 1] * g, f = br[n] * r + br[n + 1] * g, slope = (ea[n] * r + ea[n + 1] * g) * .62 - (so[n] * r + so[n + 1] * g) * .16;
         const crop = crops[k], dark = shadow[k], what = deep > 0 ? CLEAR : LAND;
-        for (let v = Math.max(0, last + 1); v <= row && v < h; v++) {
+        for (let v = Math.max(0, Math.min(row, last + 1)); v <= (row > last ? row : last) && v < h; v++) {
           const b = BAYER[(v & 3) * 4 + (i & 3)], m = v * w + i;
-          const ink = deep > 0 ? WET + Math.min(2, Math.max(0, Math.floor(2.4 - deep * 2.2 + b))) : deep > -.28 ? SAND : crop || GREEN + Math.max(0, Math.min(3, Math.floor(tint + b * .5 + .25)));
+          const face = deep > 0 && !pool && last >= 0 && v < row;  // the far bank, seen from across the water
+          const ink = face ? BARE + +(v - last > 1 + b) : deep > 0 ? WET + Math.min(2, Math.max(0, Math.floor(2.4 - deep * 2.2 + b))) : deep > -.28 ? SAND : crop || GREEN + Math.max(0, Math.min(3, Math.floor(tint + b * .5 + .25)));
           const q = ink * 14 + (deep > 0 ? 3 : Math.max(0, Math.min(6, Math.round(slope * 6 + (b - .5) * .3) + 3))) * 2 + dark;
           if (f === 1) dots[m] = whole[q];
           else {
@@ -139,7 +142,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
           }
           from[m] = j, kind[m] = what;
         }
-        last = Math.max(last, row);
+        if (row > last) last = row, pool = deep > 0;
       }
     }
     done.i = to;
@@ -283,7 +286,7 @@ function* streetsOf({W, H, dot, tile, yards, streets, awake: lively, lots = []},
 
 // The streets lifted to the height of the land, and the railway on top.
 function* built(land, {east, south, glow}, from, kind, d, quick) {
-  const {W, H, cols, rise, field, over, run, natural, bored, bridge, spans, line} = land, N = line.length;
+  const {W, H, cols, rise, pond, field, over, run, natural, bored, bridge, spans, line} = land, N = line.length;
   let flat = yield* streetsOf(land, quick?.take ?? plain);
   yield;
   const blend = (p, f) => {  // a packed colour faded into the dark
@@ -323,7 +326,7 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
     const wall = (side, near) => {
       for (let n = a; n < b; n += .5) {
         const m = Math.floor(n), [u1, v1] = over(m, side), [u2, v2] = over(m + 1, side), u = Math.round(u1 + (u2 - u1) * (n - m)), v = v1 + (v2 - v1) * (n - m), f = field(glow, u, v);
-        const z = run[(m + N) % N], top = Math.round(v - z), floor = Math.round(v - Math.min(z, natural[(m + N) % N])), t = (n - a) / (b - a) * arches % 1, pier = t < .09 || t > .91;
+        const z = run[(m + N) % N], top = Math.round(v - z), floor = Math.round(v - Math.min(z, natural[(m + N) % N] - (field(pond, u, v - natural[(m + N) % N]) > 0 ? BANK : 0))), t = (n - a) / (b - a) * arches % 1, pier = t < .09 || t > .91;
         const under = 4 + 10 * (1 - Math.sqrt(Math.max(0, 1 - ((t - .5) / .41) ** 2))), low = pier ? floor : Math.min(floor, Math.round(top + under));
         for (let y = top; y <= low; y++) {
           const joint = (y - top) % 4 === 0 || ((y - top >> 2) * 3 + m) % 6 === 0;

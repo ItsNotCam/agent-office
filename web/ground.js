@@ -5,6 +5,7 @@ import {fast, plain} from './fast.js';
 
 export const CELL = 8;
 export const rgb = h => [h >> 16, h >> 8 & 255, h & 255];
+export const BANK = 8;  // how many pixels water lies below its banks
 export const STAGE = rgb(0x15111d);  // the dark around the map, which everything fades into
 export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);  // for a square of 4 by 4 pixels, to mix two colours in a pattern of dots
 // An empty canvas. A worker has no document to make one with.
@@ -157,8 +158,41 @@ function grade({at, field}, {line, step, stops, bores}, rise, pond) {
   return {natural, run, bored, spans, bridge};
 }
 
+// Cuts the water into the land. It lies all but level, at the height of the lowest ground along it, the land right round it comes down to that, and further
+// out the sides of the valley rise from there. Under buildings and streets the land stays as it was. Whoever draws it puts the water `BANK` lower still.
+function cut({cols, rows, cells}, rise, pond, clear) {
+  const FALL = .12, SIDE = 3;  // pixels per cell: how steeply water may run, and how steeply a valley's side climbs
+  const around = [[-1, 0, 1], [0, -1, 1], [-1, -1, Math.SQRT2], [1, -1, Math.SQRT2]];  // the neighbours that are done already, going down the map
+  const sweep = (level, open, cost) => {
+    for (let n = 0; n < 4; n++) for (let t = 0; t < rows; t++) for (let s = 0; s < cols; s++) {
+      const way = n % 2 ? -1 : 1, i = way > 0 ? s : cols - 1 - s, j = way > 0 ? t : rows - 1 - t, k = j * cols + i;
+      if (!open(k)) continue;
+      for (const [a, b, d] of around) {
+        const u = i + a * way, v = j + b * way;
+        if (u >= 0 && v >= 0 && u < cols && v < rows) level[k] = Math.min(level[k], level[v * cols + u] + cost * d);
+      }
+    }
+  };
+  const next = (k, f) => {  // a cell and the eight round it
+    const i = k % cols, j = Math.floor(k / cols);
+    for (let v = Math.max(0, j - 1); v <= Math.min(rows - 1, j + 1); v++) for (let u = Math.max(0, i - 1); u <= Math.min(cols - 1, i + 1); u++) f(v * cols + u);
+  };
+  const water = new Float32Array(cells).fill(Infinity);
+  for (let k = 0; k < cells; k++) if (pond[k] > 0) next(k, q => { water[k] = Math.min(water[k], rise[q]); });
+  sweep(water, k => pond[k] > 0, FALL);
+  const land = water.slice();
+  for (let k = 0; k < cells; k++) if (pond[k] <= 0) next(k, q => { land[k] = Math.min(land[k], water[q]); });
+  const shore = land.map((z, k) => +(z !== Infinity));
+  sweep(land, k => !shore[k], SIDE);
+  for (let k = 0; k < cells; k++) {
+    if (land[k] === Infinity) continue;
+    if (shore[k]) rise[k] = land[k];
+    else if (land[k] < rise[k]) rise[k] += (land[k] - rise[k]) * ease((clear[k] - .5) / 2);
+  }
+}
+
 // Fields lie at any angle, where there's room and the land is close to level. Under them it's made quite level.
-function plough({W, H, cols, rows, X, Y, tile, at, edge, field}, rise, clear, wet) {
+function plough({W, H, cols, rows, X, Y, tile, at, edge, field}, rise, pond, clear, wet) {
   const r = rng('fields'), fields = [], CROPS = 4;
   for (let tries = 0; tries < 900 && fields.length < 16; tries++) {
     const px = r() * W, py = r() * H, [x, y] = tile(px, py), long = 2.6 + r() * 2.4, wide = 1.8 + r() * 1.6, turn = r() * Math.PI, crop = Math.floor(r() * CROPS);
@@ -171,6 +205,7 @@ function plough({W, H, cols, rows, X, Y, tile, at, edge, field}, rise, clear, we
     const [i0, j0] = [px - reach * 23, py - reach * 12].map(v => Math.max(0, Math.floor(v / CELL)));
     const i1 = Math.min(cols - 1, Math.ceil((px + reach * 23) / CELL)), j1 = Math.min(rows - 1, Math.ceil((py + reach * 12) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (pond[j * cols + i] > -.6) continue;  // water stays level
       const k = j * cols + i, a = Math.abs((X[k] - x) * c + (Y[k] - y) * s) - long, b = Math.abs((Y[k] - y) * c - (X[k] - x) * s) - wide;
       rise[k] = level + (rise[k] - level) * ease((Math.hypot(Math.max(0, a), Math.max(0, b)) - .7) / 1.7);
     }
@@ -230,6 +265,8 @@ export function* survey(area, origin, {yards, streets, rail, river, levels}) {
   }
 
   yield;
+  cut(g, rise, pond, clear);
+  yield;
   // Next to the line the land is as high as the line, less and less so towards a bridge.
   const way = grade(g, rail, rise, pond), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]), quick);
   const hold = Float32Array.from(bridge, (_, n) => {
@@ -239,12 +276,12 @@ export function* survey(area, origin, {yards, streets, rail, river, levels}) {
   });
   for (let k = 0; k < cells; k++) {
     const n = track.who[k], d = track.far[k];
-    if (n >= 0 && d < 3 && !bored[n]) rise[k] += (run[n] - rise[k]) * hold[n] * (1 - ease((d - .55) / 2.45));
+    if (n >= 0 && d < 3 && !bored[n] && pond[k] <= -.3) rise[k] += (run[n] - rise[k]) * hold[n] * (1 - ease((d - .55) / 2.45));
     clear[k] = Math.min(clear[k], d - (n >= 0 && bridge[n] ? 1.9 : .6));
   }
 
   yield;
-  const fields = plough(g, rise, clear, wet);
+  const fields = plough(g, rise, pond, clear, wet);
   const own = f => quick ? f.slice() : f;
   return alive({area, origin, ...way, rise: own(rise), pond: own(pond), green: own(green), clear: own(clear), wet: own(wet), fields, yards, streets, line, step});
 }
