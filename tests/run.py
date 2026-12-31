@@ -2,8 +2,13 @@
 
 It runs what `python3 -m unittest discover -s tests` runs. Each test goes to whichever worker is free next, and a worker is a
 Python of its own, so tests share nothing that they wouldn't share one after another. Failures are shown in full at the end.
+
+Only one run goes at a time on this computer, whichever copy of the folder it's for. The next one waits: each opens many
+browsers, and a few at once have used up all the memory.
 """
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import queue
@@ -19,6 +24,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SLOW = ("test_map.", "test_trains.", "test_labels.LabelsTest.test_twelve", "test_labels.LabelsTest.test_six", "test_weather.", "test_levels.", "test_labels.", "test_talk.WakeTest.test_a_one_off")
 # The browser tests take more than one core each, and give up if they're kept waiting.
 JOBS = max(2, min(8, (os.cpu_count() or 2) // 2))
+# Whose turn it is. Not in the temporary folder, which isn't the same one for every chat.
+RUNTIME = f"/run/user/{os.getuid()}"
+TURN = os.path.join(RUNTIME if os.path.isdir(RUNTIME) else tempfile.gettempdir(), "agent-office-tests.lock")
+
+
+@contextlib.contextmanager
+def turn(path=TURN):
+    """Waits until no other run is going, and keeps the next one waiting. A run that's killed gives up its turn too."""
+    with open(path, "a+") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            held.seek(0)
+            print(f"Waiting for the tests of {held.read().strip() or 'another folder'} to finish...", flush=True)
+            fcntl.flock(held, fcntl.LOCK_EX)
+        held.truncate(0)
+        held.write(os.path.dirname(HERE))
+        held.flush()
+        yield
 
 
 def run(tests):
@@ -135,6 +159,7 @@ if __name__ == "__main__":
         work()
     else:
         try:
-            main()
+            with turn():
+                main()
         except KeyboardInterrupt:
             sys.exit(130)

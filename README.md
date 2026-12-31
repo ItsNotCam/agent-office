@@ -136,6 +136,6 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 | `.claude/skills/office/` | The `/office` skill. Setup adds it to your user, so it works everywhere |
 | `cast/` | How the sticker characters were made |
 | `pixel/` | The drawings and the lettering, made by `python3 pixel/build.py`. Only changing them needs Pillow and NumPy |
-| `tests/` | `python3 -B tests/run.py` runs them all, several at a time (`-j 1` for one by one). `office update` runs the same. `python3 tests/demo.py` opens an office of made-up chats to try things in |
+| `tests/` | `python3 -B tests/run.py` runs them all, several at a time (`-j 1` for one by one). `office update` runs the same. A second run waits for the first, also from another worktree. `python3 tests/demo.py` opens an office of made-up chats to try things in |
 
 The running office is a copy in `~/.local/share/agent-office/app`, so editing this folder can't break it. `office update` installs your changes.
