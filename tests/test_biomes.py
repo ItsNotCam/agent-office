@@ -96,9 +96,22 @@ await sheet.decode?.();
 const c = Object.assign(document.createElement('canvas'), {width: sheet.width, height: sheet.height}).getContext('2d', {willReadFrequently: true});
 c.drawImage(sheet, 0, 0);
 const dots = c.getImageData(0, 0, sheet.width, sheet.height).data;
-for (const name of Object.keys(WHERE).filter(n => n.startsWith('dz') && !/-(cpu|gpu|ram|disk)-/.test(n))) {
+for (const name of Object.keys(WHERE).filter(n => /^(dz|wastepower)/.test(n) && !/-(cpu|gpu|ram|disk)-/.test(n))) {
   const bare = (faces(name, false) ?? []).filter(({uv}) => { const [u, v] = [0, 1].map(k => Math.floor(uv.reduce((sum, p) => sum + p[k], 0) / uv.length)); return !dots[(v * sheet.width + u) * 4 + 3]; });
   if (bare.length) say(`${name}: ${bare.length} faces of its solids have no picture`);
+}
+"""
+
+# The whole sheet is higher than many cards take a picture. Handing them one like that is an error even for a part of it, and then no biome has a sprite in the ride.
+SHEET = r"""
+import {BLOCKS, SIZE} from '/atlas.js';
+import {sheeted} from '/cab.js';
+for (const most of [8192, 16384]) for (const key of BIOMES.map(b => b[0])) {
+  const parts = [], gl = new Proxy({MAX_TEXTURE_SIZE: 1, getParameter: k => k === 1 ? most : 0, texImage2D: (...a) => { if (a.length === 9 && a[4] > most) say(`${key} asks for a picture ${a[4]} high`); },
+    texSubImage2D: (target, level, x, y, w, h, format, type, from) => { parts.push([y, h]); if (from.height > most) say(`${key} hands over a picture ${from.height} high to a card that takes ${most}`); }}, {get: (o, k) => o[k] ?? (/^[A-Z_0-9]+$/.test(k) ? 0 : () => null)});
+  sheeted(gl, key);
+  const whole = parts.reduce((n, [y, h]) => { if (y !== n) say(`${key} leaves a gap at ${n}`); return n + h; }, 0);
+  if (whole !== Math.min(...Object.values(BLOCKS).map(b => b[0])) + (BLOCKS[key]?.[1] ?? 0)) say(`${key} has ${whole} rows`);
 }
 """
 
@@ -107,6 +120,9 @@ for (const name of Object.keys(WHERE).filter(n => n.startsWith('dz') && !/-(cpu|
 class BiomesTest(unittest.TestCase):
     def test_the_desert_has_no_solid_that_nothing_is_drawn_on(self):
         result(self, START + DRAWN + END)
+
+    def test_the_ride_gets_a_sheet_that_its_card_takes(self):
+        result(self, START + SHEET + END)
 
     def test_each_is_whole(self):
         result(self, START + WHOLE + END)

@@ -84,7 +84,10 @@ export const SHAPES = {
   mount(k, at, rest, seed) {
     const [wide, high] = MOUNTS[+rest], s = at();
     heap(k, ([u, v, h]) => s([u + 16, v, h]), wide / 2, wide * .3, high, `${seed} rock`, ROCK, -1), heap(k, ([u, v, h]) => s([u + wide * .42, v - wide * .3, h]), wide * .32, wide * .26, high * .6, `${seed} more`, GREY);
-    k.box(s, [-66, 34], [-22, 0], [-4, DOOR * 2 + 12], ROCK);  // the cliff that the door is in
+    // The cliff that the door is in, which leans back into the mountain.
+    const top = DOOR * 2 + 16, low = [[-74, 0], [42, 0], [58, -62], [-60, -62]].map(([u, v]) => s([u, v, -4])), up = [[-52, -1, top], [30, -1, top], [36, -52, top * .5], [-34, -52, top * .5]].map(s), mid = s([-6, -30, 30]);
+    for (let n = 0; n < 4; n++) k.face([low[n], low[(n + 1) % 4], up[(n + 1) % 4], up[n]], ROCK, mid);
+    k.face(up, ROCK, mid);
   },
   // A six-bladed shutter in a hexagon of concrete, a lamp in its middle, and a floor before it.
   shutter(k, at, rest) {

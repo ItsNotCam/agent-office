@@ -88,7 +88,7 @@ export default {
   own: now => bombing(now) ? 1 : 0,
   falls: now => now.kind === 'off' ? {much: 0, speed: 0, long: 0, ink: [0, 0, 0, 0]}
     : stormy(now) ? {much: now.fog * .8, speed: 3.2, long: .2, slant: .5, blow: 2.4, ink: [.76, .95, .38, .6]}
-    : ashen(now) ? {much: .8, speed: .5, long: 0, ink: [.74, .72, .7, .95]}
+    : ashen(now) ? [{much: 1, speed: .55, long: 0, blow: .3, ink: [.36, .34, .35, .95]}, {much: 1, speed: .4, long: 0, blow: .4, ink: [.66, .64, .62, .95]}]
     : now.fog > .02 ? {much: now.fog * .7, speed: .35, long: 0, blow: 1.2, ink: [.8, .69, .47, .8]}
     : now.rain > .02 ? {much: now.rain, speed: 9, long: .22, ink: [.78, .84, .8, .42]} : {much: .04, speed: .08, long: 0, ink: [.86, .78, .58, .45]},
   edge: (pond, low) => [low / 16, -9],

@@ -34,7 +34,7 @@ export default {
       const [x, y] = tile(r() * W, r() * H), who = all[0], long = who === 'moss' ? 3 : 2, way = r() < .5, path = way ? [[x - long, y], [x + long, y]] : [[x, y - long], [x, y + long]];
       if ([...path, [x, y]].every(([a, b]) => roomy(a, b, 1.6))) beasts.push(walker(who, path, `wild ${n}`)), all.shift();
     }
-    const spots = Array.from({length: 24}, () => { for (let n = 0; n < 60; n++) { const u = W * (.12 + r() * .76), v = H * (.16 + r() * .7), [x, y] = tile(u, v); if (edge(u, v) > .6 && field(clear, u, v) > 3.4) return [x, y, high(x, y)]; } return null; }).filter(Boolean);
+    const spots = Array.from({length: 24}, () => { for (let n = 0; n < 60; n++) { const u = W * (.12 + r() * .76), v = H * (.16 + r() * .7), [x, y] = tile(u, v); if (edge(u, v) > .6 && field(clear, u, v) > 3.4 && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + 3)) return [x, y, high(x, y)]; } return null; }).filter(Boolean);
     const falling = spots.length ? bombs(s, k => spots[k % spots.length]) : () => [];
     return now => {
       for (const {t, name, from} of spinning) t.name = `${name}${floor(s.clock * TURNS[name][1] + from) % TURNS[name][0]}`;
