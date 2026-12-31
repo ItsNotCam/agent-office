@@ -1,6 +1,6 @@
-"""The wasteland: vaults in the rock, the pack cow and its wagon, and what the bombs left.
+"""The wasteland: mountains with shelters in them, what towns are built of, a covered wagon, and what is left of the time before.
 
-The shared engine knows boxes, tubes and prisms that stand upright. A vault door is a wheel on its edge and a crag is all slanted facets, so here
+The shared engine knows boxes, tubes and prisms that stand upright. A shelter's door is a hexagon on its edge and a crag is all slanted facets, so here
 every solid is a lump with flat sides, given by its planes, or a ball. Lumps may have holes cut in them (a tunnel), and they throw shadows on one another.
 Same slant, same light and same units as in engine.py: x runs down to the right, y down to the left, z up, and one unit up is one pixel.
 """
@@ -10,7 +10,7 @@ from PIL import Image
 import engine
 from engine import INK, NAMES, PAL, RAMPS, next_to, noise
 
-OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey, and only the vaults bright: enamel, chrome and light
+OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey, and only the places bright: enamel, chrome and light
     "wsground": "#4b4334 #5d5440 #6f654c #807558 #918666 #a49978",
     "wsgrass": "#474128 #595233 #6c643e #80774b #958b5b #aca172",
     "wslawn": "#2f3a24 #40502d #546638 #697d44 #829555 #a3b172",
@@ -247,7 +247,7 @@ def strata(seed=0, tall=30):
 EYE = np.array([1., 1., 1.])
 
 
-def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=()):
+def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=(), shining=False):
     """Every dot of a picture from -wide to wide and from -up to down: the ramp, the step and all that's known of the point it shows."""
     sx, sy = np.meshgrid(np.arange(-wide, wide) + .5, np.arange(-up, down) + .5)
     shape, sx, sy = sx.shape, sx.ravel(), sy.ravel()
@@ -339,6 +339,8 @@ def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=()):
     lit = tint.reshape(*shape, 3)
     c = rgb[..., :3].astype(float)
     rgb[..., :3] = np.clip(c * (1 + warm[..., None] * lit / 255 * 1.1) + warm[..., None] * lit * .12, 0, 255)
+    if shining:                                                                # only what gives light and what lies in it, for the night
+        rgb[..., 3] = np.where(g(glow) & full2, 255, np.where(full2, np.clip(warm * 300, 0, 215), 0))
     return rgb, full2, p.reshape(*shape, 3)
 
 
@@ -374,8 +376,7 @@ def outlined(rgb, full):
     return rgb
 
 
-# ---------- a vault's door and what's round it ----------
-
+# ---------- flat and rounded slabs, and mountains ----------
 
 def stripes(wide=4):
     """Warning paint."""
@@ -400,24 +401,8 @@ def long_round(u0, z0, u1, z1, w, deep, ramp, left=True, right=True, n=5, **k):
     return slab(pts, w, deep, ramp, **k)
 
 
-def lookout(state="open", wide=32, tall=20):
-    """A chat of a vault, as the map shows it: a window of concrete in the rock with a steel shutter. Up and white with someone at it = at work, half down over amber =
-    waiting, shut under a green lamp = done, shut and dark = asleep. Its middle is at u = 0, its foot at z = 0 and the face of the rock at w = 0."""
-    h, on, less = wide / 2, state != "asleep", -1 if state == "asleep" else 0
-    drop = {"open": .84, "ajar": .5}.get(state, 0) * (tall - 7) + 4                # how far down the shutter comes
-    slats = lambda u, w, z, side: [((side == 2) & (np.mod(z, 4) < 1), None, -1)]
-    out = [block(-h, -30, 0, wide, 38, tall, "wscon", lit=less).cut(block(-h + 3.4, 2, 4, wide - 6.8, 40, tall - 7, "wscon")), block(-h - 2, -30, tall, wide + 4, 40, 2.6, "wscon", lit=.4 + less),
-           block(-h - 1, 4, -2.4, wide + 2, 5.4, 2.4, "wscog", lit=1 + less), block(-h + 3.4, 2, drop, wide - 6.8, 2, tall - 3 - drop, "wsteel", lit=.6 + less * 1.6, skin=slats, line=False)]
-    if drop > 4:
-        out.append(block(-h + 3.4, 1, 4, wide - 6.8, 1.4, drop - 4, "wslight" if state == "open" else "wsmust", glow=True, lit=1 if state == "open" else .4, line=False))
-    if state == "open":                                                       # someone's at the window
-        out += [ball(h * .2, 4.4, 10.4, 2.7, "skin1", lit=.6, line=False), block(h * .2 - 3.2, 3, 4, 6.4, 2.6, 4, "wsblue", line=False)]
-    say = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
-    return out + [ball(0, 4.4, tall + 5.4, 3, say, glow=on, lit=.6 if on else 0)]
-
-
 def tiers(n):
-    """How a vault's chats stand in their rock: (how many side by side at most, how many in each row from the foot up). The lowest row has the door beside it, which takes the room of three."""
+    """How a shelter's chats stand in their rock: (how many side by side at most, how many in each row from the foot up). The lowest row has the door beside it, which takes the room of three."""
     for c, rows in ((4, 1), (5, 1), (4, 2), (5, 2), (5, 3), (6, 3), (6, 4), (7, 4), (7, 5)):
         room = [c - 3] + [c - k for k in range(rows - 1)]
         if sum(room) >= n:
@@ -430,7 +415,7 @@ def tiers(n):
 
 
 def massif(left, right, tall, seed=0, more=0, dim=0):
-    """The mountain of a vault, whose foot runs from `left` to `right`: a calm face up to `tall` for the door and the windows, peaks of different heights behind it,
+    """The mountain of a shelter, whose foot runs from `left` to `right`: a calm face up to `tall` for the door, peaks of different heights behind it,
     and ridges and a ledge on its right side. `more` is how many peaks stand beside them, so that a large one is a small range. Returns the rock, the face first, and what's on it."""
     g = np.random.default_rng(seed + 40)
     wide, mid = right - left, (left + right) / 2
@@ -446,7 +431,7 @@ def massif(left, right, tall, seed=0, more=0, dim=0):
         rock.append(peak(mid + u * wide, w * wide, a * wide, b * wide, h * high * g.uniform(.94, 1.06), seed * 13 + n + 10, **k))
     for n, (u, a, b, h, off) in enumerate(((.84, .72, .7, .86, 30), (-.62, .6, .6, .8, 60), (.5, .9, .8, 1.3, 150), (-.5, .8, .8, 1.16, 150), (1.16, .6, .6, .62, 70))[:more]):   # and the range
         rock.append(peak(mid + u * wide, -b * wide / 2 - off, a * wide, b * wide, h * high * g.uniform(.94, 1.06), seed * 13 + n + 20, **k))
-    # a ledge with a bush and a vent of the vault's
+    # a ledge with a bush and a vent of the shelter's
     u, w, z = right + 18, -34, 40
     rock.append(Lump([[1, .2, .12], [-1, 0, 0], [0, 1, .3], [0, -1, .3], [0, 0, 1], [0, 0, -1], [1, 1, 0]], [u + 15 + .2 * w + .12 * z, -(u - 30), w + 17 + .3 * z, -w + 17 + .3 * z, z, 2, u + w + 24], "wsrock", **k))
     grey = -1 if dim else 0
@@ -531,7 +516,7 @@ def barrel(ramp="wsrust", glow=False):
     return out + ([pole(0, 0, 8.2, 2.6, .8, "wsglow", 10, glow=True, lit=0)] if glow else [])
 
 
-# ---------- the pack cow with two heads, and its covered wagon ----------
+# ---------- the covered wagon ----------
 
 def wagon(turn=0., cloth="wscloth"):
     """The covered wagon behind it, also along u, its middle at 0."""

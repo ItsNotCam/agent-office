@@ -1,4 +1,4 @@
-"""A vault cut open: the rooms behind the one great door, a room for each chat, in rows that step back up the mountain with a walkway before each."""
+"""A shelter cut open: the rooms behind the one great door, a room for each chat, in rows that step back up the mountain with a walkway before each."""
 import numpy as np
 
 from waste import Lump, ball, bar, block, noise, pole, wheel
@@ -46,7 +46,7 @@ def bunk(u, w, sleeper=None):
     for z, c in ((6, "wsblue"), (18, "wsmust")):
         out += [block(u, w, z, 24, 10, 1.4, "wsteel"), block(u + .6, w + .6, z + 1.4, 22.8, 8.8, 2, c), block(u + .8, w + 1.6, z + 3.4, 5, 7, 1.4, "wscream", lit=1)]
     if sleeper:
-        out += [ball(u + 5, w + 5, 11.4, 2.6, "skin1", lit=1), ball(u + 14, w + 5, 9.8, 8, "wsblue", 4, 2.6, lit=.6)]
+        out += [ball(u + 5, w + 5, 11.4, 2.9, "skin1", lit=2.4), ball(u + 14, w + 5, 9.8, 8, "wscream", 4, 2.8, lit=.8)]
     return out
 
 
@@ -120,6 +120,22 @@ def chamber(kind="desks", state="open", wide=WIDE, tall=TALL, deep=DEEP):
     return [barrel_of(-4, -4, wide + 8, tall + 8, -deep - 3, 2.4, "wsteel", bend=15, skin=skin, indoors=True, shadow=False).cut(hole)]
 
 
+def sign(state, wide=WIDE, tall=TALL):
+    """How a room's chat is, on the rim over it, told by its shape as well as its colour, so that it's read from far off: a long white bar = at work, two amber blocks = waiting,
+    one short green bar = done, a small dark one = asleep."""
+    c, bars = {"open": ("wslight", ((-.34, .68),)), "ajar": ("wsmust", ((-.3, .22), (.08, .22))), "shut": ("wsglow", ((-.13, .26),)), "asleep": ("wsblack", ((-.07, .14),))}[state]
+    out = []
+    for a, b in bars:
+        u, w = wide * (.5 + a), wide * b
+        out += [block(u - 1.4, -1, tall + 3, w + 2.8, 5, 7, "wscog", indoors=True), block(u, 0, tall + 4.4, w, 5, 4.4, c, glow=state != "asleep", lit=.8 if state != "asleep" else .6, line=False)]
+    return out
+
+
+def nightlight(u=68, w=-30):
+    """A small blue lamp for those asleep, and how it lies on them: (lumps, lamps)."""
+    return [pole(u, w, 0, 1.6, 9, "wsteel", 8, indoors=True, shadow=False), ball(u, w, 11, 2.6, "wspanel", glow=True, lit=1)], [((u - 34, w + 20, 30), 62, .62, (120, 160, 235))]
+
+
 def furniture(kind):
     """A few large pieces to a room, so that one knows it at a glance."""
     if kind == "desks":
@@ -129,7 +145,7 @@ def furniture(kind):
     if kind == "engine":
         return reactor(20, -19) + [pole(50, -26, 0, 4, 20, "wsrust", 10), ball(50, -26, 21, 4, "wsrust")]
     if kind == "bunks":
-        return bunk(6, -31) + bunk(34, -31, True)
+        return bunk(6, -31, True) + bunk(36, -31, True)
     if kind == "garden":
         return garden(11, -27)
     if kind == "workshop":
