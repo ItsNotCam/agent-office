@@ -73,10 +73,11 @@ function leaves(c, x, y, wide, unit, clock) {
 
 function draw(c, part, unit, clock, now, scene) {
   if (!raging(now)) return;
+  if (!scene.site) return;  // in a city the storm's own rain is all there is: from in it, its shape isn't to be seen
+  // On the map it's in one place, so what the storm would put over all of the sky is taken away again.
+  c.clearRect(part[0], part[1], part[2] - part[0], part[3] - part[1]);
   c.save();
-  // In a city there's only the rain: from in it, its shape isn't to be seen.
-  if (!scene.site) streaks(c, part, unit, clock, Math.min(220, Math.round((part[2] - part[0]) * (part[3] - part[1]) / (unit * unit * 2200))), .45);
-  else {
+  {
     const k = (part[2] - part[0]) / (scene.part[2] - scene.part[0]), eye = at(scene, clock), wide = Math.round(eye.wide / DOT);
     const [x, y, far] = [eye.x * k, eye.y * k, eye.wide * k];
     if (x + far > part[0] && x - far < part[2] && y + far / 2 > part[1] && y - far / 2 < part[3]) {
@@ -94,6 +95,6 @@ function draw(c, part, unit, clock, now, scene) {
   c.restore();
 }
 
-// No snow on these islands: mist off the sea, warm rain, and a hurricane in place of a storm. The sky is left clear for that, as it's in one place only.
-export default {...meadow, weather: {storm: 'clear'}, draw, look: (clock, now) => raging(now) ? clock : 'still',
+// No snow on these islands: mist off the sea, warm rain, and a hurricane in place of a storm.
+export default {...meadow, draw, look: (clock, now) => raging(now) ? clock : 'still',
   kinds: {clear: 'Clear skies', cloudy: 'Cloudy', fog: 'Sea mist', rain: 'Tropical rain', storm: 'Hurricane', meteors: 'Meteor shower', real: 'Real time'}};

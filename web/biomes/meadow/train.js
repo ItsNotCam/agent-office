@@ -43,8 +43,7 @@
 //            what's in the air instead, at any weather: how much of it from 0 to 1, how fast it comes down in tiles a second (below 0 it
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
 //            (.5 unless said; further, to leave the inside of a tube dry)
-//   gale     null, or `(now, eye, scene, clock) => 0…1`: how hard it blows where `eye` is, or `{much, x, y, wide}` for a storm that's in one place, in tiles.
-//            The shaders get `u_gale` and `u_storm`. `falls` then gets it as a second argument and may give a list, each with a `blow` and `slant`
+//   gale     null, or `now => 0…1`: how hard it blows. The shaders get it as `u_gale`, and `falls` may then give a list, each with a `blow` and `slant`
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
 //   plants   sprite name → {size, what, reach: [aside, up], shadow: [wide, high]}: that sprite isn't drawn flat but as something round, `what`
 //            telling `plant` which. `size` is how large it is, `reach` how far it gets for that size, and `shadow` what it throws. The name

@@ -1,6 +1,6 @@
 // How the sea and the islands look from a train. See the head of ../meadow/train.js for what each of these is.
 import {BEACON} from '../../boats.js';
-import {raging, tiles} from './storm.js';
+import {raging} from './storm.js';
 import {HUES, PEAKS} from '../../isles.js';
 import meadow, {PLAIN_ROCK, banks, list, meadowland, vec, water} from '../meadow/train.js';
 
@@ -55,14 +55,10 @@ const THRASH = bend(bend(bend(meadow.plant,
   "size + sway.xy * 2.;", "size + sway.xy * 2. + u_gale * vec2(1., .3) * (.52 + .2 * sin(u_on.w * 6. + seed * 40.) + .09 * sin(u_on.w * 15. + seed * 9.)) * size;\n      tall *= 1. - .14 * u_gale;"),
   "+ .3 * sin(float(k % 7) * 5. + seed * 20.)", "+ .3 * sin(float(k % 7) * 5. + seed * 20.) + u_gale * .45 * sin(u_on.w * 13. + float(k) * 2.4 + seed * 30.)");
 
-// The hurricane on a ride: where it is on the ground, and how much of it there is where you are.
-function gale(now, [x, y], scene, clock) {
-  if (!raging(now)) return 0;
-  const eye = tiles(scene, clock), far = Math.hypot(x - eye.x, y - eye.y) / eye.wide;
-  return {much: Math.max(0, Math.min(1, (1.5 - far) * 1.6)), ...eye};
-}
+// How much of a hurricane there is on a ride. It comes with the storm's rain, which is the only rain that heavy, and it's all round you.
+const gale = now => raging(now) ? Math.max(0, Math.min(1, (now.rain - .7) / .3)) : 0;
 // What the wind drives along where it blows: sheets of rain nearly flat, spray, and leaves torn off.
-const falls = (now, much) => !much ? null : [
+const falls = (now, much = gale(now)) => !much ? null : [
   {much, speed: 7, long: .34, slant: 2.4, blow: 17, near: .7, ink: [.8, .88, .95, .5]},
   {much: .5 * much, speed: 1.5, long: 0, blow: 11, near: 1, ink: [.93, .97, 1, .8]},
   {much: .14 * much, speed: -.6, long: .2, slant: .8, blow: 6, near: .8, ink: [.3, .52, .2, 1]},

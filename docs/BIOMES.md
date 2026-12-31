@@ -150,7 +150,7 @@ biome's map.
 | `colours: {clear, grey, fog}` | the sky's colours, each `[low, high]` |
 | `haze: {still, rain, snow, fog}` | how thick the air is, before `air.haze` |
 | `falls: null` or `now => ({much, speed, long, ink, near})` | what's in the air in place of rain and snow, such as bubbles or dust |
-| `gale` | left out, or `(now, eye, scene, clock) => 0…1`: how hard it blows where `eye` is, or `{much, x, y, wide}` for a storm in one place (tiles), which is then seen from afar. The shaders have `u_gale` and `u_storm`; the sky races with cloud. 0 with reduced motion. `falls(now, much)` may then give a list, each with its own `blow` in tiles a second and `slant` for its streaks |
+| `gale` | left out, or `now => 0…1`: how hard it blows. Every shader of the ride has it as `u_gale`, for what bends, breaks or churns, and the sky races with cloud. 0 with reduced motion. `falls` may then give a list, each with its own `blow` in tiles a second and `slant` for its streaks |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `tunnel` | which sort of mountain is over the tunnels |
