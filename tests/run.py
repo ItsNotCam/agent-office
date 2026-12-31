@@ -16,7 +16,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The longest first, so none is left running alone at the end. Only the order depends on this.
-SLOW = ("test_map.", "test_labels.LabelsTest.test_twelve", "test_labels.LabelsTest.test_six", "test_weather.", "test_levels.", "test_labels.", "test_talk.WakeTest.test_a_one_off")
+SLOW = ("test_map.", "test_trains.", "test_labels.LabelsTest.test_twelve", "test_labels.LabelsTest.test_six", "test_weather.", "test_levels.", "test_labels.", "test_talk.WakeTest.test_a_one_off")
 # The browser tests take more than one core each, and give up if they're kept waiting.
 JOBS = max(2, min(8, (os.cpu_count() or 2) // 2))
 

@@ -71,5 +71,5 @@ function lots({all, dc}) {
     ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), hall(c.key, c.x + c.hut[0], c.y + c.hut[1]),
   ]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => hall(null, dc.x + a * HALL, dc.y + b * HALL))];
 }
-// The same land with the streets of the cities in `awake` brighter.
-export const wake = (land, awake) => ({...land, awake, yards: land.yards.map(y => Object.assign([y[0], y[1], y[2], y.key === null || awake.has(y.key)], {key: y.key})), streets: land.streets.map(s => ({...s, awake: awake.has(s.key)}))});
+// The same land with the streets of the cities in `awake` brighter, and with a beam for trains that are `hung` from one in place of the track.
+export const wake = (land, awake, hung = false) => ({...land, awake, hung, yards: land.yards.map(y => Object.assign([y[0], y[1], y[2], y.key === null || awake.has(y.key)], {key: y.key})), streets: land.streets.map(s => ({...s, awake: awake.has(s.key)}))});

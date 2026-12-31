@@ -2,8 +2,9 @@
 import {HALL, PAD, lay, levels, wake} from './chart.js';
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
-import {alive, bare, rng, still} from './ground.js';
+import {BANK, alive, bare, rng, still} from './ground.js';
 import {save, saved} from './mapcache.js';
+import * as monorail from './monorail.js';
 import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
 import {STEP, timetable} from './railway.js';
@@ -11,9 +12,10 @@ import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
 import {far, settle} from './towns.js';
-import {CAR, autos, mouth, station, train} from './voxel.js';
+import {hung} from './trains.js';
+import * as rails from './voxel.js';
 
-const COACH = 1.66;  // tiles from one coach to the next
+const {CAR, autos} = rails, COACH = 1.66;  // tiles from one coach to the next
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'};
 const LIFT = 1;  // pixels that houses stand above the land
 
@@ -53,20 +55,20 @@ function hire(map, awake, key) {
     worker.onmessage = ({data: [what, found]}) => answers[what](found);
     worker.onerror = e => { e.preventDefault(); stop(); for (const done of Object.values(answers)) done(null); };
     const {dc, edges, origin, area, land} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));
-    worker.postMessage({map: {all, dc, edges, origin, area}, land: land && still(land), awake, key});
+    worker.postMessage({map: {all, dc, edges, origin, area}, land: land && still(land), awake, hung: map.hung, key});
   } catch { for (const done of Object.values(answers)) done(null); }
   return {...promised, stop};
 }
 // Everything that has to be done for a map, in slices.
 function* make(map, awake) {
-  const key = version && JSON.stringify([version, map.id, map.look, map.all.map(c => [c.x, c.y])]), kept = key && saved(key), job = map.job = hire(map, awake, key);
+  const key = version && JSON.stringify([version, map.id, map.look, map.hung, map.all.map(c => [c.x, c.y])]), kept = key && saved(key), job = map.job = hire(map, awake, key);
   yield;
   if (!map.land) {
     const found = yield job.laid, {rail, land, wild} = found ?? (yield* lay(map));
     map.all.forEach((c, n) => Object.assign(c, wild[n]));
     Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))});
   }
-  map.land = wake(map.land, awake);
+  map.land = wake(map.land, awake, map.hung);
   yield LAID;
   map.works ??= yield* works(map);
   yield;
@@ -92,7 +94,7 @@ function* painted(map, job, kept, key) {
 function work(map, job) {
   const go = got => {
     if (next !== map && kept !== map) return map.job?.stop();  // another one is wanted by now
-    if (unseen && kept.picture) return void (held = () => go(got));
+    if (unseen && kept.picture && kept.hung === map.hung) return void (held = () => go(got));  // other trains show from a train too
     const until = performance.now() + (kept.picture ? 8 : 16);  // with only a coarse map to look at, there's less to hold up
     let step = job.next(got);
     while (!step.done && !step.value && performance.now() < until) step = job.next();
@@ -102,19 +104,21 @@ function work(map, job) {
     kept = map, next = null;
     show();
   };
-  // With a map already there, more changes may follow, and only the last is painted.
-  const start = () => setTimeout(go, kept.picture ? 1200 : 0);
+  // With a map already there, more changes may follow, and only the last is painted. Whoever picks other trains is waiting for them.
+  const start = () => setTimeout(go, kept.picture && kept.hung === map.hung ? 1200 : 0);
   if (!kept.picture) job.next();  // the worker can begin right away
   sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
 function current(cities) {
-  if (unseen && kept?.picture) return kept;
+  const beam = hung();
+  if (unseen && kept?.picture && kept.hung === beam) return kept;
   const id = JSON.stringify(cities.map(c => [c.key, c.k])), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
-  const same = map => map?.id === id && map.look === look;
+  const same = map => map?.id === id && map.look === look && map.hung === beam;
   if (same(kept)) next = null;
   else if (!same(next)) {
-    next = {...[next, kept].find(map => map?.id === id) ?? {}, id, look, cities, picture: null};
+    const had = [next, kept].find(map => map?.id === id) ?? {};
+    next = {...had, id, look, hung: beam, cities, picture: null, works: had.hung === beam ? had.works : null};
     if (!next.all) Object.assign(next, place(cities));
     const job = make(next, awake);
     if (!kept?.picture) {  // nothing to look at yet, so the cities stand on plain grass for now, and the rest comes as it's ready
@@ -200,14 +204,14 @@ const along = ({line, long}, d) => {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 };
 // What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
-function* works({rail, land: {high, track}, hills}) {
-  const still = [], platforms = [], holes = [];
+function* works({rail, hung, land, hills}) {
+  const still = [], platforms = [], holes = [], {high, track} = land, {station, mouth} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
   for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
     for (let n = 0; n < 3; n++) {  // people who wait
       const d = -1.1 + n * .95 + dice(`${t.key} waits ${n}`) * .5, who = Math.floor(dice(`${t.key} who ${n}`) * 4);
-      still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
+      still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3 + up, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
     }
     platforms.push({at: [t.x, t.y], x, y, z, order, front});
     yield;
@@ -224,29 +228,60 @@ function* works({rail, land: {high, track}, hills}) {
     holes.push({from, deep: to - from, ends});
     yield;
   }
-  for (const f of still) f.stays = true;  // so snow can lie on it
+  if (hung) yield* overhead(rail, land, still, running(rail, track, platforms, holes));
+  for (const f of still) f.stays = !f.bare;  // so snow can lie on it
   return {still, platforms, holes};
+}
+// The beam that trains hang from, a tile at a time, and the pylons that hold it.
+function* overhead(rail, land, still, spot) {
+  const {long} = rail, {track, high} = land, {SIDE, beam, behind, posts, pylon} = monorail, many = Math.round(long);
+  const where = d => { const [x, y] = along(rail, d), a = along(rail, d - .5), b = along(rail, d + .5); return {x, y, z: track(d), way: Math.atan2(b[1] - a[1], b[0] - a[0])}; };
+  for (let n = 0; n < many; n++) {
+    const d = (n + .5) * long / many, p = spot(d, .5), half = long / many / 2;
+    if (p) still.push({...beam(where, d + Math.max(-half, p.lo / 16), d + Math.min(half, p.hi / 16)), order: p.order + p.over});
+    if (n % 8 === 7) yield;
+  }
+  for (const d of posts(rail)) {
+    const p = spot(d, .53), way = behind(p.way), x = p.x - Math.sin(way) * SIDE / 16, y = p.y + Math.cos(way) * SIDE / 16;
+    const deep = Math.max(0, Math.round(track(d) - high(x, y) + (wet(land, x, y) ? BANK : 0)));
+    still.push(Object.assign(figure(pylon(way, deep), p.x, p.y, p.z - deep, p.order - (p.over < .1 ? .07 : .6)), {bare: true}));
+    yield;
+  }
+}
+const wet = ({field, pond, at}, x, y) => field(pond, ...at(x, y)) > 0;
+// Says for something at `d` tiles along the line, and `half` as long as given: where it is, which way it goes, when it's drawn, and what shows of
+// it, as it may be on its way into a tunnel. `over` is how much later to draw what's right above it. Null when a mountain hides it.
+function running(rail, track, platforms, holes) {
+  const {long} = rail, at = d => along(rail, d);
+  return (d, half) => {
+    const [x, y] = at(d), a = at(d - .5), b = at(d + .5), stop = platforms.find(t => far(t.at, [x, y]) < 3.6);
+    let lo = -99, hi = 99, over = stop ? .07 : .9, order = stop ? stop.order + stop.front * .2 + (x + y - stop.order) * .01 : x + y;
+    for (const {from, deep, ends} of holes) {
+      const u = ((d - from + long / 2) % long + long) % long - long / 2;  // how far past the first mouth
+      if (u < -half || u > deep + half) continue;
+      if (u > half && u < deep - half) return null;
+      if (u <= half) hi = -u * 16, order = ends[0], over = .01;
+      if (u >= deep - half) lo = Math.max(lo, (deep - u) * 16), order = ends[1], over = .01;
+    }
+    const back = track(d - COACH / 2), front = track(d + COACH / 2);  // a coach on a slope is level with the next one where they meet
+    return {x, y, z: (back + front) / 2, climb: (front - back) / COACH / 16, way: Math.atan2(b[1] - a[1], b[0] - a[0]), lo, hi, order, over};
+  };
 }
 
 // Returns what gives everything on the tracks and the streets as it is right now.
 function moving(s, map, drives) {
-  const {rail, land: {high, track}} = map, {stops, long} = rail, {still, platforms, holes} = map.works, at = d => along(rail, d);
+  const {rail, hung, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
   for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26});
 
-  // A coach at `d` along the line: what shows of it, as it may be on its way into a tunnel.
-  const HALF = CAR / 32;
-  const coach = (art, d) => {
-    const [x, y] = at(d), a = at(d - .5), b = at(d + .5), stop = platforms.find(t => far(t.at, [x, y]) < 3.6);
-    let lo = -99, hi = 99, order = stop ? stop.order + stop.front * .2 + (x + y - stop.order) * .01 : x + y;
-    for (const {from, deep, ends} of holes) {
-      const u = ((d - from + long / 2) % long + long) % long - long / 2;  // how far past the first mouth
-      if (u < -HALF || u > deep + HALF) continue;
-      if (u > HALF && u < deep - HALF) return [];
-      if (u <= HALF) hi = -u * 16, order = ends[0];
-      if (u >= deep - HALF) lo = Math.max(lo, (deep - u) * 16), order = ends[1];
-    }
-    const way = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return [figure({...unseen ? null : art(way, lo, hi), art, way, beam: art === train.front && hi === 99 ? 1.5 : 0}, x, y, track(d) + 1, order)];
+  // A coach at `d` along the line, as part of train `n`. One that hangs has a shadow on the ground, and that's where its light falls too.
+  const spot = running(rail, track, platforms, holes);
+  const coach = (art, d, n) => {
+    const p = spot(d, CAR / 32);
+    if (!p) return [];
+    const {x, y, z, climb, way, lo, hi, order} = p, floor = hung ? high(x, y) - (wet(land, x, y) ? BANK : 0) : undefined;
+    const one = figure({...unseen ? null : art(way, lo, hi, climb), art, way, floor, beam: art === train.front && hi === 99 ? 1.5 : 0, train: n, rim: `train:${n}`}, x, y, z + (up || 1), order);
+    const [c, w] = [Math.cos(way) * .7, Math.sin(way) * .7], falls = hung && !unseen ? (high(x + c, y + w) - high(x - c, y - w)) / 1.4 / 16 : 0;
+    return hung && !unseen ? [figure({...monorail.shadow(way, lo, hi, falls), moves: true, fade: .34}, x + .5, y - .15, floor, -1e6), one] : [one];
   };
   // A car goes there and back, keeping right.
   const car = ({line, art, pace, from}) => {
@@ -257,7 +292,7 @@ function moving(s, map, drives) {
   };
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
-  s.trains = {many: trains, coaches, gap: COACH, front, leg: n => times.leg(when(n)), at};
+  s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
   // Which train is at this spot on the page, measured from the canvas's corner. They're small, so close by will do.
   s.train = (left, top) => {
     const near = t => Math.hypot(s.left + (t.x - t.y) * 16 - left / s.zoom, s.top + (t.x + t.y) * 8 - t.z - 5 - top / s.zoom);
@@ -265,7 +300,7 @@ function moving(s, map, drives) {
     return best && near(best) < Math.max(13, 12 / s.zoom) ? best.train : undefined;
   };
   return () => {
-    const running = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH).map(t => Object.assign(t, {train: n, rim: `train:${n}`}))));
-    return [...still, ...running, ...drives.map(car)];
+    const all = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH, n)));
+    return [...still, ...all, ...drives.map(car)];
   };
 }

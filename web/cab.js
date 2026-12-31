@@ -9,6 +9,7 @@ import {$, calm} from './common.js';
 import * as daylight from './daylight.js';
 import {rng} from './ground.js';
 import {HEAT, debug, dotted, due} from './limits.js';
+import {train as hanging} from './monorail.js';
 import {during} from './timing.js';
 import {sheet} from './scene.js';
 import {depth} from './snow.js';
@@ -90,11 +91,11 @@ function setUp(canvas) {
   if (!gl) return null;
   const r = rng('falling'), seeds = new Float32Array(1800 * 8);
   for (let k = 0; k < 1800; k++) { const at = [r(), r(), r()]; seeds.set([...at, 0, ...at, 1], k * 8); }
-  const model = art => { const m = new land.Mesh(); land.carved(m, art.size, art.paint); return solid(gl, m); };
+  const model = art => { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); };
   const none = gl.createVertexArray();
   grain(gl, none);
   return {gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), deepGround: program(gl, DEEP_GROUND), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none,
-    models: new Map([...Object.values(coaches), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
+    models: new Map([...Object.values(coaches), ...Object.values(hanging), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
     order: new Float64Array(2048)};  // of what's drawn next, see draw()
 }
 
@@ -162,7 +163,7 @@ function look(s, dt) {
   const shake = still ? 0 : Math.sin(d * 17.5) * .0022 * Math.min(1, on.pace), way = here.way + bend * .35 + on.yaw, nod = Math.atan2(ahead.z - here.z, 1.1) * .8 + on.nod - .035;
   const [c, w, e, f] = [Math.cos(way), Math.sin(way), Math.cos(nod), Math.sin(nod)], [a, b] = [Math.cos(on.lean), Math.sin(on.lean)];
   const go = [c * e, w * e, f], side = [-w, c, 0], up = [-c * f, -w * f, e];
-  return {n, d, eye: [here.x, here.y, here.z + EYE + shake], go, flat: side, side: side.map((v, k) => v * a + up[k] * b), up: up.map((v, k) => v * a - side[k] * b), ahead: [Math.cos(here.way + bend * .5), Math.sin(here.way + bend * .5), Math.sin(nod - on.nod)], dug: on.inside(d + SEAT), way: here.way + bend * .35};
+  return {n, d, eye: [here.x, here.y, here.z + s.trains.up + EYE + shake], go, flat: side, side: side.map((v, k) => v * a + up[k] * b), up: up.map((v, k) => v * a - side[k] * b), ahead: [Math.cos(here.way + bend * .5), Math.sin(here.way + bend * .5), Math.sin(nod - on.nod)], dug: on.inside(d + SEAT), way: here.way + bend * .35};
 }
 function matrix({eye, go, side, up}, wide, high) {
   const dot = v => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]), [p, q] = [(FAR + NEAR) / (FAR - NEAR), 2 * FAR * NEAR / (FAR - NEAR)], row = [side.map(v => v / wide), up.map(v => v / high)];
@@ -252,7 +253,7 @@ function draw(s, dt) {
     coaches.forEach((art, k) => {
       if (n === eye.n && !k) return;  // you're in this one
       const p = on.at(front - k * gap, .5);
-      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z, p.way), show(card.models.get(art));
+      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + s.trains.up, p.way, s.trains.climb(front - k * gap)), show(card.models.get(art));
     });
   }
   on.traffic.each(s, (x, y) => Math.hypot(x - ex, y - ey) < SEEN && inView(x, y, 1), (art, x, y, z, way) => { place(x, y, z / 16, way), show(card.models.get(art)); });

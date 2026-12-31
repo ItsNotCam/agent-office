@@ -21,6 +21,7 @@ import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
+import {hung} from './trains.js';
 import * as weather from './weather.js';
 import {badge, yours} from './stage.js';
 import * as windows from './windows.js';
@@ -310,7 +311,7 @@ function drawFloor() {
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
   const {busy, failed} = t ? rack.of(t.chats) : {}, own = t && {group: TOWN + town, busy, failed};
-  make(['city', town, n, dc, blocks, spans, own ?? storeys], `city ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own));
+  make(['city', hung(), town, n, dc, blocks, spans, own ?? storeys], `city ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
@@ -337,7 +338,7 @@ function drawMap() {
   center.grow({busy, failed});
   forget(all.map(t => t.key));
   const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
-  make(['map', from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
+  make(['map', hung(), from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
@@ -982,5 +983,6 @@ export function start() {
   wake = run(() => o.hidden || cab.riding() ? null : scene, calm);  // on a train, the cab keeps the map going
   const again = () => { if (!o.hidden && live.ver) draw(); };
   document.addEventListener('usage', again);
+  document.addEventListener('trains', again);
   new ResizeObserver(again).observe(v);
 }

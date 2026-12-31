@@ -1,19 +1,22 @@
 // Small things that can face any way, such as a train on a bend: carved from tiny cubes and drawn to the same scale as the sprites.
 // `paint(u, v, z)` says what's at a spot, counted along, across and up: [r, g, b], with a fourth, 1, for what glows. Nothing is there if it says null.
-export function carve(turn, [long, wide, high], paint) {
-  const R = Math.ceil(Math.hypot(long, wide)) + 3, W = 2 * R, H = R + high + 4, base = H - Math.ceil(R / 2) - 1, [c, s] = [Math.cos(turn), Math.sin(turn)];
+// It has a dark outline unless it's not `lined`, for what goes on where the next one begins.
+// Its front is `lift` higher than its back, for what's on a slope.
+export function carve(turn, [long, wide, high], paint, lined = true, lift = 0) {
+  const room = Math.ceil(Math.abs(lift) / 2), R = Math.ceil(Math.hypot(long, wide)) + 3, W = 2 * R, H = R + high + 4 + 2 * room, base = H - Math.ceil(R / 2) - 1 - room, [c, s] = [Math.cos(turn), Math.sin(turn)];
   const near = new Float32Array(W * H).fill(-1e9), dots = new ImageData(W, H), d = dots.data;
   for (let u = -long / 2; u <= long / 2; u += .5) for (let v = -wide / 2; v <= wide / 2; v += .5) {
     const x = u * c - v * s, y = u * s + v * c;
     for (let z = 0; z < high; z++) {
       const what = paint(u, v, z);
       if (!what) continue;
-      const i = Math.round(R + x - y), j = Math.round(base + (x + y) / 2 - z), k = j * W + i, depth = x + y + z;
+      const i = Math.round(R + x - y), j = Math.round(base + (x + y) / 2 - z - u * lift / long), k = j * W + i, depth = x + y + z;
       if (depth <= near[k]) continue;
       near[k] = depth;
       // Lit from the left, like the buildings. A side is whatever has nothing next to it.
       let light = 1.08;
-      if (paint(u, v, z + 1)) {
+      // One that's all inside only shows between two rows of the top, where a slope spreads those.
+      if (paint(u, v, z + 1) && !(lift && paint(u, v + 1, z) && paint(u, v - 1, z) && paint(u + 1, v, z) && paint(u - 1, v, z))) {
         const [a, b] = !paint(u, v + 1, z) ? [-s, c] : !paint(u, v - 1, z) ? [s, -c] : !paint(u + 1, v, z) ? [c, s] : [-c, -s];
         light = .7 + .28 * Math.max(0, b) - .04 * Math.max(0, a);
       }
@@ -23,26 +26,27 @@ export function carve(turn, [long, wide, high], paint) {
     }
   }
   const solid = (i, j) => i >= 0 && j >= 0 && i < W && j < H && near[j * W + i] > -1e9;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!solid(i, j) && (solid(i - 1, j) || solid(i + 1, j) || solid(i, j - 1) || solid(i, j + 1))) d.set([21, 17, 29, 210], (j * W + i) * 4);
+  if (lined) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!solid(i, j) && (solid(i - 1, j) || solid(i + 1, j) || solid(i, j - 1) || solid(i, j + 1))) d.set([21, 17, 29, 210], (j * W + i) * 4);
   const img = Object.assign(document.createElement('canvas'), {width: W, height: H});
   img.getContext('2d', {willReadFrequently: true}).putImageData(dots, 0, 0);  // it's read again to light it at night, which is slow from the graphics card
   return {img, ax: R, ay: base};
 }
 // The same thing facing each of 64 ways, carved when first needed.
 const WAYS = 64;
-export function facing(size, paint) {
+export function facing(size, paint, lined = true) {
   const had = [];
-  // Only the part between `from` and `to` along it, for what's halfway into a tunnel.
-  const show = (turn, from = -99, to = 99) => {
-    const k = (Math.round(turn / 2 / Math.PI * WAYS) % WAYS + WAYS) % WAYS, a = from < -size[0] / 2 ? -99 : Math.round(from / 2) * 2, b = to > size[0] / 2 ? 99 : Math.round(to / 2) * 2;
-    return (had[k] ??= {})[`${a} ${b}`] ??= carve(k * 2 * Math.PI / WAYS, size, a === -99 && b === 99 ? paint : (u, v, z) => u < a || u > b ? null : paint(u, v, z));
+  // Only the part between `from` and `to` along it, for what's halfway into a tunnel. On a slope, `climb` is how much higher it gets with each pixel.
+  const show = (turn, from = -99, to = 99, climb = 0) => {
+    const k = (Math.round(turn / 2 / Math.PI * WAYS) % WAYS + WAYS) % WAYS, a = from < -size[0] / 2 ? -99 : Math.round(from / 2) * 2, b = to > size[0] / 2 ? 99 : Math.round(to / 2) * 2, lift = Math.round(climb * size[0]);
+    return (had[k] ??= {})[`${a} ${b} ${lift}`] ??= carve(k * 2 * Math.PI / WAYS, size, a === -99 && b === 99 ? paint : (u, v, z) => u < a || u > b ? null : paint(u, v, z), lined, lift);
   };
   return Object.assign(show, {size, paint});  // what it's carved from, for whoever builds it in 3D
 }
 
 // ---------- the train ----------
 
-const WHITE = [226, 224, 216], ROOF = [176, 180, 194], RED = [196, 74, 60], DARK = [38, 38, 50], GLASS = [44, 56, 82], WARM = [255, 206, 120, 1];
+const WHITE = [226, 224, 216], ROOF = [176, 180, 194], RED = [196, 74, 60], DARK = [38, 38, 50], GLASS = [44, 56, 82];
+export const WARM = [255, 206, 120, 1];
 export const CAR = 25;
 const coach = end => facing([CAR, 8.5, 10], (u, v, z) => {
   const t = end ? Math.max(0, (u * end - CAR / 2 + 9) / 9) : 0, tall = 9.5 - 4.5 * t * t, half = 4.2 - 1.6 * t * t;  // the ends of the train slope down
@@ -85,18 +89,18 @@ export const station = (turn, side) => carve(turn, PLATFORM, platform(side));
 
 // ---------- the mouth of a tunnel ----------
 
-// It faces `turn`, with a bank of grass and rock behind it that runs into the mountain.
-export const MOUTH = [23, 27, 21], portal = (u, v, z) => {
-  const a = Math.abs(v), arch = z < 9 ? a < 5.8 : a * a + (z - 9) ** 2 < 34, ring = z < 9 ? a < 7.8 : a * a + (z - 9) ** 2 < 62, top = 18 - Math.max(0, a - 8) * 1.6;
+// It faces `turn`, with a bank of grass and rock behind it that runs into the mountain. A `gate` is `up` higher than one for ordinary trains.
+export const MOUTH = [23, 27, 21], gate = up => (u, v, z) => {
+  const a = Math.abs(v), wall = 9 + up, arch = z < wall ? a < 5.8 : a * a + (z - wall) ** 2 < 34, ring = z < wall ? a < 7.8 : a * a + (z - wall) ** 2 < 62, top = 18 + up - Math.max(0, a - 8) * 1.6;
   if (u < 7) {
-    const lump = Math.sin(u * .9 + v * .7) * 1.1 + Math.sin(u * .4 - v * 1.3), h = 19 + (u - 7) * .16 - (a / 13.4) ** 2.4 * 17 + lump;
+    const lump = Math.sin(u * .9 + v * .7) * 1.1 + Math.sin(u * .4 - v * 1.3), h = 19 + up + (u - 7) * .16 - (a / 13.4) ** 2.4 * (17 + up) + lump;
     if (z > h) return null;
     return z > h - 2.2 ? [58, 104, 58] : z > h - 4 && (Math.floor(u + v * 2) % 3) ? [46, 88, 50] : (Math.floor(u / 3) + Math.floor(z / 3)) % 3 ? [82, 82, 92] : [96, 96, 106];
   }
   if (z > top || a > 12) return null;
   if (arch) return u < 9 ? [16, 14, 22, 1] : null;
   if (z > top - 1.6) return [170, 162, 146];
-  if (ring) return (Math.floor(Math.atan2(z - 9, v) * 4) + 40) % 2 ? [160, 152, 137] : [139, 131, 117];
+  if (ring) return (Math.floor(Math.atan2(z - wall, v) * 4) + 40) % 2 ? [160, 152, 137] : [139, 131, 117];
   return z % 4 === 0 || (Math.floor(v) + (z >> 2) * 3) % 6 === 0 ? [96, 90, 82] : [121, 114, 103];
 };
-export const mouth = turn => carve(turn, MOUTH, portal);
+export const portal = gate(0), mouth = turn => carve(turn, MOUTH, portal);
