@@ -74,9 +74,37 @@ The buildings themselves come from `city.one`, and the small ones between them f
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
 | `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, and `hung` whether it hangs from a beam |
 
-## `train`: how it looks from a train (cab.js, cabland.js, cabshaders.js)
+## `train`: how it looks from a train (cab.js, cabin.js, cabland.js, cabshaders.js)
 
-See the head of `web/biomes/meadow/train.js`, which lists every field.
+The view from a train is in 3D. A biome hands over snippets of GLSL, a few numbers, and functions that build what stands there. The head of
+`web/biomes/meadow/train.js` says exactly what each is given and has to give back. The shaders are made anew when you board on another
+biome's map.
+
+| field | |
+|---|---|
+| `consts` | name → a declaration of GLSL that the shaders get: colours, lists of them, functions |
+| `water`, `land`, `bank`, `rock` | GLSL that colours the ground under water and out of it, the sides of cuttings, and mountains |
+| `plant`, `plants` | GLSL for what's round, such as trees and stones, and which sprites are drawn that way, and how big |
+| `horizon` | GLSL for what's far off all round |
+| `sky: null` or GLSL | a sky of its own, all of it |
+| `over: null` or GLSL | the last word on every spot of ground and things, such as light that dances or a blue that grows with distance |
+| `glass: null` or `(tools, map) => …`, and `pane` | what's see-through, such as a tube or a dome over a city: `glass` builds it, `pane` is the GLSL that colours it |
+| `colours: {clear, grey, fog}` | the sky's colours, each `[low, high]` |
+| `haze: {still, rain, snow, fog}` | how thick the air is, before `air.haze` |
+| `falls: null` or `now => ({much, speed, long, ink, near})` | what's in the air in place of rain and snow, such as bubbles or dust |
+| `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
+| `dry`, `tufts`, `stone`, `poles` | what stands along the line |
+| `tunnel` | which sort of mountain is over the tunnels |
+| `stand: null` or `(tools, map) => …` | what else stands there |
+| `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |
+| `platform: null` or `(tools, spot, map) => …` | a station |
+| `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
+| `cabin: null` or `{panes, room, desk, plates, wipers}` | the cab you sit in |
+
+What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
+whether the line is a beam overhead. `map.autos` and `map.afloat` are what drives and floats, `paint.paving`, `dirt` and `crops` colour streets
+and fields, and `air` tints the light, scales the haze and says whether there are clouds. A coach whose art has an `end` is built as the smooth
+tube of today's hanging train, not from its cubes.
 
 ## `city`: the city you zoom into (city.js, plots.js, streets.js)
 
