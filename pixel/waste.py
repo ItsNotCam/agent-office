@@ -33,7 +33,8 @@ OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey,
     "wslight": "#5c3012 #a8641b #eba93b #ffd571 #fff0b2 #fffdec",
     "wsglow": "#152d14 #28571b #4b9124 #84cd33 #c1f360 #f0ffb8",
     "wswood": "#1c1514 #33261f #4d3a2c #6a523c #896e51 #aa8f6d",
-    "wshide": "#381816 #5f2821 #8c3f2e #b45e42 #d28864 #eab594",
+    "wshide": "#34191c #552a2b #7d3f3b #a35c50 #c28270 #dcab96",
+    "wspink": "#4d252b #7a3f43 #a96060 #cf8882 #e8b2a7 #f6d6cb",
     "wscloth": "#51463a #7a6a55 #a59276 #cab893 #e6d8b5 #f8f0d8",
     "wsgreen": "#12291f #1d4530 #2c6242 #438055 #689f6d #9cc495",
     "wsbomb": "#1b2422 #2f3d38 #4b5e54 #6d8272 #93a690 #c2cdb2",
@@ -219,8 +220,7 @@ def strata(seed=0, tall=30):
         x, y, z = p.T
         q = z + 7 * np.sin(x / 31 + seed) + 6 * np.sin(y / 27 + seed * 2) + (x - y) * .15 + seed * 7
         k, h = np.floor(q / tall), np.mod(q, tall) / tall
-        crack = np.abs(np.mod((x - y) + 7 * np.sin(z / 13 + seed) + 3 * np.sin(z / 5), 47) - 9) < .8
-        return [((noise(k, seed) < .3) & (h < .3 + .4 * noise(k, seed + 9)), None, -.55), ((noise(k, seed) > .75) & (h < .5), None, .35), (crack & (noise(np.floor(z / 17), np.floor((x - y) / 47), seed) > .45), None, -1)]
+        return [((noise(k, seed) < .3) & (h < .3 + .4 * noise(k, seed + 9)), None, -.4)]
     f.world = True
     return f
 
@@ -410,7 +410,7 @@ def teeth(u, z, r, w, deep, turn, ramp, tip=1.17, half=.155, **k):
 
 def cog(u, z, r, w, turn, number="", say="wsdisc", on=True):
     """The door: one thick, flat plate of worn steel. A raised disc with a number, a groove, broad ribs, bolts, and a rim. No gaps in it anywhere."""
-    digits = written(number, max(1, r / 20))
+    digits = written(number, max(1, round(r / 24)))
     worn = lambda U, W, Z: noise(np.floor(U * 20 / r / 2), np.floor(Z * 20 / r / 2), 5)
 
     def face(U, W, Z, side):
@@ -456,11 +456,11 @@ def vault(state="open", number="12", r=20, roll=-1):
     collar = wheel(0, zc, R, -8 * k, 12 * k, "wscon", 28, skin=blocks)
     out = [collar.cut(wheel(0, zc, r * 1.04, -60 * k, 99 * k, "wscon", 30), *teeth(0, zc, r * 1.03, -60 * k, 99 * k, turn, "wsbrass", half=.17))]
     # the wings: low, round at their ends, a sunk field in each and three long slots, which are lit while someone's at home
-    glow = {"open": "wslight", "ajar": "wslight"}.get(state, "wsblack")
+    glow = {"open": "wslight", "ajar": "wsmust"}.get(state, "wsblack")
     for s in (-1, 1):
         u0, u1 = sorted((s * R * .7, s * end))
         f = 4 * k
-        into = lambda u, w, z, side: [(side // 100 >= 2, glow, .6 if state == "open" else -.8 if state == "ajar" else 0), (side // 100 == 1, None, -.8 if False else 0), (side == 101, None, -.9), (side == 0, None, .3),
+        into = lambda u, w, z, side: [(side // 100 >= 2, glow, 1 if state == "open" else 0), (side // 100 == 1, None, -.8 if False else 0), (side == 101, None, -.9), (side == 0, None, .3),
                                       ((side == 0) & (noise(np.floor(u / 4 / k), np.floor(z / 6 / k), 8) > .94), None, -.8)]
         wing = long_round(u0, -2, u1, top, -6 * k, 8.5 * k, "wscon", left=s < 0, right=s > 0, skin=into)
         wing.cut(long_round(u0 + (f if s < 0 else -9), f * 1.1, u1 - (f if s > 0 else -9), top - f, -.6 * k, 40, "wscon", left=s < 0, right=s > 0))
@@ -480,25 +480,25 @@ def vault(state="open", number="12", r=20, roll=-1):
         return out + cog(0, zc, r, -4.5 * k, turn, number, disc, on)
     # behind it: the hall, in blue panels under white light, a yellow walk with rails, and the door on its rack at the side
     far = 46 * k
-    hall = lambda u, w, z, side: [(side >= 100, "wspanel", .3), ((side == 101) & (np.mod(u + 2, 13 * k) < 1.6 * k), "wspanel", -1.4), ((side == 101) & (z > zc + r * .3) & (z < zc + r * .6), "wslight", 1.5),
+    hall = lambda u, w, z, side: [(side >= 100, "wsmust", -1 + 1.2 * (side == 101))] if state == "ajar" else [(side >= 100, "wspanel", .3), ((side == 101) & (np.mod(u + 2, 13 * k) < 1.6 * k), "wspanel", -1.4), ((side == 101) & (z > zc + r * .3) & (z < zc + r * .6), "wslight", 1.5),
                                   ((side >= 102) & (side != 105) & (np.mod(w, 10 * k) < 1.6 * k), "wslight", 1), (side == 105, "wscog", .8), ((side == 105) & (np.mod(w, 5 * k) < k), None, -1)]
     a, b = sorted((-roll * r * 1.4, roll * r * 2.9))
     room = block(a - 2, -far, -9, b - a + 4, far - 7.8 * k, zc + r * 1.3 + 9, "wspanel", skin=hall, glow=True)
     # the room's own walls are its hole's sides, numbered 100 and up: 101 is the far wall, 105 the floor
     f = max(2, zc - r * .98)
     out.append(room.cut(Lump([[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], [9, far - 3, b, -a, zc + r * 1.22, -f], "wspanel")))
-    out += [block(-r * .5, -far + 4, f, r, far + 2 * k, 1.8 * k, "wscog", lit=1, glow=True, skin=lambda u, w, z, side: [((side == 4) & (np.mod(w, 3 * k) < k), None, -1), (side < 4, "wsmust", 0), ((side == 4) & (np.abs(u) > r * .5 - 2 * k), "wsmust", 0)])]
-    for e in (-1, 1):
+    out += [] if state == "ajar" else [block(-r * .5, -far + 4, f, r, far + 2 * k, 1.8 * k, "wscog", lit=1, glow=True, skin=lambda u, w, z, side: [((side == 4) & (np.mod(w, 3 * k) < k), None, -1), (side < 4, "wsmust", 0), ((side == 4) & (np.abs(u) > r * .5 - 2 * k), "wsmust", 0)])]
+    for e in () if state == "ajar" else (-1, 1):
         out += [bar((e * r * .5, -far + 5, f + 9 * k), (e * r * .5, -3 * k, f + 9 * k), .8 * k, "wsmust", glow=True)] + [bar((e * r * .5, w, f), (e * r * .5, w, f + 9 * k), .7 * k, "wsmust", glow=True, lit=-.5) for w in np.arange(-far + 8, 0, 9 * k)]
-    way = {"ajar": .5, "open": 1.62}[state] * roll * r
-    out += cog(way, zc, r, -19 * k, turn - way / r, number, disc)
+    way = {"ajar": .1, "open": 1.62}[state] * roll * r                       # first it only draws back, which leaves a slit all round it, then it rolls aside
+    out += cog(way, zc, r, {"ajar": -15, "open": -19}[state] * k, turn - way / r, number, disc)
     out.append(block(-r * 2.4, -20 * k, f, r * 4.8, 7 * k, 1.6 * k, "wsmust", skin=lambda u, w, z, side: [((side == 4) & (np.mod(u, 4 * k) < 1.6 * k), "wsblack", 1)]))
     return out
 
 
 def lamp_of(state, r=20):
     zc = shape(r)[0]
-    return {"open": ((0, r * 1.1, zc * .8), r * 3.8, .72, (255, 226, 160)), "ajar": ((-r * .3, r * .9, zc * .8), r * 2.4, .5, (255, 200, 110))}.get(state)
+    return {"open": ((0, r * 1.1, zc * .8), r * 5.2, .95, (255, 244, 214)), "ajar": ((r * .3, r * .7, zc * .7), r * 1.9, .55, (255, 176, 60))}.get(state)
 
 
 def forecourt(r=20, deep=2.3, seed=0, on=True, gap=.34, roll=-1):
@@ -529,42 +529,33 @@ def opening(r=20, roll=-1):
 
 
 def cliff(seed=0, tall=150, r=20, wide=None, deep=70, crown=True, roll=-1):
-    """The rock an entrance lies in: a steep pale face of broken slabs, much higher and wider than what's in it. Its front is at w = 0."""
+    """The rock an entrance lies in: a steep pale face of a few large slabs, higher and wider than what's in it. Its front is at w = 0. Few planes and no small
+    cracks: the entrance has to come first."""
     g = np.random.default_rng(seed)
     zc, R, end, top = shape(r)
     k, out = r / 20, []
-    half = (wide or end * 2.5) / 2
-    n = 5
-    for i in range(n):                                                         # tall slabs side by side, highest in the middle
-        u = -half + (i + .5) * 2 * half / n + g.uniform(-5, 5) * k
-        t = tall * (1 - .42 * abs(i - (n - 1) / 2 + g.uniform(-.5, .5)) / (n / 2)) * g.uniform(.9, 1.05)
-        w1 = g.uniform(3, 8) * k
-        a = half / n * g.uniform(1.25, 1.55)
-        l, m = g.uniform(-.1, .1), g.uniform(.03, .07)
-        ns = [[l, 1, m], [1, .3, .1 + g.uniform(0, .1)], [-1, .3, .1 + g.uniform(0, .1)], [0, -1, .1], [0, 0, -1], [g.uniform(-.5, .5), .45, 1], [.7, g.uniform(-.2, .4), 1], [-.7, g.uniform(-.2, .4), 1], [g.uniform(-.3, .3), 1, .75]]
-        ps = [(u, w1, 0), (u + a, 0, 0), (u - a, 0, 0), (0, -deep * k, 0), (0, 0, -3), (u, -8 * k, t), (u + a * .5, 0, t * .97), (u - a * .5, 0, t * .97), (u, -2 * k, t * .86)]
-        out.append(Lump(ns, [np.dot(p, q) for p, q in zip(ns, ps)], "wsrock", skin=strata(seed + i)))
-    for i in range(5):                                                         # blocks that stick out of the face, over it and at both sides
-        a = i / 4 * np.pi
-        u, z = np.cos(a) * half * .86, max(0, np.sin(a) * tall * .52) + (top * .1 if i in (0, 4) else 0)
-        if abs(u) < end and z < zc + R + 6 * k:
-            z = zc + R + g.uniform(5, 16) * k
-        s = g.uniform(26, 44) * k
-        out.append(crag(u, g.uniform(-14, -6) * k, z, s * 1.4, s * .9, s * g.uniform(.6, 1), seed + 20 + i, lean=.22, peak=.6, sides=7))
+    half = (wide or end * 2.3) / 2
+    for i, (at, high) in enumerate(((-.6, .72), (.05, 1), (.68, .66))):
+        u, t, a, w1 = at * half, tall * high * g.uniform(.94, 1.06), half * g.uniform(.56, .66), g.uniform(2, 5) * k
+        ns = [[0, 1, .05], [1, .35, .14], [-1, .35, .14], [0, -1, .1], [0, 0, -1], [g.uniform(-.4, .4), .5, 1], [.8, .1, 1], [-.8, .1, 1], [g.uniform(-.25, .25), 1, .8]]
+        ps = [(u, w1, 0), (u + a, 0, 0), (u - a, 0, 0), (0, -deep * k, 0), (0, 0, -3), (u, -8 * k, t), (u + a * .5, 0, t * .95), (u - a * .5, 0, t * .95), (u, -2 * k, t * .84)]
+        out.append(Lump(ns, [np.dot(p, q) for p, q in zip(ns, ps)], "wsrock", skin=strata(seed + i), line=False))
+    for s in (-1, 1):                                                          # a shoulder of rock on both sides, that the wings run into
+        out.append(crag(s * (end + 13 * k), -10 * k, -2, 50 * k, 52 * k, tall * g.uniform(.3, .44), seed + 20 + s, lean=.2, peak=.5, sides=6))
     if crown:
-        for i in range(3):
-            out.append(crag((i - 1) * half * .62 + g.uniform(-9, 9) * k, -deep * .72 * k, tall * .3, half * 1.05, deep * 1.0 * k, tall * g.uniform(.72, 1.02) * (1.12 if i == 1 else .8), seed + 40 + i, lean=.34, peak=.6))
+        for i in (-1, 1):
+            out.append(crag(i * half * .42, -deep * .74 * k, tall * .2, half * 1.2, deep * 1.1 * k, tall * (1.02 if i == (-1) ** seed else .8), seed + 41 + i, lean=.36, peak=.6, sides=7))
     for l in out:
         l.cut(*opening(r, roll))
-    for i in range(6):                                                         # what has come down, at its foot
-        s = 1 if i % 2 else -1
-        out.append(crag(s * (end + g.uniform(6, 24) * k), g.uniform(1, 26) * k, -2, g.uniform(9, 20) * k, g.uniform(9, 17) * k, g.uniform(6, 14) * k, seed + 60 + i, lean=.35, peak=.5, sides=6))
+    for i in range(3):                                                         # what has come down, at its foot
+        s = -1 if i % 2 else 1
+        out.append(crag(s * (end + g.uniform(8, 22) * k), g.uniform(12, 26) * k, -2, g.uniform(11, 20) * k, g.uniform(10, 17) * k, g.uniform(7, 13) * k, seed + 60 + i, lean=.35, peak=.5, sides=6))
     return out
 
 
 def hold(state="open", number="12", seed=0, tall=150, r=20, roll=-1, **k):
     """A whole chat of a vault city: its entrance, the ground before it and the cliff it lies in."""
-    return vault(state, number, r, roll) + forecourt(r, seed=seed, on=state != "asleep", roll=roll) + cliff(seed, tall, r, roll=roll, **k)
+    return vault(state, number, r, roll) + forecourt(r, seed=seed, on=state == "open", roll=roll) + cliff(seed, tall, r, roll=roll, **k)
 
 
 def person(coat="wswood", k=1.):
@@ -636,26 +627,26 @@ def barrel(ramp="wsrust", glow=False):
 
 # ---------- the pack cow with two heads, and its covered wagon ----------
 
-def cow(step=0, hide="wshide", pack=False):
-    """It walks along u. `step` is 0 to 3."""
-    k, s = np.pi / 2 * step, np.sin
-    out = []
-    blotch = lambda p, side=None: None
-    patch = lambda u, w, z, side: [(noise(np.floor((u + z * .3) / 4 + 9), np.floor((z + w * .4) / 4)) > .72, "wscloth", -1)]
-    for i, (a, b) in enumerate(((-7, -3), (-7, 3), (6, -3), (6, 3))):
-        swing = 2.6 * s(k + (0, np.pi, np.pi, 0)[i])
-        out += [bar((a, b, 10), (a + swing * .4, b, 5), 1.9, hide, r2=1.4, lit=-.5), bar((a + swing * .4, b, 5), (a + swing, b, .4), 1.3, hide, lit=-1), block(a + swing - 1.3, b - 1.2, 0, 3, 2.4, 1.4, "wsblack")]
-    out += [ball(-2, 0, 13, 10.5, hide, 5.6, 6, skin=patch), ball(6, 0, 14.6, 6, hide, 5.2, 5.6, skin=patch), ball(-5, 0, 7.4, 3, "wsred", 2.6, 2.2, lit=1)]
-    for b in (-1, 1):                                                    # two necks, two heads that look apart
-        nod = .5 * s(k + b)
-        out += [bar((9, b * 2, 15.5), (15, b * 5, 17.5 + nod), 2.7, hide, r2=2.1), ball(17, b * 5.8, 17.4 + nod, 3.6, hide, 2.5, 2.7), ball(20, b * 6.6, 16 + nod, 2.2, "wshide", 1.9, 1.8, lit=1)]
+def cow(step=0, hide="wshide", pack=False, look=(0, 0), nod=(0, 0)):
+    """The two-headed pack cow. It walks along u. `step` is 0 to 3, and `look` and `nod` say how far each head turns aside and down, as the two don't always agree."""
+    k, s, out = np.pi / 2 * step, np.sin, []
+    pale = lambda u, w, z, side: [(noise(np.floor((u + z * .5) / 6 + 9), np.floor((z + w * .4) / 5)) > .74, "wscloth", -1)]
+    for i, (a, b) in enumerate(((-8, -3.4), (-8, 3.4), (6, -3.6), (6, 3.6))):
+        swing = 2.8 * s(k + (0, np.pi, np.pi, 0)[i])
+        out += [bar((a, b, 11), (a + swing * .4, b, 5.5), 2.3, hide, r2=1.5, lit=-.5), bar((a + swing * .4, b, 5.5), (a + swing, b, .6), 1.4, hide, lit=-1), block(a + swing - 1.4, b - 1.3, 0, 3.2, 2.6, 1.7, "wsblack")]
+    out += [ball(-3, 0, 14, 10.5, hide, 6, 6.2, skin=pale), ball(5.5, 0, 16.4, 6.4, hide, 6, 6.6, skin=pale), ball(-6, 0, 7.6, 3.4, "wspink", 3, 2.6)]
+    for b, turn, down in ((-1, look[0], nod[0]), (1, look[1], nod[1])):     # two necks and two long faces, side by side
+        w0, z0 = b * 6 + turn * .5, 19.5 - down
+        h, m = np.array([16.5, w0, z0]), np.array([21.5, w0 + turn + b * .6, z0 - 4.2])
+        out += [bar((8, b * 2.6, 17), tuple(h - [1, 0, .6]), 3.4, hide, r2=2.7), ball(*h, 3.5, hide, 3, 3.1), bar(tuple(h), tuple(m), 2.7, hide, r2=1.9, sides=8), ball(*(m + [.4, 0, 0]), 2, "wspink", 1.8, 1.7, lit=-.6)]
         for e in (-1, 1):
-            m = b * 5.6 + e * 1.8
-            out.append(bar((15.6, m, 19.4 + nod), (15.4, m + e * 2.6, 21), .8, "wscream", r2=.7))
-            out.append(bar((15.4, m + e * 2.6, 21), (16.4, m + e * 2.9, 23.4), .7, "wscream", r2=.3))
-    out.append(bar((-12, 0, 15), (-13.6, .4, 8), .7, hide, r2=.9))
-    if pack:
-        out += [block(-6, -6.6, 13, 9, 13.2, 4, "wswood", lit=1), block(-5, -5, 17, 7, 10, 4, "wscloth")]
+            p = h + [-1, e * 2, 2.2]
+            q = p + [0, e * 4, 1.2]
+            out += [bar(tuple(p), tuple(q), 1.1, "wscream", r2=.9), bar(tuple(q), tuple(q + [1.8, e * .6, 3.4]), .9, "wscream", r2=.3), ball(*(h + [2.2, e * 2.5, .9]), .8, "wsblack", lit=-1, line=False)]
+    out += [bar((-13, 0, 16), (-15, .4, 8), .8, hide, r2=.5), ball(-15, .4, 7, 1.4, "wsblack")]
+    if pack:                                                                # when it carries its load itself: crates, a barrel, a rolled blanket and a pan
+        out += [block(-10, -7.4, 16, 14, 14.8, 2.4, "wsrust"), block(-9, -6.5, 18.4, 7, 8, 7, "wsmust", lit=-.6), block(-1.5, -3, 18.4, 6, 8, 5, "wsteal", lit=-.6), bar((-8, 4.6, 21), (3, 4.6, 21), 2.6, "wscloth"),
+                bar((-7, -1, 28), (2, -1, 28), 3.4, "wsrust", 10), wheel(-3, 12, 2.6, 7.6, 1, "wsteel", 10)]
     return out
 
 
@@ -678,10 +669,10 @@ def wagon(turn=0., cloth="wscloth"):
     return out
 
 
-def team(step=0, turn=0.):
+def team(step=0, turn=0., **k):
     """Cow, shaft and wagon, the middle of it all at 0."""
-    out = [l.put((21, 0, 0)) for l in cow(step)] + [l.put((-19, 0, 0)) for l in wagon(turn)]
-    return out + [bar((-3, w, 8), (24, w * 1.3, 11), .8, "wswood", lit=1) for w in (-4.6, 4.6)]
+    out = [l.put((23, 0, 0)) for l in cow(step, **k)] + [l.put((-19, 0, 0)) for l in wagon(turn)]
+    return out + [bar((-3, w, 8), (28, w * 1.5, 12.5), .8, "wswood", lit=1) for w in (-4.6, 4.6)]
 
 
 # ---------- settlements ----------
@@ -855,38 +846,26 @@ def boiler():
 
 # ---------- what the bombs do ----------
 
-def boil(seed=0, hot=0.):
-    """The skin of a cloud: lumpy, dark below and in its folds, and lit from inside while it's hot."""
-    def f(p):
-        x, y, z = p.T
-        n = noise(np.floor(x / 5), np.floor(y / 5), np.floor(z / 5) + seed)
-        return [(n > .8, None, -.6), (n < .1 + hot * .35, "wsfire", 1)]
-    f.world = True
-    return f
-
-
 def cloud(t=.6, seed=3):
-    """The cloud of a bomb, `t` from 0 (the flash is just over) to 1 (it stands in full, and drifts off)."""
-    g = np.random.default_rng(seed)
-    hot = max(0, 1 - t * 1.5)
-    out, high = [], 26 + 118 * t ** .7
-    cap = 20 + 34 * t ** .6
-    ramp = "wsfire" if t < .22 else "wssmoke"
-    k = dict(soft=1, line=False, skin=boil(seed, hot))
-    for i in range(int(4 + 12 * t)):                                          # the stem
-        z = high * i / (4 + 12 * t)
-        q = i / (4 + 12 * t)
-        out.append(ball(*g.uniform(-2, 2, 2), z, (13 - 6 * np.sin(q * np.pi)) * (.7 + .4 * t), ramp if q > .25 else "wssmoke", lit=.2 - .8 * (q < .6), **k))
-    n = 11
-    for i in range(n):                                                        # the rolling ring of the cap
-        a = i * 2 * np.pi / n
-        out.append(ball(np.cos(a) * cap * .72, np.sin(a) * cap * .72, high + g.uniform(-3, 3), cap * .43 * g.uniform(.9, 1.12), ramp, lit=.1, **k))
-        out.append(ball(np.cos(a + .3) * cap * .55, np.sin(a + .3) * cap * .55, high - cap * .24, cap * .3, "wsfire", lit=1.1 - t * 1.3, glow=t < .8, **{**k, "skin": None}))
-    for i in range(8):
-        a = i * 2 * np.pi / 7
-        far = cap * .42 * (i < 7)
-        out.append(ball(np.cos(a) * far, np.sin(a) * far, high + cap * (.34 if i < 7 else .5), cap * .42, ramp, lit=.35, **k))
-    for i in range(15):                                                       # dust that runs out over the ground
-        a, far = i * 2 * np.pi / 15, (20 + 50 * t) * g.uniform(.85, 1.1)
-        out.append(ball(np.cos(a) * far, np.sin(a) * far, 1, 9 * g.uniform(.7, 1.2), "wsdust", rz=6, soft=1, line=False))
+    """The cloud of a bomb, `t` from 0 (the flash is just over) to 1 (it stands in full, and drifts off): a cap of rolling lumps lit from below, a stem with a
+    skirt, and dust that runs out over the ground."""
+    g, k, out = np.random.default_rng(seed), dict(soft=.8, line=False), []
+    high, cap = 24 + 96 * t ** .7, 18 + 36 * t ** .6                          # how high the cap's middle is, and how wide it is
+    hot = max(0., 1 - t * 1.25)
+    for i in range(16):                                                       # the stem, wide at its foot and where it opens into the cap
+        q = i / 15
+        rad = cap * (.2 + .3 * (1 - q) ** 4 + .16 * q ** 5)
+        out.append(ball(*g.uniform(-.05, .05, 2) * cap, high * q * .94 + 2, rad, "wsfire" if q > .55 - hot * .5 else "wssmoke", rz=rad * .8, lit=-.2 + hot * .5 - .6 * (q > .55) * (1 - hot), **k))
+    for ring, (n, far, up, size) in enumerate(((13, .78, -.12, .30), (13, .82, .10, .30), (11, .62, .36, .31), (7, .34, .56, .31), (1, 0, .64, .32))):   # the cap, from its hem up
+        for i in range(n):
+            a = (i + ring * .5) * 2 * np.pi / n
+            f = cap * far * g.uniform(.93, 1.07)
+            fire = ring == 0 or (hot > .3 and ring < 4)
+            out.append(ball(np.cos(a) * f, np.sin(a) * f, high + cap * up + g.uniform(-1.5, 1.5), cap * size * g.uniform(.88, 1.12), "wsfire" if fire else "wssmoke", lit=(.35 + hot * .5 if ring else .9 - t * .5), **k))
+    out.append(ball(0, 0, high + cap * .1, cap * .72, "wsfire", rz=cap * .5, line=False))
+    far = 16 + 62 * t                                                         # the skirt of dust
+    n = int(far * .62)
+    for i in range(n):
+        a, f = i * 2 * np.pi / n, far * g.uniform(.93, 1.05)
+        out.append(ball(np.cos(a) * f, np.sin(a) * f, 1, 8.4 * g.uniform(.8, 1.15), "wsdust", rz=(8 - 4.5 * t) * g.uniform(.8, 1.1), **k))
     return out
