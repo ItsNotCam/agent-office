@@ -5,11 +5,12 @@ from test_rooms import CHROME, result
 
 START = """
 import {settle} from '/towns.js';
+import {kindsOf} from '/kinds.js';
 import {railway, timetable} from '/railway.js';
 import {rng} from '/ground.js';
 import {build} from '/map.js';
 import {sheet} from '/scene.js';
-const BIOME = 'meadow', KEPT = BIOME === 'meadow' ? 'map' : `map ${BIOME}`, settled = list => settle(list, BIOME), named = list => JSON.stringify([...BIOME === 'meadow' ? [] : [BIOME], ...list.map(c => [c.key, c.k])]);
+const BIOME = 'meadow', KEPT = BIOME === 'meadow' ? 'map' : `map ${BIOME}`, settled = list => settle(list, BIOME), named = list => JSON.stringify([...BIOME === 'meadow' ? [] : [BIOME], ...list.map(c => [c.key, c.k, ...kindsOf(list, BIOME).has(c.key) ? [kindsOf(list, BIOME).get(c.key)] : []])]);
 localStorage.setItem('biome', BIOME);
 const bad = new Set(), say = m => bad.add(m), r = rng('test'), STATES = ['working', 'idle', 'needs', 'dormant', 'failed', 'thinking'];
 if (!sheet.complete) await new Promise(done => sheet.onload = done);
