@@ -50,7 +50,7 @@ export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes']}
 }
 
 // What's in a park, as {ground(x, y), put}. Whatever stands in it keeps away from the streets behind it, so it never hides one.
-export function furnish(park, on, {cars = CARS} = {}) {
+export function furnish(park, on, {cars = CARS, low = LOW} = {}) {
   const {cells, roll, kind} = park;
   const put = [], add = (name, x, y, z = 1) => put.push({name, x, y, z}), mine = (x, y) => on(x, y) === park;
   const [l, t] = [0, 1].map(k => Math.min(...cells.map(c => c[k])) * PITCH), [r, b] = [0, 1].map(k => (Math.max(...cells.map(c => c[k])) + 1) * PITCH);
@@ -91,7 +91,7 @@ export function furnish(park, on, {cars = CARS} = {}) {
     });
   }
   if (kind === 'homes') {
-    cells.forEach(([i, j], k) => add(LOW[Math.floor(roll(`low ${k}`) * LOW.length)], i * PITCH + 1.5, j * PITCH + 1.5));
+    cells.forEach(([i, j], k) => { if (low.length) add(low[Math.floor(roll(`low ${k}`) * low.length)], i * PITCH + 1.5, j * PITCH + 1.5); });
     trees(.5, (x, y) => !lawn(x, y));
   }
   if (kind === 'cars') {

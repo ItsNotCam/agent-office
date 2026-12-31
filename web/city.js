@@ -8,7 +8,7 @@ import {PITCH, clear, reach} from './traffic.js';
 import {hung} from './trains.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
-export const ONE = biome('meadow').city.one;  // for towns.js, until it asks the biome
+export const ONE = biome().city.one;  // for towns.js, until it asks the biome
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
 
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'}, WORST = ['red', 'on', 'calm', 'off'];
@@ -74,6 +74,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
   const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null};
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
+  s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in
   s.tick = dt => {
     if (hut) hut.spin();
     else s.center.roof.name = `${s.center.name}-roof-${turn(s)}`;

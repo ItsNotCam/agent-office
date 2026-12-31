@@ -65,10 +65,10 @@ function street(x, y, {arms, shut}) {
 export function streets({
   tiles = {},  // other names for road, zebra, pave, grass, dirt, water, bank
   props = {},  // other names for what stands about: tree, bush, bench-r, pond, court, bays, low-…, and the metro's metro-…
-  low = LOW,  // the small buildings on empty blocks
+  low,  // the small buildings on empty blocks and in parks of homes, instead of the meadow's
   outside = block,  // what's on a block that's neither a building's nor in a park
   parks = {},  // {kinds, edge}: which kinds of park there are in the city and past its edge, see parks.js
-  beyond = null,  // (x, y, past, plan) => another tile for one that many tiles past the city's edge, or nothing
+  beyond = null,  // (x, y, past, plan) => another tile for one that many tiles past the city's edge, '' to leave it bare, or nothing to keep it
   vehicles = {...LOOKS, parked: CARS},  // {car, moto, bus, parked}: what drives, and what stands in car parks
   walkers = 'walker',
   trees = 'tree-small',  // by every building
@@ -93,10 +93,10 @@ export function streets({
     if (traffic?.key !== key) traffic = Object.assign(new Traffic(n, joined.shut, {looks: drives, walkers: !!walkers, stops: !!stops}), {key});
     const sim = traffic;
     const sides = v => [Math.floor(v / PITCH), Math.floor((v + 2) / PITCH)], mine = (x, y) => sides(x).some(i => sides(y).some(j => used.has(`${i},${j}`)));  // a street belongs to the blocks on both sides
-    // The tile there instead, past the city's edge.
+    // What's there instead, past the city's edge: a tile's name, '' for nothing at all, or null when it's as it would be anyway.
     const over = (x, y) => {
-      const past = Math.max(-x, -y, x - W + 1, y - W + 1);
-      return past > 0 && !mine(x, y) && beyond?.(x, y, past, plan) || null;
+      const past = Math.max(-x, -y, x - W + 1, y - W + 1), other = past > 0 && !mine(x, y) ? beyond?.(x, y, past, plan) : null;
+      return other || other === '' ? other : null;
     };
     const lay = (name, x, y) => { if (name) s.lay(name, x, y); };
     const stand = (name, x, y, z) => name && plan.stand(name, x, y, z);
@@ -108,7 +108,7 @@ export function streets({
       const flat = [], put = [], seen = new Set(), get = (key, make) => {
         if (!made.has(key)) {
           const {put: all, ...rest} = make();
-          made.set(key, {...rest, put: all.flatMap(p => { const name = prop(p.name); return name && !over(Math.floor(p.x + .5), Math.floor(p.y + .5)) ? [{...p, name}] : []; })});
+          made.set(key, {...rest, put: all.flatMap(p => { const name = prop(p.name); return name && over(Math.floor(p.x + .5), Math.floor(p.y + .5)) === null ? [{...p, name}] : []; })});
         }
         if (!seen.has(key)) seen.add(key), put.push(...made.get(key).put);
         return made.get(key);
@@ -116,9 +116,9 @@ export function streets({
       // What's on the tile, off the buildings' own.
       const floor = (x, y) => {
         const past = over(x, y);
-        if (past) return past;
+        if (past !== null) return past;
         const park = joined.on(x, y), i = Math.floor(x / PITCH), j = Math.floor(y / PITCH);
-        if (park) return get(park, () => furnish(park, joined.on, {cars})).ground(x, y);
+        if (park) return get(park, () => furnish(park, joined.on, {cars, low})).ground(x, y);
         if (road(x) || road(y)) return street(x, y, joined);
         const {lake, ground} = get(`${i},${j}`, () => `${i},${j}` === stop ? SQUARE(i, j) : outside(i, j, from, Math.min(i, j) >= 0 && Math.max(i, j) < n, {low, cars}));
         return lake && inner(x) && inner(y) ? 'water' : ground;
@@ -162,7 +162,7 @@ export function streets({
     const moving = () => {
       for (const [j, way, t] of poles) t.name = `${signals}-${sim.shows(j, way)}`;
       const out = [], add = (name, x, y, z, mid, fade = 1) => out.push({name, x, y, z, order: mid, moves: true, fade});
-      const gone = (x, y) => over(Math.floor(x), Math.floor(y));  // nothing drives where the city has ended
+      const gone = (x, y) => over(Math.floor(x), Math.floor(y)) !== null;  // nothing drives where the city has ended
       for (const l of sim.lanes) for (const v of l.all) {
         const {x, y, dir} = sim.spot(l, v), past = Math.max(-x, -y, x - W, y - W);  // tiles past the chats' part of town, where traffic is dimmed like the rest
         const fade = clear(n, x + .5, y + .5) * (1 - .5 * Math.max(0, Math.min(1, (past - 1) / 4))) * (1 - .6 * far(x + .5, y + .5)), slack = v.kind === 'bus' ? 0 : .06;
