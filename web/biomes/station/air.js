@@ -16,12 +16,12 @@ const drawn = (name, W, H, ink) => kept[name] ??= (() => { const img = sheetOf(W
 const LONG = 960, TALL = 170, SIDE = 480;
 const ribbon = () => { const wave = (x, n, p) => sin(x / LONG * TAU * n + p); return drawn('ribbon', LONG, TALL, (x, y, b) => {
   const up = (128 + wave(x, 1, 0) * 26 + wave(x, 3, 1) * 10 - y) / 104, much = max(0, .46 + .34 * wave(x, 2, 2) + .18 * wave(x, 5, 5) + .14 * wave(x, 29, 0) + .1 * wave(x, 67, 4)), v = up < 0 ? max(0, 1 + up * 9) : (1 - up) ** 1.3;
-  return up < 1 && v * much > b * .9 + .08 ? up < .13 ? [186, 255, 244, 160] : up < .42 ? [84, 208, 218, 135] : up < .7 ? [140, 126, 232, 125] : [232, 112, 176, 115] : null;
+  return up < 1 && v * much > b * .9 + .08 ? up < .13 ? [186, 255, 244, 215] : up < .42 ? [84, 208, 218, 190] : up < .7 ? [140, 126, 232, 170] : [232, 112, 176, 160] : null;
 }); };
 function solar(c, [l, t, r, b], unit, clock, much) {
   const dot = 2 * max(1, round(unit)), img = ribbon(), wide = LONG * dot, high = TALL * dot;
-  for (let n = 0, y = t - 40 * dot; y < b; n++, y += round(high * 1.9)) {
-    c.globalAlpha = much * (.5 + .14 * sin(clock * .6 + n * 2));
+  for (let n = 0, y = t - 40 * dot; y < b; n++, y += round(high * 1.6)) {
+    c.globalAlpha = much * (.68 + .14 * sin(clock * .6 + n * 2));
     for (let x = l - wrap(l - round(clock * (9 + n % 3 * 3) + n * 590) * dot, wide); x < r; x += wide) c.drawImage(img, x, y, wide, high);
   }
   const all = kept.sparks ??= (r => Array.from({length: 80}, () => [r() * SIDE, r() * SIDE, r()]))(rng('station sparks')), size = max(1, round(unit)), span = round(SIDE * unit);
@@ -34,13 +34,15 @@ function solar(c, [l, t, r, b], unit, clock, much) {
 
 // ---------- drifting gas ----------
 
+// Banks of it, like those of the nebula itself, but nearer.
 const GAS = 512, gas = () => { const s = (v, n, p) => sin(v / GAS * TAU * n + p); return drawn('gas', GAS, GAS, (x, y, b) => {
-  const bend = s(x, 1, 2) * 30 + s(x, 3, 0) * 11, v = .5 + .26 * s(y + bend, 2, 0) + .2 * s(x + y, 1, 1) + .14 * s(y + bend * 2 - x, 5, 3) + .09 * s(x * 3 + y, 3, 2);
-  const step = floor((v - .34) * 7 + b); return step > 0 ? [[142, 72, 112, 74], [170, 90, 116, 104], [196, 114, 122, 128], [214, 138, 132, 146]][min(3, step - 1)] : null;
+  const u = x + s(y, 1, 1) * 34 + s(x + y, 2, 4) * 12, v = y + s(x, 1, 0) * 46 + s(x - y, 2, 2) * 16 + s(x * 2 + y, 3, 1) * 5;
+  const thick = .02 + .24 * s(v * 2 + u, 1, 0) + .16 * s(v * 3 + u, 1, 2.4) + .1 * s(v * 5 + u * 2, 1, 1) + .05 * s(v * 9 + u * 2, 1, 3) + .12 * s(u - v, 1, 5), step = floor(thick * 8 + b);
+  return step > 0 ? [[118, 66, 122, 60], [150, 82, 124, 92], [186, 104, 122, 118], [216, 136, 130, 140]][min(3, step - 1)] : null;
 }); };
 function drifting(c, [l, t, r, b], unit, clock, much) {
   const img = gas(), side = GAS * 2 * max(1, round(unit));
-  for (const [go, down, one] of [[7, 0, .85], [-4, 211, .55]]) {
+  for (const [go, down, one] of [[7, 0, .9], [-4, 211, .6]]) {
     c.globalAlpha = much * one;
     for (let y = t - wrap(t - down * side / GAS, side); y < b; y += side) for (let x = l - wrap(l - round(clock * go * unit), side); x < r; x += side) c.drawImage(img, x, y, side, side);
   }

@@ -5,14 +5,15 @@ const {min} = Math, LOBBY = 'fbd07d fff1c4 eba349';
 const octo = (half, cut, at = 24) => { const a = at - half, b = at + half; return [[b, b - cut], [b - cut, b], [a + cut, b], [a, b - cut], [a, a + cut], [a + cut, a], [b - cut, a], [b, a + cut]]; };
 const style = (above, turn, more) => ({above, turn, lobby: LOBBY, snow: '', ...more});
 const PLACES = [[[4, 29, 14, 12], [20, 33, 14, 14], [32, 12, 15, 14]], [[10, 30, 13, 15], [31, 25, 14, 12], [32, 8, 11, 14]]], SLIM = [21, 21, 18, 18, 15, 15, 12, 12];
-const DISH = () => [box(17, 17, 2, 14, 14, 4), ball(24, 24, 18, 13, 10, .9)], FINS = () => [box(10, 10, 2, 18, 12, 6), box(32, 8, 2, 2, 30, 11), box(38, 8, 2, 2, 30, 11), box(12, 30, 2, 8, 8, 4)];
+const near = all => all.map(s => ({...s, layer: 5}));  // what's left out from afar, see shapes.js
+const DISH = () => [...near([box(17, 17, 2, 14, 14, 4)]), ball(24, 24, 18, 13, 10, .9)], FINS = () => [box(10, 10, 2, 18, 12, 6), ...near([box(32, 8, 2, 2, 30, 11), box(12, 30, 2, 8, 8, 4)]), box(38, 8, 2, 2, 30, 11)];
 // The three kinds of towers there are, as pixel/station.py builds them.
 const block = (above, roof) => style(above, k => `-${k % 2}`, {outline: (k, o) => octo(20 + o, 7), roof});
 const rack = () => style(28, k => `-${k % 4}`, {
-  base: () => [box(8, 8, 0, 32, 32, 14)], floor: k => [box(12, 12, 0, 24, 24, 11), ...PLACES[k % 2].map(([x, y, w, d]) => box(x, y, 1, w, d, 9))],
-  roof: () => [box(9, 9, 0, 30, 30, 2.4), box(12, 12, 2.4, 13, 13, 7), box(28, 16, 2.4, 8, 16, 4), box(17, 17, 9, 6, 6, 14), box(14, -10, 16, 12, 24, 1), box(14, 26, 16, 12, 24, 1)],
+  base: () => [box(8, 8, 0, 32, 32, 14)], floor: k => [box(12, 12, 0, 24, 24, 11), ...PLACES[k % 2].map(([x, y, w, d], n) => ({...box(x, y, 1, w, d, 9), layer: n < 2 ? 4 : 5}))],
+  roof: () => [box(9, 9, 0, 30, 30, 2.4), ...near([box(12, 12, 2.4, 13, 13, 7), box(28, 16, 2.4, 8, 16, 4)]), box(17, 17, 9, 6, 6, 14), box(14, -10, 16, 12, 24, 1), box(14, 26, 16, 12, 24, 1)],
 });
-const spire = () => style(32, k => `-${min(7, k)}`, {outline: (k, o) => octo(SLIM[min(7, k)] + o, SLIM[min(7, k)] * .42), roof: () => [box(17, 17, 3, 14, 14, 8), box(20, 20, 11, 8, 8, 6)]});
+const spire = () => style(32, k => `-${min(7, k)}`, {outline: (k, o) => octo(SLIM[min(7, k)] + o, SLIM[min(7, k)] * .42), roof: () => [box(17, 17, 3, 14, 14, 8), ...near([box(20, 20, 11, 8, 8, 6)])]});
 
 export default {
   styles: {stnband: rack(), stnteal: spire(), stncoral: rack(), stnrose: block(24, FINS), stndish: block(34, DISH), stnslate: spire(), stnamber: block(24, FINS)},

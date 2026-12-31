@@ -57,8 +57,8 @@ await change('station');
 const bad = new Set(), say = m => bad.add(m), chats = [...Array(40).keys()].map(k => ({id: `c${k}`, title: `${k}`, state: 'working', from: k % 7 === 3 ? {id: `c${k - 1}`, title: ''} : null, agents: []}));
 try {
   for (const count of [0, 1, 2, 5, 12, 40]) for (const high of [1, 9]) {
-    const fams = families(chats.slice(0, count)), {n, dc, at, look} = spread(fams, false, null, 'station'), name = `${count} chats, ${high} high`;
-    const blocks = fams.flat(2).filter(c => at[c.id]).map(c => ({id: c.id, group: c.id, style: look[c.id], i: at[c.id][0], j: at[c.id][1], floors: Array(high).fill('on')}));
+    const fams = families(chats.slice(0, count)), of = Object.fromEntries(fams.flatMap(f => f.map(([c]) => [c.id, f[0][0].id]))), {n, dc, at, look} = spread(fams, false, null, 'station'), name = `${count} chats, ${high} high`;
+    const blocks = fams.flat().map(([c]) => ({id: c.id, group: c.id, style: look[of[c.id]], i: at[c.id][0], j: at[c.id][1], floors: Array(high).fill('on')}));
     const s = build(document.createElement('canvas'), n, dc, blocks, [], null, 'station'), {x, y, r} = s.wheels[0], mid = dc.map(v => v * PITCH + 2.5);
     if (Math.hypot(x - mid[0], y - mid[1]) > .01) say(`${name}: the data center isn't in the hub`);
     for (const b of blocks) if (Math.hypot(b.i * PITCH + 2.5 - x, b.j * PITCH + 2.5 - y) > r + .1) say(`${name}: a tower stands off the wheel`);
@@ -82,7 +82,7 @@ const {kinds, sort, now, pick, drift} = await import('/weather.js'), bad = new S
 try {
   land('station');
   const {falls, murk, tell} = biome('station').train;
-  if (kinds().map(([k]) => k).join() !== 'random,clear,solarwind,storm,fog,meteors,meteorstorm') say(`the menu has ${kinds().map(([k]) => k)}`);
+  if (kinds().map(([k]) => k).join() !== 'random,clear,fog,storm,meteors,meteorstorm,solarwind') say(`the menu has ${kinds().map(([k]) => k)}`);
   for (const [k, own] of [['clear', ''], ['solarwind', 'solar'], ['storm', 'ions'], ['fog', 'gas'], ['rain', ''], ['snow', ''], ['cloudy', '']]) {
     pick(k); for (let n = 0; n < 200; n++) drift(.1, {bounds: [0, 0, 900, 600]});
     if (now.kind !== (own ? k : 'clear')) say(`${k} is ${now.kind}`);

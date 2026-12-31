@@ -76,7 +76,7 @@ export default {
   haze: {still: 0, rain: 0, snow: 0, fog: .05},
   edge: () => [0, -9], shadow: 'vec3(.66, .6, .68)', tufts: null, stone: null, poles: false, plants: {}, tunnel: 0,
   tell: (now, still) => [now.solar ?? 0, now.ions ?? 0, still ? 0 : 1, 0],
-  murk: now => ({thick: (now.gas ?? 0) * .8, gloomy: false}),
+  murk: now => ({thick: (now.gas ?? 0) * .5, gloomy: false}),
   falls: ({solar = 0}) => ({much: solar * .3, speed: .05, blow: 2.6, long: 0, ink: [.66, .96, .93, .9]}),  // sparks on the wind, and nothing else ever falls
   people,
   board: ['#1d1e30', '#f0813f', '#2f3148', '#fbf3e3'],

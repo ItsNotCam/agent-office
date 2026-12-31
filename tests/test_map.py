@@ -6,6 +6,7 @@ from test_rooms import CHROME, result
 START = """
 import {settle} from '/towns.js';
 import {kindsOf} from '/kinds.js';
+import {keeper} from '/chart.js';
 import {railway, timetable} from '/railway.js';
 import {rng} from '/ground.js';
 import {build} from '/map.js';
@@ -40,7 +41,7 @@ for (let seed = 0; seed < 6; seed++) for (let n = 1; n <= 12; n++) {
   if (!Object.values(was).flat().every(Number.isFinite)) say(`${name}: a city is nowhere`);
   if (moved(was, mids(settled(list))).length) say(`${name}: cities move when nothing has changed`);
   if (seed < 2 && n % 3 !== 2) {
-    const rail = railway(start.all, start.dc), {total, where} = timetable(rail);
+    const rail = railway(start.all, start.dc, keeper(start.all, BIOME)), {total, where} = timetable(rail);
     if (!rail.line.flat().every(Number.isFinite) || rail.stops.length !== n) say(`${name}: the railway is broken`);
     rail.line.forEach((p, k) => { const q = rail.line[(k + 1) % rail.line.length]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .2) say(`${name}: the railway has a gap`); });
     for (const c of start.all) for (const q of c.plots) if (rail.line.some(p => Math.hypot(p[0] - c.x - q.x, p[1] - c.y - q.y) < 1.6)) say(`${name}: the railway runs through a house of ${c.key}`);
@@ -131,11 +132,12 @@ try {
 
 CAB = """
 import * as land from '/cabland.js';
-import {central} from '/biomes.js';
+import {biome, central} from '/biomes.js';
 import {hide} from '/map.js';
 import {faces} from '/shapes.js';
 import {scatter} from '/paint.js';
 const canvas = document.createElement('canvas'), until = list => painted(canvas, list, 'the map');
+const floats = !!biome(BIOME).train.holes;  // where there's no ground there's no grass on it, and nothing for light to fall on
 const whole = (mesh, name) => {
   const v = mesh.v.subarray(0, mesh.n * land.FLOATS);
   if (!mesh.n || !v.every(Number.isFinite)) say(`${name} is empty or has a corner nowhere`);
@@ -147,7 +149,7 @@ try {
     const name = `${n} repos`, list = repos(n, name);
     await until(list);
     const s = build(canvas, list, () => {}), {rail} = s.site, made = land.build(s.site, new Map(list.map(t => [t.key, t.key]))), {v, i} = made.ground;
-    whole(made.mesh, `${name}: what stands there`), whole(made.small, `${name}: the grass`), whole(made.detailed.mesh, `${name}: the mountains and lamps`), whole(made.pools, `${name}: the light`);
+    whole(made.mesh, `${name}: what stands there`), floats || whole(made.small, `${name}: the grass`), whole(made.detailed.mesh, `${name}: the mountains and lamps`), floats || whole(made.pools, `${name}: the light`);
     for (const all of land.sorted(s).values()) if (all.some(t => faces(t.name))) {
       const near = land.houses(s, all), far = land.houses(s, all, true);
       whole(near, `${name}: the houses`), whole(far, `${name}: the houses from afar`);
@@ -228,7 +230,8 @@ try {
     await new Promise(done => setTimeout(done, 1500));
     hide(false);
     await until(more);
-    if (build(canvas, more, () => {}).site.all[0].used.length === s.site.all[0].used.length) say(`${name}: a new chat has no house after a ride`);
+    const towers = s => s.site.all[0].used.filter(q => q.tall).length;  // a plan may have but so many plots, and then a tower takes the place of something low
+    if (towers(build(canvas, more, () => {})) <= towers(s)) say(`${name}: a new chat has no house after a ride`);
   }
 } catch (e) { say(e.stack); }
 """

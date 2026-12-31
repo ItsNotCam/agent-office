@@ -88,7 +88,7 @@ function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores
   return even(way.reverse(), .3, false).map(([x, y], k) => [x, y, Math.max(.5, Math.min(1 + Math.sin(k * .07) * .3, room(x, y) - 2.3))]);
 }
 // How far from its middle the line keeps away from a city of its kind, or null where the buildings alone say so: see `keep` of `towns` in docs/BIOMES.md.
-const keeper = (all, key) => all.some(c => c.set) || [undefined, ...all.map(c => c.kind)].some(kind => biome(key, kind).towns.keep) ? c => biome(key, c.kind).towns.keep?.(c) ?? (c.set ? c.ext : null) : null;
+export const keeper = (all, key) => all.some(c => c.set) || [undefined, ...all.map(c => c.kind)].some(kind => biome(key, kind).towns.keep) ? c => biome(key, c.kind).towns.keep?.(c) ?? (c.set ? c.ext : null) : null;
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
