@@ -564,7 +564,7 @@ export function build(map, names, things = [], up = 0) {
     if (lit.length) look.lamps ? look.lamps(tools, lit) : lamps(detailed, lit);
   }
   look.stand?.(tools, map), look.glass?.(tools, map);
-  for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
+  if (biome(land.biome).map.glow !== false) for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
   return {mesh, small, detailed, pools, glass: tools.glass?.n ? tools.glass : null, mouths, inside, at, ground: ground(map, look.edge), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
 }
 // Puts something together from boxes, in sixteenths of a tile from its foot and turned `way`. The graphics card draws what each is made of.

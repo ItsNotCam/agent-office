@@ -63,7 +63,7 @@ const walkway = (way, long, red) => once(`${way} ${long} ${red}`, () => {
   return {img, ax, ay};
 });
 // How far the wall of floor k is from the middle of a tower, in sixteenths of a tile.
-const wall = (style, k, way) => ({stnband: 19.4, stncoral: 20, stndish: 18.5, stnslate: 19.5, stnrose: way === 'x' ? 18.6 : 19})[style] ?? 21 - 2.1 * min(7, k);
+const SLIM = [21, 21, 18, 18, 15, 15, 12, 12], wall = (style, k) => style === 'stnteal' || style === 'stnslate' ? SLIM[min(7, k)] : 20;
 function link(s, {plot, base, floor: storey}, {group, style, a, b, floors}) {
   const [p, q] = a[0] + a[1] < b[0] + b[1] ? [a, b] : [b, a], way = abs(q[0] - p[0]) > abs(q[1] - p[1]) ? 'x' : 'y', [x, y] = plot(...p), all = floors.length;
   for (const k of all > 3 ? [all - 1, floor(all / 2) - 1] : [all - 1]) if (k >= 0) {

@@ -130,7 +130,7 @@ function dress(card, key) {
   const ground = groundShader(feel, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
   card.cabin.fit(feel.cabin);
   for (const t of [card.sheet, card.lights]) if (t) gl.deleteTexture(t);
-  return Object.assign(card, sheeted(gl), {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(feel)), sky: program(gl, skyShader(feel, clouds)), glass: feel.glass && program(gl, glassShader(feel)),
+  return Object.assign(card, sheeted(gl), {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: feel.holes ? null : program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(feel)), sky: program(gl, skyShader(feel, clouds)), glass: feel.glass && program(gl, glassShader(feel)),
     models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
@@ -275,8 +275,8 @@ function draw(s, dt) {
   const put = (x, y, z, turn) => { gl.uniform3f(at('u_place'), x, y, z), gl.uniformMatrix3fv(at('u_turn'), false, turn); };
   const place = (x, y, z, way, tilt = 0) => { const c = Math.cos(way), s = Math.sin(way); put(x, y, z, [c, s, tilt, -s, c, 0, 0, 0, 1]); };
   const mouths = () => { gl.uniform3fv(at('u_right'), eye.flat), gl.uniform1i(at('u_many'), on.mouths.length), on.mouths.length && gl.uniform4fv(at('u_mouths'), on.mouths.flat()), place(0, 0, 0, 0); };
-  gl.disable(gl.STENCIL_TEST), gl.colorMask(false, false, false, false);
-  at = use(card.deepGround), wander(pick(on.ground));
+  gl.disable(gl.STENCIL_TEST), gl.colorMask(false, false, false, false), pick(on.ground);
+  if (card.deepGround) at = use(card.deepGround), wander(on.ground);  // ground with holes in it hides less than it seems to
   gl.colorMask(true, true, true, true), count();
 
   at = use(card.things);

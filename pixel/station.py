@@ -1,4 +1,4 @@
-"""The space station: chunky towers in bright colours, each on a small garden, the hub with its fans that is the data center, and what stands about on the decks."""
+"""The space station: towers of hull plates, capsules and trusses, the hub with its fans that is the data center, and what stands about on the decks."""
 import numpy as np
 
 from engine import LEFT, NAMES, TOP, Sprite, colours, noise
@@ -22,139 +22,180 @@ FLOOR = 11  # how high one floor is, as in the city
 
 # ---------- the towers ----------
 
-# There's no air out there, so nothing stands open: a tower is a stack of pressure hulls with a steel ring where two of them join, round windows, and a hatch to get in by. What's
-# green grows under glass.
+# There's no air out there, so nothing stands open and nothing is soft: it's all flat plates, slits for windows, trusses and gear that's bolted on. There are three kinds: armoured
+# blocks, capsules clamped round a core of lattice, and slim ones like the hull of a ship.
 
 def windows(state):
     """How a window looks for a number from 0 to 1, for every state."""
-    on = lambda v: ("amber", 1) if v > .55 else ("amber", 0) if v > .14 else ("navy", -1)
+    on = lambda v: ("amber", 1) if v > .5 else ("amber", 0) if v > .18 else ("navy", -1)
     return {"on": on, "on2": on, "on3": on, "off": lambda v: ("navy", 0) if v > .8 else ("navy", -1),
             "red": lambda v: ("red", 1 if v > .4 else 0), "calm": lambda v: ("leaf", 1 if v > .4 else 0)}[state]
 
 
-STATES = ("on", "on2", "on3", "off", "red", "calm")
+STATES, HULL = ("on", "on2", "on3", "off", "red", "calm"), NAMES.index("sthull")
 
 
-def ports(wall, gap, look, seed, mid=6.4, r=2.7, bands=()):
-    """Round windows in a frame of steel, `gap` from one to the next. `bands` are (from, to, colour, steps) that run round the wall."""
+def octo(half, cut, o=0):
+    """A square with its corners cut off."""
+    a, b = 24 - half - o, 24 + half + o
+    return [(b, b - cut), (b - cut, b), (a + cut, b), (a, b - cut), (a, a + cut), (a + cut, a), (b - cut, a), (b, a + cut)]
+
+
+def armour(wall, accent, seed, look, low=6.4, high=9):
+    """Plates with seams between them: most have a slit of a window, some are bare in another colour, and some are louvres."""
     def skin(side, along, length, z):
-        n = max(1, int((length - 2) // gap))
-        a = along - (length - n * gap) / 2
-        cell = np.floor(a / gap)
-        far = np.hypot(a - cell * gap - gap / 2, z - mid)
-        frame = (cell >= 0) & (cell < n) & (far < r + 1.1)
-        name, step, on = np.full(z.shape, NAMES.index(wall)), np.zeros(z.shape, int), frame.copy()
-        for lo, hi, ramp, k in bands:
-            m = (z >= lo) & (z < hi) & ~frame
-            name[m], step[m], on = NAMES.index(ramp), k, on | m
-        name[frame], step[frame] = NAMES.index("sthull"), -1
-        for c in np.unique(cell[frame]):
-            ramp, k = look(float(noise(int(c), side, seed)))
-            m = frame & (cell == c) & (far < r)
-            name[m], step[m] = NAMES.index(ramp), k
+        name, step, on = np.full(z.shape, NAMES.index(wall)), np.zeros(z.shape, int), np.zeros(z.shape, bool)
+        wide = length / max(1, round(length / 10.4))
+        plate = np.floor(along / wide)
+        u = along - plate * wide
+        seam = (u < .8) | (z % 11 < .9)
+        step[seam], on = -1, on | seam
+        for c in np.unique(plate):
+            m, luck = (plate == c) & ~seam, float(noise(int(c), side, seed))
+            if luck > .74:
+                m &= (z > 1.6) & (z < 9.8)
+                name[m], on = NAMES.index(accent), on | m
+            elif luck < .2 and length > 12:
+                m &= (np.floor(z) % 2 == 1) & (z > 2) & (z < 9) & (u > 2) & (u < wide - 1.4)
+                name[m], step[m], on = HULL, -1, on | m
+            else:
+                m &= (z > low) & (z < high) & (u > 1.8) & (u < wide - 1.2)
+                ramp, k = look(float(noise(int(c), side, seed + 7)))
+                name[m], step[m], on = NAMES.index(ramp), k, on | m
         return on, name, step
     return skin
 
 
-def front(points, x=24):
-    """How far towards us an outline comes at `x`, which is where its hatch goes."""
-    inside = lambda y: all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0 for p, q in zip(points, points[1:] + points[:1]))
-    return next(y for y in np.arange(52, 0, -.25) if inside(y))
-
-
-def glass(x0, y0, rx, ry=None, hoops=0, spokes=0, glint=.3):
-    """What a glasshouse shows: leaves in clumps behind pale ribs, `hoops` of them across it or `spokes` from its top down, and a streak of light."""
-    ry = ry or rx
-
-    def skin(x, y, z):
-        u, v = (x - x0) / rx, (y - y0) / ry
-        rib = (np.abs((u + 1) / 2 * hoops % 1 - .5) < hoops * .55 / rx / 2) if hoops else (np.abs(np.arctan2(v, u) / 2 / np.pi * spokes % 1 - .5) < .075 / np.maximum(np.hypot(u, v), .12)) & (np.hypot(u, v) > .1)
-        shine = ~rib & (np.abs(v - glint) < .1) & (np.abs(u + .1) < .62)
-        leaf = noise(np.floor(x / 2.4), np.floor(y / 2.4), np.floor(z / 2.4))
-        name = np.where(rib, NAMES.index("stcream"), np.where(shine, NAMES.index("sky"), NAMES.index("leaf")))
-        return np.ones(x.shape, bool), name, np.where(rib, -1, np.where(shine, 1, np.where(leaf > .66, 0, -1)))
+def sparks(wall, seed, look):
+    """A dark hull full of tiny lights."""
+    def skin(side, along, length, z):
+        i, j = np.floor(along / 3), np.floor(z / 3.4)
+        on = (along % 3 < 1.5) & (z % 3.4 > 1.5) & (z > 1.4) & (along > 2) & (along < length - 2) & (noise(i, j, side, seed) > .46)
+        name, step = np.full(z.shape, NAMES.index(wall)), np.where(z < 1, -1, 0)
+        for a, b in {(int(a), int(b)) for a, b in zip(i[on], j[on])}:
+            m = on & (i == a) & (j == b)
+            ramp, k = look(float(noise(a, b, seed + side)))
+            name[m], step[m] = NAMES.index(ramp), k
+        return on | (z < 1), name, step
     return skin
 
 
-def bubble(s, x, y, r=5):
-    """A bush under a glass of its own."""
-    return s.tube(x, y, 1.6, r + .7, 1.6, "stcream", lit=-1).ball(x, y, 3.2, r, "leaf", 0, half=True, skin=glass(x, y, r, spokes=5))
-
-
-def bottle(s, x, y, ramp, r=2.3, h=6):
-    """Air, in a tank with a round top."""
-    return s.tube(x, y, 1.6, r, h, ramp, lit=-1).ball(x, y, 1.6 + h, r, ramp, 0, half=True, line=False)
-
-
 def plates(s):
-    """The square of deck a tower is clamped on, with a pale kerb."""
-    seams = lambda f, x, y, z: np.where((f == TOP) & ((np.floor(x) % 14 == 9) | (np.floor(y) % 14 == 9)), -1, 0)
-    s.box(-6, -6, 0, 60, 60, 1.6, "stcream", lit=-1).box(-4, -4, 1.6, 56, 56, .2, "stdeck", seams, -1, line=False)
+    """The square of deck a tower is bolted on, with a line of yellow along the side where you arrive."""
+    seams = lambda f, x, y, z: np.where((f == TOP) & ((np.floor(x) % 12 == 6) | (np.floor(y) % 12 == 6)), -1, 0)
+    s.box(-6, -6, 0, 60, 60, 2, "sthull", seams, 0)
+    for x in range(-6, 54, 6):
+        s.box(x, 51, 1.9, 3, 3, .2, "amber", lit=-1, line=False)
+
+
+def hatch(s, y, frame="stcream", door="storange"):
+    s.box(18, y - 3, 2, 12, 8, 10, frame, lit=0).box(20, y + 5, 2.6, 8, .4, 8, door, lit=0, line=False)
+    s.box(21.4, y + 5.3, 3.4, 5.2, .3, 6.4, "sthull", lit=-1, line=False).box(22.6, y + 5.5, 6.6, 2.8, .2, 1.8, "amber", lit=1, line=False)
 
 
 def mast(s, x, y, z, h):
-    return s.box(x - .6, y - .6, z, 1.2, 1.2, h, "sthull", lit=1).dot(x, y, z + h + 1, "red", 4).dot(x, y, z + h + 2, "red", 4)
+    s.box(x - .7, y - .7, z, 1.4, 1.4, h, "sthull", lit=1).box(x - 3, y - .5, z + h * .6, 6, 1, 1, "sthull", lit=1)
+    return s.dot(x, y, z + h + 1, "red", 4).dot(x, y, z + h + 2, "red", 4)
 
 
-def style(name, wall, shape, turns=1, gap=9, smooth=True, lift=0, bands=lambda k: (), roof=None, trim="stcream"):
-    """A tower: `shape(k, o)` is the outline of floor k, `o` outside its wall. `roof(s, k)` stands on top."""
-    joint = lambda s, k, z=0: s.prism(shape(k, .9), z, 1.6, "sthull", 1, smooth=smooth, line=False)
+fins = lambda f, x, y, z: -1 * (np.floor(y) % 4 == 0)
+cells = lambda f, x, y, z: np.where((f == TOP) & ((np.floor(x) % 5 == 0) | (np.floor(y) % 6 == 0)), 2, 0)
+
+
+def radiators(s, accent):
+    s.box(10, 10, 2.4, 18, 12, 6, "stcream", lambda f, x, y, z: -1 * (np.floor(x) % 6 == 0), -1).box(32, 8, 2.4, 2, 30, 11, "stcream", fins, 0).box(38, 8, 2.4, 2, 30, 11, "stcream", fins, 0)
+    mast(s.box(12, 30, 2.4, 8, 8, 4, accent, lit=-1), 16, 16, 8, 14)
+
+
+def dish(s, accent):
+    s.box(17, 17, 2.4, 14, 14, 4, accent, lit=-1).box(21, 21, 6, 6, 6, 5, "sthull", lit=0).ball(24, 24, 18, 13, "stcream", rz=10, lit=0).ball(23, 26.4, 21, 10.4, "stdeck", rz=7.4, lit=0, line=False)
+    s.box(23, 26, 20, 1.4, 1.4, 11, "sthull", lit=1).dot(23.6, 26.6, 32, "red", 4)
+
+
+def keep_all(name, turns, floor, base, roof):
     for k in range(turns):
         for j, state in enumerate(STATES):
-            keep(joint(Sprite(f"{name}-{state}-{k}", (3, 3)).prism(shape(k, 0), 0, FLOOR, wall, lift, ports(wall, gap, windows(state), len(name) * 91 + k * 40 + j * 17, bands=bands(k)), smooth, line=False), k))
-    for k in range(turns):
-        s = Sprite(f"{name}-roof-{k}", (3, 3)).prism(shape(k, .9), 0, 2, "sthull", 1, smooth=smooth).prism(shape(k, -1.6), 2, .1, trim, lift - 1, smooth=smooth, line=False)
-        roof(s, k)
-        keep(s)
-    out = shape(0, 1)
+            keep(floor(Sprite(f"{name}-{state}-{k}", (3, 3)), k, windows(state), len(name) * 91 + k * 40 + j * 17))
+        keep(roof(Sprite(f"{name}-roof-{k}", (3, 3)), k))
     s = Sprite(f"{name}-base", (3, 3))
     plates(s)
-    bubble(s, 0, 48, 4.4), bottle(s, 47, -1, "storange"), bottle(s, 52, 3, "stcream")
-    s.prism(shape(0, 2.4), 1.8, 2, "sthull", 0, smooth=smooth).prism(out, 3.8, 10.2, wall, lift - 1, ports(wall, 10, windows("on"), 60 + len(name), 9, 2.6), smooth)
-    y = front(out)
-    s.box(17.6, y - 3, 1.8, 12.8, 6, 11, trim, lit=0)  # the hatch: round, in orange, with a small window
-    s.ball(24, y + 3, 7.2, 4.8, "storange", 1, ry=.8).ball(24, y + 3.7, 7.2, 3.5, "sthull", 0, ry=.6, line=False).ball(24, y + 4.2, 8, 1.5, "amber", 1, ry=.5, line=False)
-    keep(bubble(s, 48, 48, 4.4))
+    keep(base(s))
 
 
-def cap(ramp, r, high, lit=0):
-    """A round end, as every hull has one, with the collar that a shuttle docks to."""
+def block(name, wall, accent, foot, top):
+    """Armoured blocks, with a dark gap from one to the next."""
+    def floor(s, k, look, seed):
+        s.prism(octo(17, 6), 0, 2, "black", -1, line=False).prism(octo(20, 7), 2, 9, wall, -1, armour(wall, accent, seed, look))
+        return s if k else s.box(41, 14, 1, 4.6, 9, 8, "sthull", lit=1).box(10, 43, 2, 12, 3, 7, foot, lambda f, x, y, z: -1 * (np.floor(x) % 3 == 0), 0)
+
+    def base(s):
+        hatch(s.prism(octo(22, 8), 2, 12, foot, -1, armour(foot, accent, 60 + len(name), windows("on"), 5, 8.6)), 46, door=accent)
+        return s
+
     def roof(s, k):
-        q = r(k) if callable(r) else r
-        s.ball(24, 24, 2, q, ramp, lit, rz=high, half=True).tube(24, 24, high - .6, 5.4, 3.6, "sthull", lit=0).tube(24, 24, high + 3, 3.8, 1.6, "storange", lit=0)
-        mast(s, 24, 24, high + 4.6, 7)
-    return roof
+        top(s.prism(octo(20, 7, .8), 0, 2.4, "sthull", 1), accent)
+        return s
+    keep_all(name, 2, floor, base, roof)
 
 
-def radiators(s, k):  # what gets rid of the heat: pale fins that stand on edge, and two tanks
-    for y in (12, 19, 26):
-        s.box(9, y, 2, 21, 1.4, 9, "stcream", lambda f, x, y, z: -1 * (np.floor(x) % 5 == 0), 0)
-    s.ball(37, 14, 7, 5, "stcoral", 1).ball(37, 27, 7, 5, "stcream", 0)
-    mast(s, 14, 37, 2, 14)
+def rack(name, inks, accent):
+    """Capsules, each a box of its own with one window, clamped on all sides of a core of lattice. Every other floor has them elsewhere."""
+    lattice = lambda f, x, y, z: np.where(f == TOP, 0, np.where((np.floor((x if f == LEFT else y) + z) % 6 == 0) | (np.floor((x if f == LEFT else y) - z) % 6 == 0), 1, -2))
+    PLACES = ((4, 29, 14, 12, "l"), (20, 33, 14, 14, "l"), (32, 12, 15, 14, "r")), ((10, 30, 13, 15, "l"), (31, 25, 14, 12, "r"), (32, 8, 11, 14, "r"))
+
+    def floor(s, k, look, seed):
+        s.box(12, 12, 0, 24, 24, 11, "sthull", lattice, 0)
+        for n, (x, y, w, d, face) in enumerate(PLACES[k % 2]):
+            ink, (ramp, on) = inks[(k * 3 + n) % len(inks)], look(float(noise(n, k, seed)))
+            s.box(x, y, 1, w, d, 9, ink, lambda f, a, b, c: np.where((f != TOP) & ((c < 2) | (c > 9)), -1, 0), -1)
+            if face == "l":
+                s.box(x + w / 2 - 3.4, y + d, 3, 6.8, .3, 5, "sthull", lit=-1, line=False).box(x + w / 2 - 2.4, y + d + .2, 4, 4.8, .3, 3, ramp, lit=on, line=False)
+            else:
+                s.box(x + w, y + d / 2 - 3.4, 3, .3, 6.8, 5, "sthull", lit=-1, line=False).box(x + w + .2, y + d / 2 - 2.4, 4, .3, 4.8, 3, ramp, lit=on, line=False)
+        return s
+
+    def base(s):
+        hatch(s.box(8, 8, 2, 32, 32, 12, "sthull", lambda f, x, y, z: -1 * (np.floor(z) % 4 == 3), 0), 40, door=accent)
+        return s
+
+    def roof(s, k):  # solar wings on a truss
+        s.box(9, 9, 0, 30, 30, 2.4, "sthull", lit=1).box(12, 12, 2.4, 13, 13, 7, "stcream", lit=-1).box(28, 16, 2.4, 8, 16, 4, accent, lit=-1)
+        for x in (17, 21.4):
+            for y in (17, 21.4):
+                s.box(x, y, 9, 1.6, 1.6, 14, "sthull", lit=1, line=False)
+        s.box(14, -10, 16, 12, 24, 1, "stslate", cells, -1).box(14, 26, 16, 12, 24, 1, "stslate", cells, -1)
+        return s.box(16, 16, 22, 8, 8, 1.4, "sthull", lit=1).dot(20, 20, 24.6, "red", 4)
+    keep_all(name, 4, floor, base, roof)
 
 
-def dish(s, k):
-    s.tube(24, 24, 2, 7, 4, "sthull", lit=0).ball(24, 24, 16, 13, "stcream", rz=10, lit=0).ball(23, 26.4, 19, 10.4, "stdeck", rz=7.4, lit=0, line=False)
-    s.box(23, 26, 18, 1.4, 1.4, 11, "sthull", lit=1).dot(23.6, 26.6, 30, "red", 4)
+SLIM = (21, 21, 18, 18, 15, 15, 12, 12)
 
 
-def wings(s, k):  # two sails of solar cells on a post
-    cells = lambda f, x, y, z: np.where((f == TOP) & ((np.floor(x) % 6 == 0) | (np.floor(y) % 7 == 3)), 2, 0)
-    s.tube(24, 24, 2, 9, 4, "stcream", lit=-1).box(22.6, 22.6, 6, 2.8, 2.8, 9, "sthull", lit=1)
-    s.box(17, -8, 14, 14, 27, 1, "stslate", cells, -1).box(17, 29, 14, 14, 27, 1, "stslate", cells, -1).box(23.2, 19, 14, 1.6, 10, 1.4, "sthull", lit=1, line=False)
-    mast(s, 24, 24, 15, 7)
+def spire(name, wall, accent):
+    """Like the hull of a ship: slimmer every other floor, full of tiny lights, with fins along its edges."""
+    def floor(s, k, look, seed):
+        h = SLIM[k]
+        s.prism(octo(h, h * .42), 0, 11, wall, -1, sparks(wall, seed, look)).box(23 + h, 22, 0, 4, 4, 11, accent, lit=-1).box(22, 23 + h, 0, 4, 4, 11, accent, lit=-1)
+        return s.prism(octo(h, h * .42, 1.4), 9, 2, "sthull", 1) if k % 2 else s
+
+    def base(s):
+        hatch(s.prism(octo(23, 9), 2, 12, "sthull", 0, sparks("sthull", 5 + len(name), windows("on"))), 47, accent, "stcream")
+        return s
+
+    def roof(s, k):
+        h = SLIM[k]
+        s.prism(octo(h, h * .42), 0, 3, "sthull", 1).box(17, 17, 3, 14, 14, 8, wall, lit=-1).box(20, 20, 11, 8, 8, 6, "sthull", lit=0)
+        return mast(s, 24, 24, 17, 12)
+    keep_all(name, 8, floor, base, roof)
 
 
-soft = lambda half, r=13: lambda k, o: rounded(24 - half - o, 24 + half + o, r)
-steps = lambda k, o: soft(21 - 1.7 * k, 14 - .8 * k)(k, o)  # each hull is a little slimmer than the one below
-can = lambda r: lambda k, o: ring(64, r + o)
-style("stnband", "stcream", can(20), turns=2, gap=10.4, bands=lambda k: () if k == 0 else ((1.6, 11, "storange", 0),), roof=cap("stcream", 18.4, 11))
-style("stnteal", "stteal", steps, turns=8, gap=10, roof=cap("stteal", lambda k: 19 - 1.7 * k, 9), trim="stteal")
-style("stncoral", "stcoral", soft(20), gap=11.5, roof=radiators, trim="stcoral")
-style("stnrose", "strose", can(20.6), gap=10.4, roof=cap("strose", 19, 13), bands=lambda k: ((9.6, 11, "stcream", 0),), trim="strose")
-style("stndish", "stcream", soft(19, 11), gap=11, roof=dish, bands=lambda k: ((1.6, 2.8, "stteal", 0),))
-style("stnslate", "stslate", soft(19.5, 12), gap=10.4, roof=wings, bands=lambda k: ((9.8, 11, "stslate", 1),), trim="stslate")
-style("stnamber", "stamber", steps, turns=8, gap=10, roof=cap("stamber", lambda k: 19 - 1.7 * k, 9), trim="stamber")
+rack("stnband", ("stcream", "storange", "stcream", "stdeck", "stcream"), "storange")
+spire("stnteal", "stteal", "stcream")
+rack("stncoral", ("stcoral", "stcream", "stdeck", "stcoral", "stslate"), "stcoral")
+block("stnrose", "stcream", "strose", "strose", radiators)
+block("stndish", "stcream", "stteal", "stslate", dish)
+spire("stnslate", "stslate", "storange")
+block("stnamber", "stdeck", "stamber", "stamber", radiators)
 
 
 # ---------- the hub, which is the data center ----------
@@ -202,9 +243,21 @@ for turn in (0, 1):
 # ---------- small ones ----------
 
 # They're of the same plates as the deck, a step darker than the towers, so those come first.
-s = Sprite("stn-low-green", (3, 3)).box(0, 2, 0, 42, 38, 2, "stdeck", lit=0)  # two long glasshouses
-for y in (11.5, 30.5):
-    s.ball(21, y, 2, 20, "leaf", 0, ry=8.6, rz=9.5, half=True, skin=glass(21, y, 20, 8.6, hoops=6))
+def glasshouse(s, x, y, z, w, d, ribs):
+    """What's green grows under glass: upright panes, and a roof of them that leans in from both sides to a pale ridge."""
+    leaves = lambda f, a, b, c: (noise(np.floor(a / 2.4), np.floor(b / 2.4), np.floor(c / 2.4)) > .6) * 1
+    parts = [(0, 4, 0)] + [(4 + k, 1, (k + 1) * d * .055) for k in range(7)]
+    for at, h, off in parts:
+        s.box(x, y + off, z + at, w, d - 2 * off, h, "leaf", leaves, -1, line=False)
+    for k in range(ribs + 1):
+        for at, h, off in parts:
+            s.box(x - .4 + k * (w - .8) / ribs, y + off - .3, z + at, 1.4, d - 2 * off + .6, h + .2, "stcream", lit=-1, line=False)
+    s.box(x - .4, y - .4, z, w + 1, d + .8, 1.4, "stcream", lit=-1).box(x + 2, y + d + .1, z + 2, w * .4, .2, 1.2, "sky", lit=1, line=False)
+    return s.box(x - .4, y + d / 2 - 1, z + 11, w + 1, 2, 1, "stcream", lit=0)
+
+
+s = Sprite("stn-low-green", (3, 3)).box(0, 1, 0, 42, 40, 2, "sthull", lit=0)
+glasshouse(s, 2, 3, 2, 38, 16, 5), glasshouse(s, 2, 23, 2, 38, 16, 5)
 keep(s)
 s = Sprite("stn-low-crates", (3, 3))  # what the shuttles bring
 for x, y, z, w, d, h, ramp, k in ((2, 3, 0, 18, 11, 9, "storange", -2), (23, 4, 0, 16, 11, 9, "stdeck", 0), (3, 20, 0, 18, 11, 9, "stteal", -2), (5, 21, 9, 14, 9, 8, "stdeck", 0), (26, 22, 0, 11, 16, 9, "stslate", -2)):
@@ -214,10 +267,12 @@ s = Sprite("stn-low-vents", (3, 3)).box(2, 4, 0, 36, 32, 8, "stdeck", ribs, 0)  
 for x, y in ((11, 13), (29, 13), (11, 28), (29, 28)):
     s.tube(x, y, 8, 6.4, 2.6, "sthull", lit=1).tube(x, y, 10.5, 5, .2, "sthull", lambda f, a, b, z, x=x, y=y: np.where(np.floor((np.arctan2(b - y, a - x) / np.pi + 2) * 3 % 2) == 0, 0, -2), -1)
 keep(s)
-s = Sprite("stn-low-cafe", (3, 3)).box(1, 1, 0, 40, 40, 1.6, "stdeck", lit=-1)  # a lounge with a view, all glass on top
-s.prism(ring(64, 17, 0, 21, 21), 1.6, 8, "stcream", -1, ports("stcream", 9, windows("on"), 5, 5.8, 2.2), smooth=True).prism(ring(64, 17.8, 0, 21, 21), 9.6, 1.6, "stcoral", 0, smooth=True)
-s.ball(21, 21, 11.2, 15, "sky", -2, rz=9, half=True, skin=lambda x, y, z: (np.abs(np.arctan2(y - 21, x - 21) / np.pi * 4 % 1 - .5) < .8 / np.maximum(np.hypot(x - 21, y - 21), 1.4), np.full(x.shape, NAMES.index("stcream")), np.full(x.shape, 0)))
-keep(s.tube(21, 21, 19.6, 3.4, 2, "stcoral", lit=0))
+low = lambda half, cut: [(x - 3, y - 3) for x, y in octo(half, cut)]
+s = Sprite("stn-low-cafe", (3, 3)).box(1, 1, 0, 40, 40, 1.6, "sthull", lit=0)  # a lounge with a view, its roof all panes
+s.prism(low(18, 7), 1.6, 8, "stdeck", 0, armour("stdeck", "stcoral", 5, windows("on"), 4, 7.4)).prism(low(18.8, 7), 9.6, 1.6, "stcoral", 0)
+for k in range(5):
+    s.prism(low(15 - k * 1.8, 6 - k * .6), 11.2 + k, 1, "sky", -2 + k % 2, line=False)
+keep(s.prism(low(6.4, 2.4), 16.2, 1.4, "stcream", 0))
 s = Sprite("stn-low-tanks", (3, 3)).box(2, 2, 0, 38, 38, 1.6, "stdeck", lit=-1)  # air and water
 for x, y, r, h in ((12, 12, 8.4, 15), (30, 12, 7, 11), (12, 30, 7, 11), (30, 30, 7.6, 13)):
     s.tube(x, y, 1.6, r, h, "stdeck", lambda f, a, b, z: -1 * (np.floor(z) % 5 == 4), 0).tube(x, y, 1.6 + h, r * .6, 2, "sthull", lit=1)
@@ -241,13 +296,15 @@ pad("stn-low-pad", 21, 21), pad("stn-pad", 24, 30)
 
 # ---------- on the decks of a city ----------
 
-s = Sprite("stn-park", (3, 3))  # a garden to walk in, under two long roofs of glass with a hall between them
+s = Sprite("stn-park", (3, 3))  # gardens to walk in, with a hall between them
 plates(s)
-for y in (9, 39):
-    s.box(-3, y - 11.6, 1.6, 54, 23.2, 1.6, "stcream", lit=-1).ball(24, y, 3.2, 25.4, "leaf", 0, ry=10.8, rz=13, half=True, skin=glass(24, y, 25.4, 10.8, hoops=7))
-keep(s.box(18, 19, 1.6, 12, 10, 8, "stcream", lit=0).box(17, 18.6, 9.6, 14, 10.8, 1.6, "storange", lit=0))
+glasshouse(s, -3, -2, 2, 54, 20, 7), glasshouse(s, -3, 29, 2, 54, 20, 7)
+keep(s.box(18, 18.6, 2, 12, 10.4, 9, "stcream", lit=0).box(17, 18.2, 11, 14, 11, 1.6, "storange", lit=0))
 keep(Sprite("stn-lamp").box(7.4, 7.4, 0, 1.2, 1.2, 11, "sthull", lit=0).ball(8, 8, 12.4, 1.8, "amber", lit=1).dot(8, 8, 13, "amber", 5))
-keep(bubble(Sprite("stn-planter"), 8, 8, 4.6))
+s = Sprite("stn-planter").box(1.6, 3, 0, 13, 10, 2, "stcream", lit=-1).box(2.6, 4, 2, 11, 8, 4.4, "leaf", lambda f, x, y, z: (noise(np.floor(x / 2), np.floor(y / 2), np.floor(z / 2)) > .6) * 1, -1)
+for x in (2.2, 7.4, 12.6):
+    s.box(x, 3.6, 2, 1.2, 8.8, 5, "stcream", lit=-1, line=False)
+keep(s)
 keep(Sprite("stn-boxes").box(2, 3, 0, 6, 6, 5, "storange", lit=-1).box(9, 5, 0, 5, 5, 4, "stteal", lit=-1).box(3, 4, 5, 4.4, 4.4, 3.6, "stdeck", lit=1))
 
 

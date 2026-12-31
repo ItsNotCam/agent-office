@@ -72,6 +72,7 @@ void main() {
   vec2 spot = floor(v_at.xy * 20. + .001), p = spot / 20., in_map = (v_at.xy - u_of.xy) / u_of.zw;
   float b = mix(.5, dots(spot), .3 + .7 * fine), speck = mix(.5, hash(spot), fine), dark = 0.;
   vec3 c;
+  ${look.holes ? 'if (texture(u_streets, in_map).a < .5) discard;' : ''}
   if (deep > 0.) {
     ${look.water}
   } else {
