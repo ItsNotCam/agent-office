@@ -57,7 +57,7 @@ export const land = {
       return {vents: Array.from({length: 70}, () => [r(), r()])};
     };
   },
-  shore: false, lift: 6, aloft: 24, sunk: 0, cut: false, river: false, fields: false, bores: null, bare: () => () => -9,
+  shore: false, lift: 6, aloft: 24, float: 40, sunk: 0, cut: false, river: false, fields: false, bores: () => [], bare: () => () => -9,
   tree: r => r() < .16 ? 'atl-lamp' : null,
 };
 // Where hot water comes up, as [x, y, height, how it looks], clear of all that's built.
@@ -213,31 +213,14 @@ function over(c, land) {
   c.globalCompositeOperation = 'source-over';
   tunnels(c, land);
 }
-// The railway's bed, under the glass that map.js lays over it: a deck of iron with two brass rails, a gold rib round it every tile, and iron legs down to the floor.
-const LEG = 20;  // points of the line from one leg to the next
-function* railway(land, {spot, glow, pack, grain}) {
-  const {line, run, bored, over: beside, field, natural} = land, N = line.length, [dark, deck, plate, brass, gold, pale, leg, edge] = [0x0a171d, 0x142b35, 0x1f424b, 0x7f5421, 0xb57f2f, 0xe2b04e, 0x1d3a42, 0x3b6a6a].map(h => pack(rgb(h)));
-  const foot = (n, side, w, ink, lit) => {
-    const [u, v] = beside(n % N, side), x = Math.round(u), top = Math.round(v - run[n % N]), low = Math.round(v - Math.min(run[n % N], natural[n % N])), f = field(glow, u, v);
-    for (let y = top; y <= low; y++) for (let i = 0; i < w; i++) spot(x + i, y, i ? ink : lit, f);
-    return [x, top, low, f];
-  };
-  for (let n = 10; n < N; n += LEG) {  // pairs of legs with a cross between them
-    if (bored[n] || run[n] - natural[n] < 5) continue;
-    const [a, b] = [foot(n, -.34, 2, dark, leg), foot(n, .34, 3, leg, edge)], tall = Math.min(a[2] - a[1], b[2] - b[1]);
-    for (let y = 6; y < tall; y++) { const t = Math.abs(y / 9 % 2 - 1), x = Math.round(a[0] + (b[0] - a[0]) * t), top = a[1] + (b[1] - a[1]) * t; spot(x, Math.round(top + y), leg, a[3]); }
-    for (const q of [a, b]) for (let i = -2; i < 5; i++) spot(q[0] + i, q[2] + 1, edge, q[3]), spot(q[0] + i, q[2] + 2, dark, q[3]);
-  }
-  yield;
+// The tube floats, so on the painted map there's only its shadow on the floor far below.
+function* railway(land, {spot, pack, grain}) {
+  const {line, over: beside, field, rise} = land, N = line.length, dark = pack(rgb(0x081418));
   for (let n = 0; n < N; n += .34) {
-    const m = Math.floor(n), t = n - m, next = (m + 1) % N;
-    if (bored[m]) continue;
-    const rib = m % 6 === 0;
-    for (let side = -.5; side <= .5; side += .035) {
-      const [u1, v1] = beside(m, side), [u2, v2] = beside(next, side), u = u1 + (u2 - u1) * t, v = v1 + (v2 - v1) * t, sag = Math.round(3.4 * (1 - 4 * side * side)), y = Math.round(v - run[m] - (run[next] - run[m]) * t), a = Math.abs(side), f = field(glow, u, v), x = Math.round(u);
-      if (a > .44 || rib) { spot(x, y + sag - (a > .44 ? 1 : 0), a > .44 ? gold : brass, f), spot(x, y + sag + 1, dark, f); continue; }
-      spot(x, y, a > .16 && a < .23 ? pale : grain(x, y) > .7 ? plate : deck, f);
-      spot(x, y + sag + 1, dark, f);
+    const m = Math.floor(n), t = n - m;
+    for (let side = -.4; side <= .4; side += .05) {
+      const [u1, v1] = beside(m, side), [u2, v2] = beside((m + 1) % N, side), x = Math.round(u1 + (u2 - u1) * t), v = v1 + (v2 - v1) * t, y = Math.round(v - field(rise, x, v));
+      if (grain(x, y) > (Math.abs(side) < .25 ? .35 : .65)) spot(x, y, dark, 1);
     }
     if (m % 256 === 0 && t < .34) yield;
   }

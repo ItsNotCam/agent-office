@@ -1,7 +1,7 @@
 // The light that ripples over everything under water: a web of soft lines that never stands still, drawn as pictures that fit against themselves.
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
 
-export const WEB = [1024, 512], FRAMES = 24, PACE = 8;  // how large such a picture is, how many there are before the first comes again, and how many go by in a second
+export const WEB = [1024, 512], FRAMES = 48, PACE = 16;  // how large such a picture is, how many there are before the first comes again, and how many go by in a second
 const CELLS = 7, [W, H] = WEB.map(v => v / 2), r = rng('ripples'), knots = Array.from({length: CELLS * CELLS}, () => [.28 + r() * .44, .28 + r() * .44, r() * 6.3, r() * 6.3, .12 + r() * .12]), kept = [];
 const wave = (many, by) => Float32Array.from({length: many}, (_, n) => Math.sin(n / many * 6.2832 * by));
 const [PX2, QX2, PX5, QX5] = [wave(W, 2), wave(H, 2), wave(W, 5), wave(H, 5)];

@@ -22,12 +22,12 @@ colours(
     lamp="#231d1c #4a3420 #a06a28 #f0b04a #ffd884 #fff2c4",
     neon="#3a0f1a #7c1c28 #c92f34 #ff5442 #ff8d68 #ffd0b0",
     cyan="#0b3340 #14677a #22a9b4 #5fe9e0 #a9fbf0 #f0fffb",
-    lime="#4a3d33 #6f5c49 #9a8262 #c4aa80 #e2cd9f #f8ebcb",
-    bronze="#2c1912 #522f1c #7f4e2a #ab7039 #d09a55 #f0c888",
-    jade="#2a4a42 #48746a #6d9e8c #98c5ab #c2e2c6 #e6f7e2",
-    claret="#34141b #5e222c #8f353c #b9504e #d97f6e #f3b89f",
-    rose="#45292d #6e464a #9b6c6a #c69890 #e4c2b2 #f8e6d8",
-    chalk="#3d474a #667374 #929d98 #bcc5ba #dce2d3 #f6f7ea",
+    lime="#2e2c28 #49463d #676253 #878069 #a89f84 #cbc2a5",
+    bronze="#1d1512 #35271e #4f3b2b #6d543c #8d7354 #b39a76",
+    jade="#1d302e #2f4a45 #46655c #628276 #85a294 #afc5b6",
+    claret="#141c27 #232f3f #354559 #4a5c71 #66798c #8d9daa",
+    rose="#1f282b #344043 #4d5b5c #697877 #8a9894 #b2bcb5",
+    chalk="#252f37 #3d4951 #59666c #778387 #98a2a2 #bfc6c1",
     gun="#17161c #2a282f #433f47 #625c63 #857e82 #b0a9a8",
     slate="#111c24 #1b2a34 #2a3c47 #3c515b #546b74 #7a9198",
     deck="#0e171e #162129 #202e37 #2c3c46 #3d505a #8fb4b8",
@@ -316,9 +316,7 @@ def marquee_crown(s, k):
     for x in (6, 23.4, 40.6):  # the frame that holds the sign
         s.box(x, 40.4, 2, 1.2, 1.2, 22, "iron", lit=1)
     s.box(4, 41.6, 12, 40, .8, 13.4, "iron", lit=0, line=False)
-    big(s, "TIDES", 5.5, 42.6, 13.6, "neon")
-    s.box(B + 1, 20, -9, 1, 7, 33, "iron", lit=0)
-    down(s, "BATHS", B + 2.2, 25.4, 22.6, "cyan")
+    big(s, "TIDES", 5.5, 42.6, 13.6, "lamp")
     needle(s, 28, 9)
 
 
@@ -338,7 +336,7 @@ def big(s, word, x, y, z, ramp):
 build("marquee", "claret", 0, lambda k: [rounded(A, B, 8)], marquee_skin,
       lambda s: s.prism(rounded(A - 1.5, B + 1.5, 8), 0, BASE, "claret", -1, coat(rows("on", 9, 4, 2.4, 7, 20, 2.4, margin=0), band("brass", 11.2, 13, 1)), smooth=True)
       .box(17, 41, 0, 14, 5.8, 11.4, "brass", lit=-1, line=False).box(18.6, 46.8, .4, 10.8, .1, 10.6, "tide", lambda f, x, y, z: np.where(np.hypot(x - 24, z - 5.7) < 4.4, np.where((np.abs(x - 24) < .7) | (np.abs(z - 5.7) < .6), 0, 2), -1), 0, line=False)
-      .box(13, 41, 11.4, 22, 9, 2, "neon", lit=0), marquee_crown, i=3)
+      .box(13, 41, 11.4, 22, 9, 2, "brass", lit=-1), marquee_crown, i=3)
 
 
 # A tower of rose stone with tall windows on eight sides, and a garden under a dome on top.

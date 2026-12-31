@@ -77,3 +77,28 @@ export function dome(r, lively, seed = 0) {
   c.putImageData(image, 0, 0);
   return {img, ax: mid, ay: foot};
 }
+
+// A walkway between two towers: bronze ribs round glass, lit warm from inside.
+const BRONZE = [0x2a1a12, 0x6b4524, 0xa8743a].map(hex), WITHIN = [[150, 104, 58], [232, 178, 96], [255, 224, 150], [150, 196, 196]];
+const walk = (s, t) => {
+  const k = (t + Math.sqrt(1 - s * s) * .08 + 40 * .55) % .55;
+  if (Math.abs(s) > .8) return BRONZE[s > 0 ? 1 : 0];
+  if (k < .12) return BRONZE[s > .2 ? 2 : 1];
+  return WITHIN[s > .42 ? 3 : s > .2 ? 2 : s > -.4 ? 1 : 0];
+};
+const spans = new Map(), THICK = .4;
+// The pieces of one from `from` to `to`, [x, y] in tiles, `z` pixels up: {img, ax, ay, x, y, z, order}. They're short, as a tower may hide one end of it.
+export function walkway([x0, y0], [x1, y1], z) {
+  const long = Math.hypot(x1 - x0, y1 - y0), many = Math.max(1, Math.round(long / 1.1)), e = [(x1 - x0) / many, (y1 - y0) / many], id = e.map(v => v.toFixed(3)).join();
+  const art = spans.get(id) ?? spans.set(id, pipe([0, 0, 0], [...e, 0], THICK, walk)).get(id);
+  return Array.from({length: many}, (_, k) => { const x = x0 + e[0] * k, y = y0 + e[1] * k; return {...art, x, y, z, order: x + y + (e[0] + e[1]) / 2 + .1}; });
+}
+
+// The tube that the trains ride through: clear glass that one can just see, a pale line along its top and bottom and a shine, and with `ringed` one brass ring.
+export const duct = ringed => (s, t) => {
+  const edge = Math.abs(s);
+  if (ringed && t < .14) return [...GOLD[s > .2 ? 2 : 1], 255];
+  if (edge > .86) return [190, 236, 240, s > 0 ? 150 : 110];
+  if (s > .46 && s < .64) return [222, 250, 252, 125];
+  return [140, 208, 220, edge > .66 ? 78 : 48];
+};
