@@ -117,6 +117,56 @@ await until('the office as one city', () => $('to-map').hidden && $('sky').hidde
 """
 
 
+# Another biome's weather and light, tried on the sea, which this page alone gives them.
+AIR = """
+const {biome, pick: land} = await import('/biomes.js'), {pick, play, drift: move, now} = await import('/weather.js'), snow = await import('/snow.js'), daylight = await import('/daylight.js');
+const say = m => bad.add(m), go = () => { for (let n = 0; n < 10; n++) move(1, {bounds: [0, 0, 900, 600], part: [0, 0, 900, 600]}); };
+localStorage.clear(), sessionStorage.clear();
+biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], weather: {rain: 'clear', snow: 'clear'}, clouds: false};
+daylight.pick('day'), daylight.step(9);
+pick('rain'), go();
+if (now.kind !== 'rain' || daylight.now.veil || daylight.inCity()) say(`the meadow has ${now.kind} in a light of ${daylight.now.veil}`);
+land('archipelago');
+if (now.kind !== 'clear' || now.asked !== 'rain' || now.rain || now.cloud) say(`where rain makes no sense there's ${JSON.stringify(now)}`);
+if (daylight.now.light.slice(0, 3).map(v => v.toFixed(2)).join() !== '0.50,0.70,1.00' || !daylight.now.veil) say(`by day the light is ${daylight.now.light}`);
+play(false), play(true);
+if (now.kind !== 'clear' || now.asked !== 'rain') say(`turned off and on it was ${now.kind}, asked ${now.asked}`);
+land('meadow');
+if (now.kind !== 'rain' || now.rain !== .7 || now.cloud !== .85 || daylight.now.veil || daylight.inCity()) say(`back in the meadow there's ${JSON.stringify(now)} in a light of ${daylight.now.veil}`);
+pick('snow'), go(), snow.fall(75);
+const lying = snow.depth();
+land('archipelago'), snow.fall(1);
+if (!lying || snow.depth()) say(`where it never snows, ${snow.depth()} is left of ${lying}`);
+// A city's floor gets the tint, and stays as see-through as it was.
+const blank = () => Object.assign(document.createElement('canvas'), {width: 8, height: 8}), ground = Object.assign(blank(), {reach: [0, 0, 8, 8]}), g = ground.getContext('2d');
+g.fillStyle = 'rgba(200,200,200,.5)', g.fillRect(0, 0, 4, 8);
+const k = blank().getContext('2d');
+daylight.inCity().ground(k, {ground, times: 1, frost: null}, 0, 0);
+const [r, , b, a] = k.getImageData(0, 0, 1, 1).data, beside = k.getImageData(7, 7, 1, 1).data[3];
+if (Math.abs(a - 128) > 2 || beside || !(r < b - 40)) say(`a city's floor comes out as ${[r, b, a]}, and ${beside} beside it`);
+"""
+
+DRAWN = """
+const say = m => bad.add(m);
+localStorage.clear(), sessionStorage.clear();
+localStorage.setItem('view', 'office'), localStorage.setItem('by-repo', 'true'), localStorage.setItem('weather', 'rain'), localStorage.setItem('daylight', 'day');
+const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 820, src: '/'});
+document.body.append(f);
+await new Promise(r => f.addEventListener('load', r));
+const $ = id => f.contentDocument.getElementById(id), until = async (what, test) => { for (let n = 0; n < 400; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
+await until('the map', () => $('tags').querySelector('.plate') && !$('sky').hidden);
+f.contentWindow.eval("import('/biomes.js').then(b => { const drawn = window.drawn = []; b.biome('archipelago').air = {...b.biome('archipelago').air, weather: {rain: 'clear'}, draw: (c, part, unit, clock, now) => drawn.push(`${now.kind} ${now.asked} ${clock}`), look: clock => Math.floor(clock * 10)}; window.land = b.pick; });");
+await until('the biomes', () => f.contentWindow.land);
+const {drawn, land} = f.contentWindow, moving = () => new Set(drawn).size > 2 && drawn.at(-1).startsWith('clear rain ');
+land('archipelago');
+await until('the sky over the map drawn by the biome', moving);
+$('tags').querySelector('.plate .tag').click();
+await until('a city', () => !$('to-map').hidden);
+drawn.length = 0;
+await until('the sky over a city drawn by the biome', moving);
+"""
+
+
 @unittest.skipUnless(test_labels.CHROME, "needs Chrome or Chromium")
 class WeatherTest(unittest.TestCase):
     check = test_labels.LabelsTest.check
@@ -137,6 +187,12 @@ class WeatherTest(unittest.TestCase):
 
     def test_snow_lies_on_the_map_and_in_a_city_and_melts_again(self):
         self.check(SNOW, 6)
+
+    def test_a_biome_has_weather_and_light_of_its_own(self):
+        self.check(AIR)
+
+    def test_what_a_biome_has_in_the_air_is_drawn_over_the_map_and_a_city(self):
+        self.check(DRAWN, 6)
 
     def test_the_sun_rises_and_sets_when_it_really_does(self):
         self.check(SUN)
