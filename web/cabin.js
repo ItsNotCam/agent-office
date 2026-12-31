@@ -16,6 +16,7 @@ const SILL = -.3, TOP = .46, WALL = .95, FRONT = .93, BACK = -1.3, POST = [-.2, 
 
 export const shaders = play => [`#version 300 es
 precision highp float;
+precision highp int;  // or some graphics cards count in 16 bits, and a number with a colour in it needs 24
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec3 a_out;
 layout(location = 2) in vec4 a_on;
@@ -29,6 +30,7 @@ out vec4 v_on;
 flat out vec2 v_kind;
 void main() { v_at = u_turn * a_at + u_place, v_out = u_turn * a_out, v_on = a_on, v_ink = a_ink, v_kind = a_kind; gl_Position = u_view * vec4(v_at, 1); }`, `#version 300 es
 precision highp float;
+precision highp int;  // or some graphics cards count in 16 bits, and a number with a colour in it needs 24
 in vec3 v_at, v_out, v_ink;
 in vec4 v_on;
 flat in vec2 v_kind;
