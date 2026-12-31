@@ -15,7 +15,7 @@ const over = (base, own, parts) => ({...base, ...own, ...Object.fromEntries(part
 // Cities of another kind than the biome's own say what's different about them in the same way, see `kinds` in docs/BIOMES.md.
 const OF_CITIES = ['towns', 'land', 'map', 'city'];
 function whole(own) {
-  const b = over(meadow, {looks: {}, kinds: null, ...own}, PARTS);
+  const b = over(meadow, {looks: {}, kinds: null, sprites: null, ...own}, PARTS);
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
 const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland].map(whole);  // as they come in the menu
@@ -26,9 +26,12 @@ export function biome(key, kind) {
   const b = ALL.find(b => b.key === key) ?? first;
   return b.each[kind] ?? b;
 }
-export const picked = () => biome(localStorage.getItem('biome')).key;
-export function pick(key) {
-  localStorage.setItem('biome', key);
+let now = null;  // the one on show, which stays when another tab of the browser picks one
+export const picked = () => now ??= biome(localStorage.getItem('biome')).key;
+// Only for sheet.js, whose `change` has the biome's sprites there first. `keep` is whether it's picked for the next time too.
+export function pick(key, keep = true) {
+  now = biome(key).key;
+  if (keep) localStorage.setItem('biome', now);
   document.dispatchEvent(new Event('biome'));  // the map listens
 }
 // What something is kept under for this biome. The meadow came first, so for that it's the name alone.

@@ -1,17 +1,17 @@
 // A small 2D scene: sprites on an isometric floor, drawn back to front onto a canvas at a whole-number zoom.
 // Game rules only: tiles, things, people who walk, and light. What the agents are doing comes from outside.
-import {SHEET, SIZE, WHERE} from './atlas.js';
+import {SIZE, WHERE} from './atlas.js';
 import {due} from './limits.js';
+import {loaded, renewed, sheet} from './sheet.js';
 import {during} from './timing.js';
 
 export const TILE = 16, WALK = 2.1;  // tiles a second at an easy pace
 const STEP = 32;  // the canvas moves over the scene in steps of this many pixels, so it isn't moved for every one you scroll
 const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 
-export const sheet = Object.assign(new Image(), {src: SHEET});
-export const ready = sheet.decode();
 let dots = null;  // how solid each pixel of the sheet is, to tell what's under the pointer
-const solid = (from = sheet, [width, height] = SIZE) => {
+const solid = from => {
+  const {width, height} = from;
   const k = Object.assign(document.createElement('canvas'), {width, height}).getContext('2d', {willReadFrequently: true});
   k.drawImage(from, 0, 0);
   const d = k.getImageData(0, 0, width, height).data, out = new Uint8Array(width * height);
@@ -19,12 +19,12 @@ const solid = (from = sheet, [width, height] = SIZE) => {
   k.canvas.width = 0;  // its memory goes back right away
   return out;
 };
-const solids = new WeakMap(), drawn = img => { if (!solids.has(img)) solids.set(img, solid(img, [img.width, img.height])); return solids.get(img); };  // the same of a picture
+const solids = new WeakMap(), drawn = img => { if (!solids.has(img)) solids.set(img, solid(img)); return solids.get(img); };  // the same of a picture
 let grey = null;  // the sheet again with its colours and lights gone, for what's dormant
 const greys = new Set();  // the sprites that are on it so far: each is made when first needed
 export function greyed(name) {
-  if (!sheet.complete || !sheet.naturalWidth) return null;
-  grey ??= Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1]}).getContext('2d', {willReadFrequently: true});
+  if (!loaded) return null;
+  grey ??= Object.assign(document.createElement('canvas'), {width: SIZE[0], height: sheet.height}).getContext('2d', {willReadFrequently: true});
   if (!greys.has(name)) {
     const [x, y, w, h] = WHERE[name];
     grey.drawImage(sheet, x, y, w, h, x, y, w, h);
@@ -42,8 +42,8 @@ export function greyed(name) {
 // All sprites in the dusk that lies over what's round a scene, for things that shouldn't draw the eye, such as the gardens between a city's buildings. `dim` is how much of it, from 0 to 1.
 const dusks = new Map();
 function dimmed(name, much) {
-  if (!sheet.complete || !sheet.naturalWidth) return sheet;
-  const dim = dusks.get(much) ?? dusks.set(much, Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1], had: new Set()})).get(much);
+  if (!loaded) return sheet;
+  const dim = dusks.get(much) ?? dusks.set(much, Object.assign(document.createElement('canvas'), {width: SIZE[0], height: sheet.height, had: new Set()})).get(much);
   if (!dim.had.has(name)) {
     const [x, y, w, h] = WHERE[name], c = dim.getContext('2d');
     c.drawImage(sheet, x, y, w, h, x, y, w, h);
@@ -52,6 +52,7 @@ function dimmed(name, much) {
   }
   return dim;
 }
+renewed(() => { dots = grey = null, greys.clear(), dusks.clear(); });  // the sprites of another biome are where others were
 
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
@@ -275,7 +276,7 @@ export class Scene {
 
   // Which group of things is at this spot on the page, to the pixel. The one in front wins.
   what(left, top) {
-    dots ??= solid();
+    dots ??= solid(sheet);
     const x = Math.floor(left / this.zoom), y = Math.floor(top / this.zoom);
     return [...this.things].sort((a, b) => a.order - b.order).findLast(t => {
       if (t.group === undefined) return false;
@@ -330,7 +331,7 @@ export class Scene {
       k.fillRect(l, (t - y) * 2, r - l, (b - t) * 2);
     }
     Object.assign(this, {c, part});
-    if (sheet.complete && sheet.naturalWidth) this.ground = under;
+    if (loaded) this.ground = under;
   }
 
   // A backdrop that says which part of the scene it shows, its `reach`, is the floor itself, once the lights on the floor are in it.

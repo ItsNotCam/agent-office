@@ -11,7 +11,7 @@ import {kindsOf} from '/kinds.js';
 import {spread} from '/plots.js';
 import {settle} from '/towns.js';
 import {build as map} from '/map.js';
-import {sheet} from '/scene.js';
+import {change} from '/sheet.js';
 import {sorted} from '/cabland.js';
 const bad = [], say = what => { if (bad.length < 20) bad.push(what); }, meadow = biome('meadow');
 // A pit has its houses on two rings, the inner one far down, and its streets there too. Posts are small and have only one style.
@@ -108,10 +108,9 @@ const vault = {towns: {hut: false, plan: () => ({streets: [[], [], []], lots: []
   map: {town: ({show}, c, {looks}) => { asked = looks; show(rock, c.x, c.y, 90, c.x + c.y); looks.forEach((_, n) => show(pane, c.x + n, c.y - n, 60, c.x + c.y + 1)); return {top: 150}; }},
   city: {building: (s, plan, b) => { const [x, y] = plan.plot(b.i, b.j); s.things.push({...pane, x, y, z: 0, order: x + y, group: b.group}); return {roof: 20, sign: [x, y, 33]}; }}};
 given({vault});
-localStorage.clear(), localStorage.setItem('biome', 'meadow');
+localStorage.clear(), await change('meadow');
 const one = {key: '/src/hole', k: 3, states: ['working', 'needs', 'dormant'], run: {busy: 0, failed: 0}}, {all: [c]} = settle([one], 'meadow');
 if (c.kind !== 'vault' || c.used.length || c.ext < 7 || -c.box[1] < 180) say(`the vault has ${c.used.length} houses, reaches ${c.ext} tiles and ${-c.box[1]} pixels`);
-if (!sheet.complete) await new Promise(done => sheet.onload = done);
 const s = map(document.createElement('canvas'), [one], () => {}), own = s.things.filter(t => t.group === 'town:/src/hole');
 if (String(asked) !== 'on,red,off') say(`its chats look ${asked}`);
 if (own.length !== 4) say(`${own.length} things of the vault instead of a mountain and three windows`);

@@ -40,6 +40,7 @@ export function sketch({cols, rows, cells, pond, green, edge, W, H, biome: key})
 // Paints the real one a slice at a time, so that the page stays quick: step through it until it hands over the picture.
 // Its `spots` say what's where, at half its size: {kind, wide, high}.
 export function* paint(sheet, land) {
+  const dim = dimmed(sheet, biome(land.biome).paint.grows);  // at once, as another biome may be on the sheet before this is done
   const {W, H} = land, out = sheetOf(W, H), c = pen(out), light = relief(land), wide = W / 2, high = H / 2, quick = fast(W * H * 10 + land.cells * 56 + (5 << 18)), take = quick?.take ?? plain, kind = take(Uint8Array, wide * high);
   c.imageSmoothingEnabled = false;
   const {dots, from} = yield* wild(land, light, kind, quick);
@@ -55,7 +56,7 @@ export function* paint(sheet, land) {
   yield;
   yield* shade(c, land, kind);
   yield;
-  yield* grow(c, sheet, land, from, kind);
+  yield* grow(c, dim, land, from, kind);
   return Object.assign(out, {spots: {kind: quick ? kind.slice() : kind, wide, high}});
 }
 
@@ -412,10 +413,9 @@ export function* scatter(land, hidden = () => false, plain = false) {
   }
   return all;
 }
-function* grow(c, sheet, land, from, kind) {
+function* grow(c, dim, land, from, kind) {
   const {W, H, edge} = land, all = yield* scatter(land, (u, v, at) => at < 0 || at < H && from[(at >> 1) * (W / 2) + (u >> 1)] * 2 > v + 8);
-  const {grows, over} = biome(land.biome).paint, dim = dimmed(sheet, grows);
-  over?.(c, land);
+  biome(land.biome).paint.over?.(c, land);
   for (const [u, v, what, z] of all.sort((p, q) => p[1] - q[1])) {
     if (what.width) { c.globalAlpha = 1, c.drawImage(what, Math.round(u - what.width / 2), Math.round(v - z - what.height + 16)); continue; }
     const [, , , , ax, ay] = WHERE[what];

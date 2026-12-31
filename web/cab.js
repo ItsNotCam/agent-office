@@ -1,7 +1,7 @@
 // The view from a train's cab: click a train on the map and you're at the front of it. It's the same map, seen from the tracks, so the
 // same trains are on it at the same time, with the same houses, weather and light. You can also look at your own train from outside.
 // The plane is flown in the same way. Where its eyes are is in cockpit.js.
-import {BLOCKS, SIZE} from './atlas.js';
+import {SIZE} from './atlas.js';
 import {biome, central} from './biomes.js';
 import * as air from './cabair.js';
 import {Cabin} from './cabin.js';
@@ -15,7 +15,7 @@ import {HEAT, debug, dotted, due} from './limits.js';
 import {FALLS} from './plane.js';
 import {beat, planeOf, seated} from './planes.js';
 import {during} from './timing.js';
-import {sheet} from './scene.js';
+import {loaded} from './sheet.js';
 import {drift} from './weather.js';
 
 const VIEW = 1.02;                        // how high the view reaches, in radians
@@ -87,20 +87,17 @@ function picture(gl, from, smooth = false) {
   return t;
 }
 
-// The sheet has the sprites of all biomes, and it grows with each of them, while many cards take no picture higher than 8192. So a card only gets what all
-// share and, right below that, the block of the biome you're in. `block` is where that begins on the sheet, and how much further up it is here.
-// A picture that is higher than the card takes can't even be handed over in parts, so then each part is cut out first.
-const SHARED = Math.min(SIZE[1], ...Object.values(BLOCKS).map(([top]) => top));
+// The sprites on the sheet as a picture of the graphics card's, without the rows that only the map needs, as many cards take none higher than 8192. A picture that is higher
+// than the card takes can't even be handed over in part, so then that part is cut out first.
 function part(gl, from, many) {
-  if (SIZE[1] <= gl.getParameter(gl.MAX_TEXTURE_SIZE)) return gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from), sheet;
+  if (from.height <= gl.getParameter(gl.MAX_TEXTURE_SIZE)) return from;
   const cut = Object.assign(document.createElement('canvas'), {width: SIZE[0], height: many});
-  return cut.getContext('2d', {willReadFrequently: true}).drawImage(sheet, 0, -from), cut;
+  return cut.getContext('2d', {willReadFrequently: true}).drawImage(from, 0, 0), cut;
 }
-export function sheeted(gl, key) {
-  const [top, high] = BLOCKS[key] ?? [SHARED, 0], size = [SIZE[0], SHARED + high], t = picture(gl, size);
-  for (const [from, to, many] of [[0, 0, SHARED], [top, SHARED, high]]) if (many) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, to, SIZE[0], many, gl.RGBA, gl.UNSIGNED_BYTE, part(gl, from, many));
-  gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-  return {sheet: t, lights: picture(gl, size), lit: new Set(), block: [top, top - SHARED]};
+export function sheeted(gl) {
+  const {all, own, high} = loaded, size = [SIZE[0], SIZE[1] + high], t = picture(gl, size);
+  for (const [from, to, many] of [[all, 0, SIZE[1]], [own, SIZE[1], high]]) if (many) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, to, SIZE[0], many, gl.RGBA, gl.UNSIGNED_BYTE, part(gl, from, many));
+  return {sheet: t, lights: picture(gl, size), lit: new Set()};
 }
 
 // What the shaders take their noise from. It stays on a unit of its own.
@@ -133,7 +130,7 @@ function dress(card, key) {
   const ground = groundShader(feel, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
   card.cabin.fit(feel.cabin);
   for (const t of [card.sheet, card.lights]) if (t) gl.deleteTexture(t);
-  return Object.assign(card, sheeted(gl, known), {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(feel)), sky: program(gl, skyShader(feel, clouds)), glass: feel.glass && program(gl, glassShader(feel)),
+  return Object.assign(card, sheeted(gl), {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(feel)), sky: program(gl, skyShader(feel, clouds)), glass: feel.glass && program(gl, glassShader(feel)),
     models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
@@ -172,7 +169,7 @@ function settle(s) {
     had?.free();
     on.cities.set(name, city(gl, s, all));
     gl.bindTexture(gl.TEXTURE_2D, card.lights);
-    land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y < card.block[0] ? y : y - card.block[1], gl.RGBA, gl.UNSIGNED_BYTE, image));
+    land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image));
   }
   for (const [name, o] of on.cities) if (!on.sets.has(name)) o.free(), on.cities.delete(name);
   on.towns = {...where([...on.cities.values()]), all: [...on.cities.values()]};
@@ -284,7 +281,7 @@ function draw(s, dt) {
 
   at = use(card.things);
   [card.sheet, card.lights, on.album].forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k), gl.bindTexture(gl.TEXTURE_2D, t); });
-  gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2), gl.uniform2iv(at('u_block'), card.block);
+  gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2);
   mouths();
   for (let k = 0, all = seen(on.towns, lost); k < all; k++) { const o = on.towns.all[which(k)], off = begins(k), m = off * near > PLAIN ? o.plain : o.near; show(m, side(o, off, m.every)); }
   wander(pick(on.still, lost)); wander(pick(on.detailed, lost)); wander(pick(on.small, Math.min(SMALL, lost)));

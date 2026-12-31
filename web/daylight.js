@@ -4,7 +4,8 @@ import {biome, central, looks, picked} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE} from './ground.js';
 import {footprint} from './paint.js';
-import {greyed, sheet} from './scene.js';
+import {greyed} from './scene.js';
+import {loaded, renewed, sheet} from './sheet.js';
 import {depth} from './snow.js';
 import {light} from './sun.js';
 import {dice} from './traffic.js';
@@ -140,6 +141,8 @@ function shaded(key, asleep = false) {
   return p;
 }
 
+renewed(() => { pictures.clear(), blues.clear(); });  // another biome's sprites are on the sheet
+
 // ---------- in a city ----------
 
 // A city is always seen by day, so under a biome with a tint all it gets is the tint. This is what its scene asks for instead of `hour`, below.
@@ -158,7 +161,7 @@ function blue(img, asleep) {
   let out = all.get(key);
   if (out) return out;
   out = own ? copied(img, 0, 0, img.width, img.height) : copied(asleep ? greyed(img) : sheet, ...WHERE[img].slice(0, 4));
-  if (sheet.complete && sheet.naturalWidth) all.set(key, out);
+  if (loaded) all.set(key, out);
   return out;
 }
 // The floor fades out at its edges, where laying a colour over it would leave a halo. So it's done a dot at a time, once for each floor and light.

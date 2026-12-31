@@ -251,14 +251,14 @@ class Sprite:
         return Image.fromarray(rgb[t:ys.max() + 1, l:xs.max() + 1]), (int(W - l), int(up - t))
 
 
-def pack(groups, width=512):
+def pack(groups, width=512, y=0):
     """One picture with every sprite in it, one group below the other, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]},
-    and where each group begins, with the end of the last."""
+    and where each group begins, with the end of the last. The first begins at row `y`."""
     seen = set()
     twice = sorted({s.name for sprites in groups for s in sprites if s.name in seen or seen.add(s.name)})
     if twice:
         sys.exit(f"Two sprites each are called {', '.join(twice)}")  # such as those of two biomes: one would take the other's place
-    drawn, where, tops, y = [], {}, [], 1
+    drawn, where, tops = [], {}, []
     for sprites in groups:
         tops.append(y)
         x, row = 1, 0
@@ -268,7 +268,7 @@ def pack(groups, width=512):
             where[s.name] = [x, y]
             drawn.append((s, im, foot))
             x, row = x + im.width + 1, max(row, im.height)
-        y += row + 1
+        y += row + 1 if sprites else 0
     sheet = Image.new("RGBA", (width, y))
     for s, im, (ax, ay) in drawn:
         sheet.paste(im, tuple(where[s.name]))

@@ -128,7 +128,6 @@ in vec4 v_data;
 flat in vec4 v_kind;
 flat in vec3 v_foot;
 uniform sampler2D u_sheet, u_lights, u_album;
-uniform ivec2 u_block;  // where this biome's block of the sheet begins, and how much further up it is here, see sheeted() in cab.js
 uniform vec4 u_mouths[8];
 uniform int u_many;
 out vec4 o;
@@ -151,7 +150,6 @@ void main() {
     // A wall is slanted in its sprite. Taking it by whole spots of the wall itself keeps its edges and windows straight.
     ivec2 from = ivec2(v_uv);
     if (v_data.w > .5) { float side = floor(v_uv.x) + .5; from = ivec2(side, v_uv.y + (side - v_uv.x) * v_data.y + fract(v_data.z) - .5); }
-    if (from.y >= u_block.x) from.y -= u_block.y;
     vec4 t = texelFetch(u_sheet, from, 0);
     bool solid = v_part == vec2(0);  // a wall, which has no holes. What stands flat does
     if (t.a < .5) { if (!solid) discard; t = vec4(.13, .12, .17, 1); }

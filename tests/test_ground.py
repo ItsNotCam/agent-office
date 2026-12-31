@@ -8,9 +8,10 @@ import {rng, survey} from '/ground.js';
 import {mountain} from '/mountain.js';
 import {paint, sketch} from '/paint.js';
 import {CAR, autos, mouth, station, train} from '/voxel.js';
-import {Scene, sheet} from '/scene.js';
+import {Scene} from '/scene.js';
+import {ready, sheet} from '/sheet.js';
 const bad = new Set(), say = m => bad.add(m), r = rng('test'), filled = img => { const {width: w, height: h} = img, d = img.getContext('2d').getImageData(0, 0, w, h).data; let n = 0; for (let k = 3; k < d.length; k += 4) n += d[k] > 0; return n; };
-if (!sheet.complete) await new Promise(done => sheet.onload = done);
+await ready;
 """
 END = """
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;

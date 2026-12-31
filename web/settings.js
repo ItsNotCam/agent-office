@@ -4,6 +4,8 @@ import {$, menu} from './common.js';
 import {dots, icon} from './icons.js';
 import {CHOICES, DEBUG, HEAT, LINES, debug, draws, limit, lines, set, shows} from './limits.js';
 import {time, timed} from './timing.js';
+import {toast} from './pane.js';
+import {change, ready} from './sheet.js';
 import * as trains from './trains.js';
 
 const FPS = [['world', 'World FPS', 'The map and rooms, their weather, and what moves there'], ['train', 'Train FPS', 'The view from a train']];
@@ -27,7 +29,12 @@ const world = picker('biome', 'Biome', 'The land the cities stand on') + picker(
 box.innerHTML = `<h2 id="settings-name">Settings</h2>${fold('World', world)}${fold('Video', video)}`;
 menu($('biome'), biomes.BIOMES, biomes.icon);
 $('biome').value = biomes.picked();
-$('biome').onchange = e => biomes.pick(e.target.value);
+// The biome changes once its pictures are there. Without them, the one there was stays.
+const lost = name => { $('biome').value = biomes.picked(), toast(`The pictures of ${name} didn't load, so you're still on ${biomes.biome(biomes.picked()).name}. Pick it again to retry.`); };
+$('biome').onchange = e => { const {value} = e.target; change(value).catch(() => { if ($('biome').value === value) lost(biomes.biome(value).name); }); };
+ready.then(name => { if (name) lost(name); });
+document.addEventListener('biome', () => { $('biome').value = biomes.picked(); });
+addEventListener('storage', e => { if (e.key === 'biome' && e.newValue) change(e.newValue, false).catch(() => {}); });  // picked in another tab
 menu($('train-type'), trains.TYPES, trains.icon);
 $('train-type').value = trains.running();
 $('train-type').onchange = e => trains.run(e.target.value);

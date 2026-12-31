@@ -30,7 +30,7 @@ for (const b of all) {
   const {default: own} = await import(`/biomes/${b.key}/index.js`);
   const known = (own, parts, who) => { for (const part of parts) for (const k of Object.keys(own[part] ?? {})) if (first[part][k] === undefined) say(`${who}: ${part}.${k} is nothing that a biome has`); };
   known(own, PARTS, b.key);
-  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'kinds', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
+  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'kinds', 'sprites', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
   for (const [kind, it] of Object.entries(own.kinds ?? {})) {
     known(it, OF_CITIES, `${b.key}, ${kind}`);
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
@@ -92,29 +92,33 @@ if (said !== BIOMES.map(b => b[0]).join()) say(`in a worker: ${said}`);
 # lies beside it on the sheet. The data center's gauges are thin boards, whose edges have no picture.
 DRAWN = r"""
 import {faces} from '/shapes.js';
-import {sheet} from '/scene.js';
-await sheet.decode?.();
-const c = Object.assign(document.createElement('canvas'), {width: sheet.width, height: sheet.height}).getContext('2d', {willReadFrequently: true});
-c.drawImage(sheet, 0, 0);
-const dots = c.getImageData(0, 0, sheet.width, sheet.height).data;
+import {change, here, sheet} from '/sheet.js';
 // These had such faces before all biomes were looked at. They hardly show, so they wait for whoever draws these sprites next.
 const KNOWN = /^(isleterrace-roof|luna-low-(lab|power|vault)|petal-roof-0|terrace-(calm|off|on\d?|red)-\d|waste(coach|crate)-roof-\d)$/;
-for (const name of Object.keys(WHERE).filter(n => (faces(n, false) ?? []).length && !KNOWN.test(n) && !/-(cpu|gpu|ram|disk)-/.test(n))) {
-  const bare = (faces(name, false) ?? []).filter(({uv}) => { const [u, v] = [0, 1].map(k => Math.floor(uv.reduce((sum, p) => sum + p[k], 0) / uv.length)); return !dots[(v * sheet.width + u) * 4 + 3]; });
-  if (bare.length) say(`${name}: ${bare.length} faces of its solids have no picture`);
+const looked = new Set();
+for (const {key} of all) {
+  await change(key);
+  const dots = sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height).data;
+  for (const name of Object.keys(WHERE).filter(n => here(n) && !looked.has(n) && (faces(n, false) ?? []).length && !KNOWN.test(n) && !/-(cpu|gpu|ram|disk)-/.test(n))) {
+    looked.add(name);
+    const bare = faces(name, false).filter(({uv}) => { const [u, v] = [0, 1].map(k => Math.floor(uv.reduce((sum, p) => sum + p[k], 0) / uv.length)); return !dots[(v * sheet.width + u) * 4 + 3]; });
+    if (bare.length) say(`${name}: ${bare.length} faces of its solids have no picture`);
+  }
 }
 """
 
-# The whole sheet is higher than many cards take a picture. Handing them one like that is an error even for a part of it, and then no biome has a sprite in the ride.
+# Many cards take no picture higher than 8192. Handing them one like that is an error even for a part of it, and then no biome has a sprite in the ride.
 SHEET = r"""
-import {BLOCKS, SIZE} from '/atlas.js';
+import {SIZE} from '/atlas.js';
 import {sheeted} from '/cab.js';
-for (const most of [8192, 16384]) for (const key of BIOMES.map(b => b[0])) {
+import {change} from '/sheet.js';
+for (const most of [8192, 16384]) for (const {key, sprites} of all) {
+  await change(key);
   const parts = [], gl = new Proxy({MAX_TEXTURE_SIZE: 1, getParameter: k => k === 1 ? most : 0, texImage2D: (...a) => { if (a.length === 9 && a[4] > most) say(`${key} asks for a picture ${a[4]} high`); },
     texSubImage2D: (target, level, x, y, w, h, format, type, from) => { parts.push([y, h]); if (from.height > most) say(`${key} hands over a picture ${from.height} high to a card that takes ${most}`); }}, {get: (o, k) => o[k] ?? (/^[A-Z_0-9]+$/.test(k) ? 0 : () => null)});
-  sheeted(gl, key);
+  sheeted(gl);
   const whole = parts.reduce((n, [y, h]) => { if (y !== n) say(`${key} leaves a gap at ${n}`); return n + h; }, 0);
-  if (whole !== Math.min(...Object.values(BLOCKS).map(b => b[0])) + (BLOCKS[key]?.[1] ?? 0)) say(`${key} has ${whole} rows`);
+  if (whole !== SIZE[1] + (sprites?.high ?? 0)) say(`${key} has ${whole} rows`);
 }
 """
 
@@ -199,7 +203,7 @@ class NamesTest(unittest.TestCase):
     def test_the_page_asks_for_them_at_once(self):
         asked = set(re.findall(r'modulepreload" href="/([^"]+)"', office.read_page()))
         for key in KEYS:
-            for f in os.listdir(f"{WEB}/biomes/{key}"):
+            for f in filter(lambda f: f.endswith(".js"), os.listdir(f"{WEB}/biomes/{key}")):  # its picture is for test_sheet.py
                 self.assertIn(f"biomes/{key}/{f}", asked)
 
 

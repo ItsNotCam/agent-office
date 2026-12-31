@@ -4,7 +4,7 @@ import {looks} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
 import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
-import {sheet} from './scene.js';
+import {here, loaded, renewed, sheet} from './sheet.js';
 import {now, snows, sort} from './weather.js';
 
 const cap = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
@@ -219,7 +219,9 @@ function mark(key) {
 
 // All caps of snow are on one canvas, and `where` says for each sprite or picture where on it, as [left, top, width, height, anchor].
 const caps = {canvas: document.createElement('canvas'), where: new Map(), step: 0, stamp: 0}, SHELF = 512;
-const NAMES = Object.keys(WHERE).filter(n => FACES.some(([is, colours]) => colours && is.test(n)));
+let names = null;  // the sprites it lies on, of those that are on the sheet
+const snowy = () => names ??= Object.keys(WHERE).filter(n => here(n) && FACES.some(([is, colours]) => colours && is.test(n)));
+renewed(() => { names = null, caps.where.clear(); for (const key of marks.keys()) if (typeof key === 'string' && !here(key)) marks.delete(key); });
 const INK = INKS.map(h => (232 << 24 | (h & 255) << 16 | (h >> 8 & 255) << 8 | h >> 16) >>> 0);
 let pause = 0;  // seconds until the caps may change again
 // Finds each picture a place on the canvas, tallest first.
@@ -246,14 +248,14 @@ function whiten(step) {
 // Brings the snow on what stands up to date.
 function dress(scene, dt) {
   const to = goal();
-  if (!sheet.complete || !sheet.naturalWidth) return;
+  if (!loaded) return;
   if (!to && !caps.step) {
     if (caps.where.size) caps.where.clear(), marks.clear(), caps.canvas.width = 0;
     return void (scene.caps = null);
   }
   const own = scene.moving.filter(t => t.stays && t.img);
   if (!caps.where.size || own.some(t => !caps.where.has(t.img))) {
-    const all = [...NAMES.map(key => ({key, size: WHERE[key].slice(2, 6)})), ...new Map(own.map(t => [t.img, {key: t.img, size: [t.img.width, t.img.height, t.ax, t.ay]}])).values()];
+    const all = [...snowy().map(key => ({key, size: WHERE[key].slice(2, 6)})), ...new Map(own.map(t => [t.img, {key: t.img, size: [t.img.width, t.img.height, t.ax, t.ay]}])).values()];
     const until = performance.now() + (caps.step || calm() ? Infinity : 2);  // with no snow on anything yet, there's time
     for (const {key} of all) if (!marks.has(key)) { if (performance.now() > until) return; mark(key); }
     shelve(all), whiten(caps.step);

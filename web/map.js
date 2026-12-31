@@ -13,7 +13,8 @@ import {paint, scatter, sketch} from './paint.js';
 import {FALLS, plane, sized} from './plane.js';
 import {beat, planeOf} from './planes.js';
 import {STEP, timetable} from './railway.js';
-import {Scene, sheet} from './scene.js';
+import {Scene} from './scene.js';
+import {loaded, ready as pictured, sheet, sheetFor} from './sheet.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
 import {far, settle} from './towns.js';
@@ -101,7 +102,7 @@ function* painted(map, job, kept, key) {
     image.close();
     return picture;
   }
-  picture = yield* paint(sheet, map.land);
+  picture = yield* paint(map.biome === loaded?.key ? sheet : yield sheetFor(map.biome), map.land);
   if (key) save(key, picture);
   return picture;
 }
@@ -122,7 +123,7 @@ function work(map, job) {
   // With a map already there, more changes may follow, and only the last is painted. Whoever picks other trains is waiting for them.
   const start = () => setTimeout(go, kept.picture && kept.type === map.type ? 1200 : 0);
   if (!kept.picture) job.next();  // the worker can begin right away
-  sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
+  loaded ? start() : pictured.then(start);
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
 function current(cities) {

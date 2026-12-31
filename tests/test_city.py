@@ -80,7 +80,7 @@ import {biome} from '/biomes.js';
 import {build} from '/city.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
-import {ready} from '/scene.js';
+import {ready} from '/sheet.js';
 let read = false;
 for (ready.then(() => read = true); !read;) await fetch('/wait');  // reading the sheet of pictures takes longer than the browser's clock would run
 const bad = new Set(), say = m => bad.add(m), kit = biome('archipelago').city, usual = kit.ground;
@@ -203,7 +203,8 @@ import {lamplit} from '/daylight.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
 import {floorsOver, streets} from '/streets.js';
-import {ready, Scene} from '/scene.js';
+import {Scene} from '/scene.js';
+import {ready} from '/sheet.js';
 await ready;
 const bad = new Set(), say = m => bad.add(m);
 const chat = (k, from) => ({id: `c${k}`, title: `${k}`, state: 'working', from: from === undefined ? null : {id: `c${from}`}, agents: []});
