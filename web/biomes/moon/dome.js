@@ -14,6 +14,7 @@ export const domes = levels => levels.map(([x, y, r, z], n) => [x, y, n === leve
 
 // The frame is dark: `EDGE` where the sun is on it, `RIB` elsewhere, and `FAR` at the back.
 export const [GLASS, PALE, EDGE, RIB, FAR, WHITE, GREY, DARK, FLAME, EMBER, STRIP] = [[150, 205, 232], [180, 216, 232], [142, 146, 168], [84, 87, 108], [66, 68, 88], [214, 216, 224], [138, 142, 160], [58, 60, 78], [224, 122, 52], [160, 78, 36], [127, 227, 234]];
+const WARM = [255, 190, 112];
 export const BASE = 5;  // how high the ring at its foot is, in pixels
 export const RIBS = 12, BEAMS = [.42, .76];  // how many ribs it has, and how high up the beams between them are, for a dome 1 high
 
@@ -35,6 +36,19 @@ const kept = new Map();
 // The pictures for one that reaches `r` tiles: {back, front, glow}, each {img, ax, ay} with the middle of the ground at ax, ay. Dots are two by two on the
 // map. `pull` makes it so many times higher than half a ball, `size` its foot and its footings so many times as large, and `hub` the plate at its top.
 export const bubble = r => glass(Math.round(r * WIDE / 2));
+// Green and violet light that plays over the glass in a storm from the sun, in four turns, like the pictures of `bubble`.
+export function shimmer(r, turn) {
+  const R = Math.round(r * WIDE / 2), key = `shimmer ${R} ${turn}`;
+  if (kept.has(key)) return kept.get(key);
+  const made = {img: drawn(2 * R, R, 2, (i, j, b) => {
+    const u = (i + .5) / R - 1, v = 1 - (j + .5) / R, s = Math.hypot(u, v), a = Math.atan2(v, u);
+    if (s > 1) return null;
+    const wave = .5 + .3 * Math.sin(a * 7 + turn * 1.57) + .3 * Math.sin(a * 17 - turn * 3.14), f = s ** 5 * wave + (s > .94 ? .4 : 0);
+    return b * .9 + .06 < f ? [v > .56 + b * .3 ? [164, 112, 236] : v > .2 + b * .24 ? [92, 224, 178] : [184, 255, 220], .62] : null;
+  }), ax: 2 * R, ay: 2 * R};
+  kept.set(key, made);
+  return made;
+}
 export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = Math.max(1.05, Math.min(1.5, R / 105)), size = 1, hub = 1} = {}) {  // `R` in dots, and `wide` is half of how thick a rib is
   const key = `${R} ${pull.toFixed(3)} ${ribs} ${dot} ${size}`;
   if (kept.has(key)) return kept.get(key);
@@ -81,7 +95,7 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     const [rib, beam] = frame(p);
     if (p[2] < 1 - .006 * hub * hub && rib < wide * .8) return [FAR, .72];
     if (beam < .6) return [FAR, .5];
-    return b < .18 + (1 - p[2]) * .25 ? [GLASS, .1] : null;
+    return b < (size > 1 ? .5 * (Math.hypot(u, v) - .8) : .18 + (1 - p[2]) * .25) ? [GLASS, .1] : null;
   });
   const front = paint((u, v, b, i) => {
     const r = footing(u, v, true) ?? ring(u, v, i, true);
@@ -90,25 +104,27 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     if (over && s > 1 - .6 * thin && s < 1 + 1.2 * thin) return [PALE, .62];
     const p = hit(u, v, 1);
     if (!p) return null;
-    const [rib, beam] = frame(p), rim = (1 - Math.sqrt(1 - Math.min(1, s * s))) ** 2.2 * (over ? 1 : Math.max(0, 1 - v * 2.2));
+    const [rib, beam] = frame(p), rim = (1 - Math.sqrt(1 - Math.min(1, s * s))) ** (size > 1 ? 3.2 : 2.2) * (over ? 1 : Math.max(0, 1 - v * 2.2));
     const top = p[2] > 1 - Math.max(.006, 34 / R / R) * hub * hub;
     if (top) return [p[2] > 1 - Math.max(.002, 9 / R / R) * hub * hub ? FLAME : p[0] < .02 ? EDGE : RIB, 1];  // the hub where the ribs meet
     // A paler edge on the side of the sun, and a dark one on the other.
-    if (rib < wide) return [Math.abs(p[0]) > .04 && p[0] < .3 && rib > wide - 1 && (Math.atan2(p[1], p[0]) / Math.PI / 2 * ribs + 100.5) % 1 < .5 ? EDGE : RIB, .95];
-    if (beam < .75) return [p[0] < -.2 ? EDGE : RIB, size > 1 ? .5 : .8];
+    if (rib < wide) return [Math.abs(p[0]) > .04 && p[0] < .3 && rib > wide - 1 && (Math.atan2(p[1], p[0]) / Math.PI / 2 * ribs + 100.5) % 1 < .5 ? EDGE : RIB, size > 1 ? .72 : .95];
+    if (beam < .75) return [p[0] < -.2 ? EDGE : RIB, size > 1 ? .34 : .8];
     // Streaks of light where the sun is, on the left, and a small one across from it.
-    const a = Math.atan2(-v * Math.sqrt(M), u) / Math.PI * 180, streak = s > .82 && s < .9 - Math.abs(a - 146) * .0012 && a > 118 && a < 172, second = s > .73 && s < .765 && a > 134 && a < 158, far = s > .86 && s < .895 && a > 14 && a < 34;
+    const a = Math.atan2(-v * Math.sqrt(M), u) / Math.PI * 180, slim = size > 1 ? .4 : 1, streak = s > .9 - .08 * slim && s < .9 - Math.abs(a - 146) * .0012 * slim && a > 118 && a < 172, second = s > .765 - .035 * slim && s < .765 && a > 134 && a < 158 && size === 1, far = s > .895 - .035 * slim && s < .895 && a > 14 && a < 34;
     if (streak && b < .75) return [[255, 255, 255], .46];
     if (second && b < .65) return [[255, 255, 255], .32];
     if (far && b < .6) return [PALE, .3];
     return b < rim * 1.1 ? [GLASS, .32] : null;
   });
-  // Light that leaves the glass at night, just outside it, and a sheen on it.
+  // The light of those within at night: a sheen on the glass, most at its edge, a line of lamps along the foot, and a little that leaves it.
   const glow = paint((u, v, b) => {
     const s = v < 0 ? Math.sqrt(u * u + v * v * M) : foot(u, v), out = (s - 1) * R / 12;
-    if (out > 0) return out < 1 && b < (1 - out) ** 1.6 * .8 ? [STRIP, .3] : null;
-    const f = (1 - Math.sqrt(Math.max(0, 1 - s * s))) ** 2;
-    return v < 0 && b < f ? [STRIP, .3] : null;
+    if (out > 0) return out < 1 && b < (1 - out) ** 1.6 * .8 ? [WARM, .3] : null;
+    const at = foot(u, v), top = foot(u, v + base), a = Math.atan2(v * 2, u) / Math.PI * ribs * 2;
+    if (v > 0 && at <= 1 + 1.4 * thick && top > 1) return Math.abs(a - Math.round(a)) < .06 ? [STRIP, 1] : top < 1 + .8 * thick ? [WARM, .5] : null;
+    const f = (1 - Math.sqrt(Math.max(0, 1 - s * s))) ** 1.5 * .9;
+    return b < Math.max(v < 0 ? f : 0, .1 + v * .12) ? [WARM, .2 + .16 * f] : null;
   });
   const made = {back, front, glow};
   kept.set(key, made);

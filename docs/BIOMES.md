@@ -104,8 +104,9 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | field | |
 |---|---|
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
-| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
+| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, and `dc` is the data center, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
+| `pools: null` or `land => [{x, y, r, much, at}]` | more light on the ground after sunset, besides that of windows and street lamps: how far it reaches in pixels, how strong it is and which share of all lamps is on when it comes on, both from 0 to 1 |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |

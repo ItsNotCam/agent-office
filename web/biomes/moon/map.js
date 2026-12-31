@@ -1,8 +1,9 @@
 // What stands and moves on the map of the moon: the domes over its cities first of all, stations with airlocks, a rocket, and rovers on the dust.
 import {rng} from '../../ground.js';
 import meadow from '../meadow/map.js';
+import {amount} from './air.js';
 import {BEACON, CARTS, FIRE, LEAVES, ROCKET, SUIT, TRAINS, rover, station, truck} from './cars.js';
-import {bubble, round} from './dome.js';
+import {WIDE, bubble, round, shimmer} from './dome.js';
 import {drive, height, launch, stroll} from './town.js';
 
 const {atan2, cos, floor, hypot, max, min, sin, PI} = Math;
@@ -13,8 +14,8 @@ export default {
   still(land, figure, cities, spot, dc) {
     const out = [];
     for (const c of [...cities, dc]) {
-      const r = round(c), {back, front} = bubble(r), z = land.high(c.x, c.y), town = c.key === null ? undefined : `town:${c.key}`;
-      out.push({...figure(back, c.x, c.y, z, c.x + c.y - r * 1.42 - .2), town}, {...figure(front, c.x, c.y, z, c.x + c.y + r * 1.42 + .2), town});
+      const r = round(c), {back, front, glow} = bubble(r), z = land.high(c.x, c.y), town = c.key === null ? undefined : `town:${c.key}`;
+      out.push({...figure(back, c.x, c.y, z, c.x + c.y - r * 1.42 - .2), town}, {...figure(front, c.x, c.y, z, c.x + c.y + r * 1.42 + .2), town, night: glow.img});
     }
     for (const {key, x, y, dir, along: [u, v], at} of land.gates) {
       const side = Math.sign(u * dir[1] - v * dir[0]), turn = atan2(v, u), px = x - dir[0] * .98, py = y - dir[1] * .98, z = land.track(at), order = px + py, ahead = Math.sign(dir[0] + dir[1]), town = `town:${key}`, home = land.homes.find(h => h[4] === key);
@@ -26,6 +27,8 @@ export default {
     return out;
   },
   lights: ({high, places = [], homes = []}) => places.filter(p => p.kind === 'pad' || p.kind === 'rocket').map(p => ({x: p.x, y: p.y, z: high(p.x, p.y), r: 34})),
+  // The light of a city falls on the dust round its dome. A city that's asleep has none, and the data center never sleeps.
+  pools: ({homes = [], awake}) => homes.filter(h => h[4] === null || awake.has(h[4])).flatMap(([x, y, r]) => [{x, y, r: Math.round(r * WIDE * 1.62), much: .34, at: .15}, {x, y, r: Math.round(r * WIDE * 1.12), much: .3, at: .35}]),
   moving(s, land, unseen, cities) {
     const {gates, trails, places, homes, high} = land, r = rng('rovers'), long = land.line.length * land.step, half = 30 / 16, coach = 1.66;
     const doors = gates.flatMap(({x, y, dir, along: [u, v], at, key}) => {
@@ -54,6 +57,7 @@ export default {
       }
       if (unseen()) return out;
       for (const q of suits) out.push(stroll(q, t));
+      if (amount.solar) for (const [x, y, r, z] of homes) out.push({...shimmer(r, floor(t * 3 + x) % 4), x, y, z, order: x + y + r * 1.42 + .21, moves: true, fade: amount.solar * .8});  // the glass glows in a storm from the sun
       if (rocket) out.push(...launch(rocket, high(rocket.x, rocket.y) + 2, t));
       return out;
     };

@@ -2,6 +2,7 @@
 // stands there is in outside.js, and the cab in cockpit.js.
 import {rgb} from '../../ground.js';
 import meadow, {list, vec} from '../meadow/train.js';
+import {falls} from './air.js';
 import cockpit from './cockpit.js';
 import {HUES} from './dust.js';
 import {HIDDEN, glass, platform, railway, stand, streets} from './outside.js';
@@ -163,7 +164,7 @@ export default {
   dry: 1,  // a stone may lie in the dark as well
   board: ['#15121e', '#e07a34', '#2c2a3c', '#fbf6ea'],
   tufts: null, stone: stone(.5, .2, .2), poles: false,
-  falls: null, tunnel: 0,
+  falls, tunnel: 0,
   plants: {
     'luna-tree-0': tree(0), 'luna-tree-1': tree(3), 'luna-tree-2': tree(1), 'luna-bed': {size: 1, what: 4, reach: [.62, .5], shadow: [.4, .1]}, 'luna-pool': {size: 1, what: 5, reach: [.62, .4], shadow: [.4, .06]},
     ...Object.fromEntries([.55, .85, .4, 1.3, 1.5, .28].map((size, n) => [`luna-rock-${n}`, stone(size, size * .32, size * .5)])),

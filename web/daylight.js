@@ -239,7 +239,7 @@ function pool(r, much, deep = false, cool = false) {
 export const lamplit = ({biome: key, streets}) => { const {paint} = biome(key); return paint.lamps && paint.streets !== false ? streets : []; };
 // Every lamp of the cities that are awake, as {x, y, img, at}, where `at` is when it comes on: street by street, from one end to the other.
 const lamps = new WeakMap();
-function lampsOf({left, top, site: {all: cities, rail, land}}) {
+function lampsOf({left, top, site: {biome: key, all: cities, rail, land}}) {
   if (lamps.has(land)) return lamps.get(land);
   const {high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), cool: () => pool(r, much, deep, true), at});
   for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
@@ -259,6 +259,7 @@ function lampsOf({left, top, site: {all: cities, rail, land}}) {
       add(x - v / far, y + u / far, 26, .62, first + k / line.length * .3);
     }
   });
+  for (const {x, y, r, much, at} of biome(key).map.pools?.(land) ?? []) add(x, y, r, much, at);
   for (const {key, x, y, dir, along} of rail.stops) if (awake.has(key)) for (const u of [-1.1, 0, 1.1]) add(x - dir[0] * .7 + along[0] * u, y - dir[1] * .7 + along[1] * u, 24, .5, .2);
   lamps.set(land, all);
   return all;
@@ -308,6 +309,7 @@ export const hour = {
     if (on < 1 && (asleep < 1 || t.img)) c.drawImage(dark, u, v);
     if (on) c.globalAlpha = on, c.drawImage(bright, u, v);
     if (asleep && !t.img) c.globalAlpha = asleep, c.drawImage(shaded(t.dark ?? t.name, true).dark, u, v);
+    if (t.night && (c.globalAlpha = lit(.25) * (1 - asleep))) c.drawImage(t.night, u, v);
     c.globalAlpha = 1;
   },
   // The snow on what stands, in the same light.

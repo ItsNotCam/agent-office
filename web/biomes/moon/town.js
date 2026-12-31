@@ -74,7 +74,7 @@ function layout(plan) {
     if (d < R + 3.4) {
       if (d > R + 1) continue;
       const luck = roll('kind'), whole = [-2.5, 2.5].every(u => [-2.5, 2.5].every(v => off(x + u, y + v) < R - 2.1)), beside = j === n;  // next to the metro nothing tall may stand
-      const kind = used.has(`${i},${j}`) ? 'home' : beside && abs(i - stop) < 1 ? 'stop' : !whole ? 'edge' : beside ? (luck < .6 ? 'green' : 'square') : luck < .26 ? 'green' : luck < .46 ? 'square' : luck < .76 ? 'farm' : 'low';
+      const kind = used.has(`${i},${j}`) ? 'home' : beside && abs(i - stop) < 1 ? 'stop' : !whole ? 'edge' : beside ? (luck < .6 ? 'green' : 'square') : luck < .42 ? 'green' : luck < .54 ? 'square' : luck < .74 ? 'farm' : 'low';
       yards.set(`${i},${j}`, {i, j, x, y, kind, roll});
       continue;
     }
@@ -92,7 +92,8 @@ const carts = (k, from, side) => dice(`way ${k + from} ${side}`) < .55;
 
 // ---------- the ground, as one picture ----------
 
-const [PAVE, SLAB, SEAM, CURB, FOOT, LINE, BED, LEAF, SOIL, WARN, WATER, SHADE, LIME, FRUIT, LAID] = [0xaaacba, 0xb7b9c5, 0x9597a8, 0xdadbe3, 0x4a4b60, 0x7fe3ea, 0x36703c, 0x5d9a48, 0x4a4450, 0xe07a34, 0x5fb4d6, 0x1a1826, 0x86b954, 0xe8923c, 0x8b8da0].map(h => (0xff000000 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0);
+// The floor stays quiet, so that the offices are what's seen first: a pale square under each, plain ways, and large dark fields in between.
+const [PAVE, SLAB, SEAM, CURB, FOOT, LINE, HOME, TILE, STAIR, WARN, WATER, SHADE, LAID, LAWN, MOWN, ROW, CROP, POOL] = [0x9a9cac, 0x9fa1b1, 0x9193a4, 0xbfc1cd, 0x4a4b60, 0x7fe3ea, 0xd3d5de, 0xdcdde5, 0x8f91a3, 0xe07a34, 0x4d9cc0, 0x1a1826, 0x84869a, 0x2f5c3b, 0x346441, 0x2a5236, 0x41783f, 0x6fc0da].map(h => (0xff000000 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0);
 function paint(all, plan, [l, t, r, b], [left, top]) {
   const {from} = plan, {dome: {x: X, y: Y, r: R}, yards, camps, roads, off} = all, W = r - l, H = b - t, sheet = sheetOf(W, H), c = pen(sheet), x0 = l - left, y0 = t - top, at = from * PITCH;  // the spot of the picture's corner, counted from tile 0, 0
   // The dust, in dots of two by two.
@@ -140,44 +141,20 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
   // The floor under the dome, dot for dot, and the shadow of its foot on the dust.
   const [mx, my] = on(X, Y).map(round), wide = ceil((R + 1.5) * WIDE) + 40, box = [max(0, mx - wide), max(0, my - (wide >> 1))], BW = min(W, mx + wide) - box[0], BH = min(H, my + (wide >> 1) + 20) - box[1], full = c.getImageData(...box, BW, BH), px = new Uint32Array(full.data.buffer), half = R * WIDE;
   const row = new Map(), ways = (k, side) => { const id = k * 2 + side; if (!row.has(id)) row.set(id, carts(k, from, side)); return row.get(id); };
-  const rows = (v, ink) => floor(v * 5) & 1 ? ink : SOIL;
-  // A way `e` tiles from its middle, `t` along it.
-  const lane = (e, t, drive) => {
-    const a = abs(e);
-    if (drive) return a > .94 ? CURB : a > .74 && a < .82 ? (floor(t * 3) % 3 ? LINE : LAID) : a < .045 && floor(t * 1.5) & 1 ? WARN : LAID;
-    return a > .94 || a > .52 && a < .58 ? CURB : a > .58 ? (floor(t * 5) & 1 ? (floor(t * 1.4) & 1 ? BED : LEAF) : SOIL) : a > .4 && a < .46 && floor(t * 3) % 3 ? LINE : null;
-  };
-  // Beds in rings round the middle of the dome, with paths between them, as on the map.
+  // Fields in rings round the middle of the dome, with paths between them, as on the map.
   const beds = (x, y, d) => {
-    const ring = d / 1.3, part = max(3, round(d * 1.5)), a = atan2(y, x) / 2 / PI * part + floor(ring) * .37, across = (ring - floor(ring)) * 1.3, along = (a - floor(a)) * 2 * PI * d / part;
-    if (across < .3 || along < .3) return null;
-    if (across < .37 || along < .37 || across > 1.24) return CURB;
-    const kind = (floor(ring) * 5 + floor(a) * 3) % 7;
-    return floor(across * 6.5) & 1 ? SOIL : kind < 3 ? BED : kind < 5 ? LEAF : kind === 5 ? LIME : (floor(along * 5) + floor(across * 3)) % 4 ? BED : FRUIT;
+    const ring = floor(d / 2.6), part = max(3, round(d * .55)), a = atan2(y, x) / 2 / PI * part + ring * .37, across = d - ring * 2.6, along = (a - floor(a)) * 2 * PI * d / part;
+    if (across < .36 || along < .36) return null;
+    if (across < .43 || along < .43 || across > 2.53) return CURB;
+    return (ring + floor(a)) % 3 === 0 ? floor(across * 2.4) & 1 ? ROW : CROP : floor(across * 1.6) & 1 ? LAWN : MOWN;
   };
-  const yard = (p, x, y, d) => {  // `x`, `y` from the middle of the block
-    const a = max(abs(x), abs(y)), e = min(abs(x), abs(y)), f = hypot(x, y), g = atan2(y, x);
-    if (p.kind === 'home') {  // the building has a step round it, a way in on every side, and beds on both sides of those
-      if (a < 1.72) return a > 1.62 ? CURB : PAVE;
-      if (e < .5) return e > .4 ? CURB : a > 1.8 && a < 1.98 ? (floor((x - y) * 7) & 1 ? WARN : FOOT) : null;
-      if (a > 1.88 && a < 2.42 && e > .62 && e < 2.42) return a < 1.94 || a > 2.36 || e < .68 || e > 2.36 ? CURB : rows(a * 1.4 + .1, floor(e * 9) % 3 ? BED : LEAF);
-      return null;
-    }
-    if (p.kind === 'green') {
-      const part = (g + PI) / (PI / 4), gap = abs(part - round(part)) * PI / 4 * f < .13;
-      if (f < 1.35) return gap ? null : f > 1.25 || f < .32 ? CURB : rows(f * 1.3, floor(part) & 1 ? BED : LEAF);
-      return f > 1.85 && a < 2.4 && e > .3 ? (f < 1.92 || a > 2.33 || e < .37 ? CURB : rows(f * 1.2, floor(part) % 3 ? LEAF : BED)) : null;
-    }
-    if (p.kind === 'square') {
-      if (f < 1.02) return f > .88 ? CURB : floor(f * 9 + g) % 3 ? WATER : LINE;
-      if (f > 1.14 && f < 1.24) return LINE;
-      return f > 1.75 && a < 2.4 && e > .5 ? (f < 1.82 || a > 2.33 || e < .57 ? CURB : floor(g * 14) % 3 ? BED : LEAF) : null;
-    }
-    if (p.kind === 'farm') {  // rows and rows, under two vaults of glass
-      const v = abs(abs(y) - 1.22);
-      return v < 1 && abs(x) < 2.4 ? (v > .93 || abs(x) > 2.33 ? CURB : v < .1 ? SLAB : floor(v * 7.4) & 1 ? SOIL : (floor(x * 5) + 40) % 5 === 4 ? SOIL : y > 0 ? (floor(x * 9 + v * 30) % 5 ? BED : FRUIT) : floor(v * 7.4) & 2 ? LIME : LEAF) : null;
-    }
-    if (p.kind === 'low') return a < 1.7 ? a > 1.6 ? CURB : PAVE : a > 1.95 && a < 2.4 && e > .5 ? (a < 2.02 || a > 2.33 || e < .57 ? CURB : rows(a * 1.4 + .1, LEAF)) : null;
+  const yard = (p, x, y) => {  // `x`, `y` from the middle of the block
+    const a = max(abs(x), abs(y)), e = min(abs(x), abs(y)), f = hypot(x, y);
+    if (p.kind === 'home') return a > 2.44 ? CURB : a < 1.84 && a > 1.72 ? STAIR : e < .42 && a > 1.95 && a < 2.09 ? WARN : (floor(x + 9.5) + floor(y + 9.5)) & 1 ? HOME : TILE;
+    if (p.kind === 'square') return f < 1.02 ? f > .88 ? CURB : f > .5 && f < .56 ? POOL : WATER : f > 1.75 && a < 2.42 && e > .5 ? f < 1.82 || a > 2.35 || e < .57 ? CURB : LAWN : null;
+    if (p.kind === 'low') return a < 1.75 ? a > 1.66 ? CURB : SLAB : null;
+    if (p.kind === 'farm') { const v = abs(abs(y) - 1.22); return v < 1 && abs(x) < 2.42 ? v > .93 || abs(x) > 2.35 ? CURB : floor(v * 4.4) & 1 ? ROW : CROP : null; }  // rows under two vaults of glass
+    if (p.kind === 'green') return a > 2.42 ? null : a > 2.35 ? CURB : f < .62 ? f > .54 ? CURB : null : e < .2 && f < 2.4 ? e > .14 ? CURB : null : floor(f * 1.7) & 1 ? LAWN : MOWN;
     return null;
   };
   for (let j = 0, k = 0; j < BH; j++) for (let i = 0; i < BW; i++, k++) {
@@ -190,11 +167,11 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
     const wx = x + X, wy = y + Y, bi = floor(wx / PITCH), bj = floor(wy / PITCH), p = yards.get(`${bi},${bj}`), lx = wx - bi * PITCH, ly = wy - bj * PITCH, inX = lx >= 5, inY = ly >= 5;
     let ink = null;
     if (d > R - 1.75) ink = d > R - .5 ? FOOT : d > R - .62 ? LINE : d < R - 1.68 ? CURB : null;  // a walk all round, by the glass
-    else if (inX && inY) ink = max(abs(lx - WAY), abs(ly - WAY)) > .94 ? CURB : abs(hypot(lx - WAY, ly - WAY) - .55) < .05 ? LINE : null;
-    else if (inX) ink = lane(lx - WAY, wy, ways(bi, 0));
-    else if (inY) ink = lane(ly - WAY, wx, ways(bj, 1));
+    else if (inX && inY) ink = ways(bi, 0) || ways(bj, 1) ? LAID : null;
+    else if (inX) ink = abs(lx - WAY) > .94 ? CURB : ways(bi, 0) ? LAID : null;
+    else if (inY) ink = abs(ly - WAY) > .94 ? CURB : ways(bj, 1) ? LAID : null;
     else if (!p || p.kind === 'edge') ink = beds(x, y, d);
-    else ink = yard(p, lx - 2.5, ly - 2.5, d);
+    else ink = yard(p, lx - 2.5, ly - 2.5);
     px[k] = ink ?? (abs(wx - round(wx)) < .035 || abs(wy - round(wy)) < .035 ? SEAM : (floor(wx) + floor(wy)) & 1 ? SLAB : PAVE);
   }
   c.putImageData(full, ...box);
@@ -233,14 +210,14 @@ function under(s, plan, all) {
   const tree = (roll, k) => `luna-tree-${floor(roll(`tree ${k}`) * 3)}`;
   for (const p of all.yards.values()) {
     const {x, y, kind, roll, i, j} = p;
-    if (kind === 'home') for (const [u, v] of [[-2.15, -2.15], [2.15, -2.15], [-2.15, 2.15], [2.15, 2.15], [-2.15, 1.1], [1.1, -2.15]]) { if (roll(`is ${u} ${v}`) < .7) put(u + v > 3 ? 'luna-bed' : tree(roll, u * 9 + v), x + u, y + v); }
-    if (kind === 'green') for (let k = 0; k < 8; k++) { const a = k * PI / 4 + .39, d = k % 2 ? .8 : 2.3; if (roll(`t${k}`) < .85) put(tree(roll, k), x + cos(a) * d, y + sin(a) * d); }
+    if (kind === 'home') for (const [u, v] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1]]) if (roll(`is ${u} ${v}`) < .75) put(tree(roll, u * 9 + v), x + u, y + v);
+    if (kind === 'green') for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4 + (roll(`a${k}`) - .5) * .5, d = 1.5 + roll(`d${k}`) * .9; if (roll(`t${k}`) < .85) put(tree(roll, k), x + cos(a) * d, y + sin(a) * d); }
     if (kind === 'square') { put('luna-pool', x, y); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; put(k % 2 ? tree(roll, k) : 'luna-bed', x + cos(a) * 2.3, y + sin(a) * 2.3); } }
     if (kind === 'low') { s.put(INNER[floor(roll('which') * INNER.length)], x - 1.5, y - 1.5, {solid: false, z: 0}); for (const [u, v] of [[-2.15, -2.15], [2.15, -2.15], [-2.15, 2.15]]) put(tree(roll, u * 9 + v), x + u, y + v); }
     if (kind === 'farm') for (const v of [-1.22, 1.22]) { const {back, front} = tube('x', 4.7, {half: .98, high: 17, hoop: 1.17, ends: [false, false], rail: false}); figure(back, x - 2.35, y + v, x + y + v - 2.6), figure(front, x - 2.35, y + v, x + y + v + 2.6); }
     for (let k = 0; k < 9; k++) {  // trees in the beds between the last blocks and the glass
       const u = (k % 3 - 1) * 1.7 + (roll(`u${k}`) - .5) * .8, v = (floor(k / 3) - 1) * 1.7 + (roll(`v${k}`) - .5) * .8;
-      if (kind === 'edge' && all.off(x + u, y + v) < R - 2.4 && roll(`e${k}`) < .3 && !(j === plan.n && v < -.6)) put(roll(`b${k}`) < .2 ? 'luna-bed' : tree(roll, k), x + u, y + v);
+      if (kind === 'edge' && all.off(x + u, y + v) < R - 2.4 && roll(`e${k}`) < .2 && !(j === plan.n && v < -.6)) put(roll(`b${k}`) < .2 ? 'luna-bed' : tree(roll, k), x + u, y + v);
     }
   }
   for (const p of all.camps) for (const [name, x, y] of standing(p)) Object.assign(s.put(name, x, y, {solid: false, z: 0}), {order: outside(all, x + .5, y + .5) + 1, moves: true, fade: all.left(x, y)});
