@@ -2,9 +2,10 @@
 // A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
 import archipelago from './biomes/archipelago/index.js';
 import meadow from './biomes/meadow/index.js';
+import solarpunk from './biomes/solarpunk/index.js';
 import {dots} from './icons.js';
 
-const ALL = [meadow, archipelago];
+const ALL = [meadow, archipelago, solarpunk];
 export const BIOMES = ALL.map(b => [b.key, b.name]);
 export const biome = key => ALL.find(b => b.key === key) ?? meadow;
 export const picked = () => biome(localStorage.getItem('biome')).key;

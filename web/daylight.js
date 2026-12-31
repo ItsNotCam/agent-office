@@ -117,6 +117,7 @@ function lights(key, all, w) {
 // The same for a sprite by its name: its lights as one number a pixel, or null.
 export const glowing = name => lights(name, sprite(name), WHERE[name][2]);
 // A picture in the light of the hour, without its own lights (`dark`) and with them (`bright`): a sprite by its name, or a picture that isn't from the sheet.
+// Such a picture can have another one of its size as its `lit`, with whatever looks different once the lights are on.
 const pictures = new Map();
 let others = new WeakMap();  // the ones not from the sheet, for as long as anything still uses them
 // Tinting them all at once holds the page up, so a drawing only spends this long on it, in ms. The rest keep the light they had until
@@ -127,7 +128,7 @@ function shaded(key, asleep = false) {
   const id = asleep ? `${key} asleep` : key, all = typeof key === 'string' ? pictures : others;
   let p = all.get(id);
   if (!p) {
-    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed(key) : sheet), shine = asleep ? null : lights(key, from, w);
+    const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed(key) : sheet), shine = asleep ? null : own && key.lit ? dots(key.lit, 0, 0, w, h) : lights(key, from, w);
     all.set(id, p = {w, h, all: from, shine, dark: blank(w, h), bright: shine && blank(w, h)});
   }
   if (p.stamp === want.stamp) return p;
