@@ -118,7 +118,6 @@ function dress(card, key) {
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
 function model(gl, art) { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); }
-}
 
 // ---------- the land, and what's on it ----------
 
@@ -142,9 +141,9 @@ function settle(s) {
       streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: new Meteors(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }
+  for (const art of s.trains.coaches) if (!card.models.has(art)) card.models.set(art, model(gl, art));  // whatever trains the map has
   if (on.scene === s && s.clock - on.seen < .4 && s.clock >= on.seen) return;
   on.seen = s.clock;
-  for (const art of s.trains.coaches) if (!card.models.has(art)) card.models.set(art, model(gl, art));  // whatever trains the map has
   if (on.scene !== s) on.sets = land.sorted(s);
   if (on.scene?.site !== s.site) { for (const o of on.cities.values()) o.free(); on.cities.clear(); }
   for (const [name, all] of on.sets) {
@@ -224,7 +223,7 @@ function matrix({eye, go, side, up}, wide, high) {
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, inner = look(s, dt), eye = out ? chase(s, dt, inner) : inner, high = Math.tan(VIEW / 2), wide = high * W / H, view = matrix(eye, wide, high);
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const {air, train: {colours: {clear, grey: dull, fog}, haze: murk}} = biome(on.land.biome);
+  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
   const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
   const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
   const glass = out ? [0, 0, 0, 0] : card.cabin.glass(tint, deep), use = ({p, at}) => {
@@ -335,15 +334,16 @@ function draw(s, dt) {
     show(on.pools);
   }
 
-  const falls = Math.max(weather.rain, weather.snow);
-  if (falls > .02 && eye.dug < 0) {
-    const wet = weather.rain >= weather.snow, blown = s.clock * weather.wind[0] * .03;
+  // What comes down, or goes up: rain or snow as the weather says, unless the biome has something of its own in the air.
+  const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
+  if (drop.much > .02 && eye.dug < 0) {
+    const blown = s.clock * weather.wind[0] * .03;
     at = use(card.fall);
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
-    gl.uniform3f(at('u_fall'), s.clock * (wet ? 9 : .9), blown, blown * .3), gl.uniform1f(at('u_long'), wet ? .22 : 0), gl.uniform4f(at('u_ink'), ...wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]);
+    gl.uniform3f(at('u_fall'), s.clock * drop.speed, blown, blown * .3), gl.uniform1f(at('u_long'), drop.long), gl.uniform1f(at('u_near'), drop.near ?? .5), gl.uniform4f(at('u_ink'), ...drop.ink);
     gl.bindVertexArray(card.falls.vao);
-    const many = Math.floor(1800 * falls) * 2;
-    wet ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
+    const many = Math.floor(1800 * Math.min(1, drop.much)) * 2;
+    drop.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
   if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
     const {dots, many} = on.meteors;

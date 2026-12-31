@@ -373,7 +373,7 @@ out vec4 o;
 ${HASH}
 void main() { vec2 p = floor(gl_FragCoord.xy); o = vec4(hash(p), hash(mod(p + vec2(37, 17), ${LATTICE}.)), 0, 1); }`];
 
-// Rain and snow in a box around the train. Each drop is a line of two ends, and each flake a dot.
+// Rain and snow in a box around the train, or whatever else a biome has in the air. Each drop is a line of two ends, and each flake a dot.
 export const FALL = [`${HEAD}
 layout(location = 0) in vec4 a_seed;
 uniform mat4 u_view;
@@ -390,8 +390,9 @@ void main() {
 }`, `${HEAD}
 in float v_far;
 uniform vec4 u_ink;
+uniform float u_near;  // how near by your eyes there's none
 out vec4 o;
-void main() { if (v_far < .5) discard; o = vec4(mix(u_ink.rgb * mix(vec3(.5), vec3(1), u_tint), u_glass.rgb, u_glass.a), u_ink.a); }`];
+void main() { if (v_far < u_near) discard; o = vec4(mix(u_ink.rgb * mix(vec3(.5), vec3(1), u_tint), u_glass.rgb, u_glass.a), u_ink.a); }`];
 
 // How far away the land is, and nothing else.
 export const DEEP_GROUND = [LAID, `${HEAD}

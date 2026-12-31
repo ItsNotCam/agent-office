@@ -1,10 +1,12 @@
-// How the meadow looks from a train. cab.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome starts from it:
-// `export default {...meadow, poles: false}`.
+// How the meadow looks from a train. cab.js, cabin.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome starts from it:
+// `export default {...meadow, poles: false}`. The trains themselves come from map.js: `trains` there, carved with voxel.js, is what's seen from
+// outside, and `up` and `hung` how they run.
 //
 // GLSL, put into the shaders of cabshaders.js. All of them have `u_eye`, `u_ahead`, `u_tint`, `u_sky` and `u_high` (the light and the colours of
 // the sky), `u_on` (how many of the lamps are on, the train's lamp, how much snow lies, and the time), `u_fog`, `u_glass`, `STAGE`, and
 // dots(), hash(), noise(), lit(), behind() and hazy().
-//   consts   name → a declaration of GLSL, a colour or a list of them or a function, which the ground, things and the sky have, in that order.
+//   consts   name → a declaration of GLSL, a colour or a list of them or a function, which the ground, things, the sky and what's see-through
+//            have, in that order: it can only use what all of those have, which leaves out noise3().
 //            WATER, TURF and the rest below are used by the snippets here: replace one by its name
 //   water    what the ground is where it's under water: sets `c`. At hand are `v_at`, `v_is` (how deep, how lush, how it faces the sun), `far`,
 //            `fine` (1 near by, 0 far off), `deep`, `spot` (which dot), `p` (where that is), `b` (dither), `speck`, `in_map` and `dark`
@@ -20,9 +22,13 @@
 //            It gets `in vec3 v_way` and `uniform vec4 u_air` (how much cloud, how grey, and how far it has blown), and writes `out vec4 o`,
 //            through behind()
 //   over     null, or `vec3 over(vec3 c, vec3 p, float open) {…}`: the last word on the finished colour `c` of ground and things at `p`, to which
-//            `open` of the sky gets (less than 1 in a tunnel). It comes after the haze and the window's colouring isn't in it yet
-//   pane     null, or `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind) {…}`: the colour, and how much of it shows, of what's see-through, see
-//            `glass`. `p` is the spot, `n` the way the face is turned, `uv` and `kind` as `glass` gave them
+//            `open` of the sky gets (less than 1 in a tunnel). It comes after the haze and the window's colouring isn't in it yet. What's
+//            see-through goes through it too, so it has to do the same to a sum as to its parts: `c * a + b`, not powers of `c`. It doesn't
+//            reach the sky, whose `sky` or `horizon` is the biome's own anyway
+//   pane     null, or `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {…}`, which `glass` needs: what a spot of something
+//            see-through adds, as rgb, and how much of what's behind it that hides, as a. So glints are light with an `a` of 0, and vec4(0) is
+//            a hole. `p` is the spot, `n` the way the face is turned here, towards you, and `side` 1 from the side that `glass` turned it to
+//            and -1 from the other. `uv` and `kind` as `glass` gave them. The haze, `over` and the window's colouring are done after it
 //
 // Numbers, and what stands there.
 //   colours  the sky's colours as [low, high], each [r, g, b] from 0 to 1: `clear`, `grey` when it's gloomy, and `fog`. The haze is the low one
@@ -33,20 +39,41 @@
 //            a flower head or null
 //   stone    null, or the stones in the grass, as one of `plants`
 //   poles    whether there are poles with wires along the line
+//   falls    null: rain and snow come down as the weather says. Or `({rain, snow, …weather.now}) => ({much, speed, long, ink, near})` for
+//            what's in the air instead, at any weather: how much of it from 0 to 1, how fast it comes down in tiles a second (below 0 it
+//            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
+//            (.5 unless said; further, to leave the inside of a tube dry)
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
 //   plants   sprite name → {size, what, reach: [aside, up], shadow: [wide, high]}: that sprite isn't drawn flat but as something round, `what`
 //            telling `plant` which. `size` is how large it is, `reach` how far it gets for that size, and `shadow` what it throws. The name
 //            needn't be a sprite of the sheet
-//   stand    null, or (tools, map) => …, which builds what else stands there. `tools` has cabland.js's Mesh, carved, turned, peak, outcrop, jetty,
-//            builder and MADE, KIND, plant, sprite, pool and across; the meshes `mesh` (what stands there), `small` (only seen near by),
-//            `detailed` ({mesh, parts}: simpler from afar) and `pools` (lamp light); `album` (pictures of its own), `high(x, y)` (of the
-//            ground, in sixteenths), `at(d)` (the line, d tiles along it), `mouths`, `shady` (shadows, as [x, y, wide, high]) and `outcrops`:
-//            what paint.scatter yields with a `kind`, as [x, y, picture], which only this builds
-//   railway  null, or (tools, map) => …, which lays the line in place of the rails, banks and bridges. It has the same `tools`, but `shady`
-//            and `outcrops` are still empty. tools.railway() lays what it replaces, for one that only wants to add to it
+//   stand    null, or (tools, map) => …, which builds what else stands there. `map` is the map on show, see map.js. `tools` has cabland.js's
+//            Mesh, carved, turned, peak, outcrop, jetty, builder and MADE, KIND, plant, sprite, pool and across; the meshes `mesh` (what stands
+//            there), `small` (only seen near by), `detailed` ({mesh, parts}: simpler from afar) and `pools` (lamp light); `album` (pictures of
+//            its own), `high(x, y)` (of the ground, in sixteenths), `at(d)` (the line, d tiles along it), `up` (how much higher than the line
+//            trains run, in tiles), `inside(d)` (how far into a tunnel that is, below 0 outside), `mouths` ([x, y, z, way out] of each end of
+//            one), `shady` (shadows, as [x, y, wide, high]) and `outcrops`: what paint.scatter yields with a `kind`, as [x, y, picture],
+//            which only this builds
+//   railway  null, or (tools, map) => …, which lays the line in place of the rails, banks, bridges and, for trains that hang, the beam and
+//            its pylons. It has the same `tools`, but `shady` and `outcrops` are still empty. tools.railway() lays the rails, banks and bridges,
+//            and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
+//   platform null, or (tools, {x, y, z, way, side, stop}, map) => …, which builds a station in place of the platform and what holds it up:
+//            its middle, the way of the line, at which side of it (1 or -1), and the stop. The people who wait and the name are put there anyway
+//   mouth    null, or (tools, {x, y, z, way}, map) => …, which builds the end of a tunnel in place of the stone one: where the track goes in,
+//            and the way out of it. The rock of the mountain is left open there
 //   glass    null, or (tools, map) => …, which builds what's see-through, such as a dome or a tube, into tools.glass, with the same `tools`
-//            as `stand`: tools.glass.quad(kind, four corners, {uv}), `kind` any number for `pane`. It's drawn after all that's solid, both
-//            sides of it, and hides nothing of itself: only what's solid and nearer hides it. Faces come out furthest first, a picture at a time
+//            as `stand`: tools.glass.quad(kind, four corners, {uv, data}), `kind` any number for `pane`, and `data` the way it's turned, [x, y,
+//            z, 0], for all four corners or for each, which rounds it off; without it, it's as flat as it is. It's drawn after all that's
+//            solid and all that's in the air, both sides of it, and hides nothing: only what's solid and nearer hides it. The faces are drawn
+//            furthest first, sorted by their middles for every picture, so cut what's large into small ones: a few tiles at most
+//   cabin    null: the cab of cabin.js, or capsule.js's for a train that hangs. Or the biome's own, round the same desk and instruments:
+//            {panes(hung): [[four corners], …] of the windscreen, for the light that slants over the glass,
+//             room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher, capsule}): builds the room into `s`, see Shape in cabin.js, which
+//               has side(), block(), box() and tube(). SILL, TOP, BACK and POST are where the windows at the sides are, which the sun comes in
+//               by: walls that are nearer than .985 to the side cover what shows of them, such as round a porthole. things() puts the radio
+//               and the mug on the shelf, extinguisher() the red one, and capsule() builds the steel tube of capsule.js,
+//             desk: [how far ahead the shelf under the windscreen reaches, and half as wide as there], [1.16, .8] unless said,
+//             plates: the desk's colours, [face, bright edge, low edge, seam], wipers: false for none}
 //
 // The ground's snippets as they are here are made by meadowland(), water() and banks(), so that a biome that only differs a little needn't say
 // it all again. PLAIN_ROCK is the meadow's mountains, for `rock` of a biome that has more sorts.
@@ -173,6 +200,7 @@ export default {
   tufts: {greens: [['#2b5531', '#42733c', '#6a9c4b'], ['#23472c', '#356336', '#4f8a45'], ['#4a6b35', '#7d8f45', '#b9ad5c']], tips: [null, null, null, null, '#e8c266', '#e9e6f2', '#d98aa0', '#9fb4e8']},
   stone: {size: 1, what: 2, reach: [.56, .56], shadow: [.2, .12]},
   poles: true,
+  falls: null,
   tunnel: 0,
   plants: {
     tree: {size: 1, what: 0, reach: [.8, 1.5], shadow: [.55, 1]},
@@ -181,4 +209,7 @@ export default {
   },
   stand: null,
   railway: null,
+  platform: null,
+  mouth: null,
+  cabin: null,
 };

@@ -363,7 +363,7 @@ function tunnels(mesh, detailed, map, at, up) {
     for (const [d, sign] of [[from, -1], [to, 1]]) {
       const {x, y, z, way} = at(d), [c, s] = [Math.cos(way) * sign, Math.sin(way) * sign];
       mouths.push([x, y, z + up, Math.atan2(s, c)]);
-      carved(mesh, [MOUTH[0], MOUTH[1], MOUTH[2] + high], (u, v, w) => u < 7 || (w < wall ? Math.abs(v) < 5.8 : v * v + (w - wall) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
+      if (!biome(land.biome).train.mouth) carved(mesh, [MOUTH[0], MOUTH[1], MOUTH[2] + high], (u, v, w) => u < 7 || (w < wall ? Math.abs(v) < 5.8 : v * v + (w - wall) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
     }
 
     // The mountain over it. The line comes up to its mouths through a cutting.
@@ -507,13 +507,15 @@ export function build(map, names, things = [], up = 0) {
   const look = biome(land.biome).train, high = (x, y) => land.high(x, y), shady = [], outcrops = [];  // `shady` is what throws a shadow: x, y, how wide and how high
   mesh.plants = small.plants = detailed.mesh.plants = look.plants;
   // What a biome's own builders are given, see its train.js.
-  const tools = {Mesh, KIND, MADE, carved, turned, peak, outcrop, jetty, builder, plant, sprite, pool, across, mesh, small, detailed, pools, album, high, at, up, mouths, shady, outcrops, glass: look.glass && new Mesh(), railway: () => railway(mesh, map, at), beam: () => overhead(mesh, small, map, at, shady)};
+  const tools = {Mesh, KIND, MADE, carved, turned, peak, outcrop, jetty, builder, plant, sprite, pool, across, mesh, small, detailed, pools, album, high, at, up, inside, mouths, shady, outcrops, glass: look.glass && new Mesh(), railway: () => railway(mesh, map, at), beam: () => overhead(mesh, small, map, at, shady)};
   look.railway ? look.railway(tools, map) : tools.railway();
+  if (look.mouth) for (const [x, y, z, way] of mouths) look.mouth(tools, {x, y, z, way}, map);
 
   // The platforms, with their names over them and the people who wait.
   for (const s of rail.stops) {
     const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06 + up;
-    platform(mesh, x, y, z, way, side), up && legs(mesh, x, y, z, way, up * 16);
+    if (look.platform) look.platform(tools, {x, y, z, way, side, stop: s}, map);
+    else platform(mesh, x, y, z, way, side), up && legs(mesh, x, y, z, way, up * 16);
     crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
     const sign = board(album, names.get(s.key) ?? '');
     if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
