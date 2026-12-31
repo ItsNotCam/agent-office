@@ -30,6 +30,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
 5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
 6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture and what no biome may do. All the tests come last.
+7. **Go through what you have from the meadow without having said so**: `python3 -B tests/taken.py <key>` lists it, such as "meteors that hit the ground" or "iron lamp posts". That's how lamp posts came to the seabed.
 
 ### Looks: what the first six taught
 
