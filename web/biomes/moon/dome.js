@@ -33,14 +33,14 @@ export function drawn(W, H, dot, ink) {
 
 const kept = new Map();
 // The pictures for one that reaches `r` tiles: {back, front, glow}, each {img, ax, ay} with the middle of the ground at ax, ay. Dots are two by two on the
-// map. `pull` makes it so many times higher than half a ball.
+// map. `pull` makes it so many times higher than half a ball, `size` its foot and its footings so many times as large, and `hub` the plate at its top.
 export const bubble = r => glass(Math.round(r * WIDE / 2));
-export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = Math.max(1.05, Math.min(1.5, R / 105)), foot: feetToo = true} = {}) {  // `R` in dots, and `wide` is half of how thick a rib is
-  const key = `${R} ${pull.toFixed(3)} ${ribs} ${dot}`;
+export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = Math.max(1.05, Math.min(1.5, R / 105)), size = 1, hub = 1} = {}) {  // `R` in dots, and `wide` is half of how thick a rib is
+  const key = `${R} ${pull.toFixed(3)} ${ribs} ${dot} ${size}`;
   if (kept.has(key)) return kept.get(key);
   // How the line of sight meets it: we look 30 degrees down. The glass's edge is u² + M v² = 1.
   const HZ = Math.sqrt(3) / 2, p2 = pull * pull, A = .75 + .25 / p2, bend = .5 * HZ * (1 - 1 / p2), M = .25 + .75 / p2 - bend * bend / A, up = 1 / Math.sqrt(M);
-  const pad = 14, W = 2 * (R + pad), cy = Math.ceil(R * up) + pad, H = cy + (R >> 1) + pad, cx = W / 2, thin = 1 / R, base = BASE / dot * thin;
+  const pad = 14 * size, W = 2 * (R + pad), cy = Math.ceil(R * up) + pad, H = cy + (R >> 1) + pad, cx = W / 2, thin = 1 / R, base = BASE * size / dot * thin, thick = size * thin;
   const paint = ink => ({img: drawn(W, H, dot, (i, j, b) => ink((i + .5 - cx) / R, (j + .5 - cy) / R, b, i, j)), ax: cx * dot, ay: cy * dot});
   // Where the line of sight through a spot meets the glass, nearer to us (`near` 1) or behind (-1): the way out from its middle, as [right, to us, up]. Null under the ground.
   const hit = (u, v, near) => {
@@ -58,17 +58,17 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
   const ring = (u, v, i, front) => {  // the ring at its foot, seen from outside in front and from inside at the back
     if (front !== v > 0 && Math.abs(v) > thin) return null;
     const at = foot(u, v), top = foot(u, v + base), a = Math.atan2(v * 2, u) / Math.PI * ribs * 2, part = Math.abs(a - Math.round(a));
-    const inner = 1 - 3.2 * thin;
-    if (top <= 1 + 1.4 * thin && top >= inner) return top > 1 - .4 * thin ? [WHITE, 1] : [part < .07 ? STRIP : GREY, 1];
-    if (front && at <= 1 + 1.4 * thin && top > 1) return [Math.round(a) % 4 === 0 && part < .3 ? FLAME : part < .05 ? DARK : u > .35 ? DARK : RIB, 1];
+    const inner = 1 - 3.2 * thick;
+    if (top <= 1 + 1.4 * thick && top >= inner) return top > 1 - .4 * thick ? [WHITE, 1] : [part < .07 ? STRIP : GREY, 1];
+    if (front && at <= 1 + 1.4 * thick && top > 1) return [Math.round(a) % 4 === 0 && part < .3 ? FLAME : part < .05 ? DARK : u > .35 ? DARK : RIB, 1];
     if (!front && at >= inner && top < inner) return [Math.round(a) % 4 === 0 && part < .3 ? EMBER : DARK, 1];
     return null;
   };
   // A footing under each rib, outside the ring.
-  const feet = feetToo ? Array.from({length: ribs}, (_, k) => { const t = (k + .5) / ribs * 2 * Math.PI; return [Math.cos(t) * (1 + 3 * thin), Math.sin(t) * (1 + 3 * thin) / 2]; }) : [];
+  const feet = Array.from({length: ribs}, (_, k) => { const t = (k + .5) / ribs * 2 * Math.PI; return [Math.cos(t) * (1 + 3 * thick), Math.sin(t) * (1 + 3 * thick) / 2]; });
   const footing = (u, v, front) => {
     for (const [x, y] of feet) if (y > 0 === front) {
-      const a = Math.abs(u - x) * R, h = (v - y) * R;
+      const a = Math.abs(u - x) * R / size, h = (v - y) * R / size;
       if (a < 3.4 && h > -4 && h < 2.4 - a * .45) return h < -2.4 + a * .3 ? [GREY, 1] : u < x ? [RIB, 1] : [DARK, 1];
     }
     return null;
@@ -79,7 +79,7 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     const p = hit(u, v, -1);
     if (!p) return null;
     const [rib, beam] = frame(p);
-    if (p[2] < .994 && rib < wide * .8) return [FAR, .72];
+    if (p[2] < 1 - .006 * hub * hub && rib < wide * .8) return [FAR, .72];
     if (beam < .6) return [FAR, .5];
     return b < .18 + (1 - p[2]) * .25 ? [GLASS, .1] : null;
   });
@@ -91,11 +91,11 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     const p = hit(u, v, 1);
     if (!p) return null;
     const [rib, beam] = frame(p), rim = (1 - Math.sqrt(1 - Math.min(1, s * s))) ** 2.2 * (over ? 1 : Math.max(0, 1 - v * 2.2));
-    const top = p[2] > 1 - Math.max(.006, 34 / R / R);
-    if (top) return [p[2] > 1 - Math.max(.002, 9 / R / R) ? FLAME : p[0] < .02 ? EDGE : RIB, 1];  // the hub where the ribs meet
+    const top = p[2] > 1 - Math.max(.006, 34 / R / R) * hub * hub;
+    if (top) return [p[2] > 1 - Math.max(.002, 9 / R / R) * hub * hub ? FLAME : p[0] < .02 ? EDGE : RIB, 1];  // the hub where the ribs meet
     // A paler edge on the side of the sun, and a dark one on the other.
     if (rib < wide) return [Math.abs(p[0]) > .04 && p[0] < .3 && rib > wide - 1 && (Math.atan2(p[1], p[0]) / Math.PI / 2 * ribs + 100.5) % 1 < .5 ? EDGE : RIB, .95];
-    if (beam < .75) return [p[0] < -.2 ? EDGE : RIB, .8];
+    if (beam < .75) return [p[0] < -.2 ? EDGE : RIB, size > 1 ? .5 : .8];
     // Streaks of light where the sun is, on the left, and a small one across from it.
     const a = Math.atan2(-v * Math.sqrt(M), u) / Math.PI * 180, streak = s > .82 && s < .9 - Math.abs(a - 146) * .0012 && a > 118 && a < 172, second = s > .73 && s < .765 && a > 134 && a < 158, far = s > .86 && s < .895 && a > 14 && a < 34;
     if (streak && b < .75) return [[255, 255, 255], .46];
@@ -117,8 +117,9 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
 
 // Half a tube of glass that lies along x or y, `long` tiles of it: {back, front}, each {img, ax, ay} with the middle of its beginning, on the floor, at ax, ay.
 // It's `half` tiles wide to either side and `high` pixels high, with a hoop every `hoop` tiles, and a collar at the `ends` that have an airlock: [first, last].
-export function tube(way, long, {half = .62, high = 16, hoop = 1, ends = [true, true], rail = true} = {}) {
-  const key = `${way} ${long.toFixed(2)} ${half} ${high} ${hoop} ${ends}`;
+// A `solid` one is an airlock itself: of steel, with a dark mouth, or a door in it if it has a `door`.
+export function tube(way, long, {half = .62, high = 16, hoop = 1, ends = [true, true], rail = true, solid = false, door = false} = {}) {
+  const key = `${way} ${long.toFixed(2)} ${half} ${high} ${hoop} ${ends} ${solid} ${door}`;
   if (kept.has(key)) return kept.get(key);
   const sx = way === 'x' ? 1 : -1, reach = Math.ceil(half * 16) + 6, L = Math.ceil(long * 16), W = L + 2 * reach, H = Math.ceil(long * 8) + reach + high + 10, ax = way === 'x' ? reach : L + reach, ay = high + (reach >> 1) + 4;
   const turn = Math.PI - Math.atan2(high, 16 * half), layers = [new Map(), new Map()];  // which spots of its skin face us, from the floor in front to the floor behind
@@ -129,12 +130,21 @@ export function tube(way, long, {half = .62, high = 16, hoop = 1, ends = [true, 
   const steps = Math.ceil(high * 2.6), round = (t, from, to, more, tell, front) => { for (let k = 0; k <= steps; k++) { const a = from + (to - from) * k / steps; set(front, t, a, more, ...tell(a)); } };
   for (let t = 0; t <= long; t += 1 / 32) {
     for (let k = 0; k <= steps; k++) {
+      if (solid) {  // bands of steel, lighter towards the top, with an orange one along its shoulder and small round windows
+        const a = Math.PI * k / steps, f = a / turn, at = (t + 9) % .8;
+        set(a < turn, t, a, 0, a >= turn ? DARK : f > .3 && f < .42 && at > .28 && at < .56 ? STRIP : f > .52 && f < .62 ? FLAME : f > .92 ? EDGE : f > .62 ? GREY : f > .2 ? RIB : DARK, 1);
+        continue;
+      }
       const a = Math.PI * k / steps, front = a < turn, shine = a > turn - .5 && a < turn - .3, i = Math.round(t * 16), b = BAYER[(k & 3) * 4 + (i & 3)];
       if (!front && b < .3) set(false, t, a, 0, GLASS, .14);
       if (front && shine ? b < .8 : front && b < .34) set(true, t, a, 0, shine ? [255, 255, 255] : GLASS, shine ? .4 : .26);
     }
-    set(true, t, turn, .4, PALE, .62);
+    if (!solid) set(true, t, turn, .4, PALE, .62);
     if (rail) for (let z = 0; z < 3; z++) set(true, t, Math.asin(z / high), 0, z === 2 ? GREY : RIB, 1), set(false, t, Math.PI - Math.asin(z / high), 0, z === 2 ? GREY : DARK, 1);
+  }
+  if (solid) for (let w = -half; w <= half; w += 1 / 32) for (let z = 0, top = high * Math.sqrt(1 - (w / half) ** 2); z < top; z += .5) {  // the end that faces us
+    const i = Math.round(ax + sx * (long - w) * 16), j = Math.round(ay + (long + w) * 8 - z);
+    layers[+door].set(j * W + i, [door ? Math.abs(w) < .04 ? DARK : z > high * .62 && z < high * .74 ? STRIP : Math.floor((z + (w + 9) * 16) / 4) % 2 && z < high * .3 ? FLAME : GREY : DARK, 1]);
   }
   const hoops = Math.max(1, Math.round(long / hoop));
   for (let k = 0; k <= hoops; k++) for (const d of [0, 1 / 16]) {
