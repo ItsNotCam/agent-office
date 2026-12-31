@@ -35,14 +35,21 @@ export function hide(to) {
 let version = null;  // of the installed office. A picture painted by another version isn't used again
 
 const LAID = 'laid';  // the land is known, and it's still to be painted
-const begin = () => { try { return new Worker(new URL('./maker.js', import.meta.url), {type: 'module'}); } catch { return null; } };
-let ready = begin();  // the first one, started before there's work for it, as that takes a while
+function begin() {
+  try {
+    const worker = new Worker(new URL('./maker.js', import.meta.url), {type: 'module'});
+    worker.onerror = e => { e.preventDefault(), worker.broken = true; };  // it may be before there's any work for it
+    return worker;
+  } catch { return null; }
+}
+let ready = begin();  // the first one, started early, as that takes a while
 // Has a worker chart the land and paint it, which would hold up the page. Its two answers are promises, and each is null when there's no worker to
 // be had, so the page has to do it.
 function hire(map, awake, key) {
   const answers = {}, promised = Object.fromEntries(['laid', 'painted'].map(k => [k, new Promise(done => { answers[k] = done; })])), stop = () => worker?.terminate(), worker = ready ?? begin();
   ready = null;
   try {
+    if (worker.broken) throw worker;
     worker.onmessage = ({data: [what, found]}) => answers[what](found);
     worker.onerror = e => { e.preventDefault(); stop(); for (const done of Object.values(answers)) done(null); };
     const {dc, edges, origin, area, land} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));

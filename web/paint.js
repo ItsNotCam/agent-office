@@ -424,11 +424,12 @@ function* grow(c, sheet, land, from, kind) {
 function outline(img, part, foot) {
   const {width: w, height: h} = img, out = sheetOf(w, h), c = out.getContext('2d', {willReadFrequently: true});
   c.drawImage(img, 0, 0);
-  const image = c.getImageData(0, 0, w, h), d = image.data;
+  const image = c.getImageData(0, 0, w, h), d = new Uint32Array(image.data.buffer), solid = k => d[k] >>> 31;
   for (let i = 0; i < w; i++) {
-    const solid = [...Array(h).keys()].filter(j => d[(j * w + i) * 4 + 3] > 127), top = solid[0], low = solid.at(-1);
-    for (let j = 0; j < h; j++) d.fill(0, (j * w + i) * 4, (j * w + i) * 4 + 4);
-    for (const j of solid) d.set([j - top < (low - top) * part ? 255 : 0, low - j < foot ? 255 : 0, 0, 255], (j * w + i) * 4);
+    let top = 0, low = h - 1;
+    while (top < h && !solid(top * w + i)) top++;
+    while (low > top && !solid(low * w + i)) low--;
+    for (let j = 0, k = i; j < h; j++, k += w) d[k] = solid(k) ? 0xff000000 | (low - j < foot ? 0xff00 : 0) | (j - top < (low - top) * part ? 0xff : 0) : 0;
   }
   c.putImageData(image, 0, 0);
   return out;

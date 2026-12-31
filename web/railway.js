@@ -237,8 +237,12 @@ function* lay(all, dc, stops) {
   yield* bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
   let line = even(points, STEP, true);
   for (let k = 0; k < 2; k++) {  // every point becomes the mean of those around it
-    const N = line.length, mean = (n, i) => { let t = 0; for (let o = -5; o <= 5; o++) t += line[(n + o + N) % N][i] / 11; return t; };
-    line = even(line.map((_, n) => [mean(n, 0), mean(n, 1)]), STEP, true);
+    const N = line.length;
+    line = even(line.map((_, n) => {
+      let x = 0, y = 0;
+      for (let o = -5; o <= 5; o++) { const p = line[(n + o + N) % N]; x += p[0] / 11, y += p[1] / 11; }
+      return [x, y];
+    }), STEP, true);
   }
   return line;
 }
@@ -269,7 +273,11 @@ export function* plan(all, dc) {
     stops = stations(all, dc, way);
     line = yield* lay(all, dc, stops);
   }
-  for (const s of stops) s.at = line.reduce((best, p, k) => far(p, [s.x, s.y]) < far(line[best], [s.x, s.y]) ? k : best, 0) * STEP;
+  for (const s of stops) {
+    let best = 0, least = Infinity;
+    line.forEach(([x, y], k) => { const d = (x - s.x) ** 2 + (y - s.y) ** 2; if (d < least) least = d, best = k; });
+    s.at = best * STEP;
+  }
   stops.sort((p, q) => p.at - q.at);
   return {line, step: STEP, stops, long: line.length * STEP, bores: tunnels(line, all, stops, dc)};
 }
