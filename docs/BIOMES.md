@@ -210,7 +210,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `autos` | what drives in the streets, as things from voxel.js |
 | `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
-| `glow: null` or `'r,g,b'` | the colour of the light that lies round a city and its stations at night, null for that of street lamps |
+| `glow: null`, `'r,g,b'` or `false` | the colour of the light that lies round a city and its stations at night, null for that of street lamps. `false` for none, where there's no ground for it to fall on |
 | `carved` | the same for what goes on the ground or in the air, or stands there and moves, such as a door: no wake, and `autos` doesn't have to have it, whose things drive in the streets by themselves |
 | `trains: null` or `type => ({train, station, mouth, up, hung, called})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, which makes four coaches, or a list of as many as there are, from the first on, in which you sit. An animal that pulls wagons can be the first, as in the wasteland. `called` is what the page calls it, in small letters: "Ride this train". `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 

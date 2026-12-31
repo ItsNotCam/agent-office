@@ -216,7 +216,7 @@ function town(s, c, {key, states, run}, {high, biome: land}, drives) {
   hut ??= {spin() {}, foot: [c.x, c.y, ground]};
 
   for (const [name, x, y] of c.trees) stand(name, x - .5, y - .5, high(x, y));
-  if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10, ink: glow});
+  if (awake && glow !== false) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10, ink: glow});
   for (let n = 0; c.drives.length && autos.length && n < Math.min(9, awake && 1 + awake); n++) drives.push({line: c.drives[n % c.drives.length], art: autos[Math.floor(r() * autos.length)], pace: .8 + r() * .5, from: r() * 60});
   return {hut, sign: [c.x, c.y, (c.x + c.y) * 8 - peak + 8]};
 }
@@ -306,7 +306,7 @@ export function running(rail, track, platforms, holes) {
 // Returns what gives everything on the tracks and the streets as it is right now.
 function moving(s, map, drives) {
   const {rail, hung, type, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train, up, called = 'train'} = kit(map.biome, type), own = biome(map.biome).map, coaches = Array.isArray(train) ? train : [train.front, train.middle, train.middle, train.back];
-  for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26, ink: own.glow});
+  if (own.glow !== false) for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26, ink: own.glow});
 
   // A coach at `d` along the line, as part of train `n`. One that hangs has a shadow on the ground, and that's where its light falls too.
   const spot = running(rail, track, platforms, holes);
