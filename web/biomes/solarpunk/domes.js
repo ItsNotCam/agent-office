@@ -57,6 +57,7 @@ function easel(w, h) {
       const k = (y * w + x) * 4;
       d[k] = ink[0], d[k + 1] = ink[1], d[k + 2] = ink[2], d[k + 3] = a;
     },
+    dot(k, ink, a) { d[k] = ink[0], d[k + 1] = ink[1], d[k + 2] = ink[2], d[k + 3] = a; },  // the same for whoever knows where in `d` it is
     done() { c.putImageData(image, 0, 0); return img; },
   };
 }
@@ -85,9 +86,8 @@ export function outline({R, high, wall: tall = WALL}) {
 // The glass in front, `{img, ax, ay}`: hardly there in the middle, thicker where it curves away, with the sun on its shoulder and ribs of steel that meet at a
 // round hub. At night it's full of the light of the city, and there's a lamp wherever a rib crosses a ring.
 export function glass(dome, faint = false) {
-  const made = pane(dome, false, faint);
-  if (faint) return made;  // a city is always seen by day
-  return shining({...made, lit: pane(dome, true).img, whole: true});
+  const {img, lit, ax, ay} = pane(dome, faint);
+  return faint ? {img, ax, ay} : shining({img, lit, ax, ay, whole: true});  // a city is always seen by day
 }
 // A picture in the light of the hour, made on the graphics card and kept until that changes: hour => picture.
 export function tinted(img) {
@@ -118,23 +118,28 @@ export function shining(art) {
     c.globalAlpha = had;
   }};
 }
-const WARM = [255, 200, 116];
-function pane(dome, lit, faint) {
-  const {R, high} = dome, wide = Math.ceil(R * OVER) + 3, up = Math.ceil(Math.hypot(R * SLANT, high)) + 12, down = Math.ceil(R * SLANT) + 3, {put, done} = easel(2 * wide, up + down);
-  for (let j = 0; j < up + down; j++) for (let i = 0; i < 2 * wide; i++) {
-    const p = (i + .5 - wide) / OVER, sy = j + .5 - up, k = R * R / high / high;  // along the line of sight only how near a spot is, q, and how high it is change
-    const A = 1 + k * SLANT * SLANT, B = -k * SLANT * sy, C = p * p + k * sy * sy - R * R, D = B * B - A * C;
-    if (D < 0) continue;
-    const q = (-B + Math.sqrt(D)) / A, z = q * SLANT - sy;
-    if (z < 0) continue;
-    const nx = p / R, ny = q / R, nz = z / high, rim = 1 - Math.sqrt(D) / Math.sqrt(A) / R / 1.02;  // 1 at its outline, about 0 where we look straight in
-    const sun = -nx * .62 + ny * .1 + nz * .78, g = BAYER[(j & 3) * 4 + (i & 3)], low = Math.max(0, 1 - nz * 5);
-    let a = 14 + 84 * Math.max(0, rim) ** 2.2 + low * 26, ink = [206, 236, 238];
-    if (lit) { put(i, j, WARM, Math.round((30 + 124 * Math.max(0, rim) ** 2 + low * 62) / 8 + g) * 8); continue; }
-    if (sun > .975 + g * .02) a += 150, ink = [255, 250, 226]; else if (sun > .945 + g * .03) a += 74, ink = [255, 246, 214]; else if (sun > .87 + g * .06) a += 30, ink = [250, 244, 220];
-    const streak = Math.abs(nx * .8 + nz * .35 + .52 - ny * .1);  // a long soft reflection down the lit side
-    if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = [250, 250, 240];
-    put(i, j, ink, Math.min(200, a) * (faint ? .55 : .8));
+const WARM = [255, 200, 116], CLEAR = [206, 236, 238], SUN = [[255, 250, 226], [255, 246, 214], [250, 244, 220]], STREAK = [250, 250, 240];
+// By day, and unless it's `faint` also as it is at night, with its lamps on. Both are drawn at once, as where the glass is takes the longest to work out.
+function pane(dome, faint) {
+  const {R, high} = dome, wide = Math.ceil(R * OVER) + 3, up = Math.ceil(Math.hypot(R * SLANT, high)) + 12, down = Math.ceil(R * SLANT) + 3, W = 2 * wide, H = up + down;
+  const day = easel(W, H), night = faint ? null : easel(W, H), put = (x, y, ink, a) => { day.put(x, y, ink, a), night?.put(x, y, ink, a); };
+  const k = R * R / high / high, A = 1 + k * SLANT * SLANT, root = Math.sqrt(A), RR = R * R, thin = faint ? .55 : .8;
+  for (let j = 0; j < H; j++) {
+    const sy = j + .5 - up, B = -k * SLANT * sy, BB = B * B, rest = k * sy * sy, reach = Math.sqrt(Math.max(0, BB / A - rest + RR)) * OVER;  // how far to either side there's glass in this row
+    for (let i = Math.max(0, Math.floor(wide - reach) - 2), end = Math.min(W, Math.ceil(wide + reach) + 2); i < end; i++) {
+      const p = (i + .5 - wide) / OVER, D = BB - A * (p * p + rest - RR);  // along the line of sight only how near a spot is, q, and how high it is change
+      if (D < 0) continue;
+      const far = Math.sqrt(D), q = (-B + far) / A, z = q * SLANT - sy;
+      if (z < 0) continue;
+      const nx = p / R, ny = q / R, nz = z / high, rim = Math.max(0, 1 - far / root / R / 1.02);  // 1 at its outline, about 0 where we look straight in
+      const sun = -nx * .62 + ny * .1 + nz * .78, g = BAYER[(j & 3) * 4 + (i & 3)], low = Math.max(0, 1 - nz * 5), n = (j * W + i) * 4;
+      if (night) night.dot(n, WARM, Math.round((30 + 124 * rim ** 2 + low * 62) / 8 + g) * 8);
+      let a = 14 + 84 * rim ** 2.2 + low * 26, ink = CLEAR;
+      if (sun > .975 + g * .02) a += 150, ink = SUN[0]; else if (sun > .945 + g * .03) a += 74, ink = SUN[1]; else if (sun > .87 + g * .06) a += 30, ink = SUN[2];
+      const streak = Math.abs(nx * .8 + nz * .35 + .52 - ny * .1);  // a long soft reflection down the lit side
+      if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = STREAK;
+      day.dot(n, ink, Math.min(200, a) * thin);
+    }
   }
   const seen = (a, t) => rim(dome, a, t);
   const line = (a, from, to, ink, alpha, thick) => {
@@ -142,20 +147,22 @@ function pane(dome, lit, faint) {
     for (let n = 0; n <= steps; n++) {
       const t = from + (to - from) * n / steps;
       if (!front(dome, a, t)) continue;
-      const [x, y] = onGlass(dome, a, t), much = alpha * seen(a, t);
-      if (much > 6) for (let k = 0; k < thick; k++) put(wide + x + k - thick / 2, up + y, ink[k] ?? ink.at(-1), much);
+      const much = alpha * seen(a, t);
+      if (much > 6) { const [x, y] = onGlass(dome, a, t); for (let k = 0; k < thick; k++) put(wide + x + k - thick / 2, up + y, ink[k] ?? ink.at(-1), much); }
     }
   };
   for (const [t, alpha] of [[.3, 120], [.62, 120], [.94, 140], [1.22, 170]]) for (let n = 0, many = R * 160; n < many; n++) {  // rings round it
     const a = n / many * 2 * Math.PI;
-    if (front(dome, a, t)) { const [x, y] = onGlass(dome, a, t); const much = alpha * seen(a, t); if (much > 6) put(wide + x, up + y, lit ? WARM : STEEL[1], much); }
+    if (!front(dome, a, t)) continue;
+    const much = alpha * seen(a, t);
+    if (much > 6) { const [x, y] = onGlass(dome, a, t); day.put(wide + x, up + y, STEEL[1], much), night?.put(wide + x, up + y, WARM, much); }
   }
   for (let k = 0; k < RIBS * 2; k++) line(k / RIBS * Math.PI, 0, 1.22, [STEEL[2]], 50, 1);  // thin bars between the ribs
   for (let k = 0; k < RIBS; k++) line(ribAt(k), 0, 1.5, [STEEL[2], STEEL[1], STEEL[0]], faint ? 120 : 205, 3);
   for (const t of [.3, .62, .94]) for (let k = 0; k < RIBS; k++) if (front(dome, ribAt(k), t) && seen(ribAt(k), t) > .3) {
     const [x, y] = onGlass(dome, ribAt(k), t);
     for (let i = -1; i < 2; i++) for (let j = 0; j < 2; j++) put(wide + x + i, up + y + j, i < 1 ? STRIP : GOLD);
-    if (lit) for (let j = -4; j < 6; j++) for (let i = -5; i < 6; i++) if (Math.hypot(i, j) > 1.6 && Math.hypot(i, j - .5) < 5) put(wide + x + i, up + y + j, WARM, 170 - Math.hypot(i, j) * 28);
+    if (night) for (let j = -4; j < 6; j++) for (let i = -5; i < 6; i++) if (Math.hypot(i, j) > 1.6 && Math.hypot(i, j - .5) < 5) night.put(wide + x + i, up + y + j, WARM, 170 - Math.hypot(i, j) * 28);
   }
   // The hub: a ring of steel, one of gold, and a lantern.
   for (let y = -9; y <= 9; y++) for (let x = -15; x <= 15; x++) {
@@ -163,7 +170,7 @@ function pane(dome, lit, faint) {
     if (d <= 1) put(wide + x, top + y * .8, d > .82 ? STEEL[0] : d > .62 ? STRIP : d > .5 ? STEEL[1] : [226, 246, 244], 255);
   }
   for (let y = 0; y < 5; y++) put(wide, up - high - 4 - y, y > 3 ? STRIP : GOLD), put(wide - 1, up - high - 4 - y, STEEL[0]);
-  return {img: done(), ax: wide, ay: up};
+  return {img: day.done(), lit: night?.done(), ax: wide, ay: up};
 }
 
 // How far the way through the wall reaches to either side at a gate, as an angle. The line may run through it aslant.

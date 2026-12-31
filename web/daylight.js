@@ -60,7 +60,7 @@ export function step(dt) {
   hour.stamp = stamp, made = t;
   Object.assign(now, colours(rgb));
   inks = day ? null : table(rgb);
-  if (day || turned || pictures.size > 500) pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
+  if (day || turned || pictures.size > 500) behind = false, pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
 }
 globalThis.document?.addEventListener('biome', () => step(0));  // before the map is drawn again
 // How far something is on that comes on when `at` of the lamps are.
@@ -101,7 +101,18 @@ function windows(name, all, w) {
 }
 // Only what gives light in a picture, or null.
 function lights(key, all, w) {
-  const only = ink => { const out = all.map(ink); return out.some(Boolean) ? out : null; };
+  // Most of a picture is a few colours or nothing at all, so what was found for one dot is kept for the next.
+  const only = ink => {
+    const out = new Uint32Array(all.length);
+    let any = false, had = 0, got = 0;
+    for (let k = 0; k < all.length; k++) {
+      const v = all[k];
+      if (!v) continue;
+      if (v !== had) had = v, got = ink(v);
+      if (got) out[k] = got, any = true;
+    }
+    return any ? out : null;
+  };
   if (typeof key !== 'string') return only(v => SHINE.has((v | 0xff000000) >>> 0) ? v : 0);  // however see-through it is
   if (looks.low[key]?.windows) return windows(key, all, w);
   const [, style, over = '', look, turn = ''] = key.match(FLOOR) ?? [];
@@ -121,27 +132,34 @@ export const glowing = name => lights(name, sprite(name), WHERE[name][2]);
 const pictures = new Map();
 let others = new WeakMap();  // the ones not from the sheet, for as long as anything still uses them
 // Tinting them all at once holds the page up, so a drawing only spends this long on it, in ms. The rest keep the light they had until
-// a later one, and the light they're brought to stays the same until all of them that show have it.
-const SPEND = 10;
-let want = {stamp: '', inks: null}, spent = 0, behind = false;
+// a later one, and the light they're brought to stays the same until all of them that show have it. When it has only just begun to get dark there's none
+// to keep yet, and then they look as they do by day, which is about the same: `early` says so.
+const SPEND = 6, EARLY = .85;
+let want = {stamp: '', inks: null, early: false}, spent = 0, behind = false;
+// Null for one that isn't made yet and may wait.
 function shaded(key, asleep = false) {
   const id = asleep ? `${key} asleep` : key, all = typeof key === 'string' ? pictures : others;
   let p = all.get(id);
+  const t = performance.now();
   if (!p) {
+    if (want.early && spent > SPEND && !calm()) return behind = true, null;
     const own = typeof key !== 'string', [w, h] = own ? [key.width, key.height] : WHERE[key].slice(2), from = own ? dots(key, 0, 0, w, h) : sprite(key, asleep ? greyed(key) : sheet), shine = asleep ? null : lights(key, from, w);
     all.set(id, p = {w, h, all: from, shine, dark: blank(w, h), bright: shine && blank(w, h)});
   }
   if (p.stamp === want.stamp) return p;
   if (p.stamp && spent > SPEND && !calm()) return behind = true, p;
-  const t = performance.now(), [r, g, b] = want.inks, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
-  p.all.forEach((v, k) => { if (v) out[k] = v & 0xff000000 | b[v >> 16 & 255] << 16 | g[v >> 8 & 255] << 8 | r[v & 255]; });
+  const [r, g, b] = want.inks, {all: from, shine} = p, image = new ImageData(p.w, p.h), out = new Uint32Array(image.data.buffer);
+  for (let k = 0; k < from.length; k++) { const v = from[k]; if (v) out[k] = v & 0xff000000 | b[v >> 16 & 255] << 16 | g[v >> 8 & 255] << 8 | r[v & 255]; }
   p.dark.getContext('2d').putImageData(image, 0, 0);
-  if (p.shine) p.shine.forEach((v, k) => { if (v) out[k] = v; }), p.bright.getContext('2d').putImageData(image, 0, 0);
+  if (shine) {
+    for (let k = 0; k < shine.length; k++) if (shine[k]) out[k] = shine[k];
+    p.bright.getContext('2d').putImageData(image, 0, 0);
+  }
   p.stamp = want.stamp, spent += performance.now() - t;
   return p;
 }
 
-renewed(() => { pictures.clear(), blues.clear(); });  // another biome's sprites are on the sheet
+renewed(() => { behind = false, pictures.clear(), blues.clear(); });  // another biome's sprites are on the sheet
 
 // ---------- in a city ----------
 
@@ -272,12 +290,19 @@ function lampsOf({left, top, site: {biome: key, all: cities, rail, land}}) {
 // ---------- what a scene asks for as it's drawn ----------
 
 const coat = document.createElement('canvas');
+// A thing as it is by day.
+function plain(c, t, u, v, asleep) {
+  if (t.img) return c.drawImage(t.img, u, v);
+  const put = (from, name) => { const [x, y, w, h] = WHERE[name]; c.drawImage(from, x, y, w, h, u, v, w, h); };
+  put(sheet, t.name);
+  if (asleep) c.globalAlpha = asleep, put(greyed(t.dark ?? t.name), t.dark ?? t.name), c.globalAlpha = 1;
+}
 export const hour = {
   stamp: '',  // changes with the light, and is empty by day
   get light() { return state; },  // for a mover that paints itself, see scene.js
   // A new drawing begins.
   turn() {
-    if (!behind) want = {stamp: hour.stamp, inks};
+    if (!behind) want = {stamp: hour.stamp, inks, early: Math.min(...state.slice(0, 3)) > EARLY};
     behind = false, spent = 0;
   },
   // Puts the light of the hour over the ground on `k`, and the pools of light of all lamps on it.
@@ -310,10 +335,12 @@ export const hour = {
   },
   // Draws a thing with its corner at u, v. Buildings light up one by one, and not at all in a city that's asleep.
   paint(c, scene, t, u, v) {
-    const asleep = scene.dusk.get(t.group ?? t.town) ?? 0, {dark, bright} = shaded(t.img ?? t.name), on = bright ? lit(t.img ? .25 : t.wake ??= dice(`${t.x} ${t.y}`)) * (1 - asleep) : 0;
+    const asleep = scene.dusk.get(t.group ?? t.town) ?? 0, made = shaded(t.img ?? t.name), grey = asleep && !t.img ? shaded(t.dark ?? t.name, true) : null;
+    if (!made || asleep && !t.img && !grey) return plain(c, t, u, v, asleep);
+    const {dark, bright} = made, on = bright ? lit(t.img ? .25 : t.wake ??= dice(`${t.x} ${t.y}`)) * (1 - asleep) : 0;
     if (on < 1 && (asleep < 1 || t.img)) c.drawImage(dark, u, v);
     if (on) c.globalAlpha = on, c.drawImage(bright, u, v);
-    if (asleep && !t.img) c.globalAlpha = asleep, c.drawImage(shaded(t.dark ?? t.name, true).dark, u, v);
+    if (asleep && !t.img) c.globalAlpha = asleep, c.drawImage(grey.dark, u, v);
     if (t.night && (c.globalAlpha = lit(.25) * (1 - asleep))) c.drawImage(t.night, u, v);
     c.globalAlpha = 1;
   },

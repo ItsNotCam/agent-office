@@ -106,6 +106,10 @@ function* painted(map, job, kept, key) {
   if (key) save(key, picture);
   return picture;
 }
+// Calls it as soon as the page has had its turn. A timer would wait 4 ms each time, which adds up to a third of a second for a new map.
+const turns = [], line = new MessageChannel();
+line.port1.onmessage = () => turns.shift()();
+const soon = f => { turns.push(f), line.port2.postMessage(0); };
 // Does it while the page goes on, and then has the map shown.
 function work(map, job) {
   const go = got => {
@@ -115,7 +119,7 @@ function work(map, job) {
     let step = job.next(got);
     while (!step.done && !step.value && performance.now() < until) step = job.next();
     if (step.value === LAID && kept === map && !map.picture) map.rough = dust(sketch(map.land), map.land), show();  // now it has water and trees
-    if (!step.done) return void (step.value?.then ? step.value.then(go) : setTimeout(go));
+    if (!step.done) return void (step.value?.then ? step.value.then(go) : kept.picture ? setTimeout(go) : soon(go));
     map.picture = step.value, map.rough = null;
     kept = map, next = null;
     show();

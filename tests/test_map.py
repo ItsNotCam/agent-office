@@ -453,6 +453,35 @@ document.body.textContent = `RESULT ${+!good} wrong|${good ? '' : 'without a wor
 """
 
 
+# When it gets dark the pictures are made a few at a time, so that the page goes on. In the end all have to look as they do when they're made at once.
+DARK = """
+const daylight = await import('/daylight.js'), {WHERE} = await import('/atlas.js'), {here} = await import('/sheet.js');
+const all = Object.keys(WHERE).filter(here).filter(n => WHERE[n][2] < 80 && WHERE[n][3] < 90).slice(0, 120), own = Object.assign(document.createElement('canvas'), {width: 20, height: 20});
+own.getContext('2d').fillRect(3, 3, 9, 9);
+const things = [...all.map((name, n) => ({name, x: n, y: 0, group: n % 3 ? 'awake' : 'asleep'})), {img: own, x: 0, y: 0}], scene = {dusk: new Map([['asleep', 1]])};
+const canvas = Object.assign(document.createElement('canvas'), {width: 20 * 80, height: 7 * 90}), c = canvas.getContext('2d', {willReadFrequently: true});
+const draw = () => { c.clearRect(0, 0, canvas.width, canvas.height), daylight.hour.turn(), things.forEach((t, n) => daylight.hour.paint(c, scene, t, n % 20 * 80, Math.floor(n / 20) * 90)); return new Uint32Array(c.getImageData(0, 0, canvas.width, canvas.height).data.buffer); };
+const off = (a, b) => a.reduce((n, v, k) => n + (v !== b[k]), 0), clock = performance.now.bind(performance);
+let ms = 0;
+performance.now = () => ms += .5;  // so each picture takes a while, however quick the computer is
+daylight.step(9), daylight.pick('day'), daylight.step(9), daylight.step(9);
+daylight.pick('night'), daylight.step(9), daylight.step(9);
+const once = draw();
+if (off(once, draw())) say('a night drawn at once changes when drawn again');
+daylight.pick('day'), daylight.step(9), daylight.step(9);
+if (daylight.hour.stamp) say('it stays dark by day');
+daylight.pick('night');
+for (let n = 0; n < 40 && !daylight.hour.stamp; n++) ms += 100, daylight.step(.05);
+const first = draw(), second = draw();
+if (!off(first, second)) say('all pictures are made as soon as it gets dark, which holds up the page');
+if (first.some((v, k) => v >>> 24 !== once[k] >>> 24)) say('something is missing while the pictures are made');
+for (let n = 0; n < 60; n++) ms += 100, daylight.step(.05), draw();
+for (let n = 0; n < 80; n++) draw();
+if (off(once, draw())) say(`${off(once, draw())} dots of the night are others when it comes slowly`);
+performance.now = clock;
+"""
+
+
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class MapTest(unittest.TestCase):
     def on(self, script):
@@ -495,6 +524,9 @@ class AtlantisTest(MapTest):
 class PageTest(unittest.TestCase):
     def test_a_page_without_workers(self):
         result(self, ALONE)
+
+    def test_it_gets_dark_without_a_halt(self):
+        result(self, START + DARK + END)
 
     def test_a_land_of_its_own_gets_what_it_asks_for(self):
         result(self, HOOKS)
