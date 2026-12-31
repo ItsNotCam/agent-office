@@ -13,6 +13,7 @@ export default {
     if (smoke) { const img = volcano(rng(smoke.seed), smoke.wide, smoke.high, 1, true); out.push(figure({img, ax: img.width / 2, ay: img.height - 16}, smoke.x, smoke.y, 0, smoke.x + smoke.y)); }
     return out;
   },
+  tall: ({light}) => light ? [{x: light.x, y: light.y, r: .6, tall: 3}] : [],
   lights: ({high, light, smoke}) => [...light ? [{x: light.x, y: light.y, z: high(light.x, light.y), r: 40}] : [], ...smoke ? [{x: smoke.x, y: smoke.y, z: smoke.high * 2 + 6, r: 26}] : []],
   moving: (s, land, unseen) => land.ferries ? sailors(s, land, unseen) : () => [],
 };

@@ -32,7 +32,7 @@ function scattered({W, H, tile, at, edge, field}, clear, line) {
     return v - high * 2 < 20 || seen.some(([a, b]) => Math.abs(a - u) < wide + 14 && b < v + 14 && b > v - high * 2 - 20);
   };
   const add = (p, kind, size, more) => { const turn = r() * Math.PI, q = {x: p.x, y: p.y, r: size, kind, turn, gap: r() * 6.28 - 3.14, c: Math.cos(turn), s: Math.sin(turn), long: kind === 'isle' ? 1 + r() * .4 : 1 + r() * .16, ...more}; all.push(q); return q; };
-  const rise = (p, kind, wide, high) => peaks.push({u: p.u, v: p.v, x: p.x, y: p.y, kind, wide, high, seed: `${kind} ${peaks.length}`});
+  const rise = (p, kind, wide, high) => peaks.push({u: p.u, v: p.v, x: p.x, y: p.y, kind, wide, high, round: kind === 'volcano', seed: `${kind} ${peaks.length}`});
 
   for (const wide of [122, 104, 88, 72]) {  // one volcano, as large as there's room for, in sight and rather at the back
     const high = Math.round(wide * .56), size = wide / 18.5;

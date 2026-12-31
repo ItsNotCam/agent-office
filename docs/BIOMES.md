@@ -13,6 +13,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
                  city.js       the city you zoom into: its buildings, its plan, what joins them, and all that's round them
                  looks.js      facts about its sprites: their shape in 3D, their lights, where snow lies
                  air.js        its light and its weather
+                 plane.js      the plane that flies over it, and that you can ride in
 ```
 
 `biome(key)` gives one of them, and the meadow when nobody knows the key. `land.biome` and `map.biome` are always a key, never undefined.
@@ -106,6 +107,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
 | `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
+| `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
@@ -322,10 +324,15 @@ whose walls go on down into the ground: every small building, the base of a styl
 |---|---|
 | `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
+| `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
 | `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
+
+**Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
+biome, this one has random weather, and that one has its snow again later. `Real time` is only offered where it can be more than one kind. What's in `kinds` can still be something else than its name says, with
+`weather` and `draw`: under water `{rain: 'clear'}` keeps the drops away and `draw` makes bubbles for `now.asked === 'rain'`, and `kinds` calls it Bubbles.
 
 **Replaced weather** holds whether it's picked in the menu, random or real, and at once when the biome is picked. The menu keeps what was chosen.
 `weather.now.kind` is what's shown and `now.asked` what it would have been, so `draw` can still make something of a storm. Where snow is replaced, none
@@ -335,3 +342,20 @@ lies. Random weather chooses by what's asked for, so the same may show twice in 
 `part` is what's in view as `[left, top, right, bottom]` in the canvas's pixels, `unit` how large a dot of what falls is in those (a pixel of the
 drawing, or more when that's tiny), `clock` the seconds things have moved on, and `now` is `weather.now`. With reduced motion `clock` stays 0. It's called when the weather is
 turned off too, with `now.kind` as `'off'`.
+
+## `plane`: what flies over it (planes.js, plane.js, cockpit.js, flight.js)
+
+It goes round through all the cities, passes over the city you're in, and can be ridden, seen from outside or from the pilot's seat. It needn't be a plane: anything with a body that somebody sits in will do.
+
+| field | |
+|---|---|
+| `called` | what it is, in small letters: `plane` makes "Plane ride" and "Ride this plane" |
+| `parts` | what it's built of. `biomes/meadow/plane.js` explains how, and the rules for it |
+| `propellers` | what turns, or `[]` |
+| `ink` | its own colours, or others for the shared ones: `INK` in `planes.js`. The pilot is in `skin`, `cap` and `scarf`, and the windscreen in `pane` |
+
+It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over
+what it can't avoid. What `map.tall` names is a square, or with `round: true` a mountain that gets lower towards its foot, or with `dome: true` half a ball. A dome over a city it always flies over, never round. Give it the `order` of the
+glass, so that the plane is drawn behind the glass where it's behind it. What `paint.scatter` yields counts by itself: a sprite by its height, and a picture by its `wide` and `high`, as a square unless it's `round` or has no `kind`.
+
+In the city you zoom into it passes above the highest roof. A `ground` that builds something higher than that, such as a dome, sets `s.over` to how high that is, in pixels.

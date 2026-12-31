@@ -379,7 +379,7 @@ export class Scene {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       if (this.glow.has(t.rim) && !edged.has(t.rim)) edged.add(t.rim), this.rim(all.filter(o => o.rim === t.rim), this.glow.get(t.rim));
       if (t.moves) c.globalAlpha = t.fade;
-      if (hour) this.lighted(hour, t);
+      if (hour && !t.bright) this.lighted(hour, t);  // what's `bright` looks the same at night
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
