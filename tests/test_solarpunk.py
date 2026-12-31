@@ -54,7 +54,7 @@ if (slices < all.length * 5 || a.length !== b.length || a.some((t, k) => t.draw 
 
 // Dust blows over the land and stays out of the domes.
 const inside = (line, x, y) => { let odd = false; line.forEach(([a, b], k) => { const [c, d] = line[(k + 1) % line.length]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) odd = !odd; }); return odd; };
-const roofs = air.shelter(s), blown = [], fake = {set fillStyle(v) {}, set globalCompositeOperation(v) {}, fillRect: (x, y, w, h) => blown.push([x, y, w])};
+const roofs = air.shelter(s), blown = [], fake = {set fillStyle(v) {}, set globalCompositeOperation(v) {}, createLinearGradient: () => ({addColorStop() {}}), fillRect: (x, y, w, h) => blown.push([x, y, w])};
 s.part = [...s.bounds];
 if (roofs.length !== all.length || roofs.some(line => line.length < 20 || !line.flat().every(Number.isFinite))) say('a dome has no outline');
 for (const clock of [0, 1.3, 7, 60]) air.draw(fake, s.part, 1, clock, {fog: 1, asked: 'storm'}, s);

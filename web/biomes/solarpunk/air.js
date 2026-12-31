@@ -16,6 +16,19 @@ function all(scene) {
 // Streaks of dust and sand that a storm drives over the land.
 const GUSTS = (r => Array.from({length: 520}, () => [r(), r(), .7 + r() * .6, 5 + Math.floor(r() ** 2 * 22), r()]))(rng('dust storm')), SAND = ['rgba(226,190,140,.5)', 'rgba(196,152,104,.55)', 'rgba(244,216,172,.4)'];
 
+function dusty(c, [l, t, r, b], unit, clock, now, storm, k, dot, inside) {
+  // The fog and the clouds are of dust here.
+  c.globalCompositeOperation = 'source-atop', c.fillStyle = `rgba(${storm ? '188,138,88' : '206,168,122'},${now.fog * (storm ? .85 : .7)})`, c.fillRect(l, t, r - l, b - t), c.globalCompositeOperation = 'source-over';
+  if (!storm) return;
+  const W = r - l + 120, H = b - t;
+  for (const [n, [x, y, pace, long, luck]] of GUSTS.entries()) {
+    if (luck > now.fog) continue;
+    const u = l - 60 + (x * W + clock * pace * 520 * unit / 2) % W, v = t + (y * H + u * .12 + Math.sin(clock * 2 + n) * 6) % H;
+    if (inside(u, v)) continue;
+    c.fillStyle = SAND[n % 3], c.fillRect(Math.round(u), Math.round(v), dot * long, dot);
+  }
+}
+
 export default {
   kinds: {
     clear: 'Clear skies', fog: 'Dust haze', storm: ['Dust storm', ['  oooooo ', ' oyyyyyyo', 'oyyyyyoo ', ' oooooo  ', '  oyyyyo ', '   oooo  ', '  oyyo   ', '   oo    ', '    o    ']], meteors: 'Meteor shower',
@@ -32,16 +45,16 @@ export default {
     const storm = now.asked === 'storm', k = (r - l) / (scene.part[2] - scene.part[0]), dot = Math.max(1, Math.round(unit)), roofs = all(scene);
     const inside = (x, y) => roofs.some(q => { const i = (x / k - q.u) / q.wide, j = y / k - q.v, h = j < 0 ? j / q.high : j / q.low; return i * i + h * h < 1; });
     if (flying) streams(c, [l, t, r, b], unit, clock, inside);
-    if (!now.fog) return;
-    // The fog and the clouds are of dust here.
-    c.globalCompositeOperation = 'source-atop', c.fillStyle = `rgba(${storm ? '188,138,88' : '206,168,122'},${now.fog * (storm ? .85 : .7)})`, c.fillRect(l, t, r - l, b - t), c.globalCompositeOperation = 'source-over';
-    if (!storm) return;
-    const W = r - l + 120, H = b - t;
-    for (const [n, [x, y, pace, long, luck]] of GUSTS.entries()) {
-      if (luck > now.fog) continue;
-      const u = l - 60 + (x * W + clock * pace * 520 * unit / 2) % W, v = t + (y * H + u * .12 + Math.sin(clock * 2 + n) * 6) % H;
-      if (inside(u, v)) continue;
-      c.fillStyle = SAND[n % 3], c.fillRect(Math.round(u), Math.round(v), dot * long, dot);
+    if (now.fog) dusty(c, [l, t, r, b], unit, clock, now, storm, k, dot, inside);
+    // On the map all of it ends where the land does, bit by bit.
+    if (!scene.site || !scene.bounds) return;
+    const [L, T, R, B] = scene.bounds.map(v => v * k), soft = 260 * k;
+    c.globalCompositeOperation = 'destination-out';
+    for (const [x0, y0, x1, y1, box] of [[L, 0, L + soft, 0, [l, t, L + soft - l, b - t]], [R, 0, R - soft, 0, [R - soft, t, r - R + soft, b - t]], [0, T, 0, T + soft, [l, t, r - l, T + soft - t]], [0, B, 0, B - soft, [l, B - soft, r - l, b - B + soft]]]) {
+      if (box[2] <= 0 || box[3] <= 0) continue;
+      const fade = c.createLinearGradient(x0, y0, x1, y1);
+      fade.addColorStop(0, '#000'), fade.addColorStop(1, 'rgba(0,0,0,0)'), c.fillStyle = fade, c.fillRect(...box);
     }
+    c.globalCompositeOperation = 'source-over';
   },
 };
