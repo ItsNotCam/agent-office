@@ -1,8 +1,10 @@
 // The main floor as a city: every chat is an office building, with a floor for its main agent and one for each subagent.
 import {Scene} from './scene.js';
+import {picked} from './biomes.js';
 import {hall, small, turn} from './datacenter.js';
 import * as metro from './metro.js';
 import {CARS, furnish, join} from './parks.js';
+import {FALLS, plane} from './plane.js';
 import {PITCH, Traffic, clear, dice, reach} from './traffic.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
@@ -111,6 +113,25 @@ function crop(s, blocks, dc) {
   Object.assign(s, {w: Math.max(...x) + 112 - left, h: foot - top, left: -left, top: -top});
 }
 
+// The plane passes over the middle of what you see again and again, high above the roofs, and each time another way. Between two of those it's out of sight for a while.
+const AWAY = 4, PACE = 4;  // seconds, and tiles/s
+function overhead(s) {
+  const to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
+  const across = (s.w / 2 - s.left) / 16, down = (s.h / 2 - s.top + high) / 8, [u, v] = [(down + across) / 2, (down - across) / 2];
+  const now = () => {
+    const k = Math.floor(s.clock / every), far = (s.clock - k * every) * PACE - to, way = k * 2.4 + .5, aside = (k * 7 % 5 - 2) * 1.2;
+    return {way, x: u + Math.cos(way) * far - Math.sin(way) * aside, y: v + Math.sin(way) * far + Math.cos(way) * aside, fade: Math.max(0, Math.min(1, (to - Math.abs(far)) / 3))};
+  };
+  s.train = (left, top) => {
+    const p = now(), [x, y] = s.spot(p.x, p.y, high);
+    return p.fade > .3 && Math.hypot(x - left, y - top) < (plane(picked()).near + 4) * s.zoom ? 'plane' : undefined;
+  };
+  return () => {
+    const {way, x, y, fade} = now(), flier = plane(picked()), [u, v] = FALLS.map((off, k) => [x, y][k] + off * high / 16);
+    return fade > .02 ? [{...flier.passed(way), x: u, y: v, z: 0, order: -1e6, moves: true, fade: .3 * fade}, {...flier.passing(way), x, y, z: high, order: 1e6, moves: true, fade, bright: true, rim: 'train:plane'}] : [];
+  };
+}
+
 let traffic = null, train = null;  // kept when the city is redrawn, so nothing jumps
 
 // `blocks` is [{group, style, i, j, floors}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
@@ -175,6 +196,7 @@ export function build(canvas, n, dc, blocks, spans, own = null) {
     if (clear(n, u, v) > .6 && far(u, v) < .4 && parks.arms(j.i, j.j) > 2) lamps.push([j, way, stand('signal-red', u, v)]);
   }
 
+  const flying = own ? overhead(s) : () => [];  // it's only on the map that you can ride along
   // Everything that moves, as sprites. What's in the haze fades with it.
   const move = () => {
     const out = [], add = (name, x, y, z, mid, fade = 1) => out.push({name, x, y, z, order: mid, moves: true, fade});
@@ -190,7 +212,7 @@ export function build(canvas, n, dc, blocks, spans, own = null) {
       walker(p.who, ...way === 'x' ? [u, v] : [v, u], p.out !== 1, Math.min(1, p.out * 2));
     }
     metro.show(train, s.clock, add);
-    return out;
+    return [...out, ...flying()];
   };
   s.tick = dt => {
     if (hut) hut.spin();

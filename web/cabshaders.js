@@ -54,7 +54,7 @@ invariant gl_Position;
 void main() { v_at = a_at, v_is = a_is; gl_Position = u_view * vec4(a_at, 1); }`, `${HEAD}
 in vec3 v_at, v_is;
 uniform sampler2D u_streets, u_shade;
-uniform vec4 u_of;
+uniform vec4 u_of, u_plane;  // where the plane's shadow is, and which way it faces
 out vec4 o;
 ${COMMON}
 const vec3 GRASS[7] = vec3[7](vec3(.106, .227, .165), ${list(GRASS)}, vec3(.361, .573, .278), vec3(.494, .667, .325)), DRY[4] = vec3[4](vec3(.286, .345, .188), vec3(.38, .427, .216), vec3(.494, .518, .259), vec3(.62, .604, .325)), EARTH[4] = vec3[4](vec3(.235, .18, .165), vec3(.325, .251, .204), vec3(.427, .333, .251), vec3(.529, .427, .318)), WATER[3] = vec3[3](${list(WATER)});
@@ -104,6 +104,11 @@ void main() {
     if (patches < u_on.z * 1.5 - .1 - s.a * .35) c = mix(vec3(.62, .7, .84), vec3(.93, .955, .985), clamp(floor(2.2 - bump * 5. + (clump - .5) * 2. + b * .6) / 3., 0., 1.));
     dark = step(.5, texture(u_shade, in_map).r + (tuft - .5) * .4) * step(0., in_map.x) * step(in_map.x, 1.) * step(0., in_map.y) * step(in_map.y, 1.);
   }
+  vec2 q = p - u_plane.xy;
+  if (dot(q, q) < .3) {
+    q = vec2(dot(q, u_plane.zw), abs(dot(q, vec2(-u_plane.w, u_plane.z))));
+    if (abs(q.x) < .46 && q.y < .09 || abs(q.x - .03) < .13 && q.y < .47 || abs(q.x + .43) < .06 && q.y < .18) dark = 1.;
+  }
   c *= mix(vec3(1), mix(vec3(.52, .58, .74), vec3(.8), u_on.x), dark);
   o = vec4(behind(hazy(lit(c, v_at, 1.), v_at, 1.)), 1);
 }`];
@@ -116,9 +121,9 @@ layout(location = 2) in vec2 a_uv;
 layout(location = 3) in vec4 a_data;
 layout(location = 4) in vec4 a_kind;
 uniform mat4 u_view;
-uniform vec4 u_place;  // for what moves: where it is, and the way it faces
+uniform mat3 u_turn;  // for what moves: how it's turned, and where it is
+uniform vec3 u_place;
 uniform vec3 u_right;
-uniform float u_tilt;
 out vec3 v_at;
 out vec2 v_uv, v_part;
 out vec4 v_data;
@@ -126,8 +131,7 @@ flat out vec4 v_kind;
 flat out vec3 v_foot;
 invariant gl_Position;
 void main() {
-  float c = cos(u_place.w), s = sin(u_place.w);
-  v_at = u_place.xyz + vec3(a_at.x * c - a_at.y * s, a_at.x * s + a_at.y * c, a_at.z + a_at.x * u_tilt) + u_right * a_aside.x + vec3(0, 0, a_aside.y);
+  v_at = u_turn * a_at + u_place + u_right * a_aside.x + vec3(0, 0, a_aside.y);
   v_foot = a_at, v_uv = a_uv, v_part = a_aside, v_data = a_data, v_kind = a_kind;
   gl_Position = u_view * vec4(v_at, 1);
 }`, `${HEAD}
