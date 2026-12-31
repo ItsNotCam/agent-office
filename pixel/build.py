@@ -25,6 +25,7 @@ import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 import isles  # noqa: E402, F401, and the palms of the archipelago
 import islecity  # noqa: E402, F401, and its buildings
+import islestreet  # noqa: E402, F401, and what is in their streets
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 

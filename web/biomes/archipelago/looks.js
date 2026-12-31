@@ -85,6 +85,22 @@ const styles = {
 };
 
 export default {
-  styles, centers: {}, plants: {}, tiles: {sand: 'land', lawn: 'land', cobble: 'paved'}, others: {parasol: {snow: null, part: .3}, hut: {snow: null, part: .4}, 'span-': {snow: 'b9ac98 d4c9b4'}}, shine: '',
+  styles,
+  // The data center: its gauges are where the meadow's are.
+  centers: {
+    isledc: {
+      lights: '64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 68bde0 9fe0f3', snow: 'fffbf0 efe7d9 d2a56b b3824d',
+      solids(rest) {
+        if (rest === '' || rest === '-hot') return [...[3, 16, 29, 42].flatMap(x => [3, 16, 29, 42].filter(y => x === 3 || x === 42 || y === 3 || y === 42).map(y => box(x, y, 0, 3, 3, 4))), box(1, 1, 4, 46, 46, 2.4), box(3, 3, 6.4, 42, 42, 23.6), tube(46.6, 19, 0, 1.5, 30), tube(46.6, 23, 0, 1.5, 30)];
+        if (rest.startsWith('-up')) return [box(3, 3, 0, 42, 42, 14)];
+        if (rest.startsWith('-roof')) return [box(1.6, 1.6, 0, 44.8, 44.8, 2), tube(14, 33, 2, 9, 5.6), tube(33, 14, 2, 9, 5.6),
+          ...[[6, 6, 17], [28, 28, 14]].flatMap(([x, y, high]) => [...[[0, 0, high], [15, 0, high - 5], [0, 15, high - 5], [15, 15, high - 8]].map(([u, v, z]) => box(x + u, y + v, 2, .9, .9, z)),
+            ...[0, 1, 2, 3, 4].flatMap(u => [0, 1, 2, 3, 4].filter(v => u + v < 8).map(v => box(x + u * 3, y + v * 3, 2 + high - (u + v) * 1.1, 3.1, 3.1, .9)))])];
+        const gauge = ['cpu', 'gpu', 'ram', 'disk'].indexOf(rest.match(/^-([a-z]+)/)?.[1]);
+        return gauge < 0 ? null : [box(5.5 + gauge * 9.7, 45, 6.5, 8, .5, 19, true), box(45, 38.6 - gauge * 6, 6.5, .5, 5, 19, true)];
+      },
+    },
+  }, plants: {}, tiles: {islewater: 'clear', sand: 'land', lawn: 'land', cobble: 'paved', isleboards: 'street', isleroad: 'street', 'isleroad-x': 'street', 'isleroad-y': 'street', 'islezebra-x': 'street', 'islezebra-y': 'street'}, others: {islelantern: {glow: 'eba349 fbd07d fff1c4 c5742e'}, islesignal: {snow: 'd8bd84 b59a66'}, isleshelter: {snow: 'd8bd84 b59a66 e9d6a2'}, islebuggy: {snow: null, part: .3}, islebus: {snow: 'e9d6a2 f6ebc8 d8bd84'},
+    islemarket: {snow: 'fffbf0 efe7d9', part: .7}, islehibiscus: {snow: null, part: .4}, islebougain: {snow: null, part: .4}, islelounger: {snow: 'fffbf0'}, parasol: {snow: null, part: .3}, hut: {snow: null, part: .4}, 'span-': {snow: 'b9ac98 d4c9b4'}}, shine: '',
   low: Object.fromEntries(Object.entries(low).map(([name, v]) => [name, {windows: WINDOWS, ...v}])),
 };

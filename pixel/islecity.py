@@ -417,3 +417,72 @@ def wave_roof(s):
 
 
 curved("islewave", wave, "pink", 1, "paper", 1, (5, 2.4, 7), "paper", 3.2, 440, wave_base, wave_roof, 1.8)
+
+
+# ---------- the data center ----------
+
+# A cooled white hall that stands clear of the ground on stilts, with the sea's water piped up its side and sails over its fans. Its gauges and its
+# lights lie on the walls just where the meadow's do, as that's where the page puts them.
+louvres = lambda f, x, y, z: -1 * ((np.floor(z) % 5 == 0) & (f != TOP))
+KINDS = (("cpu", "teal"), ("gpu", "plum"), ("ram", "sky"), ("disk", "amber"))
+
+
+def stilted(s):
+    for x in (3, 16, 29, 42):
+        for y in (3, 16, 29, 42):
+            if x in (3, 42) or y in (3, 42):
+                box(s, x, y, 0, 3, 3, 4, "oak", 0, line=True)
+    box(s, 1, 1, 4, 46, 46, 2.4, "wood", 0, planks, line=True)
+
+
+def pipes(s):
+    """Sea water goes up one and comes down the other, beside the door."""
+    for y, ramp in ((19, "sky"), (23, "teal")):
+        s.tube(46.6, y, 0, 1.5, 30, ramp, lit=0)
+        for z in (8, 17, 26):
+            s.tube(46.6, y, z, 2, 1.4, "steel", lit=1)
+
+
+for hot in (False, True):
+    edge = "red" if hot else "teal"
+    s = Sprite(f"isledc{'-hot' if hot else ''}", (3, 3))
+    stilted(s)
+    box(s, A, A, 6.4, B - A, B - A, 23.6, "paper", 0, louvres)
+    box(s, B, 5, 6.4, .5, 9, 14, "wood", -1), box(s, B + .5, 6, 6.4, .1, 7, 12, "glass", 0)
+    for k in range(4):
+        box(s, B + 3.6 - k * 1.2, 5.5, k * 1.6, 1.4, 8, 1.6, "oak", 1)
+    pipes(s)
+    box(s, A - .6, B, 27.6, B - A + 1.2, .8, 2.4, edge, 1), keep(box(s, B, A - .6, 27.6, .8, B - A + 1.2, 2.4, edge, 2))
+for i, (kind, ramp) in enumerate(KINDS):
+    for hot in (False, True):
+        for level in range(7):
+            s = Sprite(f"isledc-{kind}-{'hot-' if hot else ''}{level}", (3, 3), outline=False)
+            box(s, 5.5 + i * 9.7, B, 6.5, 8, .3, 19, "sky", 1), box(s, B, 38.6 - i * 6, 6.5, .3, 5, 19, "sky", 0)
+            for level_row in range(6):
+                on = level_row < level
+                r, k = ("red" if hot else ramp) if on else "steel", 1 if on else 2
+                box(s, 6.3 + i * 9.7, B + .3, 7.5 + level_row * 3, 6.4, .2, 2, r, k), box(s, B + .3, 39.2 - i * 6, 7.5 + level_row * 3, .2, 3.8, 2, r, k + 1)
+            keep(s)
+for lit in range(5):
+    for failed in (0, 1):
+        s = Sprite(f"isledc-up-{lit}-{failed}", (3, 3))
+        box(s, A, A, 0, B - A, B - A, 14, "paper", 0, louvres)
+        for i in range(4):
+            r, k = ("teal", 1) if i < lit else ("steel", 2)
+            box(s, 5.5 + i * 9.7, B, 3.5, 8, .3, 6, r, k), box(s, B, 38.6 - i * 6, 3.5, .3, 5, 6, r, k + 1 if i < lit else 0)
+        edge = "red" if failed else "teal"
+        box(s, A - .6, B, 11.6, B - A + 1.2, .8, 2.4, edge, 1), keep(box(s, B, A - .6, 11.6, .8, B - A + 1.2, 2.4, edge, 2))
+for turn in (0, 1):  # a deck with two great fans under it and two sails of canvas over the other half
+    s = Sprite(f"isledc-roof-{turn}", (3, 3))
+    box(s, A - 1.4, A - 1.4, 0, B - A + 2.8, B - A + 2.8, 2, "paper", 1, line=True), box(s, A + 1, A + 1, 2, B - A - 2, B - A - 2, .2, "oak", 0, planks)
+    blades = lambda cx, cy: lambda f, x, y, z: np.where((f == TOP) & (np.floor(np.arctan2(y - cy, x - cx) / (np.pi / 4) + turn) % 2 == 0), 3, 0)
+    for x, y in ((14, 33), (33, 14)):
+        s.tube(x, y, 2, 9, 5, "paper", louvres, 0).tube(x, y, 7, 7.4, .6, "teal", blades(x, y), -1).tube(x, y, 7.6, 1.6, 1, "paper", lit=1)
+    for x, y, ramp, high in ((6, 6, "paper", 17), (28, 28, "red", 14)):  # sails, each on its mast, higher at one corner
+        for dx, dy, z in ((0, 0, high), (15, 0, high - 5), (0, 15, high - 5), (15, 15, high - 8)):
+            box(s, x + dx, y + dy, 2, .9, .9, z, "oak", 1)
+        for u in range(5):
+            for v in range(5):
+                if u + v < 8:
+                    box(s, x + u * 3, y + v * 3, 2 + high - (u + v) * 1.1, 3.1, 3.1, .9, ramp, 1 - (u + v) % 2 * (ramp == "red"))
+    keep(s)

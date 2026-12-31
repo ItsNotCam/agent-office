@@ -63,19 +63,23 @@ function shore(plan) {
 // ---------- the ground ----------
 
 const bridge = (y, {dc}) => { const v = y - dc[1] * PITCH; return v === 5 || v === 6; };  // the street that goes on over the sea
+// What grows: palms most of all, and in between hibiscus and bougainvillea.
+const green = (x, y) => { const luck = dice(`green ${x} ${y}`); return luck < .16 ? 'islehibiscus' : luck < .28 ? 'islebougain' : tree(x, y); };
 const town = streets({
-  tiles: {pave: 'cobble', grass: 'lawn', dirt: 'sand'},
-  props: {tree},
+  tiles: {road: 'isleroad', zebra: 'islezebra', pave: 'cobble', grass: 'lawn', dirt: 'sand', water: 'islewater'},
+  props: {tree: green, bush: (x, y) => dice(`bush ${x} ${y}`) < .5 ? 'islehibiscus' : 'islebougain', pond: 'islepool', court: 'islecourt', bays: 'islemarket', 'bench-r': 'islelounger-r'},
   low: HOMES,
-  trees: 'palm-2',
-  parks: {kinds: ['woods', 'lake', 'garden', 'green', 'pitch'], edge: ['woods', 'homes', 'garden', 'green'], apart: (p, q, from) => p[0] === q[0] && Math.min(p[1], q[1]) + from === 0},
-  vehicles: {car: ['car-white', 'car-taxi', 'car-red', 'car-white'], moto: ['moto-red', 'moto-teal'], bus: ['bus'], parked: CARS},
+  trees: 'palm-2', lamps: 'islelantern', signals: 'islesignal', stops: {bay: 'islebay', shelter: 'isleshelter'},
+  parks: {kinds: ['woods', 'lake', 'garden', 'lake', 'green', 'pitch'], edge: ['lake', 'woods', 'homes', 'garden', 'green'], apart: (p, q, from) => p[0] === q[0] && Math.min(p[1], q[1]) + from === 0},
+  vehicles: {car: ['islebuggy-white', 'islebuggy-taxi', 'islebuggy-red', 'islebuggy-blue'], moto: ['islescoot-red', 'islescoot-teal'], bus: ['islebus'], parked: []},
   beyond(x, y, past, plan) {
     const {out} = shore(plan), deep = out(x + .5, y + .5);
     if (deep < -BEACH || deep > -BEACH && bridge(y, plan)) return null;
     return Math.max(out(x, y), out(x + 1, y), out(x, y + 1), out(x + 1, y + 1)) < -.5 ? 'sand' : '';
   },
 });
+// Near the water a street is a boardwalk.
+const boards = (f, out) => f.name?.startsWith('isleroad') && out(f.x + .5, f.y + .5) > -BEACH - 2.2 ? {...f, name: 'isleboards'} : f;
 
 // What's on the beach, and the walls of the bridge, within [l, t, r, b] of the drawing.
 function beach(s, plan) {
@@ -121,7 +125,8 @@ function fleet(plan) {
 let boats = null;  // kept when the city is drawn again, so nothing jumps
 function ground(s, plan) {
   const isle = shore(plan), all = town(s, plan), land = s.land, more = beach(s, plan);
-  s.land = (...part) => { const flat = land(...part), first = flat.findIndex(f => f.z), what = [...first < 0 ? [] : flat.slice(first), ...more(...part)]; return [...first < 0 ? flat : flat.slice(0, first), ...what.sort((p, q) => p.x + p.y - q.x - q.y)]; };
+  s.floor = s.floor.map(f => boards(f, isle.out));
+  s.land = (...part) => { const flat = land(...part).map(f => boards(f, isle.out)), first = flat.findIndex(f => f.z), what = [...first < 0 ? [] : flat.slice(first), ...more(...part)]; return [...first < 0 ? flat : flat.slice(0, first), ...what.sort((p, q) => p.x + p.y - q.x - q.y)]; };
   s.backdrop = isle.sea;
   if (boats?.key !== isle.key) boats = {...fleet(plan), key: isle.key};
   const {step, moving} = boats;
@@ -129,4 +134,4 @@ function ground(s, plan) {
   return {step(dt) { all.step(dt), step(dt); }, moving: () => [...moving(), ...all.moving()]};
 }
 
-export default {...meadow, many: MANY, one: ONE, low: LOW, ground};
+export default {...meadow, many: MANY, one: ONE, low: LOW, center: 'isledc', ground};
