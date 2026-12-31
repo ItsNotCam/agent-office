@@ -1,5 +1,6 @@
 // Day and night on the map: the light of the hour, and the lamps and windows that come on after sunset.
 import {WHERE} from './atlas.js';
+import {biome, central, looks, picked} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE} from './ground.js';
 import {footprint} from './paint.js';
@@ -19,19 +20,36 @@ const blank = (width, height) => Object.assign(document.createElement('canvas'),
 const NIGHT = [.30, .45, .80], DAY = [1, 1, 1];
 const HUES = {dusk: [NIGHT, [.56, .43, .70], [.92, .58, .56], [1, .82, .62], DAY], dawn: [NIGHT, [.50, .50, .76], [.92, .72, .78], [1, .90, .86], DAY]};
 let kind = 'real';
+// What the biome on show multiplies the light of any hour by, or null.
+const tinted = () => biome(picked()).air.tint;
 // The light there should be now, as [red, green, blue, how many of the lamps are on].
 function goal() {
   const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = HUES[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
-  return [...all[n].map((v, k) => v + (all[n + 1][k] - v) * (at - n)), cap((.74 - up) / .62)];
+  const tint = tinted();
+  return [...all[n].map((v, k) => cap((v + (all[n + 1][k] - v) * (at - n)) * (tint?.[k] ?? 1))), cap((.74 - up) / .62)];
 }
 let state = [...DAY, 0], was = state, gone = 1, made = 0;  // the light there is, what it's easing from, how far that is, and when pictures were last made for it
 let inks = null;  // for each amount of red, green and blue what's left of it, or null by day
+let shown;  // the biome this light is for
 export const now = {tint: '', veil: null, haze: '', light: [...DAY, 0]};  // the colour to multiply a picture by, and a see-through one that does about the same to something pale and is quicker to lay over it, or null by day
 
 export function pick(to) { kind = HOLD[to] ? to : 'real', was = state, gone = 0; }
+// What a picture is multiplied by for so much of each colour: see `now`.
+function colours(rgb) {
+  const least = Math.min(...rgb), day = least === 1 && rgb.every(v => v === 1);
+  return {
+    tint: `rgb(${rgb.map(v => Math.round(v * 255))})`,
+    veil: day ? null : `rgba(${rgb.map((v, k) => Math.round((255 * (v - least) + STAGE[k] * (1 - v)) / (1 - least)))},${(1 - least).toFixed(3)})`,
+    haze: `rgb(${STAGE.map((v, k) => Math.round(v * (1 - rgb[k])))})`,  // nothing gets darker than the stage
+  };
+}
+// The same a dot at a time: what each amount of red, green and blue becomes.
+const table = rgb => rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
 // Moves the light on. A change of more than a little takes two seconds.
 export function step(dt) {
-  const to = goal();
+  const to = goal(), key = picked(), turned = key !== shown && (shown !== undefined || !!tinted());
+  shown = key;
+  if (turned) state = to, gone = 1, made = -1e9;  // another land has another light, at once
   if (gone >= 1 && to.some((v, k) => Math.abs(v - state[k]) > .05)) was = state, gone = 0;
   gone = calm() ? 1 : Math.min(1, gone + dt / 2);
   state = gone < 1 ? to.map((v, k) => was[k] + (v - was[k]) * soft(gone)) : to;
@@ -39,27 +57,25 @@ export function step(dt) {
   const rgb = state.slice(0, 3).map(v => Math.round(v * 100) / 100), day = rgb.every(v => v === 1), stamp = day ? '' : [...rgb, Math.round(state[3] * 50)].join(), t = performance.now();
   if (hour.stamp === stamp || gone < 1 && t - made < 100) return;
   hour.stamp = stamp, made = t;
-  now.tint = `rgb(${rgb.map(v => Math.round(v * 255))})`;
-  const least = Math.min(...rgb);
-  now.veil = day ? null : `rgba(${rgb.map((v, k) => Math.round((255 * (v - least) + STAGE[k] * (1 - v)) / (1 - least)))},${(1 - least).toFixed(3)})`;
-  now.haze = `rgb(${STAGE.map((v, k) => Math.round(v * (1 - rgb[k])))})`;  // nothing gets darker than the stage
-  inks = day ? null : rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
-  if (day || pictures.size > 500) pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
+  Object.assign(now, colours(rgb));
+  inks = day ? null : table(rgb);
+  if (day || turned || pictures.size > 500) pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
 }
+globalThis.document?.addEventListener('biome', () => step(0));  // before the map is drawn again
 // How far something is on that comes on when `at` of the lamps are.
 const lit = (at, wide = .2) => cap((state[3] - at * (1 - wide)) / wide);
 
 // ---------- what gives light ----------
 
-const hex = s => { const v = parseInt(s, 16); return (255 << 24 | (v & 255) << 16 | v & 0xff00 | v >> 16) >>> 0; }, set = s => new Set(s.split(' ').map(hex));
+const hex = s => { const v = parseInt(s, 16); return (255 << 24 | (v & 255) << 16 | v & 0xff00 | v >> 16) >>> 0; }, set = s => new Set(s.split(' ').filter(Boolean).map(hex));
 const WARM = ['e89a45', 'ffc765', 'ffe6a0', 'fff4cf'].map(hex);
 const warm = v => { const b = (v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11; return WARM[b < 100 ? 0 : b < 150 ? 1 : b < 215 ? 2 : 3]; };
 const strong = v => (255 << 24 | [16, 8, 0].reduce((all, s) => all | Math.min(255, (v >> s & 255) * 1.3 + 14) << s, 0)) >>> 0;
-const FLOOR = /^(round|facet|twist|curve|fan|glass|sand|brick|stone|white)(-over-[xy])?-(on|on2|on3|calm|red)(-\d)?$/;
-const LOBBY = set('d8f6fb cbe4e9 a9cbd8 83aabf fbd07d eba349 3f8cba c5742e'), LAMP = set('fbd07d fff1c4 eba349'), HALL = set('64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 53769b 8bb0cf');
-const SHINE = set('ffce78 fff0be ffecb4 ff5442 e65040');  // the lights of trains, cars and stations
-// The small houses: the ink of their left wall, of the windows in it, and of those in the right wall.
-const HOUSES = {'low-shops': ['6d3d2d', '4a2a27', '2b1a20'], 'low-flats': ['256666', '194449', '10292f'], 'low-school': ['644029', '3d2622', '18231f'], 'low-houses': ['', 'eba349', 'c5742e'], 'low-depot': ['', '8bb0cf', '']};
+// What gives light in the sprites is for the biomes to say, see biomes/meadow/looks.js.
+const FLOOR = new RegExp(`^(${Object.keys(looks.styles).join('|')})(-over-[xy])?-(on|on2|on3|calm|red)(-\\d)?$`);
+const each = (all, what) => Object.entries(all).filter(([, v]) => v[what]).map(([name, v]) => [name, set(v[what])]);
+const LOBBY = new Map(each(looks.styles, 'lobby')), LAMP = each(looks.styles, 'lamps'), HALL = new Map(each(looks.centers, 'lights')), GLOW = [...each(looks.plants, 'glow'), ...each(looks.others, 'glow')].sort(([a], [b]) => b.length - a.length);  // the longer a beginning of a name, the sooner it counts
+const SHINE = set(looks.shine);  // the lights of trains, cars and stations
 
 const pad = document.createElement('canvas');
 // The pixels of a part of a picture, as one number each.
@@ -72,7 +88,7 @@ function dots(from, x, y, w, h) {
 const sprite = (name, from = sheet) => dots(from, ...WHERE[name].slice(0, 4));
 // The windows of a small house, two out of three of them lit.
 function windows(name, all, w) {
-  const [wall, left, right] = HOUSES[name].map(s => s && hex(s)), out = new Uint32Array(all.length), seen = new Uint8Array(all.length);
+  const [wall, left, right] = looks.low[name].windows.map(s => s && hex(s)), out = new Uint32Array(all.length), seen = new Uint8Array(all.length);
   const pane = k => all[k] === right || all[k] === left && (!wall || [1, 2, 3].some(n => all[k - n] === wall) && [1, 2, 3].some(n => all[k + n] === wall));
   for (let k = 0; k < all.length; k++) if (!seen[k] && pane(k)) {
     const one = [k];
@@ -86,15 +102,17 @@ function windows(name, all, w) {
 function lights(key, all, w) {
   const only = ink => { const out = all.map(ink); return out.some(Boolean) ? out : null; };
   if (typeof key !== 'string') return only(v => SHINE.has(v) ? v : 0);
-  if (HOUSES[key]) return windows(key, all, w);
+  if (looks.low[key]?.windows) return windows(key, all, w);
   const [, style, over = '', look, turn = ''] = key.match(FLOOR) ?? [];
   if (look) {  // its windows are what's different with everyone out
     const off = sprite(`${style}${over}-off${turn}`);
     return all.map((v, k) => v === off[k] ? 0 : look.startsWith('on') ? warm(v) : strong(v));
   }
-  if (key.startsWith('dc')) return only(v => !HALL.has(v) ? 0 : key === 'dc' || key === 'dc-hot' ? v : strong(v));
-  if (key.endsWith('-base')) return only(v => LOBBY.has(v) ? warm(v) : 0);
-  return key.startsWith('fan-roof') ? only(v => LAMP.has(v) ? v : 0) : null;
+  const center = central(key);
+  if (center) return HALL.has(center) ? only(v => !HALL.get(center).has(v) ? 0 : key === center || key === `${center}-hot` ? v : strong(v)) : null;
+  if (key.endsWith('-base') && LOBBY.has(key.slice(0, -5))) return only(v => LOBBY.get(key.slice(0, -5)).has(v) ? warm(v) : 0);
+  const lamp = LAMP.find(([name]) => key.startsWith(`${name}-roof`)) ?? GLOW.find(([name]) => key.startsWith(name));
+  return lamp ? only(v => lamp[1].has(v) ? v : 0) : null;
 }
 // The same for a sprite by its name: its lights as one number a pixel, or null.
 export const glowing = name => lights(name, sprite(name), WHERE[name][2]);
@@ -120,6 +138,82 @@ function shaded(key, asleep = false) {
   if (p.shine) p.shine.forEach((v, k) => { if (v) out[k] = v; }), p.bright.getContext('2d').putImageData(image, 0, 0);
   p.stamp = want.stamp, spent += performance.now() - t;
   return p;
+}
+
+// ---------- in a city ----------
+
+// A city is always seen by day, so under a biome with a tint all it gets is the tint. This is what its scene asks for instead of `hour`, below.
+const blues = new Map();  // its sprites, tinted
+let painted = new WeakMap(), floors = new WeakMap(), frosted = new WeakMap();  // the same of pictures that aren't from the sheet, of its floor, and of the snow on that
+// A picture, or the part of it at x, y, in the city's light. Where it's see-through it stays so.
+function copied(from, x, y, w, h) {
+  const out = blank(w, h), k = out.getContext('2d'), put = how => { k.globalCompositeOperation = how, k.drawImage(from, x, y, w, h, 0, 0, w, h); };
+  put('source-over');
+  for (const [how, colour] of [['multiply', city.tint], ['lighter', city.haze]]) k.globalCompositeOperation = how, k.fillStyle = colour, k.fillRect(0, 0, w, h);
+  put('destination-in');
+  return out;
+}
+function blue(img, asleep) {
+  const own = typeof img !== 'string', all = own ? painted : blues, key = asleep ? `${img} asleep` : img;
+  let out = all.get(key);
+  if (out) return out;
+  out = own ? copied(img, 0, 0, img.width, img.height) : copied(asleep ? greyed(img) : sheet, ...WHERE[img].slice(0, 4));
+  if (sheet.complete && sheet.naturalWidth) all.set(key, out);
+  return out;
+}
+// The floor fades out at its edges, where laying a colour over it would leave a halo. So it's done a dot at a time, once for each floor and light.
+function floored(ground) {
+  let out = floors.get(ground);
+  if (out) return out;
+  const {width: w, height: h} = ground, data = ground.getContext('2d').getImageData(0, 0, w, h), d = data.data, [r, g, b] = city.inks;
+  for (let n = 0; n < d.length; n += 4) d[n] = r[d[n]], d[n + 1] = g[d[n + 1]], d[n + 2] = b[d[n + 2]];
+  out = blank(w, h), out.getContext('2d').putImageData(data, 0, 0);
+  floors.set(ground, out);
+  return out;
+}
+// The snow on it is pale, so a colour laid over it does. It's the same picture until its `stamp` changes.
+function snowed({canvas, stamp}) {
+  let had = frosted.get(canvas);
+  if (had?.stamp !== stamp) frosted.set(canvas, had = {stamp, img: copied(canvas, 0, 0, canvas.width, canvas.height)});
+  return had.img;
+}
+const forget = () => { blues.clear(), painted = new WeakMap(), floors = new WeakMap(), frosted = new WeakMap(); };
+const city = {
+  stamp: '', tint: '', veil: null, haze: '', inks: null,
+  turn() {},
+  // The floor and the snow on it, as `underlay` in scene.js has just drawn them, once more in this light.
+  ground(k, scene, l, t) {
+    const {width: w, height: h} = k.canvas, z = scene.times, x = l - scene.ground.reach[0], y = t - scene.ground.reach[1];
+    k.globalCompositeOperation = 'copy', k.drawImage(floored(scene.ground), x, y, w / z, h / z, 0, 0, w, h), k.globalCompositeOperation = 'source-over';
+    if (scene.frost) k.drawImage(snowed(scene.frost), x / 2, y / 2, w / z / 2, h / z / 2, 0, 0, w, h);
+  },
+  beams() {},
+  paint(c, scene, t, u, v) {
+    const asleep = !t.img && scene.dusk.get(t.group);
+    c.drawImage(blue(t.img ?? t.name), u, v);
+    if (asleep) c.globalAlpha = asleep, c.drawImage(blue(t.dark ?? t.name, true), u, v), c.globalAlpha = 1;
+  },
+  coat(caps) {
+    const key = `${city.stamp} ${caps.stamp}`, {width: w, height: h} = caps.canvas;
+    if (coat.key === key && coat.of === caps.canvas) return coat;
+    Object.assign(coat, {width: w, height: h, of: caps.canvas, key});
+    const k = coat.getContext('2d');
+    k.fillStyle = city.tint, k.fillRect(0, 0, w, h);
+    k.globalCompositeOperation = 'multiply', k.drawImage(caps.canvas, 0, 0);
+    k.globalCompositeOperation = 'destination-in', k.drawImage(caps.canvas, 0, 0);
+    return coat;
+  },
+};
+// That for a city now, or undefined when the biome has no tint.
+export function inCity() {
+  const tint = tinted()?.map(cap);
+  if (!tint) {
+    if (city.stamp) forget(), city.stamp = '';
+    return;
+  }
+  const stamp = `city ${tint}`;
+  if (city.stamp !== stamp) forget(), Object.assign(city, colours(tint), {stamp, inks: table(tint)});
+  return city;
 }
 
 // ---------- on the ground ----------

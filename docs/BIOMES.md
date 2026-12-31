@@ -278,16 +278,54 @@ With no arguments it's the meadow's. A name is that of a sprite, and null leaves
 
 ## `looks`: facts about its sprites (shapes.js, daylight.js, snow.js)
 
-Sprites are known by name in all biomes together, so a name means the same everywhere, and a biome lists only its own. See the head of
-`web/biomes/meadow/looks.js`, which lists every field.
+Sprites are known by name in all biomes together, so a name means the same everywhere, and a biome lists only its own. `looks` in `biomes.js` is all of
+them put together. A new building, small house, data center, plant or floor tile comes in by being listed. Inks are colours of the sprites, as
+`'rrggbb rrggbb'`. The head of `web/biomes/meadow/looks.js` says the same, next to the meadow's own.
+
+| field | |
+|---|---|
+| `styles: {name: …}` | the office buildings, see below. A name is one lower-case word without hyphens |
+| `low: {name: {solids, windows, snow}}` | the small buildings. `windows` is `[ink of the left wall or '', of the windows in it, of those in the right wall or '']` |
+| `centers: {name: {solids, lights, snow}}` | the data centers, by what their sprites begin with: `name`, `name-hot`, `name-up-…`, `name-roof-…`, `name-cpu-…` and so on. `solids` is `rest => solids or null`, for the sprite `name + rest`, and `lights` the inks that give light |
+| `plants`, `others: {beginning: {snow, part, glow}}` | what grows, and the rest, for every sprite whose name begins so. `snow` is the inks that face up, or null when any may, `part` how far down from the top of the picture they do (snow lies there as early as on the ground), and `glow` the inks that give light |
+| `tiles: {name: …}` | what a city's floor is made of, for the snow on it: `'paved'`, `'land'`, `'clear'` (none lies, as on water), `'street'`, or `'bare'` for what lies on the floor and stays bare |
+| `shine` | inks that give light in pictures that aren't from the sheet: trains, cars and stations |
+
+Only `above` and `turn` of a style have to be there. Its sprites are `name-base`, `name-(on|on2|on3|off|red|calm)[-turn]`, `name-roof[-turn]` and
+`name-over-(x|y)-(under|on…|roof)`. Below, `k` is the one digit a sprite's name ends with, as `turn` has it, or 0.
+
+| field of a style | |
+|---|---|
+| `above` | how high it reaches over its top floor, in pixels |
+| `turn: k => ''` | what the sprites of floor k (and the roof on k floors) end with |
+| `outline: (k, o) => points` | the shape of floor k, `o` outside the wall. A square without one |
+| `inset`, `ledge` | how far a square one stands back from the edge, and how far a ledge round each floor sticks out |
+| `roof: k => solids` | what stands on the roof's slab, which is 2 high |
+| `base: () => solids`, `floor: k => solids` | instead of the outline, for a ground floor or floors of any solids, such as a dome |
+| `lobby`, `lamps` | inks of the ground floor that light up, and of the roof that give light. The windows of the floors are what differs from `name-off` |
+| `snow`, `bridge` | inks that face up, of the roof and of the roofs of its bridges |
+
+**Shapes** are what a sprite was drawn from, in sixteenths of a tile, as the view from a train wraps it round them. `solids.js` makes them: `box`,
+`tube`, `ball` (a dome with `dip` 0) and `block` are solids, and `ring`, `square`, `rounded` and `fan` outlines, for a solid `{points, z, h}`. An
+outline bulges everywhere, so an arch is made of several. What has no solids is a flat picture from a train. `grounded(name)` in `shapes.js` says
+whose walls go on down into the ground: every small building, the base of a style, and `name` and `name-hot` of a data center.
 
 ## `air`: light and weather (daylight.js, weather.js, sky.js)
 
 | field | |
 |---|---|
-| `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, on the map and from a train |
-| `weather: {kind: other}` | which weather comes instead of one that makes no sense here |
-| `clouds` | whether there are any |
+| `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
+| `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
+| `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
 | `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
-| `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else |
+| `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
+
+**Replaced weather** holds whether it's picked in the menu, random or real, and at once when the biome is picked. The menu keeps what was chosen.
+`weather.now.kind` is what's shown and `now.asked` what it would have been, so `draw` can still make something of a storm. Where snow is replaced, none
+lies. Random weather chooses by what's asked for, so the same may show twice in a row.
+
+**`draw`** gets the canvas of the sky after the clouds and the weather, and before the light of the hour goes over it all, so it leaves the tint alone.
+`part` is what's in view as `[left, top, right, bottom]` in the canvas's pixels, `unit` how large a dot of what falls is in those (a pixel of the
+drawing, or more when that's tiny), `clock` the seconds things have moved on, and `now` is `weather.now`. With reduced motion `clock` stays 0. It's called when the weather is
+turned off too, with `now.kind` as `'off'`.
