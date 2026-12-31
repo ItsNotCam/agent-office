@@ -71,7 +71,12 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
     if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: [x + 1.5, y + 1.5, over]};
   }
 
-  const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null};
+  // Makes room round the buildings for something big, such as a dome: so many pixels more on each side of what's shown when you come in.
+  const widen = (left, top = left, right = left, bottom = top) => {
+    Object.assign(s, {w: s.w + left + right, h: s.h + top + bottom, left: s.left + left, top: s.top + top, bounds: s.bounds.map((v, k) => v + (k % 2 ? top : left))});
+    if (s.fade) s.fade = {...s.fade, x: s.fade.x + left, y: s.fade.y + top};
+  };
+  const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null, widen};
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in

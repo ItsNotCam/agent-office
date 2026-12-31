@@ -200,6 +200,21 @@ for (const there of ['dirt', '']) {
   if (driving.length) say(`past the edge, with '${there}', there are still ${driving.map(f => f.name)}`);
 }
 
+// A biome's own small houses stand on the empty blocks and in the parks of homes, instead of the meadow's.
+kit.ground = streets({low: ['core'], metro: null});
+const houses = rest(city());
+if (!houses.has('core') || [...houses].some(name => name.startsWith('low-'))) say(`its own small houses: ${[...houses].filter(name => name.startsWith('low-') || name === 'core')}`);
+
+// A ground can ask for more room round the buildings, for a dome. Everything keeps its place in it.
+kit.ground = streets({metro: null});
+const narrow = city('meadow', 0);
+kit.ground = (s, plan) => { plan.widen(300, 200, 100, 50); return streets({metro: null})(s, plan); };
+const wide = city('meadow', 0), moved = (a, b) => JSON.stringify(a.map((v, k) => v + (k % 2 ? 200 : 300))) === JSON.stringify(b);
+if (wide.w !== narrow.w + 400 || wide.h !== narrow.h + 250) say(`widened to ${[wide.w, wide.h]} from ${[narrow.w, narrow.h]}`);
+if (!moved(narrow.bounds, wide.bounds)) say('the edge of the drawing stays behind');
+if (!moved([narrow.fade.x, narrow.fade.y], [wide.fade.x, wide.fade.y])) say('the dark stays behind');
+for (const id in narrow.tops) if (!moved(narrow.box(id), wide.box(id)) || !moved(narrow.spot(...narrow.tops[id].at), wide.spot(...wide.tops[id].at))) say(`the building of ${id}, or its sign, is left behind`);
+
 // What moves carries on when a city is drawn again, but not into another biome, which has the same ground hook or one of its own.
 kit.ground = usual;
 for (const [key] of BIOMES.slice(1)) {
