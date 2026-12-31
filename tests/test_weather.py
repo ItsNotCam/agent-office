@@ -203,6 +203,7 @@ const flashes = kind => {
   let lit = 0;
   const sky = new Proxy({fillRect: () => lit++}, {get: (o, k) => o[k] ?? (() => ({})), set: () => true});
   pick(kind);
+  for (let n = 0; n < 4; n++) move(.5, scene);  // what's left of a flash of the kind before
   for (let n = 0; n < 120; n++) move(.5, scene), glow(sky, [0, 0, 1, 1], 1);
   return lit;
 };
