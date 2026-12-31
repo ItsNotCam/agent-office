@@ -1,5 +1,6 @@
 // What travels the road, carved out of small cubes: a cow with two heads, and behind it a single covered wagon, or a round old holiday trailer. And the halts where they stop.
 import {CAR, carve, facing} from '../../voxel.js';
+import {OX, TRAILER, WAGON} from './cart.js';
 
 const {abs, floor, hypot, max} = Math;
 const BLACK = [36, 31, 34], WOOD = [84, 65, 48], PLANK = [112, 91, 68], IRON = [82, 75, 67], CLOTH = [163, 148, 118], HOOP = [120, 104, 80], RED = [98, 48, 34], CREAM = [163, 156, 139], TIN = [145, 135, 115], AMBER = [125, 97, 50];
@@ -48,8 +49,10 @@ const trailer = band => facing([CAR, 11, 14], (u, v, z) => {
   if (z > 6 && z < 10 && t > .4) return PANE;
   return z > 3 && z < 6 ? band : TIN;
 });
-const covered = [cow([112, 66, 52], [140, 100, 80]), wagon];
-const modern = [cow([98, 74, 62], [145, 125, 100]), trailer([72, 102, 90])];
+// Each is carved for the map, and has a shape of its own for the ride.
+const as = (art, solid) => Object.assign(art, {solid});
+const covered = [as(cow([112, 66, 52], [140, 100, 80]), OX(102, 66, 50)), as(wagon, WAGON)];
+const modern = [as(cow([98, 74, 62], [145, 125, 100]), OX(92, 74, 62)), as(trailer([72, 102, 90]), TRAILER(76, 112, 100))];
 
 // A halt: a deck of planks by the road, a bench under a roof of tin on crooked posts, and a lamp. `v` counts across, towards the road.
 const HALT = [46, 13, 20], halt = side => (u, v, z) => {

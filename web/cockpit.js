@@ -45,6 +45,7 @@ function build({loft, box}, plane, parts) {
 export function model(plane, within) {
   const mesh = new Mesh(), {face, loft, box} = builder(mesh), ink = colours(plane), lift = seated(plane);
   const {dark: DARK, steel: STEEL, wood: WOOD, pane: PANE, skin: SKIN, cap: CAP, scarf: SCARF} = ink;
+  if (plane.solid) return plane.solid.body(mesh, within), mesh;
   build(builder(mesh), plane, plane.parts);
   // The cockpit: its hole with a padded edge, and the windscreen in a frame. The pilot sees the panel in front of the edge.
   const far = within ? .4 : 0;
@@ -90,7 +91,7 @@ export const propellers = plane => (plane.propellers ?? []).map(one => {
   return mesh;
 });
 // What changes, a mesh for each of its frames.
-export const frames = plane => (plane.frames ?? []).map(parts => { const mesh = new Mesh(); build(builder(mesh), plane, parts); return mesh; });
+export const frames = plane => (plane.frames ?? []).map((parts, n) => { const mesh = new Mesh(); if (plane.solid) plane.solid.frame(mesh, n); else build(builder(mesh), plane, parts); return mesh; });
 export const SPIN = 34;  // radians that it turns each second
 
 // ---------- where the eyes are ----------

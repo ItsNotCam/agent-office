@@ -126,7 +126,7 @@ function dress(card, key) {
   const {gl} = card, {key: known, train: feel, map, air: {clouds}, plane} = biome(key);
   if (card.key === known) return card;
   for (const o of [card.ground, card.deepGround, card.things, card.sky, card.glass]) if (o) gl.deleteProgram(o.p);
-  for (const m of [...card.models?.values() ?? [], ...card.flown?.all ?? []]) m.free();
+  for (const m of [...[...card.models?.values() ?? []].flat(), ...card.flown?.all ?? []]) m.free();
   const ground = groundShader(feel, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
   card.cabin.fit(feel.cabin);
   for (const t of [card.sheet, card.lights]) if (t) gl.deleteTexture(t);
@@ -134,7 +134,13 @@ function dress(card, key) {
     models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
-function model(gl, art) { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); }
+// What has a `solid` of its own is built by that instead, once for each step of what it does.
+function model(gl, art) {
+  if (art.solid) return Array.from({length: art.solid.many}, (_, n) => { const m = new land.Mesh(); art.solid.build(m, n); return solid(gl, m); });
+  const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m);
+}
+// Which of them it's in after so many tiles.
+const stepped = (all, art, d) => art.solid ? all[(Math.floor(d / art.solid.long) % all.length + all.length) % all.length] : all;
 
 // ---------- the land, and what's on it ----------
 
@@ -285,7 +291,7 @@ function draw(s, dt) {
   mouths();
   for (let k = 0, all = seen(on.towns, lost); k < all; k++) { const o = on.towns.all[which(k)], off = begins(k), m = off * near > PLAIN ? o.plain : o.near; show(m, side(o, off, m.every)); }
   wander(pick(on.still, lost)); wander(pick(on.detailed, lost)); wander(pick(on.small, Math.min(SMALL, lost)));
-  trains(on, s, [ex, ey], n => n === eye.n && !out, inView, place, art => show(card.models.get(art)));
+  trains(on, s, [ex, ey], n => n === eye.n && !out, inView, place, (art, d) => show(stepped(card.models.get(art), art, d)));
   on.traffic.each(s, (x, y, art) => Math.hypot(x - ex, y - ey) < (card.afloat.has(art) ? SAILS : SEEN) && inView(x, y, 1.2), (art, x, y, z, way, ahead) => {
     if (!card.afloat.has(art)) return place(x, y, z / 16, way), show(card.models.get(art));
     const swell = calm() ? 0 : s.clock * 1.4 + x * 3;

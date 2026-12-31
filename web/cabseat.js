@@ -58,7 +58,7 @@ export function trains(on, s, [ex, ey], within, inView, place, show) {
     coaches.forEach((art, k) => {
       if (!k && within(n)) return;
       const p = on.at(front - k * gap, .5);
-      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + up, p.way, climb(front - k * gap)), show(art);
+      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + up, p.way, climb(front - k * gap)), show(art, front - k * gap);
     });
   }
 }

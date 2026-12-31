@@ -2,7 +2,7 @@
 // bombs fall. shapes.js has what stands there, and seat.js where you sit. See ../meadow/train.js for what each of these is.
 import {WHERE} from '../../atlas.js';
 import meadow, {list, water} from '../meadow/train.js';
-import {KITS} from './caravan.js';
+import {folk, halt} from './halt.js';
 import {RUT} from './land.js';
 import seat from './seat.js';
 import {shaped, sort, stand} from './shapes.js';
@@ -25,12 +25,8 @@ function railway({mesh, at, KIND}, {rail: {line, step}, land}) {
     for (const e of [-1, 1]) strip(e * EDGE, e * (EDGE + .7), -.05, -.7);
   }
 }
-// A halt is the map's own, cube for cube, on a few posts.
-function platform({mesh, carved, builder, MADE}, {x, y, z, way, side}, map) {
-  const [c, s] = [Math.cos(way), Math.sin(way)], {size, paint} = KITS.halt(side);
-  carved(mesh, size, paint, (u, v, h) => [x + (u * c - v * s) / 16, y + (u * s + v * c) / 16, z + h / 16]);
-  for (const u of [-18, 0, 18]) builder(mesh, x, y, z, way).box([u - 1, u + 1], [-3, 3], [-9, 0], [88, 68, 48], MADE.WOOD);
-}
+// A halt, and those who wait there. `spot` takes 48ths of a tile.
+const platform = ({mesh}, {x, y, z, way, side}) => { const [c, s] = [Math.cos(way), Math.sin(way)]; halt(mesh, ([u, v, h]) => [x + (u * c - v * s) / 16, y + (u * s + v * c) / 16, z + h / 16], side); };
 // The tracks that go from the halts to the places.
 function streets(c, {tracks = []}) {
   c.lineCap = c.lineJoin = 'round';
@@ -43,6 +39,8 @@ export default {
   consts: {
     RIVER: `const vec3 RIVER[3] = vec3[3](${list(RIVER)});`,
     WATER: `const vec3 WATER[3] = vec3[3](${list([[46, 58, 30], [66, 80, 42], [104, 118, 62]])});`,
+    turn: `uniform mat3 u_turn;
+uniform vec3 u_place;`,  // how what moves is turned, and where it is, for a hide that moves along with its animal
     ROCKS: `const vec3 ROCKS[6] = vec3[6](${list([[58, 51, 45], [82, 73, 63], [104, 94, 80], [128, 117, 99], [152, 141, 120], [174, 164, 143]])});`,
     LEAF: `const vec3 LEAF[6] = vec3[6](${list([[52, 46, 34], [68, 60, 42], [86, 76, 50], [106, 94, 60], [126, 113, 73], [146, 132, 88]])});`,
     // The map's ground: how dark it is by its `kind`, see soil.js, with grit in it. `low` is how many tones darker it's worn.
@@ -105,5 +103,5 @@ vec3 soil(float kind, vec2 p, float low) {
   shadow: 'vec3(.62, .62, .7)',
   // What has a shape of its own in shapes.js isn't also drawn as a flat picture.
   plants: Object.fromEntries(FLAT.map(name => [name, {size: 1, what: 0, reach: [0, 0], shadow: shadow(name)}])),
-  stand, streets, railway, platform, cabin: seat,
+  stand, streets, railway, platform, person: folk, cabin: seat,
 };
