@@ -12,6 +12,9 @@ const ROUND = 11.4, BEACH = 2.7;  // tiles: how far the land reaches from the mi
 const WET = 11;  // so many of the sea's inks are water. What's round the city is drawn darker, so those start out brighter
 const bay = hills('coast', 8), cape = hills('cape', 3.4);
 const TREES = ['palm-0', 'palm-1', 'palm-2', 'palm-0', 'palm-1', 'tree'];
+// The islands' own small houses, see isles.py. The map takes six of them, from the middle of a city out, and a city you zoom into has all eight.
+const LOW = ['shops', 'market', 'veranda', 'chapel', 'bungalows', 'boats'].map(k => `low-isle-${k}`);
+const HOMES = [...LOW, 'low-isle-bar', 'low-isle-cottages', 'low-isle-veranda', 'low-isle-cottages'];
 const tree = (x, y) => TREES[Math.floor(dice(`${x} ${y}`) * TREES.length)];
 
 // ---------- where the land ends ----------
@@ -61,6 +64,7 @@ const bridge = (y, {dc}) => { const v = y - dc[1] * PITCH; return v === 5 || v =
 const town = streets({
   tiles: {pave: 'cobble', grass: 'lawn', dirt: 'sand'},
   props: {tree},
+  low: HOMES,
   trees: 'palm-2',
   parks: {kinds: ['woods', 'lake', 'garden', 'green', 'pitch'], edge: ['woods', 'homes', 'garden', 'green'], apart: (p, q, from) => p[0] === q[0] && Math.min(p[1], q[1]) + from === 0},
   vehicles: {car: ['car-white', 'car-taxi', 'car-red', 'car-white'], moto: ['moto-red', 'moto-teal'], bus: ['bus'], parked: CARS},
@@ -123,4 +127,4 @@ function ground(s, plan) {
   return {step(dt) { all.step(dt), step(dt); }, moving: () => [...moving(), ...all.moving()]};
 }
 
-export default {...meadow, ground};
+export default {...meadow, low: LOW, ground};
