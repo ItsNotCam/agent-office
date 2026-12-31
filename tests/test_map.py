@@ -346,8 +346,10 @@ try {
   });
   Object.assign(map, {
     autos: [], trains: type => KITS[type],
-    still: seen('still', (ground, figure, cities, spot) => {
+    still: seen('still', (ground, figure, cities, spot, dc) => {
       if (cities.some(c => ![c.x, c.y, c.ext, c.level, ...c.box].every(Number.isFinite) || !c.key)) say('a city is not told of');
+      if ([...cities, dc].some(c => !c.plots?.length || c.plots.some(q => ![q.x, q.y, q.up].every(Number.isFinite)))) say('it is not told where the buildings are, and how high');
+      if (dc.key !== null || ![dc.x, dc.y, dc.ext, dc.level, ...dc.box].every(Number.isFinite) || Math.abs(ground.high(dc.x, dc.y) - dc.level) > .1) say('the data center is not told of');
       if (!Array.from({length: 40}, (_, k) => spot(k * 3, .5)).some(q => q && Number.isFinite(q.order + q.over + q.z))) say('nothing can go along the railway');
       return cities.map(c => figure(dome, c.x, c.y, c.level, c.x + c.y + c.ext * 1.5 + 3));
     }),
@@ -379,6 +381,10 @@ try {
     for (const c of s.site.all) if (Math.abs(s.site.land.high(c.x, c.y) - c.level) > .1) say(`${type}: a city is not level on land of its own`);
   }
   for (const name of ['plan', 'shape', 'shaped', 'tree', 'bores', 'bare', 'pick', 'coarse', 'over', 'scatter', 'streets', 'railway', 'still', 'lights', 'moving', ...TYPES.flatMap(([t]) => [`station ${t}`])]) if (!called.has(name)) say(`${name} is never asked`);
+  // Mountains in its own colours, up to the green at their foot.
+  const {mountain} = await import('/mountain.js'), {rng} = await import('/ground.js'), one = ink => [ink, ink, ink];
+  const hill = mountain(rng('own'), 80, 50, 1, {lit: one([9, 9, 9]), shaded: one([9, 9, 9]), white: one([9, 9, 9]), blue: one([9, 9, 9]), foot: one([255, 0, 255])});
+  if (!new Uint32Array(hill.getContext('2d').getImageData(0, 0, hill.width, hill.height).data.buffer).includes(0xffff00ff)) say('a mountain has no foot of its own');
   // What trains are made of is the same every time it's asked for, as it's kept by it.
   for (const [key] of BIOMES) { const {trains} = biome(key).map; if (trains) for (const [type] of TYPES) { const a = trains(type), b = trains(type); if (Object.keys(a.train).some(k => a.train[k] !== b.train[k])) say(`${key}: new coaches every time`); } }
 } catch (e) { say(e.stack); }

@@ -101,8 +101,8 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 
 | field | |
 |---|---|
-| `peak` | the colours of the mountains over tunnels, see mountain.js, or null for bare rock |
-| `still: null` or `(land, figure, cities, spot) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, see below |
+| `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
+| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
@@ -114,15 +114,17 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 
 `art` and `picture` are `{img, ax, ay}`: a canvas, and the spot in it that stands on the ground. `z` is how high that is, in pixels, and what has a
 higher `order` is drawn over what has a lower one. A house has `x + y` of its tile plus 3, a train or car `x + y` of where it is. `cities` are
-`{x, y, ext, level, box, key}`: the middle as a tile, how far out in tiles, how high in pixels, and the room it takes on the page as `[left, top,
-right, bottom]` in pixels from its middle, its height already in it.
+`{x, y, ext, level, box, plots, key}`: the middle as a tile, how far out in tiles, how high in pixels, the room it takes on the page as `[left, top,
+right, bottom]` in pixels from its middle, its height already in it, and every building as `{x, y, up}`: its spot in tiles from the middle, and how
+high it stands in pixels. `dc` is the same for the data center, with `key` null: it isn't one of the
+`cities`, and whatever goes round them may have to go round it too.
 
 `spot(d, half)` says where something is that's `d` tiles along the line and reaches `half` tiles either way, as for the coaches: `{x, y, z, climb,
 way, lo, hi, order, over}`, or null inside a mountain. It has the `order` of a coach there, and `order + over` is just above it. `land.line` is the
 line itself, with its points `land.step` tiles apart, `land.track(d)` how high it runs `d` tiles along, and `land.spans` where it's on a bridge.
 
 **Something see-through over a city**, such as a dome, is a figure with an `order` above all that's under it (`c.x + c.y + c.ext * 1.5 + 3` clears its
-houses), and in two halves if a train in front of it isn't to be behind the glass. It's see-through by the alpha of its own picture, which the light
+houses), big enough for all its `plots`, and in two halves if a train in front of it isn't to be behind the glass. It's see-through by the alpha of its own picture, which the light
 of the hour keeps, or by `moves: true` and `fade`, from 0 to 1. Its `img` has to be the same canvas every time, or it's tinted anew every time.
 It takes `town: 'town:' + c.key` to go dark with its city, and no `group`, which is for sprites. Pointing goes right through it. No dot of it should
 be exactly one of the lights of trains and cars (`SHINE` in daylight.js) unless that's what it is.

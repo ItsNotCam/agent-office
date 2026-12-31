@@ -63,7 +63,7 @@ function raise({key, k}, kind) {
   const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = least + Math.round(dice(`${key} level`) * span),
      box = [1e9, 1e9, -1e9, -1e9];
   for (const q of plots) {
-    const [sx, sy] = toPx(q.x, q.y), up = q.up ?? (q.tall ? 30 + q.tall * 11 + top(q.style) : 34);
+    const [sx, sy] = toPx(q.x, q.y), up = q.up ??= q.tall ? 30 + q.tall * 11 + top(q.style) : 34;  // kept, for what a biome puts over them
     [sx - 50, sy - up - level].forEach((v, i) => { box[i] = Math.min(box[i], v); });
     [sx + 50, sy + 26 - level].forEach((v, i) => { box[i + 2] = Math.max(box[i + 2], v); });
   }

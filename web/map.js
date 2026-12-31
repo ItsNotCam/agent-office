@@ -207,13 +207,18 @@ function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
 // ---------- the railway and the cars ----------
 
 const figure = (what, x, y, z, order) => ({...what, x, y, z, order});
+// The data center, told to a biome the way a city is, so it can put something round it too: four halls, each with the room of a city's own.
+const hub = ({x, y, ext, level}) => {
+  const plots = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ({x: a * HALL, y: b * HALL, up: 96})), wide = 2 * HALL * 16 + 50, high = 2 * HALL * 8;
+  return {x, y, ext, level, key: null, plots, box: [-wide, -high - 96 - level, wide, high + 26 - level]};
+};
 // The spot so many tiles along the line.
 const along = ({line, long}, d) => {
   const N = line.length, u = (d % long + long) % long / STEP, n = Math.floor(u), f = u - n, a = line[n % N], b = line[(n + 1) % N];
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 };
 // What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
-function* works({all, rail, hung, type, land, hills, biome: key}) {
+function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
   const still = [], platforms = [], holes = [], {high, track} = land, {station, mouth, up} = kit(key, type), own = biome(key).map;
   for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
@@ -240,7 +245,7 @@ function* works({all, rail, hung, type, land, hills, biome: key}) {
   const spot = running(rail, track, platforms, holes);
   if (hung) yield* overhead(rail, land, still, spot);
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
-  still.push(...own.still?.(land, figure, all, spot) ?? []);  // which says itself what snow can lie on
+  still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.

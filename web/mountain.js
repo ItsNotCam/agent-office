@@ -8,7 +8,7 @@ const ROCKY = {lit: LIT, shaded: SHADED, white: WHITE, blue: BLUE};
 export const GREEN = {lit: [0x5f9544, 0x4b823c, 0x3a743a].map(rgb), shaded: [0x2a5e35, 0x1f4a31, 0x183b2b].map(rgb), white: [0x8fb858, 0x74a14b].map(rgb), blue: [0x3a743a, 0x2a5e35].map(rgb)};  // overgrown, up to its top
 
 // `r` rolls its dice, and `f` fades it into the dark around the map, from 1 to 0. Each of its pixels, which `wide` and `high` count, is two by two in the picture.
-export function mountain(r, wide, high, f, {lit, shaded, white, blue} = ROCKY) {
+export function mountain(r, wide, high, f, {lit, shaded, white, blue, foot = FOOT} = ROCKY) {
   const W = wide + 4, H = high + 14, small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = image.data;
   const put = (x, y, ink) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -57,7 +57,7 @@ export function mountain(r, wide, high, f, {lit, shaded, white, blue} = ROCKY) {
         const v = y - g.y;
         if (v >= 0 && v <= g.long && Math.abs(x - g.from - g.side * v * g.fall) < 1 && (g.side < 0) === bright) ink = snow ? blue[+!bright] : bright ? shaded[0] : lit[2];
       }
-      if (y > tall - 5 + bow - (X * 5 % 7 > 3 ? 2 : 0) - (X * 3 % 11 > 7 ? 2 : 0)) ink = FOOT[+!bright];
+      if (y > tall - 5 + bow - (X * 5 % 7 > 3 ? 2 : 0) - (X * 3 % 11 > 7 ? 2 : 0)) ink = foot[+!bright];
       if ((x === -west[y] || x === east[y] || y === 0) && y < tall - 4) ink = snow && bright ? blue[0] : INK;
       put(X, py + y, ink);
     }
