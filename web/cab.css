@@ -15,3 +15,4 @@
   .stage.riding>#weather-on{left:734px;top:14px;bottom:auto}
 }
 #no-cab{position:absolute;left:50%;top:14px;translate:-50% 0;z-index:3;margin:0;padding:6px 10px;font-size:13px;font-weight:600;color:#fff;background:#b8402f}
+#train-view{left:14px;top:calc(14px + 27*var(--px))}  /* under the way back to the map */

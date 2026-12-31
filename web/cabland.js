@@ -4,10 +4,11 @@ import {BEACON, BOATS} from './boats.js';
 import {CELL, rgb, rng} from './ground.js';
 import {glowing} from './daylight.js';
 import {DECK, HALF as PIER, STAGE_AT} from './isles.js';
+import {AIR, BEAM, CONCRETE, FORK, FRAME, KEEL, PROPS, SIDE, STEEL, TALL, TEAL, TOP as HELD, arm, behind, posts, stem} from './monorail.js';
 import {CROPS, DIRT, PAVING, scatter} from './paint.js';
 import {faces} from './shapes.js';
 import {dice} from './traffic.js';
-import {MOUTH, autos, portal} from './voxel.js';
+import {CAR, MOUTH, WARM, autos, gate} from './voxel.js';
 
 export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10};
 export const FLOATS = 15;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up
@@ -62,6 +63,41 @@ export function carved(mesh, [long, wide, high], paint, place = (u, v, z) => [u 
       }
     }
   }
+}
+
+// A coach of a train that hangs: a tube with eight sides, and at the `end` of the train, 1 for its front and -1 for its back, a nose with a ring of
+// panes and one that closes it. It's as large as the one that monorail.js carves for the map.
+const EIGHT = [[2.5, 9.4], [4.6, 7], [4.6, 2.6], [2.5, 0]], FACED = [1, .92, .66, .5, .62, .84, .98, 1.08], NOSE = [CAR / 2 - 6.5, CAR / 2, .6];  // its corners at one side, how bright each face is, and where the nose begins and ends, and how much slimmer it is there
+export function tube(mesh, end) {
+  const spot = (x, size, k) => { const [y, z] = EIGHT[k % 8 < 4 ? k % 8 : 7 - k % 8]; return [x, (k % 8 < 4 ? y : -y) * size, 4.6 + (z - 4.6) * size]; };
+  const face = (four, ink, dim = 1, way = end || 1) => mesh.quad(PLAIN, four.map(([x, y, z]) => [x * way / 16, y / 16, z / 16]), {data: [...ink.slice(0, 3).map(v => Math.min(1, v / 255 * (ink[3] ? 1 : dim))), ink[3] ? 1 : 0]});
+  const box = ([l, r], [b, f], [lo, hi], ink) => { for (const [p, q, dim] of [[[r, b], [r, f], .95], [[l, f], [l, b], .8], [[r, f], [l, f], 1], [[l, b], [r, b], .85]]) face([[...p, lo], [...q, lo], [...q, hi], [...p, hi]], ink, dim); for (const [h, dim] of [[hi, 1.08], [lo, .5]]) face([[l, b, h], [r, b, h], [r, f, h], [l, f, h]], ink, dim); };
+  const back = .3 - CAR / 2, to = end ? NOSE[0] : -back, cap = (x, ink, dim) => { const p = k => spot(x, 1, k); face([p(0), p(1), p(6), p(7)], ink, dim), face([p(1), p(2), p(5), p(6)], ink, dim), face([p(2), p(3), p(4), p(5)], ink, dim); };
+  const DARK = [44, 46, 60], PANE = [[62, 80, 112], [40, 52, 80], [28, 34, 54]], out = 1.012;  // `out` is what lies on the tube
+  for (let k = 0; k < 8; k++) {
+    face([spot(back, 1, k), spot(back, 1, k + 1), spot(to, 1, k + 1), spot(to, 1, k)], k === 3 ? KEEL : STEEL, FACED[k]);
+    for (let x = back + 2; x < to; x += 5) face([spot(x, out, k), spot(x, out, k + 1), spot(x + .4, out, k + 1), spot(x + .4, out, k)], FRAME, FACED[k]);  // ribs
+  }
+  cap(back, DARK, .8), end || cap(to, DARK, .9);
+  for (const y of [-1, 1]) {
+    const lie = (x, X, lo, hi, ink, off) => face([[x, y * (4.6 + off), lo], [X, y * (4.6 + off), lo], [X, y * (4.6 + off), hi], [x, y * (4.6 + off), hi]], ink, y > 0 ? .95 : .85);
+    lie(back, to, 3, 3.7, TEAL, .07);
+    for (let x = back + 2.8; x + 3.4 < to + .4; x += 5) lie(x, x + 3.8, 4.5, 6.8, DARK, .09), lie(x + .3, x + 3.5, 4.8, 6.5, WARM, .12);
+  }
+  for (const x of [-6, 6]) box([x - .9, x + .9], [-.9, .9], [9, 12], FRAME), box([x - 3.2, x + 3.2], [-2.3, 2.3], [11.4, BEAM - AIR - .1], DARK);  // what holds on to the beam
+  if (!end) return;
+  // A pane, smaller than the frame it's in, and a little in front of it.
+  const pane = (four, ink, off = .1) => { const mid = [0, 1, 2].map(k => four.reduce((s, p) => s + p[k], 0) / 4), way = [mid[0] - 2, mid[1], mid[2] - 4.6], far = Math.hypot(...way); face(four.map(p => p.map((v, k) => mid[k] + (v - mid[k]) * .8 + way[k] / far * off)), ink); };
+  const [x, X, slim] = NOSE, tip = [0, 1, 2, 3].map(k => [7 - k, k].map(k => spot(X, slim, k)));
+  for (let k = 0; k < 8; k++) {
+    const four = [spot(x, 1, k), spot(x, 1, k + 1), spot(X, slim, k + 1), spot(X, slim, k)];
+    face(four, STEEL, FACED[k]), k !== 3 && pane(four, PANE[[0, 6, 7].includes(k) ? 0 : k === 1 || k === 5 ? 1 : 2]);
+  }
+  for (let k = 0; k < 3; k++) {  // the last pane, and the frame it's in
+    const four = [...tip[k + 1], tip[k][1], tip[k][0]];
+    face(four, STEEL), face(four.map(([, y, z]) => [X + .1, y * .84, 4.6 + (z - 4.6) * .84]), PANE[k]);
+  }
+  for (const y of [-2.4, 2.4]) box([X - 2, X + .15], [y - .7, y + .7], [.9, 1.9], end > 0 ? [255, 240, 190, 1] : [255, 84, 66, 1]);
 }
 
 // The corners `i` of faces, once for each of WAYS ways to look along the land, nearest first that way. So what's behind, such as the back of a
@@ -129,16 +165,20 @@ export function course({rail: {line, step}, land: {track}}) {
 const across = ({x, y, z, way}, v, up = 0) => [x - Math.sin(way) * v, y + Math.cos(way) * v, z + up];
 const EDGE = .5, FOOT = 1.15, BED = -.04;  // how far the ballast and the bank under it reach, and how high the ballast is
 
+// With trains that hang from a beam, the bed is only there in the tunnels and by their mouths, and has no track on it.
+const bedded = ({rail: {line, bores}, hung}) => n => !hung || bores.some(b => ((n - b.from + 8) % line.length + line.length) % line.length <= b.to - b.from + 16);
 function railway(mesh, map, at) {
-  const {rail: {line, step, bores}, land: {bridge, spans}} = map, N = line.length, bank = [.15, .27, .165, 0];
+  const {rail: {line, step, bores}, land: {bridge, spans}, hung} = map, N = line.length, bank = [.15, .27, .165, 0], bed = bedded(map), off = hung ? 1.5 : 0;
   const inside = n => { for (const b of bores) { const k = ((n - b.from) % N + N) % N, deep = b.to - b.from; if (k <= deep) return Math.min(k, deep - k) * step; } return -1; };
   const SKIP = 3;
   for (let n = 0; n < N; n += SKIP) {
+    if (!bed(n)) continue;
     const m = Math.min(n + SKIP, N), p = at(n * step), q = at(m * step), [i, j] = [inside(n), inside(m % N)].map(d => d < 0 ? 1 : Math.exp(-d * 1.6));
     const four = [[p, -EDGE], [p, EDGE], [q, EDGE], [q, -EDGE]].map(([o, v]) => across(o, v, BED));
-    mesh.quad(RAIL, four, {uv: [[-EDGE, n * step], [EDGE, n * step], [EDGE, m * step], [-EDGE, m * step]], data: [[i, 0, 0, 0], [i, 0, 0, 0], [j, 0, 0, 0], [j, 0, 0, 0]], up: 1});
+    mesh.quad(RAIL, four, {uv: [[off - EDGE, n * step], [off + EDGE, n * step], [off + EDGE, m * step], [off - EDGE, m * step]], data: [[i, 0, 0, 0], [i, 0, 0, 0], [j, 0, 0, 0], [j, 0, 0, 0]], up: 1});
     if (i === 1 && j === 1 && !bridge[n] && !bridge[m % N]) for (const s of [-1, 1]) mesh.quad(BANK, [across(p, s * EDGE, BED), across(q, s * EDGE, BED), across(q, s * FOOT, -.7), across(p, s * FOOT, -.7)], {data: bank, up: 1});
   }
+  if (hung) return;
   for (const [a, b] of spans) viaduct(mesh, map.land, n => at(n * step), step, a, b);
 }
 
@@ -186,6 +226,36 @@ function viaduct(mesh, land, at, step, a, b) {
       face([spot(n, v * s, h), spot(m, v * s, h), spot(m, w * s, g), spot(n, w * s, g)], [[along(n), 1.5], [along(m), 1.5], [along(m), 3], [along(n), 3]], COPING, [x, y, NORMAL[q][1]]);
     }
     for (const [n, way] of [[from, -1], [to, 1]]) face([[.5, UNDER], [.5, TOP], [LEDGE_AT, TOP], [LEDGE_AT, .04]].map(([v, h]) => spot(n, v * s, h)), [[1, 3], [1, 1.5], [3, 1.5], [3, 3]], COPING, ahead(n, way));
+  }
+}
+
+// The beam that trains hang from, as [across, up] of its corners all round, in sixteenths of a tile: a rail with a wide deck over it and fins along both
+// edges, and in a tunnel only the rail. The map has a slimmer one, or it would hide the train.
+const BROAD = 4.2, FIN = 4, RAILED = [[-1.4, BEAM], [1.4, BEAM], [1.4, BEAM + 1.2], [-1.4, BEAM + 1.2]];
+const DECKED = [[-1.6, BEAM], [1.6, BEAM], [1.6, BEAM + 1], [BROAD - 1, BEAM + 1], [BROAD, BEAM + 2], [BROAD, BEAM + 3], [-BROAD, BEAM + 3], [-BROAD, BEAM + 2], [1 - BROAD, BEAM + 1], [-1.6, BEAM + 1]];
+function overhead(mesh, small, {rail, land}, at, shady) {
+  const {line, step} = rail, N = line.length, SKIP = 3, bored = n => land.bored[(n % N + N) % N], spot = (p, [v, h]) => across(p, v / 16, h / 16);
+  for (let n = 0; n < N; n += SKIP) {
+    const m = Math.min(n + SKIP, N), p = at(n * step), q = at(m * step), dug = bored(n) || bored(m), all = dug ? RAILED : DECKED;
+    all.forEach((a, k) => {
+      const b = all[(k + 1) % all.length], flat = a[1] === b[1], top = flat && a[0] > b[0], rail = !k, wide = Math.hypot(b[0] - a[0], b[1] - a[1]) / 16, light = rail ? .3 : top ? 1.08 : flat ? .62 : .9;
+      mesh.quad(BUILT, [spot(p, a), spot(q, a), spot(q, b), spot(p, b)], {uv: [[n * step, 0], [m * step, 0], [m * step, wide], [n * step, wide]], data: [...CONCRETE.map(v => v / 255 * light), rail ? MADE.METAL : MADE.SLABS], up: +top});
+    });
+    if (!dug) shady.push([p.x + AWAY[0] * LONG * HELD / 16, p.y + AWAY[1] * LONG * HELD / 16, .3, 0]);
+  }
+  for (let d = 0; d < N * step; d += FIN / 16) {
+    if (bored(Math.round(d / step)) || bored(Math.round(d / step) + SKIP)) continue;
+    const p = at(d), q = at(d + 1.2 / 16);
+    for (const v of [-BROAD, BROAD]) small.quad(PLAIN, [[p, 3], [q, 3], [q, 4.6], [p, 4.6]].map(([o, h]) => spot(o, [v, BEAM + h])), {data: [...CONCRETE.map(c => c / 255 * .8), 0]});
+  }
+  for (const d of posts(rail)) {
+    const {x, y, z, way} = at(d), turn = behind(way), [c, s] = [Math.cos(turn), Math.sin(turn)], foot = [x - s * SIDE / 16, y + c * SIDE / 16], deep = Math.max(0, (z - land.high(...foot) / 16) * 16) + (land.field(land.pond, ...land.at(...foot)) > -.4 ? land.sunk : 0) + 3;
+    const {box, face} = builder(mesh, x, y, z, turn), ring = ({u, v, r}, h, side = 1) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => [u * side + a, v + b, h]);
+    const limb = (a, b) => [0, 1, 2, 3].forEach(k => face([a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]], CONCRETE, MADE.SLABS, [.85, .95, 1.02, .8][k]));
+    box([-3.2, 3.2], [SIDE - 3.2, SIDE + 3.2], [-deep, 2 - deep + 3], CONCRETE.map(v => v * .75), MADE.SLABS);
+    limb(ring(stem(-deep), -deep), ring(stem(0), 0)), limb(ring(stem(0), 0), ring(stem(FORK), FORK));
+    for (const side of [-1, 1]) limb(ring(arm(FORK), FORK, side), ring(arm(HELD), HELD, side));
+    shady.push([...foot, .14, 1.3]);
   }
 }
 
@@ -254,23 +324,23 @@ function outcrop({mesh, parts}, {x, y, kind, wide, high, seed}, foot) {
 }
 
 const WALL = .5625, HALF = .37;  // how high a tunnel's wall is before it bends into the arch, and half its width: as in its mouth
-const ARCH = [[-HALF, BED], [-HALF, WALL], ...[1, 2, 3, 4, 5, 6, 7].map(k => [-HALF * Math.cos(k * Math.PI / 8), WALL + HALF * Math.sin(k * Math.PI / 8)]), [HALF, WALL], [HALF, BED]];
+const arched = up => [[-HALF, BED], [-HALF, WALL + up], ...[1, 2, 3, 4, 5, 6, 7].map(k => [-HALF * Math.cos(k * Math.PI / 8), WALL + up + HALF * Math.sin(k * Math.PI / 8)]), [HALF, WALL + up], [HALF, BED]];
 function tunnels(mesh, detailed, map, at) {
-  const {rail: {line, step, bores}, land} = map, N = line.length, mouths = [], long = N * step;
+  const {rail: {line, step, bores}, land, hung} = map, N = line.length, mouths = [], long = N * step, high = hung ? AIR : 0, up = high / 16, ARCH = arched(up), portal = gate(high), wall = 9 + high;
   bores.forEach((b, which) => {
     const from = b.from * step, to = b.to * step;
     for (let d = from - .1; d < to + .1; d += .24) {
       const e = Math.min(to + .1, d + .24), p = at(d), q = at(e), open = [d, e].map(k => Math.exp(-Math.max(0, Math.min(k - from, to - k)) * 1.6));
       for (let k = 0, round = 0; k < ARCH.length - 1; k++) {
         const [a, c] = [ARCH[k], ARCH[k + 1]], more = round + Math.hypot(c[0] - a[0], c[1] - a[1]);
-        mesh.quad(TUNNEL, [across(p, ...a), across(q, ...a), across(q, ...c), across(p, ...c)], {uv: [[d - from, round], [e - from, round], [e - from, more], [d - from, more]], data: [[open[0], a[1], 0, 0], [open[1], a[1], 0, 0], [open[1], c[1], 0, 0], [open[0], c[1], 0, 0]]});
+        mesh.quad(TUNNEL, [across(p, ...a), across(q, ...a), across(q, ...c), across(p, ...c)], {uv: [[d - from, round], [e - from, round], [e - from, more], [d - from, more]], data: [[open[0], a[1] - up, 0, 0], [open[1], a[1] - up, 0, 0], [open[1], c[1] - up, 0, 0], [open[0], c[1] - up, 0, 0]]});
         round = more;
       }
     }
     for (const [d, sign] of [[from, -1], [to, 1]]) {
       const {x, y, z, way} = at(d), [c, s] = [Math.cos(way) * sign, Math.sin(way) * sign];
-      mouths.push([x, y, z, Math.atan2(s, c)]);
-      carved(mesh, MOUTH, (u, v, w) => u < 7 || (w < 9 ? Math.abs(v) < 5.8 : v * v + (w - 9) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
+      mouths.push([x, y, z + up, Math.atan2(s, c)]);
+      carved(mesh, hung ? TALL : MOUTH, (u, v, w) => u < 7 || (w < wall ? Math.abs(v) < 5.8 : v * v + (w - wall) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
     }
 
     // The mountain over it. The line comes up to its mouths through a cutting.
@@ -280,7 +350,7 @@ function tunnels(mesh, detailed, map, at) {
       let best = 99, which = 0;
       for (const [p, q, k] of near) { const d = Math.hypot(p - x, q - y); if (d < best) best = d, which = k; }
       const track = land.track(which * step) / 16;
-      return which < b.from || which > b.to ? Math.min(z, track - .5 + Math.max(0, best - .72) * (2.2 + ridge)) : best < 1.1 ? Math.max(z, track + 1.25 + ridge * .5 - Math.max(0, best - .7)) : z;
+      return which < b.from || which > b.to ? Math.min(z, track - .5 + Math.max(0, best - .72) * (2.2 + ridge)) : best < 1.1 ? Math.max(z, track + 1.25 + up + ridge * .5 - Math.max(0, best - .7)) : z;
     }}, `tunnel ${which} in 3d`);
   });
   return {mouths, inside: d => bores.reduce((most, b) => { const u = ((d - b.from * step) % long + long) % long, deep = (b.to - b.from) * step; return u < deep ? Math.max(most, Math.min(u, deep - u)) : most; }, -1)};
@@ -292,11 +362,12 @@ function tunnels(mesh, detailed, map, at) {
 // It's in blocks, each with fewer corners from so many tiles off: every so many columns and rows. Between a finer and a coarser one there
 // would be gaps, so the sides of every block go down a bit.
 const BLOCK = [48, 24], COARSER = [[0, 1, 1], [22, 2, 1], [45, 4, 2], [90, 8, 4]], SKIRT = .6;
-function ground({land, rail: {line}}) {
+function ground(map) {
+  const {land, rail: {line}} = map, bed = bedded(map);
   const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at, sunk} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
   // Where the line runs, the ground keeps below it.
   line.forEach(([x, y], n) => {
-    if (bridge[n]) return;
+    if (bridge[n] || !bed(n)) return;
     const [u, w] = at(x, y).map(k => k / CELL), z = run[n] - (bored[n] ? 6 : 2.2);
     for (let r = Math.max(0, Math.floor(w - 3)); r <= Math.min(rows - 1, w + 3); r++) for (let c = Math.max(0, Math.floor(u - 5)); c <= Math.min(cols - 1, u + 5); c++) {
       const k = r * cols + c;
@@ -407,19 +478,20 @@ function board(album, text) {
 // Everything that stays where it is. `names` has what each city is called.
 // `things` is what stands in the cities. The mountains and the lamps, which are simpler from afar, are apart in `detailed`, and what's too small to see from afar in `small`.
 export function build(map, names, things = []) {
-  const {land, rail} = map, mesh = new Mesh(), small = new Mesh(), detailed = {mesh: new Mesh(), parts: []}, pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, detailed, map, at);
+  const {land, rail, hung} = map, up = hung ? AIR / 16 : 0, mesh = new Mesh(), small = new Mesh(), detailed = {mesh: new Mesh(), parts: []}, pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, detailed, map, at);
   railway(mesh, map, at);
 
   // The platforms, with their names over them and the people who wait.
   for (const s of rail.stops) {
-    const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06;
-    platform(mesh, x, y, z, way, side);
+    const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06 + up;
+    platform(mesh, x, y, z, way, side), hung && legs(mesh, x, y, z, way);
     crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
     const sign = board(album, names.get(s.key) ?? '');
     if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
   }
 
   const high = (x, y) => land.high(x, y), shady = [];  // `shady` is what throws a shadow: x, y, how wide and how high
+  if (hung) overhead(mesh, small, map, at, shady);
   const grown = scatter(land, undefined, true);
   let all = grown.next();
   while (!all.done) all = grown.next();
@@ -430,7 +502,7 @@ export function build(map, names, things = []) {
     const R = what.wide / 27;
     peak(detailed, {x, y, R, H: what.high / 14, G: R / 13, base: (x, y) => land.high(x, y) / 16}, `peak ${x} ${y}`), shady.push([x, y, R * .8, R * .9]);
   }
-  // Along the line: grass, flowers and stones, more of them close by, and poles with wires.
+  // Along the line: grass, flowers and stones, more of them close by, and poles with wires, but for a beam.
   const looks = tufts(album), r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < (land.biome ? -1.6 : -.4); };  // not on the beach
   for (let n = 0; n < line.length; n++) for (let k = 0; k < 5; k++) {
     const p = at(n * step), out = (.95 + r() * r() * 4.6) * (r() < .5 ? -1 : 1), luck = r(), look = looks[Math.floor(luck < .72 ? luck * 5.5 : 4 + r() * 4)], size = .75 + r() * .6, [x, y] = across(p, out);
@@ -438,7 +510,7 @@ export function build(map, names, things = []) {
     if (luck > .985) { const s = .4 + r() * .9; plant(mesh, s, 2, x, y, high(x, y) / 16), shady.push([x, y, .2 * s, .12 * s]); } else small.stand(OWN, [x, y, high(x, y) / 16], look, look[2] / 58 * size, look[3] / 58 * size, .02);
   }
   const GAP = Math.max(1, Math.round(5 / step)), poles = [];
-  for (let n = 0; n + GAP <= line.length; n += GAP) {
+  for (let n = 0; !hung && n + GAP <= line.length; n += GAP) {
     const p = at(n * step), [x, y] = across(p, 1.3), ok = !land.bridge[n] && inside(n * step) < 0 && free(x, y);
     poles.push(ok ? pole(mesh, x, y, high(x, y) / 16 - .05, p.way) : null);
     if (ok) shady.push([x, y, .05, 1.2]);
@@ -462,7 +534,7 @@ export function build(map, names, things = []) {
     const {x, y} = land.light, z = high(x, y) / 16;
     carved(mesh, ...BEACON, (u, v, h) => [x + u / 16, y + v / 16, z - .05 + h / 16]), pool(pools, x, y, z + .1, 2.6, 0), shady.push([x, y, .3, 2.4]);
   }
-  for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15, 1.5, .2);
+  for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
   return {mesh, small, detailed, pools, mouths, inside, at, ground: ground(map), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
 }
 // Puts something together from boxes, in sixteenths of a tile from its foot and turned `way`. The graphics card draws what each is made of.
@@ -532,6 +604,12 @@ function platform(mesh, x, y, z, way, side) {
   for (const [p, q, dim] of [[[-L, f], [L, f], 1], [[-L, b], [L, b], .8], [[L, f], [L, b], .9], [[-L, f], [-L, b], .75]]) face([[...p, LOW - .2], [...q, LOW - .2], [...q, LOW + .8], [...p, LOW + .8]], [58, 104, 98], MADE.METAL, dim);
   face([[-L, f, LOW], [L, f, LOW], [L, b, LOW], [-L, b, LOW]], [116, 88, 70], MADE.WOOD, .8);
   for (const u of [-6, 6]) block([u - .3, u + .3], [-.9, -.3], [18, 21], IRON, MADE.METAL);  // they hold the sign
+}
+// What holds a platform that's as high as a hanging train: legs, and a lift in the middle.
+function legs(mesh, x, y, z, way) {
+  const {box} = builder(mesh, x, y, z, way), low = -AIR - 3;
+  for (const u of PROPS.flatMap(p => [-p, p])) box([u - 1.6, u + 1.6], [-2.2, 2.2], [low, -3], CONCRETE, MADE.SLABS);
+  box([-3.4, 3.4], [-3, 3], [low, -3], LIGHT, MADE.GLASS, {whole: true});
 }
 // Someone who waits, 26 cubes tall. They look the way of u.
 const SKINS = [[242, 200, 168], [222, 170, 130], [168, 112, 80], [112, 74, 56]], HAIR = [[58, 40, 36], [112, 66, 40], [206, 156, 84], [40, 38, 50], [150, 150, 160], [164, 74, 48]];

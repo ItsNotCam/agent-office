@@ -68,14 +68,14 @@
 #back:active{background-position-y:100%}
 #back:focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
 /* Beside it, the chat's way out of the office, and in a repo's city the way back to the map, made to look the same */
-:is(#leave,#to-map){--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
+:is(#leave,#to-map,#train-view){--line:#15111d;position:absolute;left:calc(14px + 112*var(--px));top:calc(14px + var(--px));z-index:2;display:flex;align-items:center;gap:calc(3*var(--px));height:calc(20*var(--px));padding:0 calc(5*var(--px)) calc(3*var(--px));font:var(--label);color:#fffbf0;background:#545767;text-shadow:0 var(--px) #15111d;
   box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #75798a,inset var(--px) 0 #75798a}
 #to-map{left:14px}
 #to-map:not([hidden])~#leave{left:calc(14px + 88*var(--px))}
-:is(#leave,#to-map) svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
-:is(#leave,#to-map):hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
-:is(#leave,#to-map):active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
-:is(#leave,#to-map):focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
+:is(#leave,#to-map,#train-view) svg{width:calc(8*var(--px));height:calc(7*var(--px));color:#eba349;filter:drop-shadow(0 var(--px) 0 #15111d)}
+:is(#leave,#to-map,#train-view):hover:not(:disabled){background:#75798a;box-shadow:var(--frame),inset 0 calc(-3*var(--px)) #22232f,inset 0 var(--px) #9ca1b0,inset var(--px) 0 #9ca1b0}
+:is(#leave,#to-map,#train-view):active:not(:disabled){height:calc(18*var(--px));margin-top:calc(2*var(--px));padding-bottom:var(--px);background:#383a49;box-shadow:var(--frame),inset 0 var(--px) #545767,inset var(--px) 0 #545767}
+:is(#leave,#to-map,#train-view):focus-visible{outline:2px solid #ffab2e;outline-offset:2px}
 #leave-why{position:absolute;left:14px;top:66px;z-index:3;margin:0;padding:6px 10px;max-width:calc(100% - 28px);font-size:13px;font-weight:600;color:#fff;background:#b8402f}
 #tags .tag.way{max-width:none;padding:var(--px) calc(3*var(--px));translate:0 -100%;background:#25503a;box-shadow:var(--frame),inset 0 0 0 var(--px) #5d9a63;color:#f3f8e6;cursor:pointer}
 #tags .tag.way:is(:hover,.hl){background:#2f6a49}

@@ -1,6 +1,8 @@
-// The inside of a train's cab, in 3D around you: the windscreen and its posts, the windows at the sides, and a desk with all that's on it.
+// The inside of a train's cab, in 3D around you: the windscreen and its posts, the windows at the sides, and a desk with all that's on it. That of a train that
+// hangs from a beam is in capsule.js, but for the desk.
 // Everything is in metres or so from where your head is: x to the front, y to the right and z up.
 import {DITHER} from './cabshaders.js';
+import * as capsule from './capsule.js';
 import {calm} from './common.js';
 import {STAGE} from './ground.js';
 import {dice} from './traffic.js';
@@ -130,14 +132,27 @@ const LIP = [.92, -.285], FOOT = [.83, -.49], HALF = .93, PW = 600, PH = 76;
 const lean = Math.hypot(LIP[0] - FOOT[0], LIP[1] - FOOT[1]), OUT = [-(LIP[1] - FOOT[1]) / lean, 0, (LIP[0] - FOOT[0]) / lean];
 const onDesk = (x, y, off = 0) => { const t = y / PH; return [LIP[0] + (FOOT[0] - LIP[0]) * t + OUT[0] * off, (x / PW * 2 - 1) * HALF, LIP[1] + (FOOT[1] - LIP[1]) * t + OUT[2] * off]; };
 
-function room() {
-  const s = new Shape(true), both = f => { f(1), f(-1); };
-  // The desk: a shelf under the windscreen, the front with the instruments, and a rounded edge over your knees.
-  s.side([[LIP[0], -HALF, LIP[1]], [LIP[0], HALF, LIP[1]], [1.36, HALF, -.37], [1.36, -HALF, -.37]], DEEP, {to: [1, 0, 2]});
+// The desk: a shelf under the windscreen that's so `deep`, the front with the instruments, and a rounded edge over your knees.
+function table(s, deep, half = HALF) {
+  s.side([[LIP[0], -HALF, LIP[1]], [LIP[0], HALF, LIP[1]], [deep, half, LIP[1] - .085 * (deep - LIP[0]) / .44], [deep, -half, LIP[1] - .085 * (deep - LIP[0]) / .44]], DEEP, {to: [1, 0, 2]});
   s.side([onDesk(0, PH), onDesk(PW, PH), onDesk(PW, 0), onDesk(0, 0)], STEEL, {to: [0, 0, 1], kind: KIND.DESK});
   s.block([[.7, -HALF, -.62], [.7, HALF, -.62], [.84, HALF, -.62], [.84, -HALF, -.62]], [[.72, -HALF, -.545], [.72, HALF, -.545], [.84, HALF, -.488], [.84, -HALF, -.488]], PALE);
   s.side([[.86, -HALF, -1.45], [.86, HALF, -1.45], [.78, HALF, -.6], [.78, -HALF, -.6]], DEEP);
   s.block([[.9, -HALF, -.31], [.9, HALF, -.31], [.955, HALF, -.31], [.955, -HALF, -.31]], [[.905, -HALF, -.272], [.905, HALF, -.272], [.95, HALF, -.272], [.95, -HALF, -.272]], PALE);
+}
+// On the shelf: the radio with its handset, a mug, and papers under a clip.
+function things(s) {
+  s.up = .045;
+  s.box([1.0, -.7, -.35], [1.13, -.47, -.235], DEEP), s.box([.99, -.585, -.33], [1.0, -.49, -.255], BLACK);
+  for (let n = 0; n < 4; n++) s.box([.984, -.578, -.322 + n * .017], [.991, -.497, -.315 + n * .017], PALE);
+  s.box([.966, -.672, -.34], [.992, -.63, -.24], BLACK), s.box([.948, -.678, -.27], [.975, -.624, -.238], BLACK), s.box([.948, -.678, -.342], [.975, -.624, -.31], BLACK), s.box([.985, -.512, -.25], [.99, -.503, -.242], '#8fd672', {glow: 1});
+  s.tube([1.04, .5, -.35], .034, .085, '#efe7d9', {top: '#4b2c1e'}), s.tube([1.04, .5, -.318], .0352, .02, RED), s.box([1.03, .53, -.33], [1.05, .562, -.32], '#d8cfc0'), s.box([1.03, .53, -.29], [1.05, .562, -.28], '#d8cfc0'), s.box([1.03, .552, -.33], [1.05, .564, -.28], '#d8cfc0');
+  s.block([[.99, .64, -.352], [.99, .84, -.352], [1.12, .84, -.36], [1.12, .64, -.36]], [[.99, .64, -.342], [.99, .84, -.342], [1.12, .84, -.35], [1.12, .64, -.35]], WOOD, {top: '#efe7d9'}), s.box([1.09, .71, -.35], [1.115, .77, -.33], PALE);
+  s.up = 0;
+}
+function room() {
+  const s = new Shape(true), both = f => { f(1), f(-1); };
+  table(s, 1.36);
   // The frame of the windscreen: a sill, a post at each corner as deep as the wall, and a beam over it.
   s.box([1.28, -1, -.4], [1.4, 1, -.345], STEEL);
   both(k => {
@@ -176,19 +191,18 @@ function room() {
   // A fire extinguisher on the post at the right, and a coat hook with a lantern at the left.
   s.tube([-.14, .885, -.27], .042, .2, RED), s.tube([-.14, .885, -.07], .042, .025, RED, {end: .018}), s.tube([-.14, .885, -.045], .016, .03, BLACK), s.box([-.18, .87, -.02], [-.1, .9, -.004], BLACK), s.tube([-.14, .885, -.19], .0435, .06, '#efe7d9');
   s.box([-.15, -.94, .2], [-.13, -.86, .215], PALE), s.tube([-.14, -.875, .02], .032, .11, '#ffce78', {sides: 8}), s.tube([-.14, -.875, .0], .042, .025, BLACK, {sides: 8}), s.tube([-.14, -.875, .13], .044, .03, BLACK, {sides: 8, end: .015}), s.box([-.143, -.878, .155], [-.137, -.872, .21], BLACK);
-  s.up = .045;
-  // On the shelf: the radio with its handset, a mug, and papers under a clip.
-  s.box([1.0, -.7, -.35], [1.13, -.47, -.235], DEEP), s.box([.99, -.585, -.33], [1.0, -.49, -.255], BLACK);
-  for (let n = 0; n < 4; n++) s.box([.984, -.578, -.322 + n * .017], [.991, -.497, -.315 + n * .017], PALE);
-  s.box([.966, -.672, -.34], [.992, -.63, -.24], BLACK), s.box([.948, -.678, -.27], [.975, -.624, -.238], BLACK), s.box([.948, -.678, -.342], [.975, -.624, -.31], BLACK), s.box([.985, -.512, -.25], [.99, -.503, -.242], '#8fd672', {glow: 1});
-  s.tube([1.04, .5, -.35], .034, .085, '#efe7d9', {top: '#4b2c1e'}), s.tube([1.04, .5, -.318], .0352, .02, RED), s.box([1.03, .53, -.33], [1.05, .562, -.32], '#d8cfc0'), s.box([1.03, .53, -.29], [1.05, .562, -.28], '#d8cfc0'), s.box([1.03, .552, -.33], [1.05, .564, -.28], '#d8cfc0');
-  s.block([[.99, .64, -.352], [.99, .84, -.352], [1.12, .84, -.36], [1.12, .64, -.36]], [[.99, .64, -.342], [.99, .84, -.342], [1.12, .84, -.35], [1.12, .64, -.35]], WOOD, {top: '#efe7d9'}), s.box([1.09, .71, -.35], [1.115, .77, -.33], PALE);
-  s.up = 0;
+  things(s);
   // Switches over the windscreen, on a panel that hangs from the beam.
   s.block([[.735, .06, .5], [.735, .56, .5], [.8, .56, .452], [.8, .06, .452]], [[.7, .06, .62], [.7, .56, .62], [.8, .56, .62], [.8, .06, .62]], DEEP);
   for (let n = 0; n < 8; n++) { const y = .1 + n * .056, up = dice(`switch ${n}`) < .5; s.box([.7, y, .53], [.73, y + .026, .57], BLACK), s.box([.685, y + .007, up ? .55 : .527], [.715, y + .019, up ? .572 : .549], '#e6e3ee'), s.box([.703, y + .008, .588], [.72, y + .018, .598], up ? '#8fd672' : '#5b3a35', {glow: +up}); }
   // A visor to fold down against the sun.
   s.block([[.79, -.62, .455], [.79, -.1, .455], [.81, -.1, .455], [.81, -.62, .455]], [[.68, -.62, .575], [.68, -.1, .575], [.7, -.1, .585], [.7, -.62, .585]], BLACK);
+  return s.sort();
+}
+function hanging() {
+  const s = new Shape(true);
+  table(s, 1.16, .8), s.box([1.14, -.8, -.37], [1.18, .8, -.322], PALE), things(s), capsule.room(s, {SILL, TOP, BACK, POST});
+  s.tube([-.14, .885, -.27], .042, .2, RED), s.tube([-.14, .885, -.07], .042, .025, RED, {end: .018}), s.tube([-.14, .885, -.045], .016, .03, BLACK), s.tube([-.14, .885, -.19], .0435, .06, '#efe7d9');
   return s.sort();
 }
 // The housings that the instruments sit in stand out from the desk. A narrow window has them closer together, and does without.
@@ -201,9 +215,9 @@ function hoods() {
 // The windows. All of what's behind one is a little paler, which the shaders of the world outside see to, as painting that over it would be a second
 // time for most of the picture. Only the light that slants over the glass is here, cut out of it in stripes, as [from, to] of each `1 / SLANT`.
 const STRIPES = [[.3, .4], [.44, .465]], SLANT = 1.1;
-function glass() {
+function glass(windscreen) {
   const s = new Shape(), more = {kind: KIND.GLASS};
-  s.side([[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]], '#ffffff', more);
+  for (const four of windscreen) s.side(four, '#ffffff', more);
   for (const k of [1, -1]) for (const [a, b] of [[BACK, POST[0]], [POST[1], .95]]) s.side([[a, k * .985, SILL], [b, k * .985, SILL], [b === .95 ? .74 : b, k * .985, TOP], [a, k * .985, TOP]], '#ffffff', more);
   const v = [], i = [], along = p => (p[6] + p[7] * .8) * SLANT, corner = k => s.v.slice(k * FLOATS, k * FLOATS + FLOATS);
   // What's left of a face past `at`, or before it.
@@ -271,7 +285,7 @@ function mark(c, [a, b], x, y, r, ink) { c.fillStyle = '#0f0d16', c.fillRect(x +
 export class Cabin {
   constructor(gl, program, load) {
     const put = s => load(gl, new Float32Array(s.v), new Uint32Array(s.i), SIZES);
-    Object.assign(this, {gl, program: program(gl, SHADERS), room: put(room()), hoods: put(hoods()), stripes: put(glass()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
+    Object.assign(this, {gl, program: program(gl, SHADERS), cabs: [{room: put(room()), stripes: put(glass([[[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]]]))}, {room: put(hanging()), stripes: put(glass(capsule.panes()))}], hoods: put(hoods()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
     this.canvas = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), this.c = this.canvas.getContext('2d', {willReadFrequently: true});
     for (const [t, kind] of [[this.page, gl.RGBA8], [this.shine, gl.R8]]) {
       gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, kind, PW, PH);
@@ -301,17 +315,18 @@ export class Cabin {
       const a = Math.atan2(OUT[2], OUT[0]) + .45 - on * .95, [q, r] = [Math.cos(a), Math.sin(a)];
       show(this.levers[k], [q, 0, r, 0, 1, 0, -r, 0, q], onDesk(x, 38));
     });
-    show(this.room);
+    this.cab = this.cabs[+s.site.hung], show(this.cab.room);
     // The wipers rest along the bottom of the windscreen until something falls. That leans back as it goes up.
     const swing = .07 + (1 - Math.cos(this.wipe)) / 2 * 1.75, [q, r] = [Math.cos(swing), Math.sin(swing)], [a, b] = [-.369, .929];
-    for (const y of [-.72, .02]) show(this.wiper, [b, 0, -a, a * r, q, b * r, a * q, -r, b * q], [1.315, y, -.335]);
+    if (s.site.hung) for (const y of [-.5, .02]) show(this.wiper, [.62, 0, 0, 0, q * .62, r * .62, 0, -r * .62, q * .62], [1.4, y, -.44]);
+    else for (const y of [-.72, .02]) show(this.wiper, [b, 0, -a, a * r, q, b * r, a * q, -r, b * q], [1.315, y, -.335]);
     gl.bindVertexArray(null);
   }
   // How a window colours what's behind it: its own colour, and how much of that. `deep` is how far into a tunnel it is.
   glass(tint, deep) { return this.pale = [...[.8, .9, 1].map((v, k) => v * tint[k] * .8 + .2), .012 * (1 - deep * .85) + .006]; }
   // The light on the windows, once there's something behind them. The rest of what it needs is still as it was for the cab.
   pane(deep) {
-    const {gl, stripes} = this, {p, at} = this.program, [r, g, b, a] = this.pale;
+    const {gl, cab: {stripes}} = this, {p, at} = this.program, [r, g, b, a] = this.pale;
     gl.useProgram(p), gl.uniformMatrix3fv(at('u_turn'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]), gl.uniform3f(at('u_place'), 0, 0, 0), gl.uniform4f(at('u_glass'), r, g, b, .088 * (1 - deep * .85) / (1 - a));
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
     gl.bindVertexArray(stripes.vao), gl.drawElements(gl.TRIANGLES, stripes.many, gl.UNSIGNED_INT, 0);
@@ -340,7 +355,7 @@ export class Cabin {
       box('#75798a', x - 2, y - 2, 4, 4), box('#a9a3b0', x - 2, y - 2, 2, 2);
       for (let j = -R; j < R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)); shiny.push([x - w, y + j, 2 * w, 1, .72]); }
     };
-    this.base ??= this.desk(rail, {slim, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh});
+    this.base ??= this.desk(rail, {slim, hung: s.site.hung, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh});
     c.setTransform(1, 0, 0, 1, 0, 0), c.font = '10px "Office Pixel",system-ui,sans-serif', c.textBaseline = 'alphabetic', c.drawImage(this.base, 0, 0);
     if (!slim) dial(158, 26, 13, press), box(lit ? '#8fc7ff' : '#565969', 153, 53, 11, 6);
     dial(dx, dy, R, Math.min(1, kmh / 140)), say(`${kmh}`, dx, dy + R - 3, '#efe7d9', 'center');
@@ -373,13 +388,13 @@ export class Cabin {
       for (const [x, y, w, h, much] of shiny) for (let j = Math.max(0, y); j < Math.min(PH, y + h); j++) all.fill(255 - Math.floor(255 * (1 - much)), (PH - 1 - j) * PW + x, (PH - 1 - j) * PW + x + w);
       this.lights = lights, gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.bindTexture(gl.TEXTURE_2D, this.shine), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PW, PH, gl.RED, gl.UNSIGNED_BYTE, all), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     }
-    this.said = `${leg.stopped ? 'Now at' : 'Next stop'} ${name}`;
   }
   // What on the desk always looks the same: its plates and vents, the dials without their needles, the slots of the levers and the map.
-  desk(rail, {slim, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {
+  desk(rail, {slim, hung, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {
     const all = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), c = all.getContext('2d', {willReadFrequently: true}), box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    box('#686c82', 0, 0, PW, PH), box('#8b90a6', 0, 0, PW, 1), box('#4d5064', 0, PH - 5, PW, 5);
-    for (let k = 0; k < PW; k += 100) box('#4d5064', k, 0, 1, PH), box('#7c8098', k + 1, 0, 1, PH);
+    const [face, bright, low, seam] = hung ? ['#a4a9b6', '#64b5a4', '#767b8c', '#c3c7d0'] : ['#686c82', '#8b90a6', '#4d5064', '#7c8098'];
+    box(face, 0, 0, PW, PH), box(bright, 0, 0, PW, hung ? 2 : 1), box(low, 0, PH - 5, PW, 5);
+    for (let k = 0; k < PW; k += 100) box(low, k, 0, 1, PH), box(seam, k + 1, 0, 1, PH);
     const screw = (x, y) => { box('#3b3d4d', x - 1, y - 1, 4, 4), box('#c9ccd8', x, y, 2, 2), box('#75798a', x + 1, y + 1, 1, 1); };
     const plate = (x, y, w, h) => { box('#33343f', x - 1, y - 1, w + 2, h + 2), box('#4a4c5e', x, y, w, h), box('#5e6176', x, y, w, 1); for (const [p, q] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]]) screw(p, q); };
     const vent = (x, y, w, n) => { for (let k = 0; k < n; k++) box('#22212c', x, y + k * 5, w, 3), box('#8b90a6', x, y + k * 5 + 3, w, 1); };
