@@ -4,10 +4,11 @@ import {land, paint, towns} from './land.js';
 import map from './map.js';
 import city from './city.js';
 import looks from './looks.js';
+import train from './train.js';
 
 export default {
   ...meadow, key: 'desert', name: 'Desert',
   picture: ['         ', '      yy ', ' p    yy ', ' pp      ', ' p    s  ', ' p   sss ', 'sp  sssss', 'ssssssddd', 'sssdddddd'],
   ink: {y: '#f8b23c', p: '#6a9139', s: '#ce9756', d: '#8a573c'},
-  towns, land, paint, map, city, looks,
+  towns, land, paint, map, train, city, looks,
 };

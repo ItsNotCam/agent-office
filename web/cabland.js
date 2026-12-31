@@ -559,7 +559,7 @@ export function build(map, names, things = [], up = 0) {
       lit.push([u, v, high(u, v), wake, Math.atan2(b, a)]);
       pool(pools, u, v, high(u, v) / 16 + .07, 1.15, wake);
     }
-    if (lit.length) lamps(detailed, lit);
+    if (lit.length) look.lamps ? look.lamps(tools, lit) : lamps(detailed, lit);
   }
   look.stand?.(tools, map), look.glass?.(tools, map);
   for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);

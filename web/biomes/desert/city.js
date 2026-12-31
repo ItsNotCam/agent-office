@@ -107,9 +107,10 @@ function outside(i, j, first, park, {low, cars}) {
     for (let k = 1; k < 5; k++) for (const [y, dir] of [[.5, 'ur'], [3.3, 'dl']]) if (cars.length && r(`${k}${dir}`) < .4) add(`${from(cars, r(`c${k}${dir}`))}-${dir}`, .125 + k * .85, y);
     return {ground: 'dirt', put};
   }
-  if (rest < .7) {  // a garden with a pool
-    palms([[.6, .6], [2.2, .5], [3.9, .7], [.5, 2.3], [4.1, 2.4], [.7, 4], [2.4, 4.1], [4, 3.9]]);
-    return {ground: 'grass', lake: true, put};
+  if (rest < .7) {  // a garden with a pool where water comes up
+    add('dz-oasis', 1, 1, 0);
+    palms([[.5, .5], [2.2, .2], [4.1, .6], [.2, 2.3], [4.3, 2.4], [.6, 4.1], [2.4, 4.4], [4.2, 4]]);
+    return {ground: 'grass', put};
   }
   if (rest < .82) {  // the fountain
     add('dz-fountain', 1.5, 1.5, 0);
@@ -122,12 +123,14 @@ function outside(i, j, first, park, {low, cars}) {
 }
 
 const ground = streets({
-  tiles: {road: 'dz-lane', zebra: 'dz-track', pave: 'dz-pave', grass: 'dz-court', dirt: 'dz-sand', water: 'dz-water', bank: 'dz-bank'},
+  tiles: {road: 'dz-lane', zebra: 'dz-track', pave: 'dz-pave', grass: 'dz-court', dirt: 'dz-sand'},
   props: {
     tree: (x, y) => dice(`${x} ${y}`) < .82 ? from(PALMS, dice(`${y} ${x}`)) : 'dz-acacia-1', bush: (x, y) => from(BUSHES, dice(`${x} ${y} bush`)),
-    'bench-r': 'dz-bench-r', pond: 'dz-fountain', court: 'dz-bazaar', bays: 'dz-stable', 'dz-gap-ur': null, 'dz-gap-dl': null,
+    'bench-r': 'dz-bench-r', court: 'dz-bazaar', bays: 'dz-stable', 'dz-gap-ur': null, 'dz-gap-dl': null,
+    pond: (x, y) => inside(x) === 1.5 && inside(y) === 1.5 ? 'dz-oasis' : 'dz-fountain',  // a garden's pool is left as the water made it, a green's is built
   },
   low: LOW, outside,
+  parks: {kinds: ['woods', 'garden', 'green', 'pitch', 'cars']},  // no lakes: they come out as long straight strips of water
   beyond: (x, y, past, plan) => {
     const town = townOf(plan);
     return town.has(x, y) ? null : '';
@@ -152,7 +155,7 @@ function distances(town, l, t, w, h) {
 // Paints what lies past the walls as far as the drawing reaches, two dots to a dot, and says what stands on it.
 function desert(s, plan, town) {
   const [l, t, r, b] = s.bounds, W = Math.ceil((r - l) / 2), H = Math.ceil((b - t) / 2), k = Object.assign(document.createElement('canvas'), {width: W, height: H});
-  const c = k.getContext('2d'), image = c.createImageData(W, H), d = image.data, inks = paint.inks.map(ink => ink.map(v => Math.min(255, v * 1.18))),  // the sun on it, as what's round a city is dimmed
+  const c = k.getContext('2d'), image = c.createImageData(W, H), d = image.data, inks = paint.inks.map(ink => ink.map(v => Math.min(255, v * 1.05))),  // the sun on it, as what's round a city is dimmed
      far = s.fade?.r ?? 1e6;
   const tileAt = (X, Y) => { const a = (X - s.left) / 16, v = (Y - s.top) / 8; return [(a + v) / 2, (v - a) / 2]; }, spot = (x, y, z = 0) => [s.left + (x - y) * 16, s.top + (x + y) * 8 - z];
   const corners = [[l, t], [r, t], [l, b], [r, b]].map(p => tileAt(...p)), x0 = Math.floor(Math.min(...corners.map(p => p[0]))) - 1, y0 = Math.floor(Math.min(...corners.map(p => p[1]))) - 1;
@@ -230,6 +233,7 @@ function caravan(s, plan, town) {
 
 function lay(s, plan) {
   const town = townOf(plan), round = desert(s, plan, town);
+  s.dim = 'rgba(62,30,44,.2)';  // what's round the blocks stays sand: dimmed as a meadow's surroundings are, it turns to mud
   s.backdrop = round.picture;
   for (const {name, x, y} of town.walls) plan.stand(name, x, y, 0);
   // Lanterns strung across the lanes, here and there.

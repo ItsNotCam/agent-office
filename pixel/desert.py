@@ -149,8 +149,8 @@ def shrub(seed):
 keep(Drawn("dz-shrub", shrub(9)))
 
 boulder = lambda f, x, y, z: -1 * (np.floor(z) % 3 == 0) - (noise(np.floor(x / 2), np.floor(y / 2), np.floor(z)) > .82)
-keep(Sprite("dz-boulder-0").ball(8, 8, 2.4, 5.4, "dzrose", ry=4.6, rz=4.2, tex=boulder).ball(12.5, 10, 1.4, 2.8, "dzrose", rz=2.4, tex=boulder, lit=-1))
-keep(Sprite("dz-boulder-1").ball(7, 9, 2, 3.8, "dzrose", ry=3.4, rz=3.2, tex=boulder, lit=0).ball(11, 7, 1, 2.6, "dzclay", rz=2, tex=boulder))
+keep(Sprite("dz-boulder-0").ball(8, 8, 2.4, 5.4, "dzclay", ry=4.6, rz=4.2, tex=boulder).ball(12.5, 10, 1.4, 2.8, "dzclay", rz=2.4, tex=boulder, lit=-1))
+keep(Sprite("dz-boulder-1").ball(7, 9, 2, 3.8, "dzclay", ry=3.4, rz=3.2, tex=boulder, lit=0).ball(11, 7, 1, 2.6, "dzclay", rz=2, tex=boulder))
 
 
 SKULL = ["h.........h", "hh.......hh", ".hhlllllhh.", "...lllll...", "...lelel...", "....lll....", "....lll....", "....d.d...."]
@@ -189,7 +189,7 @@ tent("dz-tent-1", "dzink", "dzsun")
 tent("dz-tent-2", "dzred", "dzlime")
 
 stone = lambda f, x, y, z: -1 * ((np.floor(z) % 3 == 0) | (np.floor((x + y) / 3 + np.floor(z / 3) * .5) % 2 == 0) & (np.floor(x + y) % 3 == 0))
-well = Sprite("dz-well").tube(8, 8, 0, 5.2, 5, "dzsand", stone, -1).tube(8, 8, 5, 5.8, 1.2, "dzlime", lit=-1).tube(8, 8, 6.2, 3.8, .1, "dztile", lit=-2)
+well = Sprite("dz-well").tube(8, 8, 0, 5.2, 5, "dzlime", stone, -1).tube(8, 8, 5, 5.8, 1.2, "dzlime", lit=-1).tube(8, 8, 6.2, 3.8, .1, "dztile", lit=-2)
 for x in (2.8, 12.4):
     well.box(x, 7.4, 5, 1, 1.2, 11, "dzwood", lit=0)
 keep(well.box(2.6, 7.2, 15.4, 11, 1.6, 1.4, "dzwood", lit=1).box(7.6, 7.8, 10, .5, .5, 5.4, "dzbrass", lit=1, line=False).box(6.6, 6.8, 8, 2.6, 2.6, 2.6, "dzwood", lit=-1))
@@ -213,7 +213,7 @@ CAMEL = [  # facing right: b body, l lit, d dark, e eye, n nose
 ]
 LEGS = [["..db.ddddd.bd......", "..d..d.....d.d.....", "..d..d.....d.d.....", "..d..d.....d.d.....", "..dd.dd....dd.dd..."],
         ["..db.ddddd.bd......", ".d...d......d.d....", ".d....d....d..d....", "d.....d....d...d...", "dd....dd...dd..dd.."]]
-DOTS = {"b": ("dzsand", 3), "l": ("dzsand", 4), "d": ("dzclay", 2), "e": ("dzwood", 0), "n": ("dzclay", 3)}
+DOTS = {"b": ("dzwood", 4), "l": ("dzwood", 5), "d": ("dzwood", 2), "e": ("dzwood", 0), "n": ("dzwood", 3)}
 BLANKET = {(5, 5): 3, (6, 5): 3, (7, 5): 2, (3, 6): 4, (4, 6): 3, (5, 6): 3, (6, 6): 3, (7, 6): 3, (8, 6): 2, (3, 7): 3, (4, 7): 3, (5, 7): 3, (6, 7): 3, (7, 7): 3, (8, 7): 2,
            (3, 8): 2, (4, 8): 3, (5, 8): 2, (6, 8): 3, (7, 8): 2, (8, 8): 2, (3, 9): 4, (5, 9): 4, (7, 9): 4}
 RIDER = {(5, -1): ("dzink", 4), (6, -1): ("dzink", 4), (4, 0): ("dzink", 3), (5, 0): ("dzink", 4), (6, 0): ("skin1", 4), (7, 0): ("skin1", 3), (4, 1): ("dzink", 3), (5, 1): ("dzink", 2), (6, 1): ("skin1", 2),
@@ -282,25 +282,10 @@ keep(Drawn("dz-couch-ur", lying(False, 1))), keep(Drawn("dz-couch-dl", lying(Tru
 
 # ---------- the walls of a town ----------
 
-brick = lambda f, x, y, z: -1 * ((noise(np.floor((x + y) / 3), np.floor(z / 2), 4) > .8) | (np.floor(z) % 4 == 0) & (noise(np.floor(x + y), np.floor(z), 5) > .5))
-
-
-def crenels(s, x, y, z, along_x, n, step):
-    for k in range(n):
-        s.box(x + (k * step if along_x else 0), y + (0 if along_x else k * step), z, 2.6 if along_x else 4, 4 if along_x else 2.6, 2.4, "dzclay", lit=0, line=False)
-
-
-wall = Sprite("dz-wall-x", outline=False).box(0, 6, 0, 16, 4, 8, "dzclay", brick, 0, line=False).box(0, 5.6, 8, 16, 4.8, 1, "dzsand", lit=-1, line=False)
-crenels(wall, .8, 6, 9, True, 3, 5.6)
-for x in (3, 11):
-    wall.box(x, 10, 5.6, 1, 1.2, 1, "dzwood", lit=1, line=False)
+# Plain walls of mud, a shade darker than the sand, with a pale coping: enough to say where a town ends, and no more.
+wall = Sprite("dz-wall-x", outline=False).box(0, 6, 0, 16, 4, 6, "dzsand", lit=-3, line=False).box(0, 5.6, 6, 16, 4.8, 1, "dzsand", lit=-1, line=False)
 keep(wall), keep(wall.turned("dz-wall-y"))
-long = Sprite("dz-rampart-x", (2, 1), outline=False).box(0, 6, 0, 32, 4, 8, "dzclay", brick, 0, line=False).box(0, 5.6, 8, 32, 4.8, 1, "dzsand", lit=-1, line=False)
-crenels(long, .8, 6, 9, True, 6, 5.45)
-for x in (3, 11, 19, 27):
-    long.box(x, 10, 5.6, 1, 1.2, 1, "dzwood", lit=1, line=False)
+long = Sprite("dz-rampart-x", (2, 1), outline=False).box(0, 6, 0, 32, 4, 6, "dzsand", lit=-3, line=False).box(0, 5.6, 6, 32, 4.8, 1, "dzsand", lit=-1, line=False)
 keep(long), keep(long.turned("dz-rampart-y"))
-tower = Sprite("dz-wall-tower").box(3, 3, 0, 10, 10, 15, "dzclay", brick, 0).box(2.4, 2.4, 15, 11.2, 11.2, 1.2, "dzsand", lit=-1)
-for x, y in ((2.4, 2.4), (10.6, 2.4), (2.4, 10.6), (10.6, 10.6)):
-    tower.box(x, y, 16.2, 3, 3, 2.6, "dzclay", lit=0).box(x + 1, y + 1, 18.8, 1, 1, 1.6, "dzclay", lit=1, line=False)
-keep(tower.box(6.4, 13, 8, 3, .2, 4, "dzwood", lit=-2, line=False).box(13, 6.4, 8, .2, 3, 4, "dzwood", lit=-2, line=False))
+tower = Sprite("dz-wall-tower").box(3.5, 3.5, 0, 9, 9, 11, "dzsand", lit=-2).box(2.8, 2.8, 11, 10.4, 10.4, 1.4, "dzsand", lit=0)
+keep(tower.box(6.4, 12.5, 4, 3, .2, 4, "dzwood", lit=-2, line=False).box(12.5, 6.4, 4, .2, 3, 4, "dzwood", lit=-2, line=False))

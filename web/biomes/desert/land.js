@@ -10,7 +10,7 @@ const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2
 
 // The wind comes from the upper left, so every dune climbs gently that way to a sharp crest, and drops steeply beyond it.
 const CREST = .68, WAVE = 62, TALL = 17;  // how far across its dune the crest is, how far it is from one to the next in dots, and how high the tallest get
-const wob = hills('dune bends', 75), size = hills('dune sizes', 52), ripple = hills('ripples', 11);
+const wob = hills('dune bends', 75), size = hills('dune sizes', 52);
 let across = 0, tall = 0;  // what `dune` last found
 // How far across its dune a dot of the flat map is, from 0 to 1, and how tall that dune is there, also from 0 to 1.
 function dune(i, j) {
@@ -104,13 +104,13 @@ function caravans({W, H, tile, at, edge, field}, {clear, wet, rails}, {mesas, py
 // ---------- its colours ----------
 
 const hex = list => list.map(rgb);
-const DUNE = hex([0x8b4a39, 0xa25b3d, 0xb46d42, 0xc27e48, 0xcd8d50, 0xd99f5c, 0xf2c87c]);  // from the foot of a slip face up to the crest
-const STONE = hex([0x855641, 0x946248, 0xa16c4d, 0xab7552, 0xbc8862]);
-const SOIL = hex([0x8c5d43, 0x9e6b4a, 0xaf7b54, 0x857a42]);  // packed earth round towns, and the dry grass on it
-const WHITE = hex([0x9d836d, 0xc6b095, 0xdac9ac, 0xe9dcc2]);
-const LEAF = hex([0x2f5133, 0x3f6a35, 0x55833b, 0x7c9d47]);
-const WATER = hex([0x104b56, 0x17646a, 0x1f7f76, 0x34a08d, 0x9bdcc2]);
-const WALL = hex([0x47202a, 0x692d2b, 0x8a3b2d, 0xa74d32, 0xc2663d, 0xdc9759]);  // the bands of the canyon
+const DUNE = hex([0xa26048, 0xae6c4c, 0xbb7b51, 0xcb925c, 0xd6a267, 0xe6b976, 0xf0cc8c]);  // from the foot of a slip face up to the crest
+const STONE = hex([0x94664f, 0xa5745a, 0xb07e60, 0xb98767, 0xc59573]);
+const SOIL = hex([0xad7a54, 0xb8845b, 0xc08d62, 0x85904c]);  // packed earth round towns, and the dry grass on it
+const WHITE = hex([0xc8bdad, 0xe2dacb, 0xefe9de, 0xfbf8f1]);
+const LEAF = hex([0x1e4a34, 0x2b6237, 0x3e7f38, 0x70a846]);
+const WATER = hex([0x0c5468, 0x0f7280, 0x159496, 0x34bcb0, 0xbcf6e4]);
+const WALL = hex([0x3a1626, 0x581f2a, 0x78292c, 0x99382c, 0xb85036, 0xd9784e]);  // the bands of the canyon
 const CROPS = [[0x3e6a35, 0x64933f], [0x8a7836, 0xb49b48], [0x386043, 0x52804b], [0x8a5a3d, 0xa06c47]].map(hex);
 const GRASS = hex([0x4a5a30, 0x5f6e36, 0x76803f, 0x8f9348]), BLUES = hex([0x17646a, 0x1f7f76, 0x34a08d]);  // for who wants the meadow's greens and blues
 
@@ -119,12 +119,12 @@ const [D, S, E, W, L, A, C, F] = [0, 7, 12, 16, 20, 24, 29, 35];  // where each 
 
 const speck = hills('grit', 3.2), blot = hills('blots', 17), crack = hills('cracks', 5);
 // The far wall of the canyon, `face` dots down from its rim: level bands of rock, broken here and there by a gully.
-function wall(i, face, b) {
+function wall(i, face) {
   if (face <= 1) return C + 5;
-  const rib = speck(i * .85, 3), y = face + Math.round(blot(i, 40) * 3 - 1.5), band = [5, 4, 4, 2, 3, 4, 3, 1, 2, 2, 1, 0, 1, 0, 0][Math.min(14, Math.max(0, y))];
-  return C + Math.max(0, band - (rib > .71 ? 2 : 0) + (rib < .28 && b > .4 ? 1 : 0));
+  const y = face + Math.round(blot(i, 40) * 3 - 1.5), band = [5, 4, 4, 4, 2, 2, 3, 3, 3, 1, 1, 1, 0, 0, 0][Math.min(14, Math.max(0, y))];
+  return C + Math.max(0, band - (speck(i * .5, 3) > .73 ? 1 : 0));
 }
-// Sand with dunes on it, `much` of them: a lit back that climbs to a bright crest, the slip face in shadow beyond it, and ripples on the flat.
+// Sand with dunes on it, `much` of them: a lit back that climbs to a bright crest, and the slip face in shadow beyond it.
 function sand(i, j, b, much) {
   if (much > .12) {
     dune(i, j);
@@ -132,48 +132,37 @@ function sand(i, j, b, much) {
     if (big > .18) {
       if (t >= CREST) {
         const down = (t - CREST) / (1 - CREST);
-        if (down < big * .5 + (b - .5) * .12) return D + (down < .2 ? 0 : 1);
-        if (down < big * .8 + (b - .5) * .3) return D + 2;
+        if (down < big * .55) return D + 1;
+        if (down < big * .8 + (b - .5) * .16) return D + 2;
       } else {
         const under = CREST - t;
-        if (under < .045 * big + .012) return D + 6;
-        if (under < .16 * big + (b - .5) * .09) return D + 5;
-        if (under < .36 + (b - .5) * .16) return D + 4;
+        if (under < .035 * big + .01) return D + 6;
+        if (under < .15 * big) return D + 5;
+        if (under < .34 + (b - .5) * .08) return D + 4;
       }
     }
   }
-  const streak = ripple(i * .7 + j * 1.9, j * 3.1 - i * .9);
-  return D + (streak > .68 - b * .06 ? 2 : streak < .27 + b * .05 ? 4 : 3);
+  return D + 3;
 }
 // Which colour a dot has: `deep` and `green` are how far under water and what kind of ground it is, i, v is where it is, and j the row of the flat map.
 export function pick(deep, tint, i, v, b, crop, face, j = v) {
-  if (face) return wall(i, face, b);
+  if (face) return wall(i, face);
   if (deep > 0) {  // the floor of the canyon: sand and green banks, and the river
-    if (deep < .5 + (b - .5) * .2) return S + 1 + +(speck(i, v) > .55);
-    if (deep < 1.15 + (blot(i, v) - .5) * .9) return speck(i * 2, v * 2) > .5 - (b - .5) * .3 ? L + 2 + +(b > .75) : L + 1;
+    if (deep < .5 + (b - .5) * .12) return S + 2;
+    if (deep < 1.15 + (blot(i, v) - .5) * .9) return speck(i, v) > .52 ? L + 2 : L + 1;
     if (deep < 1.35) return A + 3;
-    const flow = speck(i * .8 + v * 1.6, v * 5);
-    return flow > .76 ? A + 3 : A + Math.max(0, Math.min(2, Math.floor(2.6 - (deep - 1.35) * 2.4 + (b - .5))));
+    return speck(i * .8 + v * 1.6, v * 5) > .83 ? A + 2 : A + Math.max(0, Math.min(1, Math.floor(2.2 - (deep - 1.35) * 2.4 + (b - .5) * .5)));
   }
-  if (deep > -.3 - b * .12) return C + 5 - +(b > .6);  // the rim of it catches the light
+  if (deep > -.3 - b * .08) return C + 5;  // the rim of it catches the light
   if (crop) return F + crop - 1;
-  if (tint >= 3.8 + (b - .5) * .3) return tint < 4.2 ? A + 4 : speck(i + v * 2, v * 4) > .72 ? A + 3 : A + 1 + +(tint < 4.55 + (b - .5) * .3);
-  if (tint >= 2.25 + (b - .5) * .7) { const g = speck(i * 1.6, v * 2.2) + (b - .5) * .35; return L + (g > .68 ? 3 : g > .5 ? 2 : g > .32 ? 1 : 0); }
-  if (tint >= 1.15 + (b - .5) * .45) {
-    const g = speck(i, v * 1.4), tuft = speck(i * 3 + 40, v * 4 + 9);
-    return tuft > .77 ? E + 3 : E + (g > .6 + (b - .5) * .2 ? 2 : g > .4 ? 1 : 0);
+  if (tint >= 3.8 + (b - .5) * .2) return tint < 4.2 ? A + 4 : A + 1 + +(speck(i, v * 2) > .66);
+  if (tint >= 2.25 + (b - .5) * .4) return L + (speck(i, v * 1.4) > .6 ? 2 : 1);
+  if (tint >= 1.15 + (b - .5) * .25) return E + 1 + +(blot(i, v) > .62);
+  if (tint <= -2.3 + (b - .5) * .2) {  // salt, cracked into plates
+    const x = i / 17 + crack(i, j) * 1.2, y = j / 11 + crack(j, i) * 1.2, row = Math.floor(y), shift = row % 2 ? .5 : 0, edge = Math.min(Math.abs((x + shift) % 1 - .5), Math.abs(y - row - .5));
+    return edge > .44 ? W + 1 : W + 2;
   }
-  if (tint <= -2.3 + (b - .5) * .4) {  // salt, cracked into plates
-    const x = i / 11 + crack(i, j) * 1.6, y = j / 7 + crack(j, i) * 1.6, row = Math.floor(y), shift = row % 2 ? .5 : 0, edge = Math.min(Math.abs((x + shift) % 1 - .5), Math.abs(y - row - .5));
-    if (edge > .415) return W + +(b > .6);
-    return W + 2 + +(blot(i, v) + (b - .5) * .2 > .55);
-  }
-  if (tint <= -.85 + (b - .5) * .5) {  // stony ground
-    const g = speck(i * 1.3, j * 1.8), pebble = speck(i * 4 + 7, j * 6 + 3);
-    if (pebble > .82) return S + 4;
-    if (pebble < .12) return S;
-    return S + 1 + (g > .57 + (b - .5) * .2 ? 2 : g > .42 ? 1 : 0);
-  }
+  if (tint <= -.85 + (b - .5) * .25) return speck(i * 4 + 7, j * 6 + 3) > .9 ? S + 1 : S + 3;  // stony ground
   return sand(i, j, b, dunes(tint));
 }
 // The same, rough, while the real one is painted.
@@ -182,23 +171,6 @@ export function coarse(deep, tint) {
   return tint >= 3.8 ? A + 2 : tint >= 2.25 ? L + 1 : tint >= 1.15 ? E + 1 : tint <= -2.3 ? W + 2 : tint <= -.85 ? S + 2 : D + 3;
 }
 
-// Sand that has blown over the track, here and there.
-function drifts(c, {line, run, over, bridge, bored, edge}) {
-  const r = rng('drifts'), N = line.length;
-  for (let n = 0; n < N; n += 7 + Math.floor(r() * 26)) {
-    if (bridge[n] || bored[n]) continue;
-    const long = 3 + Math.floor(r() * 9), side = r() < .5 ? -1 : 1, ink = DUNE[r() < .5 ? 4 : 5];
-    for (let k = 0; k < long && !bridge[(n + k) % N] && !bored[(n + k) % N]; k++) {
-      const wide = Math.sin((k + .5) / long * Math.PI);
-      for (let w = .55; w > .55 - wide * (.55 + r() * .4); w -= .09) {
-        const [u, v] = over((n + k) % N, side * w);
-        c.globalAlpha = .92 * edge(u, v), c.fillStyle = `rgb(${ink})`;
-        c.fillRect(Math.round(u) - 1, Math.round(v - run[(n + k) % N]) - 1, 2, 2);
-      }
-    }
-  }
-  c.globalAlpha = 1;
-}
 
 export const towns = {across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
 export const land = {
@@ -209,9 +181,8 @@ export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null,
   grass: GRASS, water: BLUES, crops: CROPS,
   // Sandstone slabs, paler ones, a low mud wall round them, and lanes of trodden earth with no line down them: asleep, and awake.
-  paving: [[0x8b7064, 0x977c6d, 0x6a5149, 0x8e7059, 0x8e7059], [0xbe9069, 0xcfa478, 0x8f6148, 0xb0845d, 0xb0845d]], dirt: 0xa4724c,
-  rails: {sleeper: 0x5c3a29, rail: 0xe6d7bc, cope: 0xf0c98e, ballast: [0x8c684e, 0xa17d5c]},
+  paving: [[0x9a7a70, 0x8d6e66, 0x7c5e58, 0x7c5e58, 0x7c5e58], [0xc4925e, 0xd8ac76, 0xa06e50, 0xa06e50, 0xa06e50]], dirt: 0xb07c56,
+  rails: {sleeper: 0x3e2420, rail: 0xfff6e2, cope: 0xfbe3b4, ballast: [0x6c524e, 0x84665c]},
   bridge: {stone: [0xfbe3b4, 0xe2bd88, 0xb58a63], dim: [0x74473a, 0x59332c]},
   scatter: wilds, grows: ['dz-palm-0', 'dz-palm-1', 'dz-palm-2', 'dz-acacia-0', 'dz-acacia-1', 'dz-cactus', 'dz-agave', 'dz-shrub', 'dz-tuft-0', 'dz-tuft-1', 'dz-boulder-0', 'dz-boulder-1', 'dz-bones', 'dz-tent-0', 'dz-tent-1', 'dz-tent-2', 'dz-well', 'dz-lying-0', 'dz-lying-1', 'dz-lying-2'],
-  over: drifts,
 };

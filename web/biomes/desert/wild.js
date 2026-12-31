@@ -211,19 +211,17 @@ export function* wilds(land, hidden, plain) {
     const z = field(rise, u, v) - down;
     if (!hidden(u, v, Math.round(v - z) - 2)) all.push([u, v, what, z]);
   };
-  for (let py = 0; py < H; py += 11) for (let px = 0; px < W; px += 19) {
-    const u = px + r() * 19, v = py + r() * 11, luck = r(), k = r();
+  // Little of it, and in places: the ground between is left bare.
+  for (let py = 0; py < H; py += 17) for (let px = 0; px < W; px += 29) {
+    const u = px + r() * 29, v = py + r() * 17, luck = r(), k = r();
     if (field(clear, u, v) < 1.2 || edge(u, v) < .1) continue;
-    const deep = field(pond, u, v), g = field(green, u, v), palm = `dz-palm-${Math.floor(k * 3)}`, stone = `dz-boulder-${Math.floor(k * 2)}`, tuft = `dz-tuft-${Math.floor(k * 2)}`;
+    const deep = field(pond, u, v), g = field(green, u, v), palm = `dz-palm-${Math.floor(k * 3)}`, stone = `dz-boulder-${Math.floor(k * 2)}`;
     if (deep > 0) { if (deep > .45 && deep < 1.1 && luck < .42) put(u, v, k < .75 ? palm : 'dz-shrub', sunk); }
-    else if (deep > -1.3) { if (luck < .1) put(u, v, stone); }
-    else if (g >= 3.7) continue;
-    else if (g >= 2.2) { if (luck < .72) put(u, v, luck < .5 ? palm : 'dz-shrub'); }
-    else if (g >= 1.15) { if (luck < .035) put(u, v, `dz-acacia-${Math.floor(k * 2)}`); else if (luck < .06) put(u, v, 'dz-shrub'); else if (luck < .17) put(u, v, tuft); else if (luck < .185) put(u, v, 'dz-agave'); }
-    else if (g <= -2.3) { if (luck < .004) put(u, v, 'dz-bones'); }
-    else if (g <= -.85) { if (luck < .09) put(u, v, stone); else if (luck < .15) put(u, v, tuft); else if (luck < .166) put(u, v, 'dz-cactus'); else if (luck < .174) put(u, v, 'dz-shrub'); }
-    else if (luck < .016) put(u, v, tuft);
-    else if (luck < .0168) put(u, v, 'dz-bones');
+    else if (deep > -1.3 || g >= 3.7) continue;
+    else if (g >= 2.2) { if (luck < .8) put(u, v, palm); }
+    else if (g >= 1.15) { if (luck < .045) put(u, v, `dz-acacia-${Math.floor(k * 2)}`); }
+    else if (g <= -.85) { if (g > -2.3 && luck < .05) put(u, v, stone); else if (g > -2.3 && luck < .065) put(u, v, 'dz-cactus'); }
+    else if (luck < .0012) put(u, v, 'dz-bones');
   }
   yield;
   for (const o of oases) {  // palms close round the water, tents, a well, and camels lying by them

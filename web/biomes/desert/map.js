@@ -4,6 +4,7 @@ import {facing} from '../../voxel.js';
 import meadow from '../meadow/map.js';
 import {mesa} from './wild.js';
 import {walls} from './walls.js';
+import {AIR, high, mouth, station, tall, trains} from './coaches.js';
 
 // ---------- cars ----------
 
@@ -21,7 +22,7 @@ const rover = (body, dusty) => facing([10, 6, 8], (u, v, z) => {
   if (z === 7) return u < -2 && u > -3.6 && Math.abs(v) < 1.4 ? [86, 118, 96] : null;
   return null;
 });
-const autos = [[[214, 164, 98], [172, 124, 84]], [[234, 222, 196], [196, 164, 126]], [[190, 88, 56], [160, 100, 70]], [[120, 142, 106], [156, 124, 88]], [[226, 190, 120], [184, 140, 92]]].map(([a, b]) => rover(a, b));
+const autos = [[[46, 150, 156], [28, 104, 116]], [[248, 244, 232], [196, 190, 190]], [[196, 56, 48], [134, 36, 40]], [[52, 92, 174], [34, 58, 118]], [[240, 180, 60], [184, 122, 40]]].map(([a, b]) => rover(a, b));
 
 // ---------- what moves, painted dot by dot ----------
 
@@ -166,9 +167,17 @@ function moving(s, land, unseen, cities) {
   };
 }
 
+// The old express runs on the rails, and the sleek one hangs from a beam of copper on piers of sandstone.
+const KITS = {
+  default: {train: trains.default, station, mouth, up: 0, hung: false},
+  futuristic: {train: trains.futuristic, station: high, mouth: tall, up: AIR, hung: true, iron: [182, 112, 76], stone: [218, 170, 118]},
+};
+
 export default {
   ...meadow,
   autos,
+  trains: type => KITS[type],
+  walkers: 'dz-walker',
   hill: (r, wide, high, f) => mesa(r, wide + 6, Math.round(high * .9), f, true),
   still(land, figure, cities, spot, dc) {
     const out = [], {high} = land;

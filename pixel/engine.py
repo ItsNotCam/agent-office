@@ -34,17 +34,18 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "sand": "#6b5a3c #8f7a50 #b59a66 #d8bd84 #e9d6a2 #f6ebc8",
     "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
     "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
-    # The desert's own: warm walls, with turquoise, cobalt and cloth for the only cold colours. Their shadows lean red.
-    "dzsand": "#5e3a33 #8a573c #b07647 #ce9756 #e5b770 #f5d795",
-    "dzclay": "#3c2027 #5e3129 #86492f #ab653a #c9864c #e2ab6c",   # mud brick
-    "dzrose": "#3a1a26 #5f2a2c #863c30 #ad553a #cb764b #e29d66",   # red sandstone
-    "dzlime": "#6f5661 #9b8178 #c4ab93 #e0cba8 #f2e3c0 #fff5dc",   # lime plaster
+    # The desert's own. The ground (dzsand) is pale, and walls are deep red, rose, white, teal or cobalt, never the ground's tan, so that each shows at a glance.
+    "dzsand": "#76544c #a27a65 #c8a07c #dfc092 #edd4a6 #f9e8c0",
+    "dzclay": "#280d1c #461624 #681f29 #8c2d2a #ae4430 #d0663e",   # mud brick
+    "dzrose": "#3a1036 #611c48 #8d2c58 #b84468 #dd687c #f49894",   # rose plaster
+    "dzlime": "#585670 #8a8698 #bcb6ba #e4ded6 #f8f4ea #ffffff",   # lime plaster
     "dztile": "#0c2c40 #0f4b5b #14706f #1f9688 #43bea3 #8fe3c4",   # glazed turquoise
     "dzblue": "#121338 #1b2156 #253479 #324d9e #4a72bf #73a0da",   # cobalt
     "dzwood": "#1d0f12 #33191a #4e2a1f #6d4026 #8e5a31 #ad7a45",
     "dzbrass": "#3c2110 #654013 #8f641a #bb8f26 #e3bb44 #fbe58a",
-    "dzleaf": "#132a26 #1d4031 #2d5934 #467436 #6a9139 #9cb34c",
+    "dzleaf": "#0e2624 #153a32 #20563a #317a3c #529a40 #92bf4e",
     "dzred": "#3b0f20 #651a2b #8f2633 #bb3b3b #da5c48 #f08b66",
+    "dzsoil": "#2c2c1e #444028 #5e5532 #766b3e #8d824c #a5995e",    # watered ground
     "dzsun": "#5a2414 #8c3d13 #c06216 #e68a22 #f8b23c #ffd873",    # saffron
     "dzink": "#141232 #221e4e #332e70 #474295 #625fb8 #8a8bd6",    # indigo
 }

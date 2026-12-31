@@ -34,14 +34,14 @@ export const shadow = facing([CAR - 2, 7, 1], () => DARK, false);
 // The part of the beam from `a` to `b` along the line. `at` says where a spot of it is, x, y and z, and the way it goes there. It's drawn along the line itself
 // and to the pixels of the map, so that one part goes on right where the last one ends. It's slim, so that the train shows under it.
 const IRON = [122, 128, 144], THICK = 1.4;
-export function beam(at, a, b) {
+export function beam(at, a, b, iron = IRON) {
   const steps = Math.ceil((b - a) * 40), dots = [];
   for (const h of [0, 1]) for (let k = 0; k <= steps; k++) {
     const {x, y, z, way} = at(a + (b - a) * k / steps), [c, s] = [Math.cos(way) / 16, Math.sin(way) / 16];
     for (let v = -THICK; v <= THICK; v += THICK / 3) dots.push([Math.round((x - s * v - y - c * v) * 16), Math.round((x - s * v + y + c * v) * 8 - z) - BEAM - h, h]);
   }
   const all = k => dots.map(p => p[k]), left = Math.min(...all(0)), top = Math.min(...all(1)), W = Math.max(...all(0)) - left + 1, H = Math.max(...all(1)) - top + 1, ink = new ImageData(W, H);
-  for (const [i, j, h] of dots) ink.data.set([...h ? IRON : dim(IRON, .55), 255], ((j - top) * W + i - left) * 4);
+  for (const [i, j, h] of dots) ink.data.set([...h ? iron : dim(iron, .55), 255], ((j - top) * W + i - left) * 4);
   const img = Object.assign(document.createElement('canvas'), {width: W, height: H}), z = Math.round(at((a + b) / 2).z) + BEAM, i = left + (W >> 1), j = top + (H >> 1) + z;
   img.getContext('2d', {willReadFrequently: true}).putImageData(ink, 0, 0);
   return {img, ax: W >> 1, ay: H >> 1, x: j / 16 + i / 32, y: j / 16 - i / 32, z};
@@ -54,13 +54,13 @@ export const stem = z => ({u: 0, v: SIDE - 1.2 * Math.max(0, Math.min(1, z / FOR
 export const arm = z => { const t = (z - FORK) / (TOP - FORK), v = stem(FORK).v; return {u: TIP[0] * t, v: v + (TIP[1] - v) * t, r: 1.2 - .4 * t}; };
 const pylons = new Map();
 // It faces `turn`, with its foot `deep` below the line and to the right of it.
-export function pylon(turn, deep) {
-  const k = Math.round(turn / 2 / Math.PI * 64 + 64) % 64, key = `${k} ${deep}`;
+export function pylon(turn, deep, stone = CONCRETE) {
+  const k = Math.round(turn / 2 / Math.PI * 64 + 64) % 64, key = `${k} ${deep} ${stone}`;
   if (!pylons.has(key)) pylons.set(key, carve(k * Math.PI / 32, [20, 2 * SIDE + 7, deep + TOP], (u, v, z) => {
     if (v < 1) return null;
     const {u: x, v: y, r} = z - deep < FORK ? stem(z - deep) : arm(z - deep), a = Math.abs(Math.abs(u) - x);
-    if (z < 2) return Math.abs(u) < 3.2 && Math.abs(v - SIDE) < 3.2 ? dim(CONCRETE, .75) : null;
-    return a <= r && Math.abs(v - y) <= r ? CONCRETE : null;
+    if (z < 2) return Math.abs(u) < 3.2 && Math.abs(v - SIDE) < 3.2 ? dim(stone, .75) : null;
+    return a <= r && Math.abs(v - y) <= r ? stone : null;
   }));
   return pylons.get(key);
 }

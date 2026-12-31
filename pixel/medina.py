@@ -19,26 +19,17 @@ def along(f, x, y):
 
 
 def adobe(seed):
-    """Mud brick under a coat of mud: patched, and worn where water has run off the roof."""
-    def tex(f, x, y, z):
-        a = along(f, x, y)
-        patch = noise(np.floor(a / 5), np.floor(z / 3), seed, f)
-        return 1 * (patch < .07) - 1 * (patch > .86)
-    return tex
+    """Mud brick under a coat of mud: here and there a patch of it."""
+    return lambda f, x, y, z: -1 * ((noise(np.floor(along(f, x, y) / 9), np.floor(z / 5), seed, f) > .97) & (f != TOP))
 
 
 def ashlar(seed):
-    """Cut blocks of sandstone, a course every 4."""
-    def tex(f, x, y, z):
-        a = along(f, x, y)
-        course = np.floor(z / 4)
-        joint = ((np.floor(z) % 4 == 3) | (np.floor(a + course * 5) % 9 == 0)) & (f != TOP)
-        return -1 * joint + 1 * ((noise(np.floor((a + course * 5) / 9), course, seed) > .8) & ~joint)
-    return tex
+    """Cut blocks of sandstone: only the courses at its foot show."""
+    return lambda f, x, y, z: -1 * ((np.floor(z) == 3) & (f != TOP))
 
 
 def lime(seed):
-    return lambda f, x, y, z: -1 * ((noise(np.floor(along(f, x, y) / 6), np.floor(z / 2), seed, f) > .9) & (f != TOP))
+    return lambda f, x, y, z: np.zeros(np.shape(x), int)
 
 
 # ---------- windows ----------
@@ -160,177 +151,84 @@ def arched_door(s, at, mid, w, h, frame="dzlime", leaf="dzwood", side=LEFT):
 # ---------- the square towers, which can be joined ----------
 
 def kasbah_wall(s, state, look, seed, lo, hi, far=None):
-    """Mud brick, with small pointed windows under wooden lintels, and the beam ends above."""
-    def lintel(s, side, a, at, z, i):
-        plank(s, side, a - .8, at, z + 6.1, 5.6, .8, 1, "dzwood", 1)
-        plank(s, side, a - .5, at, z - .9, 5, .9, .9, "dzsand", 0)
+    """Mud brick, with small pointed windows, and the beam ends above."""
     if far is None:
-        row(s, 2.4, (4, 5.4, 6), lo, hi, hi, look, seed, trim=lintel)
-        vigas(s, lo, hi, hi, 9.2)
+        row(s, 2.4, (4, 7, 6), lo, hi, hi, look, seed)
+        vigas(s, lo, hi, hi, 9.4, step=11)
     else:
-        row(s, 2.4, (4, 5.4, 6), lo, far, hi, look, seed + 50, (LEFT,), trim=lintel)
-        vigas(s, lo, far, hi, 9.2, (LEFT,))
+        row(s, 2.4, (4, 7, 6), lo, far, hi, look, seed + 50, (LEFT,))
 
 
 def arcade_wall(s, state, look, seed, lo, hi, far=None):
-    """Sandstone, with a row of arched openings on little columns."""
+    """Glazed tile, with a row of arched openings over a pale line."""
     end = far or hi
-    def column(s, side, a, at, z, i):
-        plank(s, side, a - 2, at, 1, 1.4, 1, 7, "dzlime", 0)
-        plank(s, side, a - 2.3, at, 7.6, 2, 1.2, 1, "dzlime", 1)
-        plank(s, side, a + 5.6, at, 1, 1.4, 1, 7, "dzlime", 0)
     for side in ((LEFT,) if far else (LEFT, RIGHT)):
         plank(s, side, lo, hi, 0, end - lo, .8, 1.1, "dzlime", -1 if side == RIGHT else 0)
-    row(s, 1.4, (5, 3.4, 8.4), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), trim=column)
+    row(s, 1.4, (6, 6, 8.4), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT))
 
 
 def white_wall(s, state, look, seed, lo, hi, far=None):
-    """Lime plaster, blue lattice windows, and here and there an awning."""
+    """Lime plaster, and windows with a blue sill."""
     end = far or hi
-    def lattice(s, side, a, at, z, i):
-        for k in (1.6, 3.4):
-            plank(s, side, a + k - .3, at, z, .6, .3, 6, "dztile", 0)
-        plank(s, side, a - .7, at, z - .9, 6.4, .9, .9, "dztile", 1), plank(s, side, a, at, z + 3, 5, .35, .6, "dztile", 0)
-        if int(noise(i, seed // 17, 9) * 5) == 0:
-            cloth(s, side, a - .8, at, z + 8.4, 6.6, "dzred" if i % 2 else "dzsun", "dzlime", 3.6)
-    row(s, 2, (5, 4.6, 7), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), arch=True, trim=lattice)
+    def sill(s, side, a, at, z, i):
+        plank(s, side, a - .7, at, z - .9, 6.4, .9, .9, "dztile", 1)
+    row(s, 2, (5, 7, 7), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), arch=True, trim=sill)
 
 
 def rose_wall(s, state, look, seed, lo, hi, far=None):
-    """Red sandstone carved: tall slender windows in pale frames, under a band of small arches."""
+    """Rose plaster: tall slender windows under a pale line."""
     end = far or hi
-    def frame(s, side, a, at, z, i):
-        for k in (-.9, 3):
-            plank(s, side, a + k, at, z - .4, .9, .7, 7.6, "dzsand", 1)
-        plank(s, side, a - .9, at, z - 1.2, 4.8, 1, .9, "dzsand", 1)
     for side in ((LEFT,) if far else (LEFT, RIGHT)):
-        plank(s, side, lo, hi, 10, end - lo, 1, 1, "dzsand", 0 if side == LEFT else -1)
-        for k in range(int((end - lo) // 3)):
-            plank(s, side, lo + 1 + k * 3, hi, 9.2, 1.4, .8, .8, "dzsand", 0 if side == LEFT else -1)
-    row(s, 1.8, (3, 5, 7.6), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), trim=frame)
+        plank(s, side, lo, hi, 10, end - lo, 1, 1, "dzlime", 0 if side == LEFT else -1)
+    row(s, 1.8, (3, 7, 7.6), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT))
 
 
 def solar_wall(s, state, look, seed, lo, hi, far=None):
-    """A new house in the old stuff: long windows, each under a wooden shade."""
+    """A new house: long windows."""
     end = far or hi
-    def shade(s, side, a, at, z, i):
-        plank(s, side, a - .6, at, z + 5.4, 15.2, 2.6, .8, "dzwood", 1)
-        for k in (4.6, 9.4):
-            plank(s, side, a + k - .3, at, z, .6, .3, 5, "dzlime", 0)
-    row(s, 2.4, (14, 4, 5), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), arch=False, trim=shade)
+    row(s, 2.4, (14, 6, 5), lo, end, hi, look, seed + (50 if far else 0), (LEFT,) if far else (LEFT, RIGHT), arch=False)
 
 
 SQUARES = {  # wall, its steps, what it's made of, how its floors look, the light in its windows
     "dzkasbah": ("dzclay", 0, adobe(1), kasbah_wall, "amber"),
-    "dzarcade": ("dzsand", 0, ashlar(2), arcade_wall, "amber"),
+    "dzarcade": ("dztile", 0, ashlar(2), arcade_wall, "amber"),
     "dzwhite": ("dzlime", 0, lime(3), white_wall, "amber"),
     "dzrose": ("dzrose", 1, ashlar(4), rose_wall, "dzsun"),
-    "dzsolar": ("dzsand", 1, lime(5), solar_wall, "amber"),
+    "dzsolar": ("dzblue", 1, lime(5), solar_wall, "amber"),
 }
 
 
 def square_roof(style, s):
     lo, hi = A, B
     if style == "dzkasbah":
-        merlons(s, lo - 1, lo - 1, hi + 1, hi + 1, 2, "dzclay", 6.6, 3, 4)
-        for x, y in ((lo - 1, lo - 1), (hi - 7, lo - 1), (lo - 1, hi - 7)):  # corner towers
-            s.box(x, y, 2, 8, 8, 6, "dzclay", adobe(7), 0)
-            merlons(s, x, y, x + 8, y + 8, 8, "dzclay", 5.4, 2.4, 3)
-        s.box(27, 26, 2, 11, 11, 7, "dzclay", adobe(8), -1).box(26.2, 25.2, 9, 12.6, 12.6, 1.4, "dzsand", lit=-1)
-        for x, y in ((14, 24), (14, 36), (24, 36)):
-            s.box(x, y, 2, .8, .8, 6, "dzwood", lit=1, line=False)
-        for i in range(6):
-            s.box(13.4 + i * 1.9, 23.4, 8, 1.9, 13.6, .7, "dzred" if i % 2 == 0 else "dzlime", lit=0, line=False)
-        jar(s, 33, 17, 2), jar(s, 37, 19, 2, 1.5)
+        merlons(s, lo - 1, lo - 1, hi + 1, hi + 1, 2, "dzclay", 12, 4, 4)
+        s.box(14, 14, 2, 20, 20, 7, "dzclay", adobe(8), 0).box(13, 13, 9, 22, 22, 1.4, "dzsand", lit=-1)
     elif style == "dzarcade":
-        for x in (7, 18, 29):
-            for y in (8, 21):
+        for x in (10, 36):
+            for y in (10, 36):
                 s.box(x, y, 2, 1.6, 1.6, 9, "dzlime", lit=0, line=False)
-            s.box(x - .4, 20.6, 10, 2.4, 2.4, 1, "dzlime", lit=1, line=False)
-        s.box(5.6, 6.6, 11, 26.6, 17.4, 1.4, "dzsand", lit=0).box(5.6, 6.6, 12.4, 26.6, 17.4, .6, "dzrose", lit=1, line=False)
-        for x, y in ((38, 10), (38, 22), (38, 34), (26, 37), (12, 37)):
-            pot(s, x, y, 2, x == 38)
+        s.box(8, 8, 11, 31.6, 31.6, 1.6, "dzlime", lit=0)
     elif style == "dzwhite":
-        s.tube(16, 16, 2, 11, 3, "dzlime", lit=0)
-        dome(s, 16, 16, 5, 10.4, "dztile", 10)
-        for k, (x, ramp) in enumerate(((24, "dzred"), (28.4, "dzlime"), (32.6, "dzblue"), (36.8, "dzsun"))):  # washing
-            s.box(x, 33.6, 6 + k % 2, 3.2, .3, 3.4, ramp, lit=1, line=False)
-        for x in (22.6, 40.6):
-            s.box(x, 33.4, 2, .8, .8, 9, "dzwood", lit=1, line=False)
-        s.box(22.6, 33.6, 10, 18.6, .3, .4, "dzwood", lit=0, line=False)
-        jar(s, 36, 10, 2), jar(s, 39.6, 14, 2, 1.6), pot(s, 12, 37, 2)
+        s.tube(24, 24, 2, 13, 3, "dzlime", lit=0)
+        dome(s, 24, 24, 5, 12.4, "dztile", 12, ribs=False)
     elif style == "dzrose":
-        for x, y, r in ((24, 24, 1), (8.4, 37.6, .5), (37.6, 8.4, .5), (37.6, 37.6, .5), (8.4, 8.4, .5)):
-            w = 12 * r
-            for u, v in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-                s.box(x + u * w / 2 - .8, y + v * w / 2 - .8, 2, 1.6, 1.6, 9 * r + 1, "dzsand", lit=1, line=False)
-            s.box(x - w / 2 - 1.6, y - w / 2 - 1.6, 9 * r + 3, w + 3.2, w + 3.2, 1.2, "dzsand", lit=0)
-            dome(s, x, y, 9 * r + 4.2, w / 2 + .4, "dzrose", w / 2 + 1, ribs=r == 1, finial=r == 1, lit=1)
-    else:  # panels on racks, a water tank, and a little wind tower
-        for y in (7, 17, 27):
-            for x in (7, 19):
-                for k in range(4):  # each rises to the back
-                    s.box(x, y + k * 1.8, 6.4 - k * 1.1, 10.6, 1.8, .7, "dzblue", lambda f, x, y, z: 1 * (np.floor(x) % 4 == 0), 1 - (k % 2), line=False)
-                s.box(x + .6, y + .6, 2, .8, .8, 4, "steel", lit=0, line=False).box(x + 9.4, y + .6, 2, .8, .8, 4, "steel", lit=0, line=False)
-        windtower(s, 32, 30, 2, 9, 17, "dzsand")
-        s.tube(37, 13, 4, 5, 8, "dzlime", lit=0).tube(37, 13, 12, 5.6, 1, "dzsand", lit=0)
-        for x, y in ((34, 10), (39, 10), (34, 15), (39, 15)):
-            s.box(x, y, 2, .8, .8, 2, "dzwood", lit=0, line=False)
+        s.box(13, 13, 2, 22, 22, 8, "dzrose", ashlar(4), 0)
+        dome(s, 24, 24, 10, 10, "dzlime", 11, ribs=False, lit=0)
+    else:  # panels on racks, and a water tank
+        for y in (8, 22):
+            for k in range(4):  # each rises to the back
+                s.box(8, y + k * 2.6, 6.4 - k * 1.1, 20, 2.6, .7, "dzblue", lit=1 - (k % 2), line=False)
+        s.tube(36, 34, 2, 6, 9, "dzlime", lit=0).tube(36, 34, 11, 6.6, 1, "dzsand", lit=0)
 
 
 def square_base(style, s, wall, lit, tex, light):
     s.box(A - 1, A - 1, 0, B - A + 2, B - A + 2, 14, wall, tex, lit - 1)
-    glow = looks(light)["on"]
-    if style == "dzkasbah":
-        for side in (LEFT, RIGHT):
-            plank(s, side, A - 1, B + 1, 0, B - A + 2, .8, 3, "dzsand", -1 if side == RIGHT else 0)
-        arched_door(s, B + 1, 24, 11, 12, "dzsand")
-        for side, a in ((LEFT, 6), (LEFT, 36), (RIGHT, 9), (RIGHT, 21), (RIGHT, 33)):
-            window(s, side, a, B + 1, 5, 4, 6, "amber", 0, deep=.3)
-            plank(s, side, a - .8, B + 1, 11.2, 5.6, .9, 1, "dzwood", 1)
-        vigas(s, A, B, B + 1, 12, (RIGHT,))
-    elif style == "dzarcade":
-        for side in (LEFT, RIGHT):
-            for i in range(3):
-                a = 5.4 + i * 13
-                if side == LEFT and i == 1:
-                    continue
-                window(s, side, a, B + 1, 1, 10, 11, "dzink", -2 + (side == LEFT) * 0, deep=.3)
-                window(s, side, a + 2.6, B + 1.3, 1, 5, 6, "amber", -1, deep=.3)
-            for i in range(4):
-                a = 3.4 + i * 12.6
-                plank(s, side, a, B + 1, 0, 2, 2, 10, "dzlime", 0 if side == LEFT else -1)
-                plank(s, side, a - .5, B + 1, 10, 3, 2.4, 1.2, "dzlime", 1 if side == LEFT else 0)
-        arched_door(s, B + 1, 23.4, 9, 12, "dzlime")
-    elif style == "dzwhite":
-        arched_door(s, B + 1, 24, 10, 11, "dztile", "dzblue")
-        cloth(s, LEFT, 16, B + 2, 14, 16, "dzsun", "dzlime", 5)
-        for side, a in ((LEFT, 6), (LEFT, 37), (RIGHT, 8), (RIGHT, 20), (RIGHT, 32)):
-            window(s, side, a, B + 1, 4, 5, 7, "amber", 0, deep=.3)
-            plank(s, side, a - .7, B + 1, 3, 6.4, 1, 1, "dztile", 1)
-        for x, y in ((6, B + 4), (11, B + 3.6), (37, B + 4)):
-            pot(s, x, y, 0)
-        cloth(s, RIGHT, 6, B + 1.4, 13.4, 22, "dzred", "dzlime", 5.4)
-    elif style == "dzrose":
-        # A tall portal in a pale frame, inlaid with blue.
-        s.box(14, B + 1, 0, 20, 2, 14, "dzsand", ashlar(9), 0)
-        for x in (15, 30.4):
-            s.box(x, B + 3, 2, 2.6, .2, 10, "dztile", lambda f, x, y, z: 1 * ((np.floor(x) + np.floor(z)) % 2 == 0), 0, line=False)
-        arched_door(s, B + 3, 24, 9, 12, "dzlime", "dzwood")
-        for side, a in ((LEFT, 6), (LEFT, 38), (RIGHT, 8), (RIGHT, 18), (RIGHT, 28), (RIGHT, 38)):
-            window(s, side, a - 1, B + 1, 3, 4, 8, "dzsun", 0, deep=.3)
-        for side in (LEFT, RIGHT):
-            plank(s, side, A - 1, B + 1, 12.4, B - A + 2, 1, 1.2, "dzlime", 0 if side == LEFT else -1)
-    else:
-        s.box(14, B + 1, 0, 20, .5, 11, "dzink", lit=-2, line=False)
-        for x in (15, 21.4, 27.8):
-            s.box(x, B + 1.4, 0, 5.2, .2, 10, "amber", lit=-1, line=False)
-        for k in range(5):
-            s.box(12 + k * 5, B + 1, 12, 4.6, 6, .8, "dzblue", lit=1, line=False)
-        for x in (12.4, 35):
-            s.box(x, B + 6, 0, .9, .9, 12, "dzwood", lit=1, line=False)
-        row(s, 3, (8, 3, 8), B - 40, B - 30, B + 1, glow, 71, (LEFT,), arch=False)
-        row(s, 3, (8, 3, 8), A, B, B + 1, glow, 73, (RIGHT,), arch=False)
+    frame = "dzsand" if style == "dzkasbah" else "dzlime"
+    arched_door(s, B + 1, 24, 10, 11, frame, "dzblue" if style == "dzwhite" else "dzwood")
+    for side, a in ((LEFT, 6), (LEFT, 37), (RIGHT, 10), (RIGHT, 32)):
+        window(s, side, a, B + 1, 4, 5, 7, "amber", 0, deep=.3)
+    if style in ("dzwhite", "dzkasbah"):
+        cloth(s, RIGHT, 6, B + 1.4, 13.4, 22, "dzred" if style == "dzwhite" else "dzsun", "dzlime", 5.4)
 
 
 for i, (style, (wall, lit, tex, floor, light)) in enumerate(SQUARES.items()):
@@ -347,22 +245,18 @@ for i, (style, (wall, lit, tex, floor, light)) in enumerate(SQUARES.items()):
     s = Sprite(f"{style}-base", (3, 3))
     square_base(style, s, wall, lit, tex, light)
     keep(s)
-    trim = "dzsand" if style in ("dzkasbah", "dzarcade", "dzrose") else "dzlime"
+    trim = "dzsand" if style in ("dzkasbah", "dzrose") else "dzlime"
     s = Sprite(f"{style}-roof", (3, 3)).box(lo - 1, lo - 1, 0, hi - lo + 2, hi - lo + 2, 2, trim, lit=-1).box(lo + 1.4, lo + 1.4, 2, hi - lo - 2.8, hi - lo - 2.8, .1, "dzsand", adobe(11), -2, line=False)
     square_roof(style, s)
     keep(s)
     # Under the bridge: beams, and the foot of an arch against each house.
-    s = Sprite(f"{style}-over-x-under", (4, 3)).box(hi, lo + 3, 0, far - hi, hi - lo - 6, 2, "dzsand" if wall != "dzsand" else "dzclay", ashlar(12), -1, line=False)
+    s = Sprite(f"{style}-over-x-under", (4, 3)).box(hi, lo + 3, 0, far - hi, hi - lo - 6, 2, "dzsand", ashlar(12), -1, line=False)
     for x, w in ((hi, 8), (hi + 8, 5), (hi + 13, 3)):
         for u in (x, far - (x - hi) - w):
             s.box(u, hi - 5, -(16 - (x - hi)) / 3, w, 2, (16 - (x - hi)) / 3, wall, tex, lit, line=False)
     keep(s), keep(s.turned(f"{style}-over-y-under"))
     s = Sprite(f"{style}-over-x-roof", (4, 3)).box(hi - 1, lo + 3, 0, far - hi + 2, hi - lo - 6, 2, trim, lit=-1).box(hi, lo + 5, 2, far - hi, hi - lo - 10, .1, "dzsand", adobe(13), -2, line=False)
-    merlons(s, hi + 1, lo + 3, far - 1, hi - 3, 2, wall, 7, 2.6, 3)
-    for x, ramp in ((hi + 16, "dzred"), (hi + 36, "dztile"), (hi + 54, "dzsun")):
-        s.box(x, lo + 14, 4.4, 9, 12, .6, ramp, lambda f, x, y, z: -1 * (np.floor(x) % 3 == 0), 0, line=False)
-        for u in (x, x + 8.4):
-            s.box(u, lo + 25.4, 2, .6, .6, 3, "dzwood", lit=1, line=False)
+    merlons(s, hi + 1, lo + 3, far - 1, hi - 3, 2, wall, 14, 3, 3)
     keep(s), keep(s.turned(f"{style}-over-y-roof"))
 
 
@@ -397,11 +291,11 @@ def panes(cut, look, seed, up, holes=False):
 
 
 TOWERS = {  # outline on a floor `o` outside the wall, curved or not, wall and its steps, windows, light, ledge and its ramp, roof
-    "dzdome": (lambda o: ring(8, 21.5 + o, 22.5), False, "dzlime", 0, (4.4, 3, 8), "amber", 1.2, "dztile", "dome"),
+    "dzdome": (lambda o: ring(8, 21.5 + o, 22.5), False, "dzlime", 0, (4.4, 6.5, 8), "amber", 0, "dztile", "dome"),
     "dzbadgir": (lambda o: rounded(5 - o, 43 + o, 4), True, "dzclay", 0, (3, 5, 7), "amber", 0, "dzsand", "badgir"),
-    "dzminar": (lambda o: ring(64, 19 + o), True, "dzsand", 0, (4, 4.4, 8), "amber", 2.8, "dzlime", "onion"),
-    "dzpigeon": (lambda o: ring(64, 20.5 + o), True, "dzrose", 1, (3, 8, 6), "dzsun", 1.4, "dzlime", "turrets"),
-    "dzriad": (lambda o: rounded(5 - o, 43 + o, 15), True, "dzlime", 0, (6, 4, 7), "amber", 2.4, "dzrose", "court"),
+    "dzminar": (lambda o: ring(64, 19 + o), True, "dzrose", 0, (4, 7, 8), "amber", 1.2, "dzrose", "onion"),
+    "dzpigeon": (lambda o: ring(64, 20.5 + o), True, "dzclay", 1, (3, 9, 6), "dzsun", 0, "dzlime", "turrets"),
+    "dzriad": (lambda o: rounded(5 - o, 43 + o, 15), True, "dzlime", 0, (6, 8, 7), "amber", 0, "dztile", "court"),
 }
 
 
@@ -414,8 +308,8 @@ def tower_roof(kind, s, shape):
     elif kind == "badgir":
         merlons(s, 6, 6, 42, 42, 2, "dzclay", 6.6, 2.8, 3.4)
         windtower(s, 10, 10, 2, 15, 28, "dzlime")
-        windtower(s, 28, 12, 2, 9, 17, "dzsand")
-        dome(s, 16, 34, 2, 7, "dzsand", 6, ribs=False, finial=False)
+        windtower(s, 28, 12, 2, 9, 17, "dzclay")
+        dome(s, 16, 34, 2, 7, "dztile", 6, ribs=False, finial=False)
         jar(s, 34, 34, 2)
     elif kind == "onion":
         s.tube(24, 24, 2, 11, 10, "dzlime", lambda f, x, y, z: -4 * ((np.floor(x - y) % 6 < 2) & (z > 4) & (z < 10)), 0).tube(24, 24, 12, 13.4, 1.6, "dzsand", lit=0)
@@ -427,7 +321,7 @@ def tower_roof(kind, s, shape):
     elif kind == "turrets":
         for x, y in ring(10, 18, 9):
             s.tube(x, y, 2, 2.6, 5, "dzlime", lit=0).ball(x, y, 7, 2.6, "dzlime", lit=0, rz=2.4)
-        s.tube(24, 24, 2, 11, 7, "dzrose", lambda f, x, y, z: -3 * ((np.floor(x - y) % 5 < 1.6) & (np.floor(z) % 3 == 1)), 1)
+        s.tube(24, 24, 2, 11, 7, "dzclay", lambda f, x, y, z: -3 * ((np.floor(x - y) % 5 < 1.6) & (np.floor(z) % 3 == 1)), 1)
         for x, y in ring(6, 8, 30):
             s.tube(x, y, 9, 1.9, 4, "dzlime", lit=0).ball(x, y, 13, 1.9, "dzlime", lit=0, rz=1.8)
         dome(s, 24, 24, 9, 6, "dzlime", 7, ribs=False)
@@ -450,7 +344,7 @@ def tower_roof(kind, s, shape):
 
 for i, (style, (shape, smooth, wall, lit, cut, light, ledge, trim, roof)) in enumerate(TOWERS.items()):
     for j, (state, look) in enumerate(looks(light).items()):
-        holes = style == "dzpigeon"
+        holes = False
         s = Sprite(f"{style}-{state}-0", (3, 3)).prism(shape(0), 0, FLOOR, wall, lit, panes(cut, look, i * 90 + j * 17 + 900, (FLOOR - cut[2]) / 2 + .4, holes), smooth, line=False)
         if ledge:
             s.prism(shape(ledge), 0, 1.6, trim, -1 if trim != "dzlime" else 0, smooth=smooth, line=False)
@@ -469,7 +363,7 @@ for i, (style, (shape, smooth, wall, lit, cut, light, ledge, trim, roof)) in enu
 
 # ---------- the small buildings, for the map and for empty blocks ----------
 
-LOW = {"dzsand": -1, "dzclay": -1, "dzlime": -1, "dzrose": 0}
+LOW = {"dzsand": -1, "dzclay": -1, "dzlime": -1, "dzrose": 0, "dzblue": 0, "dztile": -1}
 
 
 def house(s, x, y, w, d, h, wall, seed, light=200, door=False):
@@ -477,17 +371,15 @@ def house(s, x, y, w, d, h, wall, seed, light=200, door=False):
     s.box(x, y, 0, w, d, h, wall, adobe(seed), LOW[wall], line=False)
     for side, long, at in ((LEFT, w, y + d), (RIGHT, d, x + w)):
         start = x if side == LEFT else y
-        for i in range(int((long - 3) // 7)):
+        for i in range(int((long - 1) // 11)):
             for z in (3, 11):
-                if z + 6 > h or door and side == LEFT and abs(i * 7 + 3 - w / 2) < 5:
+                if z + 6 > h or door and side == LEFT and abs(i * 11 + 5 - w / 2) < 5:
                     continue
                 lit = noise(i, z, seed, side) * 1000 < light
                 k = -2 if side == LEFT else -1
-                plank(s, side, start + 2.6 + i * 7, at, z, 2, .25, 3.6, "dzink" if lit else "dzwood", k if lit else k - 1)
+                plank(s, side, start + 4 + i * 11, at, z, 2.6, .25, 3.6, "dzink" if lit else "dzwood", k if lit else k - 1)
     s.box(x - .4, y - .4, h, w + .8, d + .8, 1.2, wall, lit=LOW[wall] + 1)
     s.box(x + 1.2, y + 1.2, h + 1.2, w - 2.4, d - 2.4, .1, "dzsand", lit=-2, line=False)
-    for k in range(int(w // 5)):
-        s.box(x + 2 + k * 5, y + d, h - 2.4, 1.2, 1.4, 1.2, "dzwood", lit=0, line=False)
     if door:
         s.box(x + w / 2 - 2, y + d, 0, 4, .3, 6, "dzwood", lit=-1, line=False).box(x + w / 2 - 1, y + d, 6, 2, .3, 1, "dzwood", lit=-1, line=False)
 
@@ -504,7 +396,7 @@ def stall(s, x, y, ramp, stripe, goods):
         s.ball(x + 2.6 + i * 2.9, y + 8.4, 4, 1.5, g, lit=step, rz=1.4)
 
 
-def camel(s, x, y, ramp="dzsand", pack=None):
+def camel(s, x, y, ramp="dzwood", pack=None):
     """One that's lying down, built of blocks."""
     s.box(x, y, 0, 7, 4, 3.4, ramp, lit=0).ball(x + 3, y + 2, 3.6, 2.2, ramp, lit=0, rz=1.8)
     s.box(x + 6.4, y + 1.2, 2.4, 1.6, 1.6, 5, ramp, lit=0, line=False).box(x + 6.4, y + 1.2, 6.6, 3.4, 1.6, 1.8, ramp, lit=1)
@@ -516,9 +408,9 @@ def camel(s, x, y, ramp="dzsand", pack=None):
 s = Sprite("dz-low-souk", (3, 3))
 house(s, 0, 0, 40, 9, 12, "dzclay", 21, 260)
 stall(s, 2, 13, "dzred", "dzlime", (("dzsun", 1), ("dzred", 1), ("dzleaf", 1), ("dzsun", 0)))
-stall(s, 23, 13, "dztile", "dzlime", (("dzrose", 1), ("dzlime", 0), ("dzsun", 1), ("dzblue", 1)))
-stall(s, 3, 28, "dzsun", "dzrose", (("dzlime", 0), ("dzsun", 1), ("dzred", 0), ("dzleaf", 0)))
-stall(s, 24, 29, "dzblue", "dzlime", (("dzsun", 1), ("dzleaf", 1), ("dzsun", 0), ("dzred", 1)))
+stall(s, 23, 13, "dzred", "dzlime", (("dzrose", 1), ("dzlime", 0), ("dzsun", 1), ("dzblue", 1)))
+stall(s, 3, 28, "dztile", "dzlime", (("dzlime", 0), ("dzsun", 1), ("dzred", 0), ("dzleaf", 0)))
+stall(s, 24, 29, "dztile", "dzlime", (("dzsun", 1), ("dzleaf", 1), ("dzsun", 0), ("dzred", 1)))
 for x, y in ((19, 32), (20, 37), (37, 25)):
     jar(s, x, y, 0)
 keep(s)
@@ -537,9 +429,9 @@ keep(s)
 # Four small houses, huddled: two with domes, one with a ladder to its roof.
 s = Sprite("dz-low-houses", (3, 3))
 house(s, 1, 1, 17, 16, 11, "dzclay", 26, 220, door=True)
-house(s, 22, 0, 17, 17, 16, "dzsand", 27, 220)
+house(s, 22, 0, 17, 17, 16, "dzclay", 27, 220)
 house(s, 0, 22, 16, 16, 9, "dzlime", 28, 220, door=True)
-house(s, 23, 23, 16, 15, 12, "dzrose", 29, 220, door=True)
+house(s, 23, 23, 16, 15, 12, "dzclay", 29, 220, door=True)
 dome(s, 9.5, 9, 12, 6, "dzlime", 5, ribs=False, finial=False)
 dome(s, 30.5, 8, 17, 6.4, "dztile", 6)
 for k in range(5):
@@ -548,19 +440,19 @@ jar(s, 20, 36, 0), pot(s, 19, 6, 0)
 keep(s)
 # A walled yard where caravans put up for the night.
 s = Sprite("dz-low-caravan", (3, 3))
-house(s, 0, 0, 40, 10, 13, "dzsand", 30, 160)
-house(s, 0, 10, 8, 30, 9, "dzsand", 31, 100)
+house(s, 0, 0, 40, 10, 13, "dzclay", 30, 160)
+house(s, 0, 10, 8, 30, 9, "dzclay", 31, 100)
 for x, w in ((8, 9), (29, 11)):
-    s.box(x, 36, 0, w, 4, 9, "dzsand", ashlar(32), -1).box(x - .3, 35.6, 9, w + .6, 4.8, 1, "dzsand", lit=0)
-s.box(17, 36, 9, 12, 4, 3, "dzsand", ashlar(33), -1)
-camel(s, 12, 14, "dzsand", "dzred"), camel(s, 24, 19, "dzclay", "dztile"), camel(s, 14, 26, "dzsand")
+    s.box(x, 36, 0, w, 4, 9, "dzclay", adobe(32), -1).box(x - .3, 35.6, 9, w + .6, 4.8, 1, "dzsand", lit=0)
+s.box(17, 36, 9, 12, 4, 3, "dzclay", adobe(33), -1)
+camel(s, 12, 14, "dzwood", "dzred"), camel(s, 24, 19, "dzlime", "dztile"), camel(s, 14, 26, "dzwood")
 for x, y in ((35, 15), (36, 21)):
     jar(s, x, y, 0, 2.4)
 s.box(30, 28, 0, 7, 5, 4, "dzwood", lit=0).box(31, 29, 4, 5, 3, 2.4, "dzsun", lit=0)
 keep(s)
 # The baths: a long hall under rows of little domes, and a chimney.
 s = Sprite("dz-low-hammam", (3, 3))
-house(s, 0, 4, 34, 32, 9, "dzrose", 34, 140, door=True)
+house(s, 0, 4, 34, 32, 9, "dzclay", 34, 140, door=True)
 for x in (7, 18, 28):
     for y in (11, 28):
         dome(s, x, y, 10.2, 5.4, "dzlime" if (x + y) % 2 else "dztile", 5, ribs=False, finial=False)
@@ -572,7 +464,7 @@ keep(s)
 s = Sprite("dz-low-tower", (3, 3))
 house(s, 0, 0, 20, 22, 22, "dzclay", 36, 220, door=True)
 windtower(s, 4, 4, 23.2, 10, 18, "dzlime", "dzwood")
-house(s, 22, 14, 17, 24, 12, "dzsand", 37, 220, door=True)
+house(s, 22, 14, 17, 24, 12, "dzlime", 37, 220, door=True)
 for i in range(7):
     s.box(22.4 + i * 2.3, 16, 17, 2.3, 14, .6, "dzred" if i % 2 == 0 else "dzlime", lit=0, line=False)
 for x in (22.6, 37.4):
@@ -638,7 +530,7 @@ def tile(name, ramp, tex, lit=-1):
     keep(Sprite(name, outline=False).box(0, 0, -1, 16, 16, 1, ramp, tex, lit, line=False))
 
 
-def grit(seed, dark=.92, light=.95):
+def grit(seed, dark=.985, light=.985):
     def tex(f, x, y, z):
         n = noise(np.floor(x), np.floor(y), seed)
         return 1 * (n > light) - 1 * (noise(np.floor(x), np.floor(y), seed + 1) > dark)
@@ -646,11 +538,11 @@ def grit(seed, dark=.92, light=.95):
 
 
 def lane(across):
-    """Packed earth, with two ruts of wheels along it."""
+    """Packed earth, with a faint rut of wheels on each side."""
     def tex(f, x, y, z):
         a = y if across == "x" else x
-        rut = (np.abs(a - 4.5) < 1) | (np.abs(a - 11.5) < 1)
-        return grit(51)(f, x, y, z) - 1 * (rut & (noise(np.floor(x / 2), np.floor(y / 2), 52) > .25))
+        rut = (np.abs(a - 4.5) < .6) | (np.abs(a - 11.5) < .6)
+        return -1 * (rut & (noise(np.floor(x / 4), np.floor(y / 4), 52) > .55))
     return tex
 
 
@@ -659,40 +551,10 @@ tile("dz-track", "dzsand", grit(58), -2)  # where lanes cross
 tile("dz-lane-x", "dzsand", lane("x"), -2)
 tile("dz-lane-y", "dzsand", lane("y"), -2)
 # Flagstones, of which a few are a different stone.
-tile("dz-pave", "dzsand", lambda f, x, y, z: np.where((np.floor(y) % 8 == 0) | (np.floor(x + (np.floor(y / 8) % 2) * 4) % 8 == 0), -1,
-                                                        1 * (noise(np.floor((x + (np.floor(y / 8) % 2) * 4) / 8), np.floor(y / 8), 53) > .72)), -1)
-tile("dz-court", "dzclay", grit(54, .86, .9), 0)
-tile("dz-sand", "dzsand", lambda f, x, y, z: 1 * (noise(np.floor((x + y) / 3), np.floor(y), 55) > .86) - 1 * (noise(np.floor(x), np.floor(y), 56) > .95), -1)
-tile("dz-water", "dztile", lambda f, x, y, z: 1 * (noise(np.floor(x / 4), np.floor(y), 57) > .86), -1)
-
-
-class Bank:
-    """The sides of a tiled pool along one tile of its water, like city.py's."""
-
-    def __init__(self, dry):
-        self.name, self.foot, self.dry = f"dz-bank-{dry}", (1, 1), dry
-
-    def draw(self):
-        from PIL import Image
-        a = np.zeros((16, 32, 4), np.uint8)
-        for row_ in range(16):
-            for col in range(32):
-                x, y = row_ + .5 + (col - 15.5) / 2, row_ + .5 - (col - 15.5) / 2
-                if not (0 < x < 16 and 0 < y < 16):
-                    continue
-                for down in range(1, 6):  # along the line of sight, to the water
-                    u, v = x - down, y - down
-                    if self.dry & {(False, False): 0, (True, False): 1, (False, True): 2, (True, True): 4}[u < 0, v < 0]:
-                        ink = PAL["dzlime"][4] if down == 1 else PAL["dzblue"][3 if (col // 3 + down) % 2 else 2] if down < 4 else PAL["dzsand"][1]
-                        a[row_, col] = (*ink, 255)
-                        break
-        ys, xs = np.nonzero(a[..., 3])
-        return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]), (int(16 - xs.min()), int(-ys.min()))
-
-
-for dry in range(1, 8):
-    keep(Bank(dry))
-
+tile("dz-pave", "dzsand", lambda f, x, y, z: -1 * ((np.floor(x) % 8 == 0) | (np.floor(y) % 8 == 0)), 0)
+# A garden's soil, dark and dull green as watered ground is, so that what grows on it stands out.
+tile("dz-court", "dzsoil", grit(54, .99, .985), -1)
+tile("dz-sand", "dzsand", grit(55), -1)
 # A fountain: an eight-sided basin with water falling from a smaller one.
 s = Sprite("dz-fountain", (2, 2))
 s.prism(ring(8, 14.4, 22.5, 16, 16), 0, 3.4, "dzlime", -1).prism(ring(8, 12, 22.5, 16, 16), 3.4, .1, "dztile", 0, line=False)
@@ -703,10 +565,33 @@ for x, y in ((21.6, 16), (16, 21.6), (10.4, 16), (16, 10.4)):
     s.box(x, y, 3.6, .5, .5, 6, "dztile", lit=2, line=False)
 keep(s)
 
+# A pool where water comes up: a ragged shore of wet sand, deeper in the middle, with reeds at its edge.
+def shore(r, seed, n=28):
+    return [(24 + np.cos(t) * r * (1 + .42 * noise(np.floor(k / 3), seed) - .16), 24 + np.sin(t) * r * (.82 + .3 * noise(np.floor(k / 4), seed + 1)))
+            for k, t in enumerate(np.arange(n) / n * 2 * np.pi)]
+
+
+s = Sprite("dz-oasis", (3, 3), outline=False)
+s.prism(shore(19, 70), 0, .3, "dzsand", -3, line=False).prism(shore(17, 70), .3, .3, "dzsand", 0, line=False).prism(shore(14.4, 70), .6, .2, "dztile", 1, line=False)
+s.prism(shore(11, 70), .8, .1, "dztile", -1, line=False)
+for k in range(7):  # the light on it
+    s.box(15 + noise(k, 71) * 14, 15 + k * 2.6, .9, 4, .7, .1, "dztile", lit=1, line=False)
+for k in range(34):
+    t, out = noise(k, 72) * 6.283, 14.6 + noise(k, 73) * 3.4
+    x, y = 24 + np.cos(t) * out, 24 + np.sin(t) * out * .9
+    for i in range(3):
+        high = 3 + noise(k, i, 74) * 6
+        s.box(x + i * 1.1 - 1, y + (i % 2), .5, .7, .7, high, "dzleaf", lit=(i == 1) * 1, line=False)
+    if k % 5 == 0:
+        s.box(x, y, 3 + noise(k, 1, 74) * 6, .9, .9, 2.2, "dzwood", lit=1, line=False)
+for x, y in ((9, 33), (37, 12), (33, 38)):
+    s.ball(x, y, .8, 2.4, "dzclay", lit=0, rz=1.6)
+keep(s)
+
 # A square with a market on it.
 s = Sprite("dz-bazaar", (3, 3))
 stall(s, 1, 2, "dzred", "dzlime", (("dzsun", 1), ("dzred", 1), ("dzleaf", 1), ("dzsun", 0)))
-stall(s, 22, 2, "dzsun", "dzblue", (("dzrose", 1), ("dzlime", 0), ("dzsun", 1), ("dzred", 1)))
+stall(s, 22, 2, "dzred", "dzlime", (("dzrose", 1), ("dzlime", 0), ("dzsun", 1), ("dzred", 1)))
 stall(s, 1, 23, "dztile", "dzlime", (("dzlime", 0), ("dzsun", 1), ("dzred", 0), ("dzleaf", 0)))
 for i, ramp in enumerate(("dzred", "dzblue", "dzsun", "dztile")):  # carpets laid out
     s.box(22 + (i % 2) * 8, 24 + (i // 2) * 8, 0, 6.4, 6.4, .6, ramp, lambda f, x, y, z: 1 * ((np.floor(x) % 3 == 0) | (np.floor(y) % 3 == 0)), 0, line=False)
@@ -728,7 +613,7 @@ shade = Sprite("dz-shade-x", (2, 1))
 for x in (1, 24):
     for y in (.4, 5):
         shade.box(x, y, 0, 1, 1, 12, "dzwood", lit=1, line=False)
-shade.box(2, .6, 0, 22, 1.4, 7, "dzsand", ashlar(60), 0).box(4, 2.2, 0, 14, 2, 3, "dzwood", lit=0)
+shade.box(2, .6, 0, 22, 1.4, 7, "dzlime", ashlar(60), 0).box(4, 2.2, 0, 14, 2, 3, "dzwood", lit=0)
 for i in range(9):
     shade.box(i * 2.9, 0, 12, 2.9, 6, 1, "dzred" if i % 2 == 0 else "dzlime", lit=0, line=False)
 shade.box(28, 2, 0, 1, 1, 14, "dzwood", lit=1).box(26.6, 2, 12, 4, 1, 3.6, "dztile", lit=1)
@@ -812,9 +697,9 @@ def trot(ramp, rug, robe, wrap):
     return draw
 
 
-heading("dz-jeep-sand", jeep("dzsand", 1))
+heading("dz-jeep-sand", jeep("dztile", 1))
 heading("dz-jeep-white", jeep("dzlime"))
-heading("dz-jeep-rust", jeep("dzrose", 1))
+heading("dz-jeep-rust", jeep("dzred", 1))
 heading("dz-cart", cart)
 heading("dz-bus", bus)
 heading("dz-trot-red", trot("dzsand", "dzred", "dzlime", "dzink"))
@@ -827,33 +712,28 @@ for i, (robe, wrap) in enumerate((("dzlime", "dzred"), ("dzink", "dzlime"), ("dz
 # ---------- the town wall in the city, and its gates ----------
 
 def citywall(s, length):
-    s.box(0, 5.5, 0, length, 5, 11, "dzclay", adobe(70), -1, line=False).box(0, 5, 0, length, 6, 2.4, "dzsand", ashlar(71), -2, line=False)
-    s.box(0, 5, 11, length, 6, 1.2, "dzsand", lit=-2, line=False)
-    for k in range(int(length // 5.33)):
-        s.box(.8 + k * 5.33, 5.6, 12.2, 3.2, 4.8, 2.6, "dzclay", lit=-1, line=False)
-    for x in range(3, int(length), 8):
-        s.box(x, 10.4, 7.8, 1.2, 1.8, 1.2, "dzwood", lit=1, line=False)
+    s.box(0, 5.5, 0, length, 5, 10, "dzsand", lit=-2, line=False).box(0, 5, 10, length, 6, 1.4, "dzsand", lit=0, line=False)
+    for k in range(int(length // 8)):
+        s.box(1.6 + k * 8, 5.6, 11.4, 4.4, 4.8, 2.2, "dzsand", lit=-1, line=False)
 
 
 wall = Sprite("dz-citywall-x", outline=False)
 citywall(wall, 16)
 keep(wall), keep(wall.turned("dz-citywall-y"))
-tower = Sprite("dz-citytower").box(2, 2, 0, 12, 12, 17, "dzclay", adobe(72), -1).box(1.4, 1.4, 0, 13.2, 13.2, 2.6, "dzsand", ashlar(73), -2).box(1.2, 1.2, 17, 13.6, 13.6, 1.2, "dzsand", lit=-2)
+tower = Sprite("dz-citytower").box(2, 2, 0, 12, 12, 16, "dzsand", lit=-2).box(1.2, 1.2, 16, 13.6, 13.6, 1.4, "dzsand", lit=0)
 for x, y in ((1.2, 1.2), (11.6, 1.2), (1.2, 11.6), (11.6, 11.6)):
-    tower.box(x, y, 18.2, 3.2, 3.2, 2.4, "dzclay", lit=-1, line=False)
-window(tower, LEFT, 6.5, 14, 8, 3, 6, "amber", 0, deep=.3), window(tower, RIGHT, 6.5, 14, 8, 3, 6, "amber", 0, deep=.3)
-for x in (4, 8, 11):
-    tower.box(x, 14, 15, 1.2, 1.8, 1.2, "dzwood", lit=1, line=False).box(14, x, 15, 1.8, 1.2, 1.2, "dzwood", lit=1, line=False)
+    tower.box(x, y, 17.4, 3.2, 3.2, 2.4, "dzsand", lit=-1, line=False)
+window(tower, LEFT, 6.5, 14, 7, 3, 6, "amber", 0, deep=.3), window(tower, RIGHT, 6.5, 14, 7, 3, 6, "amber", 0, deep=.3)
 keep(tower)
 # A gate: a pointed arch over a street two tiles wide, in a wall that runs along x, with the lane going through towards y.
 gate = Sprite("dz-gate-x", (2, 1))
 for x, w, z in ((0, 4, 0), (28, 4, 0), (4, 3, 9), (25, 3, 9), (7, 4, 13), (21, 4, 13), (11, 10, 15.6)):
-    gate.box(x, 4, z, w, 8, 19 - z, "dzclay", adobe(74), -1, line=False)
-gate.box(0, 3.4, 19, 32, 9.2, 1.4, "dzsand", lit=-2).box(11, 12, 16.4, 10, .3, 2.2, "dztile", lambda f, x, y, z: 1 * (np.floor(x) % 2 == 0), 0, line=False)
-for k in range(6):
-    gate.box(.8 + k * 5.4, 4.4, 20.4, 3.2, 7.2, 2.6, "dzclay", lit=-1, line=False)
+    gate.box(x, 4, z, w, 8, 19 - z, "dzsand", lit=-2, line=False)
+gate.box(0, 3.4, 19, 32, 9.2, 1.4, "dzsand", lit=0).box(11, 12, 16.4, 10, .3, 2.2, "dztile", lit=0, line=False)
+for k in range(4):
+    gate.box(1.6 + k * 8.4, 4.4, 20.4, 3.6, 7.2, 2.4, "dzsand", lit=-1, line=False)
 for x in (1.4, 29.4):
-    gate.box(x, 12, 8, 1.2, .8, 1.2, "dzbrass", lit=0, line=False).box(x - .2, 12.4, 5.4, 1.6, 1.4, 2.4, "amber", lit=1)
+    gate.box(x - .2, 12.4, 5.4, 1.6, 1.4, 2.4, "amber", lit=1)
 keep(gate), keep(gate.turned("dz-gate-y"))
 
 

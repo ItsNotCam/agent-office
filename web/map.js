@@ -226,7 +226,7 @@ function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
     for (let n = 0; n < 3; n++) {  // people who wait
       const d = -1.1 + n * .95 + dice(`${t.key} waits ${n}`) * .5, who = Math.floor(dice(`${t.key} who ${n}`) * 4);
-      still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3 + up, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
+      still.push({name: `${own.walkers ?? 'walker'}-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3 + up, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
     }
     platforms.push({at: [t.x, t.y], x, y, z, order, front});
     yield;
@@ -244,24 +244,24 @@ function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
     yield;
   }
   const spot = running(rail, track, platforms, holes);
-  if (hung) yield* overhead(rail, land, still, spot);
+  if (hung) yield* overhead(rail, land, still, spot, kit(key, type));
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
   still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
-export function* overhead(rail, land, still, spot) {
+export function* overhead(rail, land, still, spot, {iron, stone} = {}) {
   const {long} = rail, {track, high} = land, {SIDE, beam, behind, posts, pylon} = monorail, many = Math.round(long);
   const where = d => { const [x, y] = along(rail, d), a = along(rail, d - .5), b = along(rail, d + .5); return {x, y, z: track(d), way: Math.atan2(b[1] - a[1], b[0] - a[0])}; };
   for (let n = 0; n < many; n++) {
     const d = (n + .5) * long / many, half = long / many / 2, p = spot(d, half), from = p && d + Math.max(-half, p.lo / 16), to = p && d + Math.min(half, p.hi / 16);
-    if (p && to - from > 1e-6) still.push({...beam(where, from, to), order: p.order + p.over});  // nothing is left of one that ends right at a tunnel
+    if (p && to - from > 1e-6) still.push({...beam(where, from, to, iron), order: p.order + p.over});  // nothing is left of one that ends right at a tunnel
     if (n % 8 === 7) yield;
   }
   for (const d of posts(rail)) {
     const p = spot(d, .53), way = behind(p.way), x = p.x - Math.sin(way) * SIDE / 16, y = p.y + Math.cos(way) * SIDE / 16;
     const deep = Math.max(0, Math.round(track(d) - high(x, y) + (wet(land, x, y) ? land.sunk : 0)));
-    still.push(Object.assign(figure(pylon(way, deep), p.x, p.y, p.z - deep, p.order - (p.over < .1 ? .07 : .6)), {bare: true}));
+    still.push(Object.assign(figure(pylon(way, deep, stone), p.x, p.y, p.z - deep, p.order - (p.over < .1 ? .07 : .6)), {bare: true}));
     yield;
   }
 }

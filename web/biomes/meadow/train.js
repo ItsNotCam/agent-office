@@ -69,6 +69,8 @@
 //            z, 0], for all four corners or for each, which rounds it off; without it, it's as flat as it is. It's drawn after all that's
 //            solid and all that's in the air, both sides of it, and hides nothing: only what's solid and nearer hides it. The faces are drawn
 //            furthest first, sorted by their middles for every picture, so cut what's large into small ones: a few tiles at most
+//   lamps    null, or (tools, all) => …, which puts up the lamps of a street in place of the iron posts, as [x, y, how high the ground is,
+//            when it comes on, which way the street goes]. Simpler ones for far off go in `tools.detailed` too. The light under them is put there anyway
 //   cabin    null: the cab of cabin.js, or capsule.js's for a train that hangs. Or the biome's own, round the same desk and instruments:
 //            {panes(hung): [[four corners], …] of the windscreen, for the light that slants over the glass,
 //             room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher, capsule}): builds the room into `s`, see Shape in cabin.js, which
@@ -215,5 +217,6 @@ export default {
   railway: null,
   platform: null,
   mouth: null,
+  lamps: null,
   cabin: null,
 };

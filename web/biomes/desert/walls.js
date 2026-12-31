@@ -49,7 +49,7 @@ export function walls(plots, open) {
   // Towers stand where the wall turns, and on both sides of an opening. Never two close together.
   const list = [...ends.values()].filter(q => q.shut && (q.gap || q.along.size > 1)).sort((a, b) => b.gap - a.gap || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
   for (const {p: [x, y], gap} of list) {
-    if ([...towers.values()].some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 1.6)) continue;
+    if ([...towers.values()].some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < (gap ? 1.6 : 6))) continue;
     towers.set(`${x},${y}`, {x, y});
     if (gap) gates.push({x, y});
   }
