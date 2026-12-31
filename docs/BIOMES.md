@@ -205,7 +205,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
 | `still: null` or `(land, figure, cities, spot, dc, stops) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, `dc` is the data center, see below, and `stops` is where trains call: `{at, dir}`, how far along the line, and which way is out of the city. It may be a generator that yields now and then and returns the list, if drawing it all takes long |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
-| `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
+| `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. With the `name` of something that `paint.scatter` grows, that's how large all of those are, which otherwise count as thin posts. See `plane` below |
 | `pools: null` or `land => [{x, y, r, much, at}]` | more light on the ground after sunset, besides that of windows and street lamps: how far it reaches in pixels, how strong it is and which share of all lamps is on when it comes on, both from 0 to 1 |
 | `moving: null` or `(scene, land, unseen, cities) => now => [figures]` | what moves besides trains and cars. `now` is the weather, as `weather.now` has it |
 | `autos` | what drives in the streets, as things from voxel.js |
@@ -278,7 +278,7 @@ biome's map.
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
 | `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
-| `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers}` | the cab you sit in. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
+| `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers, open, wear}` | the cab you sit in, `open` if its sides have no glass. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
 
 What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
 whether the line is a beam overhead. `map.autos` and `map.afloat` are what drives and floats, `paint.paving`, `dirt` and `crops` colour streets
@@ -325,6 +325,7 @@ A block is `[a, b]` counted from the data center's.
 | `out(p)` | how far a block is from the data center, which decides between plans of one size |
 | `beside: null` or `p => blocks` | the four blocks next to `p`, the best one first, for a building that's joined onto the one there |
 | `keeps: null` or `p => boolean` | a building that has a place keeps it. Or whether it may, for a biome whose places are others than they were |
+| `fits: null` or `(p, agents) => cost` | for blocks that aren't all the same: what it costs to have a chat with so many agents on block `p`, added to `out`, and `Infinity` where it can't be. A chat that has outgrown its block gets another one, and only that chat moves. One that's joined onto another takes the best block there is beside it, even one with `Infinity` |
 | `frame: null` or `cells => [first, last]` | the first and last row and column of the grid, which is otherwise as large as `cells` need. For a city whose data center must stay in the middle |
 
 A block needn't be a whole number, so a city needn't be a grid: Atlantis has rings. Keep to sixteenths, and `frame` must give whole ones.
@@ -344,7 +345,7 @@ A picture made at run time has `img, ax, ay` instead of `name`: a canvas, and th
 |---|---|
 | `biome` | its key. What's kept from one drawing to the next, such as traffic, must not be carried over to another |
 | `n`, `dc` | the grid is `n` by `n` blocks, and `dc` is the data center's, as `[i, j]` |
-| `blocks` | `[{group, style, i, j, floors}]`, one for each chat's building. `floors` are looks from the ground up |
+| `blocks` | `[{group, style, i, j, floors}]`, one for each chat's building. `floors` are looks from the ground up, at most 7, and `looks`, where the page gives it, is one for every agent at work |
 | `spans` | `[{group, style, a, b, floors}]`, what joins the blocks `a` and `b` into one building |
 | `own` | null, or in the city of one repo `{group, busy, failed}` of its data center |
 | `used` | a `Set` of `"i,j"`: the blocks with a building, the data center among them |
@@ -367,6 +368,8 @@ What a ground may set on `s`:
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
+| `s.dozes` | true if the biome's own pictures show which chat is asleep (`looks` has `off` for it), so that nothing is greyed |
+| `s.buried` | true for a city underground: no weather is drawn over it, and no plane flies there |
 | `s.gloom` | how dark what's round the city is, from 0 to 1, .42 unless said. `dim` on something in `s.things` or from `stand` is the same for that alone |
 | `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
 | `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
@@ -485,6 +488,8 @@ It goes round through all the cities, passes over the city you're in, and can be
 | `parts` | what it's built of. `biomes/meadow/plane.js` explains how, and the rules for it |
 | `propellers` | what turns, or `[]` |
 | `frames` | what changes all the time, such as a flame: lists of more parts, shown one after the other, twelve a second, or `[]`. They may reach 16 to the back, and have no shadow. `biomes/moon/plane.js` has a flame |
+| `large` | how many times as large as others it's drawn on the map, 1 if it's left out. The ride has it as large as its parts say |
+| `wear` | `null`, or `(colour, u, v, w, side) => colour`: dents, rust and dirt on it as the map shows it, by where a dot is, in the units of its parts. `side` is 0 for the top, 1 and 2 for right and left, 3 and 4 for front and back. A fourth number 1 in the colour has it glow. The ride leaves it out |
 | `ink` | its own colours, or others for the shared ones: `INK` in `planes.js`. The pilot is in `skin`, `cap` and `scarf`, and the windscreen in `pane` |
 
 It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over

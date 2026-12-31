@@ -92,11 +92,12 @@
 //               by: walls that are nearer than .985 to the side cover what shows of them, such as round a porthole. things() puts the radio
 //               and the mug on the shelf, extinguisher() the red one, and capsule() builds the steel tube of capsule.js,
 //             play: GLSL `float play(vec3 p, vec3 n) {…}`, or nothing: what falls on a spot `p` in the cab that faces `n`, at `u_time`, in place of the
-//               sun, such as light that ripples,
+//               sun, such as light that ripples, or a vec3 for light of another colour,
 //             kinds: {type of train: a cabin like this one, without `play`} for types that have another one,
 //             desk: [how far ahead the shelf under the windscreen reaches, and half as wide as there], [1.16, .8] unless said,
 //             plates: the desk's colours, [face, bright edge, low edge, seam], edges: those of its shelf and of its rounded edges, wipers: false for
-//               none}
+//               none, open: true where no glass is in the sides, wear: `(c, box, [w, h], slim) => …` paints over the plates of the desk, before
+//               needles, words and lit buttons go on it}
 //
 // The ground's snippets as they are here are made by meadowland(), water() and banks(), so that a biome that only differs a little needn't say
 // it all again. PLAIN_ROCK is the meadow's mountains, for `rock` of a biome that has more sorts.

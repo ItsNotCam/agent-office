@@ -1,10 +1,12 @@
 // The plan of the city: which block every chat's building gets. How far apart they stand and where they may is the biome's `plots`,
 // so that each building and its sign stand clear of the others.
 import {BIOMES, biome, named, picked} from './biomes.js';
+import {present} from './common.js';
 import {dice} from './traffic.js';
 
 // A block is [a, b] from the data center, which is at 0, 0. On screen it's `a - b` half columns across and `a + b` half rows down.
 let kit = null;  // the biome's part of the plan being made
+const team = c => present(c).length, suits = (p, c) => kit.fits?.(p, team(c)) ?? 0;  // what it costs to have this chat on that block, where blocks aren't all the same
 const beside = ([a, b]) => [[a + 1, b], [a, b + 1], [a, b - 1], [a - 1, b]];
 const round = p => kit.beside?.(p) ?? beside(p);
 const touch = (p, q) => !!p && !!q && Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) === 1;
@@ -27,12 +29,12 @@ export function forget(towns) {
 // A family's blocks when its main chat is on `p`, as {at, tie}. Null when they'd come too near another building.
 function shape(fam, p, others) {
   const at = {}, tie = {}, fits = q => !others.some(o => kit.near(o, q)) && !Object.values(at).some(o => `${o}` === `${q}`);
-  if (!fits(p)) return null;
+  if (!fits(p) || suits(p, fam[0][0]) === Infinity) return null;
   at[fam[0][0].id] = p;
   for (const [c] of fam.slice(1)) {
     const to = [c.from?.id, ...Object.keys(at)].filter(id => at[id]).find(id => round(at[id]).some(fits));
     if (!to) return null;
-    at[c.id] = round(at[to]).find(fits);
+    at[c.id] = round(at[to]).filter(fits).reduce((p, q) => suits(q, c) < suits(p, c) ? q : p);  // whoever is joined on takes the best one left
     tie[c.id] = to;
   }
   return {at, tie};
@@ -43,7 +45,7 @@ function best(fam, others) {
   for (let rows = 9; !top; rows *= 2) for (const p of kit.slots(rows)) {
     const s = shape(fam, p, others);
     if (!s) continue;
-    const cost = kit.size([...others, ...Object.values(s.at)], tall) * 100 + kit.out(p);
+    const cost = kit.size([...others, ...Object.values(s.at)], tall) * 100 + kit.out(p) + fam.reduce((sum, [c]) => sum + Math.min(99, suits(s.at[c.id], c)), 0);
     if (!top || cost < top.cost) top = {...s, cost};
   }
   return top;
@@ -58,7 +60,7 @@ export function spread(fams, upright, town = null, key = picked(), kind) {
   kit = city.plots;
   tall = !!upright;
   plan = plans[tall ? 'tall' : 'wide'];
-  const same = JSON.stringify([name, kind, tall, fams.map(f => f.map(([c]) => [c.id, c.from?.id]))]);
+  const same = JSON.stringify([name, kind, tall, fams.map(f => f.map(([c]) => [c.id, c.from?.id, ...kit.fits ? [team(c)] : []]))]);
   return last.same === same ? last.plan : (last = {same, plan: arrange(fams, city)}).plan;
 }
 function arrange(fams, styles) {
@@ -67,7 +69,7 @@ function arrange(fams, styles) {
   const others = but => cells(had, but);
   for (const fam of order) {  // whoever has a place keeps it
     const ids = fam.map(([c]) => c.id), at = Object.fromEntries(ids.map(id => [id, plan.at[id]])), tie = Object.fromEntries(ids.slice(1).map(id => [id, plan.tie[id]]));
-    if (ids.every(id => at[id]) && (kit.keeps?.(at[ids[0]]) ?? true) && ids.slice(1).every(id => touch(at[id], at[tie[id]])) && !Object.values(at).some(p => others().some(o => kit.near(o, p)))) had.set(ids[0], {at, tie});
+    if (ids.every(id => at[id]) && (kit.keeps?.(at[ids[0]]) ?? true) && suits(at[ids[0]], fam[0][0]) < Infinity && ids.slice(1).every(id => touch(at[id], at[tie[id]])) && !Object.values(at).some(p => others().some(o => kit.near(o, p)))) had.set(ids[0], {at, tie});
   }
   const fill = all => { for (const fam of order) if (!all.has(fam[0][0].id)) all.set(fam[0][0].id, best(fam, cells(all))); return all; };
   fill(had);

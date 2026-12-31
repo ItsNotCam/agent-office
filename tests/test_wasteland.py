@@ -7,7 +7,7 @@ from test_rooms import CHROME, result
 HERE = START.replace("const BIOME = 'meadow'", "const BIOME = 'wasteland'") + """
 import {biome} from '/biomes.js';
 import {bombs, falls} from '/biomes/wasteland/bombs.js';
-import {SHAPES, here, kit, shaped} from '/biomes/wasteland/shapes.js';
+import {SHAPES, here, kit, shaped, sort} from '/biomes/wasteland/shapes.js';
 import * as weather from '/weather.js';
 import * as snow from '/snow.js';
 import {WHERE} from '/atlas.js';
@@ -25,11 +25,11 @@ for (const kind of KINDS) if (!all.some(c => c.kind === kind)) say(`there is no 
 for (const kind of ['crater', 'fair']) if (all.filter(c => c.kind === kind).length > 1) say(`${kind} is there twice`);
 const sizes = [];
 for (const c of all) {
-  const names = of(c).map(t => t.name), homes = names.filter(n => /^ws-(house|hut)/.test(n));
+  const names = of(c).map(t => t.name), homes = names.filter(n => /^ws-m-shack/.test(n));
   if (c.kind === 'shelter') {
     if (homes.length || names.some(n => /room|window|dweller/.test(n))) say(`${c.key} shows its inside`);
-    if (names.filter(n => n.startsWith('ws-rock')).length !== 1 || names.filter(n => n.startsWith('ws-cog')).length !== 1) say(`${c.key} has ${names}`);
-    sizes.push([c.k, +names.find(n => n.startsWith('ws-rock')).slice(-1)]);
+    const hill = names.filter(n => n.startsWith('ws-m-hill'));  // with its door in it
+    if (hill.length !== 1) say(`${c.key} has ${names}`); else sizes.push([c.k, +hill[0].slice(9, 10)]);
   } else if (homes.length !== c.k) say(`${c.kind} ${c.key} has ${homes.length} houses for ${c.k} chats`);
   if (names.some(n => !WHERE[n])) say(`${c.key} stands on nothing: ${names.filter(n => !WHERE[n])}`);
   const track = land.tracks.find(t => t.key === c.key);
@@ -42,11 +42,9 @@ for (const p of [...land.wild, ...land.pits]) {
   for (const c of all) if (away(p, c) < c.ext) say(`${p.name} stands in ${c.key}`);
   if (land.line.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 1)) say(`${p.name} stands on the road`);
 }
-// Whoever walks about is somewhere, and what turns goes on turning.
-const was = new Set();
-for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.things) if (/^ws-(pump|drum)/.test(t.name ?? '')) was.add(t.name); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
-for (const t of s.moving) if (/^ws-go-(moss|knight|dog|windup|urn|armour|horned|butler)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
-if (was.size < 4) say(`nothing turns: ${[...was]}`);
+// Whoever walks about is somewhere.
+for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
+for (const t of s.moving) if (/^ws-go-(scorpion|rat|dog|robot)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
 if (!s.moving.some(t => /^ws-go-/.test(t.name ?? ''))) say('nobody walks about');
 """
 
@@ -66,16 +64,66 @@ for (const kind of KINDS) for (const n of [1, 2, 7, 13, 30]) for (const tall of 
   s.draw();
   for (const b of blocks) if (!s.things.some(t => t.group === b.group)) say(`${name}: ${b.id} isn't there`);
   for (const t of [...s.things, ...s.moving]) if (t.name && !WHERE[t.name]) say(`${name}: no such sprite as ${t.name}`); else if (![t.x, t.y, t.z ?? 0, t.order ?? 0].every(Number.isFinite)) say(`${name}: ${t.name} is nowhere`);
-  if (kind === 'shelter' && s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length !== n) say(`${name} has ${s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length} rooms`);
+  if (kind === 'shelter' && s.things.filter(t => /^wv-say-/.test(t.name ?? '')).length !== n) say(`${name} has ${s.things.filter(t => /^wv-say-/.test(t.name ?? '')).length} rooms`);
 }
+"""
+
+# Inside a vault: whoever is awake can be counted, no two rooms share a tile, each has a door to a corridor, everybody is in their own room, and no room moves because another chat comes or goes.
+VAULT = HERE + """
+import * as city from '/city.js';
+import * as plots from '/plots.js';
+import {families} from '/families.js';
+const chat = (k, from) => ({id: `c${k}`, title: `${k}`, state: 'working', from: from == null ? null : {id: `c${from}`, title: ''}, agents: Array.from({length: [1, 8, 3, 4, 1, 12, 2, 5, 1, 20][k % 10]}, (_, a) => ({id: `${k}-${a}`, state: STATES[(k + a) % 6], steps: [], name: ''}))});
+const vault = (chats, tall = true) => {
+  const fams = families(chats), {n, dc, at, tie, look} = plots.spread(fams, tall, '/src/v', undefined, 'shelter');
+  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents), looks: city.each(c.agents)})));
+  const block = new Map(blocks.map(b => [b.id, b])), spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = block.get(c.id), b = block.get(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)}; }));
+  const s = city.build(canvas, n, dc, blocks, spans, {group: 'town:/src/v', busy: 1, failed: 0}, undefined, 'shelter');
+  s.step(.1);
+  return {s, blocks, lots: Object.fromEntries(blocks.map(b => [b.id, `${b.i - dc[0]},${b.j - dc[1]}`]))};
+};
+const awake = c => city.each(c.agents).filter(l => l !== 'off').length;
+let list = Array.from({length: 14}, (_, k) => chat(k, k === 6 ? 4 : k === 11 ? 1 : null));
+const first = vault(list), {s} = first, tiles = new Map();
+for (const f of families(list)) {
+  const id = f[0][0].id, want = f.reduce((n, [c]) => n + awake(c), 0), folk = s.moving.filter(t => t.group === id && /^wv-folk/.test(t.name));
+  if (folk.length !== want) say(`${id} shows ${folk.length} of ${want}`);
+  if (new Set(folk.map(t => `${t.x} ${t.y}`)).size !== folk.length) say(`two of ${id} are in one spot`);
+  const own = s.things.filter(t => t.group === id && /^wv-(floor|path)/.test(t.name ?? ''));
+  for (const t of own) { const k = `${t.x},${t.y}`; if (tiles.has(k)) say(`${id} and ${tiles.get(k)} share ${k}`); tiles.set(k, id); }
+  for (const t of folk) if (tiles.get(`${Math.floor(t.x)},${Math.floor(t.y)}`) !== id) say(`someone of ${id} is outside`);
+  const doors = s.things.filter(t => t.group === id && /^wv-(way-|wall-.-door)/.test(t.name ?? '')).length;
+  if (doors !== f.length) say(`${id} has ${doors} doors for ${f.length} rooms`);
+}
+const same = (was, now, what) => { for (const [id, at] of Object.entries(now.lots)) if (was.lots[id] && was.lots[id] !== at) say(`${id} moves from ${was.lots[id]} to ${at} when ${what}`); };
+const more = vault([...list, chat(14), chat(15), chat(19)]);
+same(first, more, 'three more come');
+const less = vault([...list, chat(14), chat(15), chat(19)].filter(c => !['c2', 'c5', 'c14'].includes(c.id)));
+same(more, less, 'three go');
+if (s.things.some(t => t.name && !WHERE[t.name])) say('something has no sprite');
+// Every kind of room, small and large: whoever is awake is in it, each on a spot of their own, and nothing stands in the wall, or in the way of its door.
+const seen = new Set(), many = [1, 2, 3, 4, 5, 6, 8, 12, 24];
+for (let k = 100; k < 200; k += 20) {
+  const list = Array.from({length: 20}, (_, i) => ({id: `c${k + i}`, title: '', state: 'working', from: null, agents: Array.from({length: many[(k / 20 + i) % many.length]}, (_, a) => ({id: `${k + i}-${a}`, state: 'working', steps: [], name: ''}))})), {s} = vault(list);
+  for (const c of list) {
+    const own = s.things.filter(t => t.group === c.id && t.name), floor = own.filter(t => /^wv-floor/.test(t.name)), kind = floor[0].name.split('-')[2], xs = floor.map(t => t.x), ys = floor.map(t => t.y), n = c.agents.length;
+    const [l, t, r, b] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1], folk = s.moving.filter(t => t.group === c.id && /^wv-folk/.test(t.name)), is = `the ${kind} of ${n}, ${r - l} by ${b - t},`;
+    seen.add(kind);
+    if (folk.length !== n || new Set(folk.map(t => `${t.x.toFixed(2)} ${t.y.toFixed(2)}`)).size !== n) say(`${is} has ${folk.length} on ${new Set(folk.map(t => `${t.x} ${t.y}`)).size} spots`);
+    if (folk.some(f => f.x < l + .3 || f.y < t + .3 || f.x > r - .2 || f.y > b - .2)) say(`${is} has someone in its wall`);
+    for (const f of own.filter(t => !/^wv-(floor|path|wall|way|kerb|post|say)/.test(t.name))) if (f.x < l + .3 || f.y < t + .3 || f.x > r - .3 || f.y > b - .3) say(`${is} has its ${f.name} in the wall`);
+    for (const t of own) if (!WHERE[t.name]) say(`no such sprite as ${t.name}`);
+  }
+}
+if (seen.size !== 8) say(`only ${[...seen]} are there`);
 """
 
 # From a wagon everything on the map has a shape, but for people and dead trees, and every shape is somewhere.
 SHAPED = HERE + """
-const flat = /^ws-(dead|autumn|folk|go|saucer|lovers|gnomes|drive|deckchair|stargazer|plant|moss|signal|say|room|shaft|cage|dweller|join|gang|boom|bomb|park|parkgate|believer)/, seen = new Set();
+const flat = /^ws-(m-(dead|stump|bones|fence)|folk|go|gang|wall|way|boom|bomb)/, seen = new Set();
 for (const name of Object.keys(WHERE).filter(n => n.startsWith('ws-'))) {
   if (flat.test(name) === shaped(name)) say(`${name} ${shaped(name) ? 'has a shape for nothing' : 'has no shape'}`);
-  if (shaped(name)) seen.add(/^ws-([a-z]+)/.exec(name)[1]);
+  if (shaped(name)) seen.add(sort(name)[0]);
   if (shaped(name) && !wide.train.plants[name]) say(`${name} is drawn twice from a wagon`);
 }
 for (const what of Object.keys(SHAPES)) if (!seen.has(what)) say(`nothing is a ${what}`);
@@ -88,6 +136,34 @@ if (faces.length < 3000 || faces.length > 90000) say(`${faces.length} faces stan
 if (faces.some(([at, data]) => at.length !== 4 || ![...at.flat(), ...data].every(Number.isFinite))) say('a face is nowhere');
 if (parts.reduce((n, p) => n + p.levels[0].many, 0) !== mesh.i.length) say('something is never drawn');
 for (const c of all) if (!parts.some(p => away(p, c) < .01 && p.levels[0].many > 60)) say(`${c.kind} ${c.key} isn't there from a wagon`);
+"""
+
+# The warship goes through nothing that has a shape: every face is laid out in small squares by how high it reaches, and the whole way round is held against those.
+FLIGHT = HERE + """
+import {WING} from '/flight.js';
+const C = .2, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), DEEP = .19;  // how far the hull reaches under its middle
+for (const n of [2, 6, 11]) {
+  const list = repos(n, 'fly');
+  localStorage.removeItem(KEPT);
+  await painted(canvas, list, `the map of ${n}`);
+  const s = build(canvas, list, () => {}), {land, all} = s.site, tops = new Map(), key = (i, j) => i * 1e4 + j;
+  const mesh = {i: [], quad(kind, [a, b, c, d]) {
+    const N = Math.ceil(Math.max(far(a, b), far(d, c)) / C) + 1, M = Math.ceil(Math.max(far(a, d), far(b, c)) / C) + 1;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const [u, v] = [i / N, j / M], [x, y, z] = [0, 1, 2].map(k => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v), q = key(Math.floor(x / C), Math.floor(y / C)); if (!(tops.get(q) >= z)) tops.set(q, z); }
+  }};
+  wide.train.stand({detailed: {mesh, parts: []}, high: land.high, pool() {}, pools: {}, shady: [], sprite() {}}, {land, all});
+  const from = s.plane.at(0), out = Math.ceil(WING / C), hit = new Set();
+  let d = 0;
+  for (; d < 3000; d += .2) {
+    const p = s.plane.at(d);
+    if (d > 5 && far([p.x, p.y], [from.x, from.y]) < .15) break;
+    for (let i = -out; i <= out; i++) for (let j = -out; j <= out; j++) if (Math.hypot(i, j) * C <= WING && tops.get(key(Math.floor(p.x / C) + i, Math.floor(p.y / C) + j)) > p.z - DEEP) {
+      hit.add([...land.wild, ...all].sort((a, b) => away(a, p) - away(b, p)).map(o => o.name ?? o.kind)[0]);
+    }
+  }
+  if (d < 40 || d >= 3000) say(`with ${n} places its way is ${d} long`);
+  if (hit.size) say(`with ${n} places it flies through ${[...hit]}`);
+}
 """
 
 # Its weather: what there is, that the map gets done in all of it, that nothing lies on the ground, that what blows fades at the end of the land, and that light comes and goes softly.
@@ -147,8 +223,14 @@ class WastelandTest(unittest.TestCase):
     def test_every_kind_of_place_is_on_the_map(self):
         result(self, MAP + END)
 
+    def test_the_warship_flies_through_nothing(self):
+        result(self, FLIGHT + END)
+
     def test_every_chat_is_there_close_by(self):
         result(self, CITY + END)
+
+    def test_a_vault_close_by(self):
+        result(self, VAULT + END)
 
     def test_everything_has_a_shape_from_a_wagon(self):
         result(self, SHAPED + END)

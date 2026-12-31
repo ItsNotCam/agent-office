@@ -4,5 +4,5 @@ import {gangway, ground} from './yard.js';
 
 const ALL = ['wastetin', 'wastecrate', 'wastecoach', 'wasteruin', 'wastedrum'];
 export default {
-  ...meadow, many: ALL, one: ALL, low: ['ws-house02-on', 'ws-house12-on', 'ws-house22-on', 'ws-house32-on', 'ws-house42-on', 'ws-house01-on'], center: 'wastepower', ground: ground('settlement'), link: gangway,
+  ...meadow, many: ALL, one: ALL, low: [0, 2, 4, 6, 8, 10].map(n => `ws-m-shack${n}-on`), center: 'wastepower', ground: ground('settlement'), link: gangway,
 };
