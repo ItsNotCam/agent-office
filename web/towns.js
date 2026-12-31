@@ -1,18 +1,21 @@
 // The cities on the map: what each one looks like for the chats it has, and where it is.
-import {ONE, top} from './city.js';
+import {biome, named} from './biomes.js';
+import {top} from './city.js';
 import {rng} from './ground.js';
 import {dice, far, toPx, toTile} from './dice.js';
 
 export {far, toPx, toTile};
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
-const LOW = ['low-shops', 'low-flats', 'low-houses', 'low-school', 'low-houses', 'low-depot'], LOTS = 46;
+const LOTS = 46;
 
 // ---------- one city ----------
 
-// Where a city's streets and building plots are, from its middle out. It only depends on the repo, so a city that grows gets more of the same.
+// Where a city's streets and building plots are, from its middle out. It only depends on the repo and the biome, so a city that grows gets more of the same.
 const plans = new Map();
-function plan(key) {
-  if (plans.has(key)) return plans.get(key);
+function plan(key, kind) {
+  const id = `${kind} ${key}`, own = biome(kind).towns.plan;
+  if (plans.has(id)) return plans.get(id);
+  if (own) return plans.set(id, own(key, rng(`plan ${key}`), LOTS)).get(id);
   const r = rng(`plan ${key}`), streets = [], first = r() * Math.PI;
   const wave = () => {
     const p = r() * 6, q = r() * 6, m = .9 + r() * 1.3;
@@ -40,23 +43,23 @@ function plan(key) {
     const room = 3.1 + r() * .5;
     if (!lots.some(o => apart(o, at) < room) && !road.some(o => apart(o, at) < 2.05)) lots.push(at);
   }
-  plans.set(key, {streets, lots});
-  return plans.get(key);
+  plans.set(id, {streets, lots});
+  return plans.get(id);
 }
 
 // The city for `k` chats: `used` is its buildings, `hut` the plot of its own data center, `ext` how far out it reaches and `level` how high it lies.
 // `box` is the room it takes on the page, from its middle. Subagents make no difference.
-function raise({key, k}, wet) {
-  const {streets, lots} = plan(key), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
+function raise({key, k}, kind) {
+  const {towns: {level: [least, span]}, city: {one, low}} = biome(kind), {streets, lots} = plan(key, kind), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
   const hut = lots.slice(0, 5).reduce((p, q) => q[0] + q[1] > p[0] + p[1] ? q : p);  // rather at the front, with nothing tall before it
   const hides = ([x, y]) => { const u = x - hut[0], v = y - hut[1]; return Math.abs(u - v) < 5.6 && u + v > 0 && u + v < 14; };
   let built = 0;
   const used = lots.filter(q => q !== hut).slice(0, n).map(([x, y], i) => {
     const u = dice(`${key} plot ${i}`), m = hides([x, y]) || built === towers ? Math.max(i, towers) : built++;
-    if (m >= towers) return {x, y, tall: 0, name: LOW[Math.min(LOW.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
-    return {x, y, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: ONE[Math.floor(dice(`${key} style ${m}`) * ONE.length)]};
+    if (m >= towers) return {x, y, tall: 0, name: low[Math.min(low.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
+    return {x, y, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: one[Math.floor(dice(`${key} style ${m}`) * one.length)]};
   });
-  const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = wet ? 9 + Math.round(dice(`${key} level`) * 11) : 8 + Math.round(dice(`${key} level`) * 60),  // an island is low
+  const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = least + Math.round(dice(`${key} level`) * span),
      box = [1e9, 1e9, -1e9, -1e9];
   for (const q of plots) {
     const [sx, sy] = toPx(q.x, q.y), up = q.up ?? (q.tall ? 30 + q.tall * 11 + top(q.style) : 34);
@@ -134,11 +137,11 @@ function saved(name) {
 }
 // Every city, `cities` being [{key, k: how many chats}], and the data center: where its middle is as a tile, `x` and `y`, and the room it takes on the page.
 // They stay where they were, until the map has become twice as roomy as it has to be.
-// In an archipelago they're further apart, with the sea between them.
-export function settle(cities, biome) {
-  const wet = biome === 'archipelago', name = wet ? 'map archipelago' : 'map', [across, down, gap] = wet ? [124, 74, 9] : [34, 26, 0];
+// How much room there is between them is the biome's to say, and so each biome has places of its own.
+export function settle(cities, key) {
+  const {across, down, gap} = biome(key).towns, name = named('map', key);
   const sized = cities.map(c => {
-    const made = raise(c, wet), [l, t, r, b] = made.box;
+    const made = raise(c, key), [l, t, r, b] = made.box;
     return {key: c.key, k: c.k, ...made, gap, wide: Math.max((r - l) / 2, 150) + across, high: (b - t + SIGN) / 2 + down, off: [(l + r) / 2, (t - SIGN + b) / 2]};
   });
   const had = saved(name), start = fresh(sized), old = had.center && sized.some(c => had.at[c.key]) ? carryOn(sized, had) : null, placed = old && area(old) <= 2 * area(start) ? old : start;

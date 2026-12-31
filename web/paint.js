@@ -1,23 +1,18 @@
 // Paints the land of a map: meadows, woods, fields and water, and on them the cities' streets and the railway.
 import {WHERE} from './atlas.js';
+import {biome} from './biomes.js';
 import {fast, plain} from './fast.js';
-import {BANK, BAYER, CELL, STAGE, hills, patches, pen, rgb, rng, sheetOf, thin, tiled} from './ground.js';
-import * as isles from './isles.js';
+import {BAYER, CELL, STAGE, hills, patches, pen, rgb, rng, sheetOf, thin, tiled} from './ground.js';
 import {mountain} from './mountain.js';
 import {solids} from './shapes.js';
 
-export const GRASS = [0x23472c, 0x2b5531, 0x356336, 0x42733c].map(rgb), WATER = [0x17406a, 0x1e5080, 0x2c6a9a].map(rgb), SHORE = rgb(0x8a7a4c);
-const EARTH = [0x3d2c22, 0x523b29].map(rgb);  // the side of a bank
-export const CROPS = [[0x5a4227, 0x6b4f2c], [0x3f7038, 0x4e8440], [0x8a6f2e, 0xa1843a], [0x35623a, 0x457a42]].map(p => p.map(rgb));
+// The colours of the biome that's there when nobody says which, for what doesn't ask a biome yet.
+export const {grass: GRASS, water: WATER, crops: CROPS, paving: PAVING, dirt: DIRT} = biome().paint;
 // From here on colours are packed into one number each, as the picture has them.
 const pack = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, packed = list => list.map(h => pack(rgb(h)));
-// Streets and paving, as paving stones, paler ones, curb, road and the line on it: dim where every chat is dormant, brighter where any is awake.
-export const PAVING = [[0x34333f, 0x393945, 0x474755, 0x23222b, 0x4b4840], [0x56566a, 0x5e5f74, 0x9091a6, 0x3b3b4a, 0xe8c266]], DIRT = 0x4a4234;
 // The flat map has a byte for every pixel, 0 where there's nothing: in a city that's asleep 1 and 2 are its paving, 3 the curb, 4 the road and 5 the line,
 // and in one that's awake the same from 6 on. The dirt tracks out of town are 11.
-const [ASLEEP, AWAKE] = [1, 6].map(n => ({pave: [n, n + 1], curb: n + 2, road: n + 3, line: n + 4})), DIRTY = 11, FLAT = [0, ...PAVING.flat(), DIRT];
-const [SLEEPER, RAIL, COPE] = packed([0x64503f, 0xaab0c0, 0xaaa190]), BALLAST = packed([0x3b3841, 0x45414a]);
-const STONE = packed([0x8d8577, 0x7b7468, 0x69635a]), DIM = packed([0x4a4640, 0x3f3b37]);  // a bridge's wall in front, and the one behind it
+const [ASLEEP, AWAKE] = [1, 6].map(n => ({pave: [n, n + 1], curb: n + 2, road: n + 3, line: n + 4})), DIRTY = 11;
 
 // What's at a spot of the finished picture, for snow to lie on: CLEAR stays bare, which is water, track, and the sides of trees and mountains. TOP is the top
 // of a tree or a mountain. BUSY streets have traffic, and QUIET ones are in a city that's asleep. SHADE is in a building's shadow, DEEP right at the
@@ -29,10 +24,10 @@ const ARCH = 20;  // points of the line that an arch of a bridge spans, at most
 const grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 
 // A coarse picture of the land, to show while the real one is painted. It has the grass and the water, and nothing that people built.
-export function sketch({cols, rows, cells, pond, green, edge, W, H, biome}) {
-  const small = sheetOf(cols, rows), c = pen(small), image = c.createImageData(cols, rows), d = image.data;
+export function sketch({cols, rows, cells, pond, green, edge, W, H, biome: key}) {
+  const {inks, coarse} = biome(key).paint, small = sheetOf(cols, rows), c = pen(small), image = c.createImageData(cols, rows), d = image.data;
   for (let k = 0; k < cells; k++) {
-    const ink = biome ? isles.INKS[isles.pick(pond[k], green[k], k % cols, Math.floor(k / cols))] : pond[k] > 0 ? WATER[1] : GRASS[Math.max(0, Math.min(3, Math.floor(green[k] + .5)))], f = edge(k % cols * CELL, Math.floor(k / cols) * CELL);
+    const ink = inks[coarse(pond[k], green[k], k % cols, Math.floor(k / cols))], f = edge(k % cols * CELL, Math.floor(k / cols) * CELL);
     for (let n = 0; n < 3; n++) d[k * 4 + n] = STAGE[n] + (ink[n] - STAGE[n]) * f;
     d[k * 4 + 3] = 255;
   }
@@ -88,14 +83,13 @@ function packet(quick, whole, more) {
 // ---------- wild land, lifted to its height ----------
 
 // Each of its pixels is two by two of the map's. `from` says which row of the flat map each of them shows, so that later on it's known what's behind a hill.
-const MEADOW = [...WATER, SHORE, ...GRASS, ...CROPS.flat(), ...EARTH], WET = 0, SAND = 3, GREEN = 4, CROP = 8, BARE = 16;
-function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green, biome}, {east, south, glow}, kind, quick) {
-  const w = W / 2, h = H / 2, take = quick?.take ?? plain, INKS = biome ? isles.INKS : MEADOW, sunk = biome ? 0 : BANK, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
+function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green, sunk, biome: key}, {east, south, glow}, kind, quick) {
+  const w = W / 2, h = H / 2, take = quick?.take ?? plain, {inks: INKS, pick, quick: variant} = biome(key).paint, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
   for (const q of fields) {
     const [u, v] = dot(q.x, q.y), wide = q.near * 23, high = wide / 2;
     for (let j = Math.max(0, v - high & ~1); j < Math.min(H, v + high); j += 2) for (let i = Math.max(0, u - wide & ~1); i < Math.min(W, u + wide); i += 2) {
       const [x, y] = tile(i, j), a = (x - q.x) * q.c + (y - q.y) * q.s, b = (y - q.y) * q.c - (x - q.x) * q.s;
-      if (Math.abs(a) < q.long && Math.abs(b) < q.wide + Math.sin(a * .8 + q.x) * .25) crops[(j >> 1) * w + (i >> 1)] = CROP + q.crop * 2 + +((b / q.step % 1 + 1) % 1 >= .5);
+      if (Math.abs(a) < q.long && Math.abs(b) < q.wide + Math.sin(a * .8 + q.x) * .25) crops[(j >> 1) * w + (i >> 1)] = 1 + q.crop * 2 + +((b / q.step % 1 + 1) % 1 >= .5);
     }
   }
   for (const [a, b] of spans) for (let n = a; n <= b; n++) for (let side = -.55; side <= .55; side += .1) {  // under the bridges
@@ -112,8 +106,8 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
     whole[k] = pack(one);
   })));
   const [S0, S1, S2] = STAGE, columns = Array.from({length: 6}, () => new Float32Array(rows)), maps = [rise, east, south, glow, pond, green];
-  if (quick) {
-    const about = packet(quick, [w, h, cols, rows, ...maps.map(f => take(Float32Array, f)), take(Float32Array, 6 * rows), crops, shadow, kind, dots, from, parts, whole, biome ? take(Float32Array, patches()) : 0], [...STAGE, ...BAYER]);
+  if (quick && variant != null) {  // only where WebAssembly has the same as `pick`
+    const about = packet(quick, [w, h, cols, rows, ...maps.map(f => take(Float32Array, f)), take(Float32Array, 6 * rows), crops, shadow, kind, dots, from, parts, whole, take(Float32Array, patches()), variant], [...STAGE, ...BAYER, sunk]);
     for (; done.i < w; done.i += 32) quick.wild(about, done.i, Math.min(w, done.i + 32));
     return {dots, from};
   }
@@ -134,8 +128,8 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
         const crop = crops[k], dark = shadow[k], what = deep > 0 ? CLEAR : LAND;
         for (let v = Math.max(0, Math.min(row, last + 1)); v <= (row > last ? row : last) && v < h; v++) {
           const b = BAYER[(v & 3) * 4 + (i & 3)], m = v * w + i;
-          const face = !biome && deep > 0 && !pool && last >= 0 && v < row;  // the far bank, seen from across the water
-          const ink = biome ? isles.pick(deep, tint, i, v) : face ? BARE + +(v - last > 1 + b) : deep > 0 ? WET + Math.min(2, Math.max(0, Math.floor(2.4 - deep * 2.2 + b))) : deep > -.28 ? SAND : crop || GREEN + Math.max(0, Math.min(3, Math.floor(tint + b * .5 + .25)));
+          const face = sunk && deep > 0 && !pool && last >= 0 && v < row ? v - last : 0;  // how far down the far bank, seen from across sunken water
+          const ink = pick(deep, tint, i, v, b, crop, face);
           const q = ink * 14 + (deep > 0 ? 3 : Math.max(0, Math.min(6, Math.round(slope * 6 + (b - .5) * .3) + 3))) * 2 + dark;
           if (f === 1) dots[m] = whole[q];
           else {
@@ -289,7 +283,10 @@ function* streetsOf({W, H, dot, tile, yards, streets, awake: lively, lots = []},
 // The streets lifted to the height of the land, and the railway on top.
 function* built(land, {east, south, glow}, from, kind, d, quick) {
   const {W, H, cols, rise, pond, field, over, run, natural, bored, bridge, spans, line, sunk} = land, N = line.length;
-  let flat = yield* streetsOf(land, quick?.take ?? plain);
+  const own = biome(land.biome).paint, take = quick?.take ?? plain, FLAT = [0, ...own.paving.flat(), own.dirt];
+  // The streets are the biome's to draw, or to leave out.
+  let flat = own.streets === false ? take(Uint8Array, W * H) : yield* (own.streets ? own.streets(land, take, {asleep: ASLEEP, awake: AWAKE, dirt: DIRTY, usual: streetsOf, footprint, outside, box, grain}) : streetsOf(land, take));
+  if (quick && flat.buffer !== kind.buffer) flat = take(Uint8Array, flat);  // WebAssembly only sees what's in its own memory
   yield;
   const blend = (p, f) => {  // a packed colour faded into the dark
     if (f === 1) return p;
@@ -322,6 +319,8 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
   flat = null;  // as big as the map, and done with
 
   const spot = (u, v, p, f) => { if (u >= 0 && v >= 0 && u < W && v < H) d[v * W + u] = blend(p, f), kind[(v >> 1) * (W / 2) + (u >> 1)] = CLEAR; };
+  if (own.railway) return yield* own.railway(land, {spot, glow, pack, grain});
+  const [SLEEPER, RAIL, COPE] = packed([own.rails.sleeper, own.rails.rail, own.rails.cope]), BALLAST = packed(own.rails.ballast), STONE = packed(own.bridge.stone), DIM = packed(own.bridge.dim);
   // Bridges: stone arches down to the ground or the water. `t` is how far along its arch a spot is.
   for (const [a, b] of spans) {
     const arches = Math.max(1, Math.round((b - a) / ARCH));
@@ -352,7 +351,7 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
     for (let i = 0; i < k; i++) {
       const x = Math.round(u1 + (u2 - u1) * i / k), y = Math.round(y1 + (y2 - y1) * i / k);
       spot(x, y, p, f);
-      if (p === COPE) spot(x, y - 1, p, f);
+      if (Math.abs(side) > .4) spot(x, y - 1, p, f);  // the cope of a bridge
     }
   };
   const open = [...line.keys()].filter(n => !bored[n]), grit = (x, y) => BALLAST[+(grain(x, y) > .6)];
@@ -370,7 +369,8 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
 // What grows and stands out there, as [u, v, sprite or picture, height]. `hidden(u, v, at)` says what's behind a hill, and so left out. A mountain
 // fades into the dark at the edge of the map, unless they're to be `plain`.
 export function* scatter(land, hidden = () => false, plain = false) {
-  if (land.biome) return yield* isles.wilds(land, hidden, plain);
+  const own = biome(land.biome).paint.scatter;
+  if (own) return yield* own(land, hidden, plain);
   const {W, H, tile, rim, edge, field, rise, pond, clear, wet, fields} = land, r = rng('trees'), woods = hills('woods', 9), dry = (u, v) => field(pond, u, v) < -.3;
   const all = [];
   for (let py = 0; py < H; py += 11) for (let px = 0; px < W; px += 20) {
@@ -404,8 +404,8 @@ export function* scatter(land, hidden = () => false, plain = false) {
 }
 function* grow(c, sheet, land, from, kind) {
   const {W, H, edge} = land, all = yield* scatter(land, (u, v, at) => at < 0 || at < H && from[(at >> 1) * (W / 2) + (u >> 1)] * 2 > v + 8);
-  const dim = dimmed(sheet, land.biome ? isles.GROWS : ['tree', 'bush', 'sheep']);
-  if (land.biome) isles.decks(c, land);
+  const {grows, over} = biome(land.biome).paint, dim = dimmed(sheet, grows);
+  over?.(c, land);
   for (const [u, v, what, z] of all.sort((p, q) => p[1] - q[1])) {
     if (what.width) { c.globalAlpha = 1, c.drawImage(what, Math.round(u - what.width / 2), Math.round(v - z - what.height + 16)); continue; }
     const [, , , , ax, ay] = WHERE[what];

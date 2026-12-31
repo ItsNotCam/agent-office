@@ -106,7 +106,7 @@ export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quic
     green[k] = tone(x, y) * 4.4 - .2 - ease((inland - 1) / 4) * .9;
   }
   const piers = jetties(g, pond, streets, line);
-  return {biome: 'archipelago', peaks, piers, ...lanes(g, pond, rail, piers, peaks), smoke: peaks.find(p => p.kind === 'volcano') ?? null, light: beacon(g, pond, clear, all)};
+  return {peaks, piers, ...lanes(g, pond, rail, piers, peaks), smoke: peaks.find(p => p.kind === 'volcano') ?? null, light: beacon(g, pond, clear, all)};
 }
 // The sea before anything is known but where its cities are.
 export const open = levels => (x, y) => Math.min(...levels.map(([a, b, r]) => Math.hypot(x - a, y - b) - r - 1));
