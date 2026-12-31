@@ -83,7 +83,7 @@ function draw(canvas, at) {
   weather.draw(c, part, unit);
   if (air.shelter) {  // what's under a roof is cut out of it again, and the clouds come after that
     c.globalCompositeOperation = 'destination-out', c.fillStyle = '#000';
-    if (weather.now.rain || weather.now.snow || weather.now.fog) for (const line of air.shelter.sky(scene)) c.beginPath(), line.forEach(([u, v], n) => c[n ? 'lineTo' : 'moveTo'](u * k, v * k)), c.fill();
+    if (weather.now.rain || weather.now.snow || weather.now.fog) for (const line of air.shelter(scene)) c.beginPath(), line.forEach(([u, v], n) => c[n ? 'lineTo' : 'moveTo'](u * k, v * k)), c.fill();
     c.globalCompositeOperation = 'source-over', over(), c.setTransform(1, 0, 0, 1, -x, -y);
   }
   if (air.draw) c.save(), c.imageSmoothingEnabled = false, air.draw(c, part, unit, time, weather.now, scene), c.restore();  // at a standstill with reduced motion, as `time` stays 0

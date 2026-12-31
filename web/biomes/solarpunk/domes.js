@@ -29,10 +29,7 @@ export function domes(land) {
       const [x, y] = line[n], [u, v] = line[(n + 1) % N], a = Math.hypot(x - d.x, y - d.y) - d.R, b = Math.hypot(u - d.x, v - d.y) - d.R;
       if (a * b > 0 || a === b) continue;
       const f = a / (a - b), way = Math.atan2(v - y, u - x), near = [];
-      for (let k = -110; k <= 110; k++) {  // the deck close to it, from side to side
-        const p = line[(n + k + N) % N], q = line[(n + k + 1 + N) % N], z = run[(n + k + N) % N], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-        for (let e = 0; e < 1; e += .25) for (let w = -.6; w <= .6; w += .05) near.push([p[0] + (q[0] - p[0]) * e - (q[1] - p[1]) / l * w, p[1] + (q[1] - p[1]) * e + (q[0] - p[0]) / l * w, z]);
-      }
+      for (let k = -110; k <= 110; k++) near.push([line[(n + k + N) % N], line[(n + k + 1 + N) % N], run[(n + k + N) % N]]);  // the deck close to it, piece by piece
       gates.push({a: Math.atan2(y + (v - y) * f - d.y, x + (u - x) * f - d.x), x: x + (u - x) * f, y: y + (v - y) * f, z: run[n], way, n, near});
     }
     return {...d, high: Math.round(high), gates};
@@ -53,22 +50,23 @@ function easel(w, h) {
   const img = sheetOf(w, h), c = pen(img), image = c.createImageData(w, h), d = image.data;
   return {
     img, w, h,
-    put(x, y, [r, g, b], a = 255) {
+    data: new Uint32Array(d.buffer),
+    put(x, y, ink, a = 255) {
       x = Math.round(x), y = Math.round(y);
       if (x < 0 || y < 0 || x >= w || y >= h) return;
       const k = (y * w + x) * 4;
-      d[k] = r, d[k + 1] = g, d[k + 2] = b, d[k + 3] = a;
+      d[k] = ink[0], d[k + 1] = ink[1], d[k + 2] = ink[2], d[k + 3] = a;
     },
     done() { c.putImageData(image, 0, 0); return img; },
   };
 }
 // The spot on the page of a point of the glass, from the middle of the city at the foot of its glass: `t` is how far up it is as an angle, and `a` where round it.
-export const onGlass = ({R, high}, a, t) => { const r = R * Math.cos(t); return [(Math.cos(a) - Math.sin(a)) * r * 16, (Math.cos(a) + Math.sin(a)) * r * 8 - high * Math.sin(t)]; };
+const onGlass = ({R, high}, a, t) => { const r = R * Math.cos(t); return [(Math.cos(a) - Math.sin(a)) * r * 16, (Math.cos(a) + Math.sin(a)) * r * 8 - high * Math.sin(t)]; };
 // Whether that's on the side we see from outside. The rest we see from within, through the glass.
-export const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Math.cos(t) / R + Math.sin(t) / high * SLANT > 0;
+const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Math.cos(t) / R + Math.sin(t) / high * SLANT > 0;
 
 // How near a point of the glass is to its outline: 1 there, and 0 where we look straight in. The steel fades away by it, so that nothing runs across the offices.
-export function rim({R, high}, a, t) {
+function rim({R, high}, a, t) {
   const u = Math.cos(t) * Math.cos(a) / R, v = Math.cos(t) * Math.sin(a) / R, w = Math.sin(t) / high * 16;
   return Math.max(0, Math.min(1, (.62 - ((u + v) * .612 + w * .5) / Math.hypot(u, v, w)) / .3));
 }
@@ -91,24 +89,31 @@ export function glass(dome, faint = false) {
   if (faint) return made;  // a city is always seen by day
   return shining({...made, lit: pane(dome, true).img, whole: true});
 }
-// Makes a picture draw itself in the light of the hour, on the graphics card: `lit` is what its lights add to it, or all of it with its lights on if that's
+// A picture in the light of the hour, made on the graphics card and kept until that changes: hour => picture.
+export function tinted(img) {
+  let shade = null, stamp;
+  return hour => {
+    if (!hour) return img;
+    if (stamp === hour.stamp) return shade;
+    const w = img.width, h = img.height, k = (shade ??= sheetOf(w, h)).getContext('2d'), light = hour.light.slice(0, 3), put = how => { k.globalCompositeOperation = how, k.drawImage(img, 0, 0); };
+    k.clearRect(0, 0, w, h), put('source-over');
+    k.globalCompositeOperation = 'multiply', k.fillStyle = `rgb(${light.map(n => Math.round(n * 255))})`, k.fillRect(0, 0, w, h);
+    k.globalCompositeOperation = 'lighter', k.fillStyle = `rgb(${light.map((n, q) => Math.round([21, 17, 29][q] * (1 - n)))})`, k.fillRect(0, 0, w, h);  // nothing gets darker than the stage
+    put('destination-in'), k.globalCompositeOperation = 'source-over', stamp = hour.stamp;
+    return shade;
+  };
+}
+// How far the lamps are on, from 0 to 1.
+export const lamps = hour => hour ? Math.max(0, Math.min(1, (hour.light[3] - .1) / .4)) : 0;
+// Makes a picture draw itself in the light of the hour: `lit` is what its lights add to it, or all of it with its lights on if that's
 // `whole`. The framework tints such pictures dot by dot, and there are hundreds of these, some as large as a city.
 export function shining(art) {
-  let shade = null, stamp;
+  const shade = art.img && tinted(art.img);
   return {...art, draw(c, scene, hour) {
-    const {img, lit, whole, ax, ay} = art, [l, t, r, b] = scene.part, u = scene.snap(scene.left + (this.x - this.y) * 16 - ax, true), v = scene.snap(scene.top + (this.x + this.y) * 8 - (this.z ?? 0) - ay, true), w = (img ?? lit).width, h = (img ?? lit).height;
+    const {img, lit, whole, ax, ay} = art, [l, t, r, b] = scene.part, u = scene.snap(scene.left + (this.x - this.y) * 16 - ax, true), v = scene.snap(scene.top + (this.x + this.y) * 8 - (this.z ?? 0) - ay, true), {width: w, height: h} = img ?? lit;
     if (u > r || v > b || u + w < l || v + h < t) return;
-    const on = hour ? Math.max(0, Math.min(1, (hour.light[3] - .1) / .4)) : 0, had = c.globalAlpha;
-    if (img && !(whole && on === 1)) {
-      if (hour && stamp !== hour.stamp) {
-        const k = (shade ??= sheetOf(w, h)).getContext('2d'), put = how => { k.globalCompositeOperation = how, k.drawImage(img, 0, 0); };
-        k.clearRect(0, 0, w, h), put('source-over');
-        k.globalCompositeOperation = 'multiply', k.fillStyle = `rgb(${hour.light.slice(0, 3).map(n => Math.round(n * 255))})`, k.fillRect(0, 0, w, h);
-        k.globalCompositeOperation = 'lighter', k.fillStyle = `rgb(${hour.light.slice(0, 3).map((n, q) => Math.round([21, 17, 29][q] * (1 - n)))})`, k.fillRect(0, 0, w, h);  // nothing gets darker than the stage
-        put('destination-in'), k.globalCompositeOperation = 'source-over', stamp = hour.stamp;
-      }
-      c.globalAlpha = had * (whole ? 1 - on : 1), c.drawImage(hour ? shade : img, u, v);
-    }
+    const on = lamps(hour), had = c.globalAlpha;
+    if (img && !(whole && on === 1)) c.globalAlpha = had * (whole ? 1 - on : 1), c.drawImage(shade(hour), u, v);
     if (on && lit) c.globalAlpha = had * on, c.drawImage(lit, u, v);
     c.globalAlpha = had;
   }};
@@ -168,23 +173,35 @@ const LOW = 46, POST = .5;  // as far down as a wall can reach, and how wide the
 // The wall from one angle to another, as `{img, ax, ay, x, y, z, a}`, drawn from outside where that's the side we see, and else from inside. `foot(x, y)` is how high the land outside is.
 export function wall(dome, from, to, foot, inner = false) {
   const {x: cx, y: cy, R, level, gates, wall: tall = WALL} = dome, mid = (from + to) / 2, mx = cx + Math.cos(mid) * R, my = cy + Math.sin(mid) * R;
-  const half = Math.ceil((to - from) * R * OVER / 2) + 26, up = Math.ceil((to - from) * R * SLANT / 2) + tall + 46, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put: dot, done} = easel(2 * half, up + down), lamps = easel(2 * half, up + down);
-  const steps = Math.ceil((to - from) * R * 48), spot = (a, r) => { const x = cx + Math.cos(a) * r - mx, y = cy + Math.sin(a) * r - my; return [half + (x - y) * 16, up + (x + y) * 8]; };
+  const half = Math.ceil((to - from) * R * OVER / 2) + 26, up = Math.ceil((to - from) * R * SLANT / 2) + tall + 46, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, W = 2 * half, H = up + down, {data, done} = easel(W, H), lights = easel(W, H);
+  const steps = Math.ceil((to - from) * R * 26), spot = (a, r) => { const x = cx + Math.cos(a) * r - mx, y = cy + Math.sin(a) * r - my; return [half + (x - y) * 16, up + (x + y) * 8]; };
   // The viaduct is painted into the land. Where it runs along before the wall, that has to stay clear of it.
   const free = new Uint8Array(2 * half * (up + down));
-  for (const g of gates) if (g.near) for (const [x, y, z] of g.near) {
-    const out = Math.hypot(x - cx, y - cy) - R;
-    if (inner ? out > -.12 : out < .12) continue;
-    const i = Math.round(half + (x - mx - y + my) * 16), j = Math.round(up + (x - mx + y - my) * 8 - z + level);
-    for (let v = j; v < j + 7; v++) for (let u = i - 1; u < i + 2; u++) if (u >= 0 && v >= 0 && u < 2 * half && v < up + down) free[v * 2 * half + u] = 1;
+  const place = (x, y, z) => [Math.round(half + (x - mx - y + my) * 16), Math.round(up + (x - mx + y - my) * 8 - z + level)];
+  for (const g of gates) for (const [p, q, z] of g.near ?? []) {
+    const [h, m] = place(p[0], p[1], z), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    if (h < -40 || h > W + 40 || m < -40 || m > H + 40) continue;  // nowhere near this piece of the wall
+    for (let e = 0; e < 1; e += .25) for (let w = -.6; w <= .6; w += .05) {  // from side to side
+      const x = p[0] + (q[0] - p[0]) * e - (q[1] - p[1]) / l * w, y = p[1] + (q[1] - p[1]) * e + (q[0] - p[0]) / l * w, out = Math.hypot(x - cx, y - cy) - R;
+      if (inner ? out > -.12 : out < .12) continue;
+      const [i, j] = place(x, y, z);
+      for (let v = j; v < j + 7; v++) for (let u = i - 1; u < i + 2; u++) if (u >= 0 && v >= 0 && u < 2 * half && v < up + down) free[v * 2 * half + u] = 1;
+    }
   }
-  const put = (x, y, ink) => { x = Math.round(x), y = Math.round(y); if (free[y * 2 * half + x]) return; dot(x, y, ink), lamps.put(x, y, ink, ink === STRIP ? 255 : 0); };  // what's drawn over a lamp puts it out
+  // Straight into the pictures, as there are hundreds of these walls. What's drawn over a lamp puts it out.
+  const put = (x, y, ink) => {
+    x = Math.round(x), y = Math.round(y);
+    const k = y * W + x;
+    if (x < 0 || y < 0 || x >= W || y >= H || free[k]) return;
+    data[k] = (255 << 24 | ink[2] << 16 | ink[1] << 8 | ink[0]) >>> 0, lights.data[k] = ink === STRIP ? data[k] : 0;
+  };
   const lit = a => { const turn = (Math.sin(a) - Math.cos(a)) / Math.SQRT2 * (inner ? -1 : 1); return turn > .55 ? 4 : turn > -.1 ? 3 : 2; };  // light comes from the left
   const base = a => inner ? 0 : Math.max(-LOW, foot(cx + Math.cos(a) * (R + .9), cy + Math.sin(a) * (R + .9)) - level - 1);
   const column = (a, r, top, low, shade, gold) => {
     const [x, y] = spot(a, r);
+    const seams = [0, .5, -.5].map(by => Math.floor(a * R * 2.2 + by) !== Math.floor((a + .03) * R * 2.2 + by));  // whether there's one here in an even course, an odd one, and an odd one under the ground
     for (let z = Math.round(top); z >= low; z--) {
-      const down = top - z, joint = z % 7 === 0 || Math.floor(a * R * 2.2 + (Math.floor(z / 7) % 2) * .5) !== Math.floor((a + .03) * R * 2.2 + (Math.floor(z / 7) % 2) * .5) && Math.floor(z) % 2 === 0;
+      const down = top - z, odd = Math.floor(z / 7) % 2, joint = z % 7 === 0 || z % 2 === 0 && seams[odd < 0 ? 2 : odd];
       const ink = down < 2 ? CAST[Math.min(5, shade + 1)] : gold && down >= 3 && down < 4 ? STRIP : CAST[Math.max(0, shade - (joint ? 1 : 0) - (z < low + 5 ? 1 : 0))];
       put(x, y - z, ink), put(x + 1, y - z, ink);
     }
@@ -195,10 +212,11 @@ export function wall(dome, from, to, foot, inner = false) {
       if (!inner) column(a, R, gate.z - level - 1, base(a), 1, false);
       continue;
     }
-    column(a, R, tall, base(a), lit(a), true);
+    const low = base(a);
+    column(a, R, tall, low, lit(a), true);
     if (gate) continue;
     const post = apart(a, ribAt(Math.round(a / 2 / Math.PI * RIBS - .5))) * R;  // a buttress under every rib
-    if (post < .3) column(a, R + (inner ? -.2 : .24), tall - 2 + (post < .2 ? 1 : 0), base(a), Math.min(5, lit(a) + 1), false);
+    if (post < .3) column(a, R + (inner ? -.2 : .24), tall - 2 + (post < .2 ? 1 : 0), low, Math.min(5, lit(a) + 1), false);
   }
   // A gate is an arch of marble and gold between two round towers with golden caps, and there are lamps in it.
   for (const g of gates) {
@@ -222,7 +240,7 @@ export function wall(dome, from, to, foot, inner = false) {
       for (let z = 0; z < 4; z++) put(x, y - top - 6 - z, z > 2 ? STRIP : GOLD);
     }
   }
-  return {img: done(), lit: lamps.done(), ax: half, ay: up, x: mx, y: my, z: level, a: mid};
+  return {img: done(), lit: lights.done(), ax: half, ay: up, x: mx, y: my, z: level, a: mid};
 }
 // The far side of a dome, drawn straight onto the picture of the land: its wall from within, and the ribs that stand behind the buildings.
 export function behind(c, land) {

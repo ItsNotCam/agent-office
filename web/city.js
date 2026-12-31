@@ -46,6 +46,7 @@ function crop(s, blocks, dc) {
 const AWAY = 4, PACE = 4;  // seconds, and tiles/s
 function overhead(s, flier) {
   const to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.over ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
+  s.over = null;  // from here on that's what a scene draws over everything, see scene.js
   const across = (s.w / 2 - s.left) / 16, down = (s.h / 2 - s.top + high) / 8, [u, v] = [(down + across) / 2, (down - across) / 2];
   const now = () => {
     const k = Math.floor(s.clock / every), far = (s.clock - k * every) * PACE - to, way = k * 2.4 + .5, aside = (k * 7 % 5 - 2) * 1.2;

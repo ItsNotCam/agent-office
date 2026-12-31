@@ -243,12 +243,12 @@ function draw(s, dt) {
   aim(dt);
   const inner = flying() ? fly(s, dt) : look(s, dt), eye = out && !flying() ? chase(s, dt, inner) : inner, view = matrix(eye, wide, high), cab = !out && !flying();
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel, open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0);  // how much of the weather gets to you
-  const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
-  const haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
+  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog, night}, haze: murk} = feel, open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0);  // how much of the weather gets to you
+  const thick = weather.fog, [sky, top] = [0, 1].map(n => shade(mixed(mixed(clear[n], dull[n], grey), fog[n], thick)).map((v, k) => v * (1 + ((night?.[n][k] ?? 1) - 1) * lamps)));
+  const haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, own = feel.own?.(weather) ?? 0;
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);
-    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
+    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform2f(at('u_weather'), thick, own), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
     gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
@@ -384,7 +384,7 @@ function draw(s, dt) {
   // What's see-through comes last, both sides of it, the furthest first. What's solid and nearer hides it, and it hides nothing itself.
   const panes = on.glass && on.glass.panes(eye.eye, Math.min(lost, FAR), inView);
   if (panes?.many) {
-    at = use(card.glass), gl.uniform3f(at('u_weather'), weather.rain, weather.snow, thick);
+    at = use(card.glass);
     gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
     gl.bindVertexArray(on.glass.o.vao), gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, panes.i, 0, panes.many), gl.drawElements(gl.TRIANGLES, panes.many, gl.UNSIGNED_INT, 0);
     gl.depthMask(true);

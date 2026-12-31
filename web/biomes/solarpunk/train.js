@@ -1,6 +1,7 @@
 // The ride: over grey flats with wrecks and ruins on a white viaduct, towards the great lit domes, and through a gate into the green. ride.js builds what stands
 // there. This has the colours of it all, the sky, the glass, and the cab, which is of pale wood and brass.
 import meadow, {list, water} from '../meadow/train.js';
+import {bloom, told} from './bloom.js';
 import {within} from './domes.js';
 import {HUES, paint} from './land.js';
 import {glass, platform, railway, stand} from './ride.js';
@@ -111,8 +112,8 @@ void main() {
 
 // ---------- the glass ----------
 
-// A dome's panes between thin bars. From outside it shows the sky and the sun, more so where it curves away, and at night it's full of the light within. Rain
-// runs down it, snow lies on top of it, and in fog all beyond it is pale. Kind 2 is the roof of a station.
+// A dome's panes between thin bars. From outside it shows the sky and the sun, more so where it curves away, and at night it's full of the light within. In
+// a haze all beyond it is pale. Kind 2 is the roof of a station.
 const pane = `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {
     vec3 to = normalize(u_eye - p), r = reflect(-to, n), out_ = n * side;
     float away = distance(p, u_eye), rim = pow(1. - abs(dot(n, to)), 2.4), b = dots(gl_FragCoord.xy / 2.), lamps = smoothstep(.3, .9, u_on.x), day = 1. - lamps * .8;
@@ -124,19 +125,11 @@ const pane = `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {
     vec3 shine = mix(u_sky, u_high, clamp(r.z * 1.2, 0., 1.)) * vec3(.9, 1., .98);
     vec3 add = shine * a * day;
     float sun = dot(r, normalize(vec3(-.55, .62, .42)));
-    if (outside && u_on.x < .5) add += vec3(1., .92, .72) * (sun > .985 ? .62 : sun > .955 + b * .015 ? .3 : sun > .88 + b * .05 ? .1 : 0.) * max(0., 1. - 1.3 * max(u_weather.x, u_weather.y)) * (1. - u_weather.z);
+    if (outside && u_on.x < .5) add += vec3(1., .92, .72) * (sun > .985 ? .62 : sun > .955 + b * .015 ? .3 : sun > .88 + b * .05 ? .1 : 0.) * (1. - u_weather.x);
     // The lamps of the city in it.
     float warm = outside ? .2 + floor(rim * 6. + b) / 6. * .5 + .2 * smoothstep(.5, 0., out_.z) : .05 + rim * .1;
     add += vec3(1., .7, .36) * warm * lamps, a = mix(a, a * .5 + warm * .5, lamps);
-    if (u_weather.x > .02) {  // rain that runs down
-      vec2 q = vec2(uv.x * 9., uv.y * 1.7);
-      float row = floor(q.x), at_ = fract(q.y + u_on.w * (.5 + hash(vec2(row, 3.)) * .7) + hash(vec2(row, 1.))), wide = abs(fract(q.x) - .5 + sin(q.y * 9. + row) * .16);
-      if (away < 26. && hash(vec2(row, 5.)) < u_weather.x * .9 && at_ < .5 && wide < .07 + .08 * at_) add += u_sky * .3 * (1. - at_), a = max(a, .16);
-      add += u_sky * .05 * u_weather.x, a += .05 * u_weather.x;
-    }
-    if (u_weather.z > 0. && !outside) add = mix(add, u_sky, u_weather.z * .72), a = mix(a, 1., u_weather.z * .72);
-    float lies = u_on.z * smoothstep(.55, .95, out_.z) * step(noise(p.xy * 1.6) * .7 + b * .3, u_on.z * 1.2 * smoothstep(.5, .9, out_.z));
-    if (lies > 0.) add = mix(add, vec3(.88, .92, .98) * (outside ? 1. : .7) * u_tint, .75), a = mix(a, .8, .75);
+    if (u_weather.x > 0. && !outside) add = mix(add, u_sky, u_weather.x * .72), a = mix(a, 1., u_weather.x * .72);
     vec3 steel = vec3(.36, .41, .48) * u_tint + vec3(.5, .33, .14) * lamps;
     return vec4(mix(add, steel, lines), mix(a, 1., lines));
   }`;
@@ -193,15 +186,23 @@ export default {
       if (g > 8.6 && clump * .6 + tuft * .5 + (b - .5) * .2 < (g - 8.6) * .62) c = CREEP[clamp(int(floor(blade * 3.4 - .2)), 0, 2)];
       else if (fine > .05 && abs(noise(p * 1.9 + 60.) - .5) < .016 && broad > .42) c = mix(c, vec3(.22, .195, .185), fine);  // cracks
       if (speck > .992) c = vec3(.49, .29, .2);
+      // Where seeds came down in a bloom, thickest by the domes
+      float lush = u_weather.y * (1.15 + g * .05) - noise(p * .42 + 9.) * .95 - tuft * .22 - b * .06;
+      if (lush > 0. && deep < -.2) {
+        c = LAWN[clamp(int(floor(1.2 + lush * 5. + (blade - .5) * 2. - bump)), 0, 3)] * 1.12;
+        if (lush > .1 && noise(p * 2.3 + 30.) > .5 && speck * .7 + tuft * .5 > .78) c = BLOOM[int(hash(floor(p * 3.) + 5.) * 3.99)] * 1.2;
+      }
     }`,
   bank: `c = ASH[clamp(int(floor(noise3(floor(v_at * 20.) / 20. * 5.) * 5.)), 0, 5)];`,
   rock: '',
   plant, sky, pane, glass, stand, railway, platform, streets,
   over: null,
-  colours: {clear: [[.98, .86, .66], [.33, .62, .82]], grey: [[.6, .58, .56], [.42, .45, .5]], fog: [[.77, .73, .67], [.7, .68, .65]]},
+  colours: {clear: [[.98, .86, .66], [.33, .62, .82]], grey: [[.6, .58, .56], [.42, .45, .5]], fog: [[.77, .73, .67], [.7, .68, .65]], night: [[.92, .72, .62], [.62, .44, .44]]},
   // Under a dome the air is clear, and nothing falls. No snow lies there on the ground, and none on any sprite.
+  own: now => { told(now); return bloom().grown; },
+  // Sand in a storm, and seeds that drift by in a bloom
+  falls: now => { told(now); const {flying} = bloom(); return now.asked === 'storm' ? {much: now.fog, speed: 1.6, long: .16, ink: [.86, .7, .48, .5]} : {much: flying * .45, speed: .22, long: 0, near: .7, ink: [1, .9, .62, .95]}; },
   indoors: ([x, y], {land}) => Math.max(0, Math.min(1, within(land.domes)(x, y) * 1.2 + .3)),
-  shelter: {ground: 'v_is.y > 11.', things: 'kind == 1'},
   haze: {still: .0105, rain: .012, snow: .015, fog: .07},
   edge: (pond, low) => [low / 16, pond > .2 ? pond : -.8],
   tufts: null, stone: null, poles: false,

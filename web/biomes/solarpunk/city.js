@@ -4,6 +4,7 @@ import * as metro from '../../metro.js';
 import {lit} from '../../streets.js';
 import {rng} from '../../ground.js';
 import meadow from '../meadow/city.js';
+import {green, seeds, spots} from './bloom.js';
 import {BOATS, DRONES, airship, bikes, bird} from './craft.js';
 import {glass, wall} from './domes.js';
 import {LIFT, growth, lay, picture} from './garden.js';
@@ -66,7 +67,7 @@ function ground(s, plan) {
   plan.widen(...sides.map((v, k) => Math.round(v * share[k % 2])));
   s.backdrop = picture(garden, plan, s.bounds, s.left, s.top);
   s.over = dome.high + dome.wall + 14;  // the plane passes above the glass
-  s.domes = [dome], s.wild = garden.made.waste;  // for the weather, see air.js, and the snow
+  s.domes = [dome];  // for the weather, see air.js
 
   const order = (x, y) => y > track + .6 ? ORDER.before + (x + y) * .01 : x + y, {within, beyond, path} = garden.grown ??= growth(garden, plan), turning = [];
   const back = (a, b) => a.x + a.y - b.x - b.y, put = ({name, x, y, turns}) => {
@@ -97,6 +98,8 @@ function ground(s, plan) {
   garden.dusk = true;
   garden.walls.forEach((w, k) => figure(w, w.x, w.y, 0, k === cuts.length - 1 ? ORDER.behind : w.y > track ? ORDER.wall + k * .01 : w.x + w.y));
   figure(garden.glass ??= glass(dome, true), cx, cy, dome.wall, ORDER.glass);
+  const list = garden.seeds ??= spots(dome, garden.free);
+  figure(garden.green ??= green(list, DUSK + .2), cx, cy, 0, -1e5), figure(garden.flight ??= seeds(dome, list), cx, cy, 0, ORDER.birds + 1);
 
   if (kept?.key !== garden.key) {
     const r = rng(`sails ${garden.at}`), boats = lakes.filter(l => !bridges.some(([a, b]) => Math.hypot((a[0] + b[0]) / 2 - l.x, (a[1] + b[1]) / 2 - l.y) < 2.6) && [0, 1, 2, 3, 4, 5].every(k => water(l.x + Math.cos(k) * 1.5, l.y + Math.sin(k) * 1.5) > .1));

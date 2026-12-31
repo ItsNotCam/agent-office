@@ -2,6 +2,7 @@
 import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 import meadow from '../meadow/map.js';
 import {BOATS, DRONES, airship, bird, trains} from './craft.js';
+import {green, seeds, spots} from './bloom.js';
 import {WALL, domes, glass, shining, wall} from './domes.js';
 
 const AHEAD = Math.SQRT2;
@@ -29,18 +30,28 @@ function strips(land, d, key) {
 }
 // A dome is in pieces, as trains pass before its wall and behind it: stretches of the wall, each as near as it stands, and the glass over all that's inside.
 // All of that takes a while to draw, so it goes piece by piece, and the page stays quick meanwhile.
+// What's done is kept, as the map starts over whenever a city wakes up or falls asleep.
+const built = new WeakMap();
 function* still(land, figure, cities) {
-  const out = [];
+  const out = [], {field, pond, at, high, line} = land, all = domes(land);
+  // Where something can grow, and how high the land is there: out of the water, the domes and the way of the trains.
+  const free = (x, y) => field(pond, ...at(x, y)) > -.25 || all.some(d => Math.hypot(x - d.x, y - d.y) < d.R + 1.2) || line.some(([u, v]) => Math.abs(u - x) < 2.2 && Math.abs(v - y) < 2.2) ? null : high(x, y);
   for (const d of domes(land)) {
+    if (!built.has(d)) built.set(d, []);
+    const kept = built.get(d);
+    let nth = 0;
+    const once = make => kept[nth++] ??= make();
     const key = named(d, cities), town = d.center ? undefined : `town:${key}`, near = d.x + d.y;
     for (let k = 0; k < 32; k++) {
-      const from = -Math.PI / 4 + k / 32 * Math.PI, w = wall(d, from, from + Math.PI / 32, land.high);
-      out.push({...figure(shining(w), w.x, w.y, w.z, w.x + w.y), town});
+      const from = -Math.PI / 4 + k / 32 * Math.PI, w = once(() => shining(wall(d, from, from + Math.PI / 32, land.high)));
+      out.push({...figure(w, w.x, w.y, w.z, w.x + w.y), town});
       if (k % 4 === 3) yield;
     }
-    if (!d.center) out.push({...figure(strips(land, d, key), d.x, d.y, d.level, -1e5), town});
+    if (!d.center) out.push({...figure(once(() => strips(land, d, key)), d.x, d.y, d.level, -1e5), town});
     yield;
-    out.push({...figure(glass(d), d.x, d.y, d.level + WALL, near + d.R * AHEAD - .05), town});
+    out.push({...figure(once(() => glass(d)), d.x, d.y, d.level + WALL, near + d.R * AHEAD - .05), town});
+    const list = once(() => spots(d, free));
+    out.push({...figure(once(() => green(list)), d.x, d.y, 0, -1e5 + 1), town}, figure(once(() => seeds(d, list)), d.x, d.y, 0, 1e5));
     yield;
   }
   return out;

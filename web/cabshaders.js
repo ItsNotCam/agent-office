@@ -19,6 +19,7 @@ const COMMON = `
 ${DITHER}
 ${HASH}
 uniform sampler2D u_noise;
+uniform vec2 u_weather;  // how thick the fog is, and how far on what the biome has of its own is, see \`own\`
 vec2 soft(vec2 p) { vec2 i = floor(p), f = p - i; return i + f * f * (3. - 2. * f) + .5; }
 float noise(vec2 p) { return textureLod(u_noise, soft(p) / ${LATTICE}., 0.).r; }
 const vec3 STAGE = ${vec(STAGE)};
@@ -86,8 +87,7 @@ void main() {
       if (fine > .1 && min(fract(slab.x), fract(slab.y)) < .1) paved *= mix(1., .8, fine);
       c = mix(c, paved, s.a);
     }
-    float patches = u_on.z > 0. ? noise(p * .9) * .75 + tuft * .15 + b * .1 : 1.;${look.shelter ? `
-    if (${look.shelter.ground}) patches = 9.;` : ''}
+    float patches = u_on.z > 0. ? noise(p * .9) * .75 + tuft * .15 + b * .1 : 1.;
     if (patches < u_on.z * 1.5 - .1 - s.a * .35) c = mix(vec3(.62, .7, .84), vec3(.93, .955, .985), clamp(floor(2.2 - bump * 5. + (clump - .5) * 2. + b * .6) / 3., 0., 1.));
     dark = step(.5, texture(u_shade, in_map).r + (tuft - .5) * .4) * step(0., in_map.x) * step(in_map.x, 1.) * step(0., in_map.y) * step(in_map.y, 1.);
   }
@@ -160,8 +160,7 @@ void main() {
       glow = l.rgb, shine = l.a * on(v_kind.y);
       if (v_data.x > .5 && c.r > .6) glow = vec3(1., .9, .63), shine = on(v_kind.y);
     }
-    float up = solid ? v_kind.w : step(.55, v_part.y) * .6;${look.shelter ? `
-    if (${look.shelter.things}) up = 0.;` : ''}
+    float up = solid ? v_kind.w : step(.55, v_part.y) * .6;
     if (snowy(v_at.xy * 4. + v_at.z * 5., (u_on.z * 1.5 - .15) * up)) c = mix(c, SNOW, .85);
   } else if (kind == 2) {
     vec4 t = texelFetch(u_album, ivec2(v_uv), 0);
@@ -346,7 +345,6 @@ void main() { v_at = a_at, v_turned = a_data.xyz, v_uv = a_uv, v_kind = a_kind.x
 in vec3 v_at, v_turned;
 in vec2 v_uv;
 flat in float v_kind;
-uniform vec3 u_weather;  // how much it rains, snows, and how thick the fog is
 out vec4 o;
 ${COMMON}
 ${own(look)}
