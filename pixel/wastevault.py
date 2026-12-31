@@ -85,3 +85,77 @@ def stair(u, w, z0, z1, wide=9, up=1):
         out.append(block(u + up * i * 4 - (0 if up > 0 else 4), w, z0 + i * 4, 4, wide, 3.4, "wsmust", indoors=True, shadow=False))
     far = up * n * 4
     return out + [bar((u, w + wide, z0 + 9), (u + far, w + wide, z1 + 9), .7, "wsmust", indoors=True, shadow=False, lit=1)]
+
+
+# ---------- the mountain cut open: closed rooms like barrels in the earth, and a lift between them ----------
+
+PAINT = {"desks": "wsteal", "diner": "wsred", "engine": "wsglow", "bunks": "wsblue", "garden": "wslawn", "workshop": "wsfire", "music": "wsmust", "school": "wsteal"}
+
+
+def barrel_of(u, z, wide, tall, w0, w1, ramp, bend=11, **k):
+    """A room's outline, a floor and two walls under a round ceiling, from w0 to w1. Its sides: 0 front, 1 back, 2 floor, 3 right, 4 left, the rest is ceiling."""
+    n, p = [[0, 1, 0], [0, -1, 0], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 0, 1]], [(0, w1, 0), (0, w0, 0), (0, 0, z), (u + wide, 0, 0), (u, 0, 0), (0, 0, z + tall)]
+    for a in (.35, .8, 1.22):
+        for s in (1, -1):
+            m = (u + wide - bend if s > 0 else u + bend, 0, z + tall - bend)
+            n.append([s * np.cos(a), 0, np.sin(a)])
+            p.append((m[0] + s * np.cos(a) * bend, 0, m[2] + np.sin(a) * bend))
+    return Lump(n, [np.dot(a, b) for a, b in zip(n, p)], ramp, **k)
+
+
+def chamber(kind="desks", state="open", wide=WIDE, tall=TALL, deep=DEEP):
+    """A room cut open: a thick rim of steel, padded walls in cream over a band of the room's own colour, a long lamp under the ceiling. How light it is says how its chat is."""
+    more, own = LIGHT[state], PAINT[kind]
+    lamp = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
+
+    def skin(u, w, z, side):
+        back, left, floor = side == 101, side == 104, side == 102
+        a, wall = np.where(back, u, w + 40), back | left
+        seam = wall & (z > 15) & ((np.mod(a, 13) < 1) | (np.abs(z - 25) < .5))
+        return [(side >= 100, "wscream", more - .8 + .3 * back), (wall & (z < 14), own, more - .2), (wall & (np.abs(z - 14.4) < .9), "wsteel", more + .4), (seam, None, -.6),
+                (back & (np.abs(z - tall + 7) < 1.4) & (np.abs(u - wide / 2) < wide * .34), lamp, 1.4 if state == "open" else .4 if state == "ajar" else -1),
+                (left & (z < 23) & (np.abs(w + deep * .45) < 6.4), "wsteel", more), (left & (z < 21.6) & (np.abs(w + deep * .45) < 5), "wsblack", 0),
+                (floor, "wscog", more + 1), (floor & ((np.mod(u, 8) < 1) | (np.mod(w, 8) < 1)), None, -.8), (side == 0, None, .2), ((side == 0) & (np.mod(u + z, 14) < 1.6), "wsrust", 0)]
+    hole = barrel_of(0, 0, wide, tall, -deep, 60, "wscream")
+    return [barrel_of(-4, -4, wide + 8, tall + 8, -deep - 3, 2.4, "wsteel", bend=15, skin=skin, indoors=True, shadow=False).cut(hole)]
+
+
+def furniture(kind):
+    """A few large pieces to a room, so that one knows it at a glance."""
+    if kind == "desks":
+        return terminal(18, -20) + terminal(42, -20)
+    if kind == "diner":
+        return diner(18, -27)
+    if kind == "engine":
+        return reactor(20, -19) + [pole(50, -26, 0, 4, 20, "wsrust", 10), ball(50, -26, 21, 4, "wsrust")]
+    if kind == "bunks":
+        return bunk(6, -31) + bunk(34, -31, True)
+    if kind == "garden":
+        return garden(11, -27)
+    if kind == "workshop":
+        return bench(20, -29) + [pole(12, -14, 0, 4, 9, "wsrust", 10), pole(12, -14, 9, 4.2, 1, "wsglow", 10, glow=True)]
+    if kind == "music":
+        return jukebox(16, -31) + [block(34, -31, 0, 22, 8, 5, "wsred"), block(34, -32, 5, 22, 3, 7, "wsred", lit=.4)]
+    board = lambda u, w, z, side: [((side == 2) & (z > 14) & (z < 28), "wsgreen", 1), ((side == 2) & (z > 18) & (z < 24) & (noise(np.floor(u / 2), np.floor(z / 3), 5) > .66), "wscream", 1)]
+    return [block(18, -32, 12, 34, 2, 18, "wswood", lit=1, skin=board)] + [l for u in (20, 34, 48) for l in (block(u - 4, -15, 6, 8, 6, 1.2, "wswood", lit=1.4), pole(u, -12, 0, 1, 6, "wsteel"))]
+
+
+def dweller(hair="wswood", step=0, arms=(-.8, -.8)):
+    """Someone who lives in there: teal overalls, a red scarf."""
+    return someone("wsteal", "wsteal", step, None, hair, arms, belt="wscream") + [pole(0, 0, 15.6, 3.2, 1.8, "wsred", 8, lit=.6)]
+
+
+def lift(tall, at, wide=20, deep=20):
+    """The shaft that joins the floors: a cage on a rope with its counterweight, and the wheel at the top."""
+    rails = lambda u, w, z, side: [(side >= 100, "wscog", .4), ((side == 101) & (np.abs(np.abs(u - wide / 2) - 6) < .8), "wsteel", 1), ((side >= 100) & (np.mod(z, 12) < 1.2), "wsteel", 0)]
+    out = [barrel_of(-3, -4, wide + 6, tall + 8, -deep - 3, 2.4, "wsteel", bend=9, skin=rails, indoors=True, shadow=False).cut(barrel_of(0, 0, wide, tall, -deep, 60, "wscog", bend=8))]
+    mid = wide / 2
+    cage = [block(3, -15, at, wide - 6, 13, 1.6, "wsmust", lit=.6), block(3, -15, at + 24, wide - 6, 13, 2, "wsmust", lit=.6), *[bar((a, b, at), (a, b, at + 25), .8, "wsmust") for a in (3.6, wide - 3.6) for b in (-14, -3)], ball(mid, -8, at + 21.6, 1.8, "wslight", glow=True, lit=1)]
+    rope = [bar((mid, -8, at + 26), (mid, -8, tall - 7), .5, "wsblack", lit=1), wheel(mid, tall - 7, 5, -10, 2, "wsteel", 12, lit=.6)]
+    return out + [_in(l) for l in cage + rope]
+
+
+def _in(l):
+    q = l.put((0, 0, 0))
+    q.indoors, q.shadow = True, False
+    return q
