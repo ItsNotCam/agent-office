@@ -45,7 +45,7 @@ function crop(s, blocks, dc) {
 // The plane passes over the middle of what you see again and again, high above the roofs, and each time another way. Between two of those it's out of sight for a while.
 const AWAY = 4, PACE = 4;  // seconds, and tiles/s
 function overhead(s, flier) {
-  const to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.over ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
+  const to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.lid ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
   const across = (s.w / 2 - s.left) / 16, down = (s.h / 2 - s.top + high) / 8, [u, v] = [(down + across) / 2, (down - across) / 2];
   const now = () => {
     const k = Math.floor(s.clock / every), far = (s.clock - k * every) * PACE - to, way = k * 2.4 + .5, aside = (k * 7 % 5 - 2) * 1.2;
