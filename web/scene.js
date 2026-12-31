@@ -416,7 +416,7 @@ export class Scene {
       } else {
         const [x, y] = px(l.x, l.y, l.z ?? 0);
         for (const [r, alpha] of [[l.r, .05], [l.r * .66, .07], [l.r * .36, .1]]) {
-          c.fillStyle = `rgba(255,178,84,${alpha})`;
+          c.fillStyle = `rgba(${l.ink ?? '255,178,84'},${alpha})`;
           for (let v = -r; v < r; v += 2) {  // two-pixel rows keep the edge as chunky as the art
             const half = Math.round(Math.sqrt(Math.max(0, r * r - v * v)) * (l.flat ? 2 : 1) / 2) * 2;
             c.fillRect(Math.round(this.left + x) - half, Math.round(this.top + y + v * (l.flat ? .5 : 1)), half * 2, l.flat ? 1 : 2);

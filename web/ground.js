@@ -158,7 +158,7 @@ const beside = (line, at) => (n, w) => {
 };
 // How high the railway runs. It climbs gently: where the land drops away or there's water it's on a bridge, and where the land is in the way it's in a cutting.
 // By a city it's as high as the city. A bridge is straight from end to end, whatever the land under it does.
-function grade({at, field}, {line, step, stops, bores}, rise, pond, {out, own}, lift = 5) {
+function grade({at, field}, {line, step, stops, bores}, rise, pond, {out, own}, lift = 5, aloft = 0) {
   const N = line.length, near = (n, m) => { const d = Math.abs(n - m) % N; return Math.min(d, N - d); }, over = beside(line, at);
   const mean = (f, n, r) => { let t = 0; for (let k = -r; k <= r; k++) t += f[(n + k + N) % N]; return t / (2 * r + 1); };
   const natural = Float32Array.from(line, (_, n) => field(rise, ...over(n, 0)));
@@ -167,7 +167,7 @@ function grade({at, field}, {line, step, stops, bores}, rise, pond, {out, own}, 
   const stop = stops.map(t => Math.round(t.at / step) % N);
 
   const pins = new Map();  // points whose height is set. The line runs evenly from one to the next
-  for (let n = 0; n < N; n += 60) pins.set(n, mean(natural, n, 40));
+  for (let n = 0; n < N; n += 60) pins.set(n, mean(natural, n, 40) + aloft);
   for (let n = 0; n < N; n++) if (sea[n] && !sea[(n + N - 1) % N]) {  // well above the water, from bank to bank
     let m = n;
     while (sea[m % N] && m - n < N) m++;
@@ -294,10 +294,10 @@ export function bare(area, origin, levels, sea, biome) {
 // Everything there is to know about the land of a map, in slices. `area` is [left, top, right, bottom] in the drawing's pixels, and `origin` where tile 0, 0 is.
 // `yards` are the places built on, as [x, y, how far around], and `streets` are {points, mid: the city's middle, until: how far from it they're paved}.
 // `biome` is the key of the land it is, and the rest is that biome's `land`, see docs/BIOMES.md: `shape` lays the land out instead, `shore` says its water
-// comes up to the cities, `lift` is how high the railway crosses water, `sunk` how far below its banks that lies, and `cut` and `fields` say whether it's
+// comes up to the cities, `lift` is how high the railway crosses water, `aloft` how high it keeps above the land, `sunk` how far below its banks that lies, and `cut` and `fields` say whether it's
 // cut into the land and whether there are fields. `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, `levels` the
 // cities' heights as [x, y, how far around, height], and `pads` what has to be level, see level().
-export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, sunk = BANK, cut: sinks = true, fields: ploughed = true}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, sunk = BANK, cut: sinks = true, fields: ploughed = true}) {
   const g = grid(area, origin), {cells, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const built = [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])];
   const quick = fast(cells * 4 * 11 + (built.length + river.length + N) * 24 + (1 << 20)), take = quick?.take ?? plain;
@@ -348,7 +348,7 @@ export function* survey(area, origin, {yards, streets, rail, river, levels, pads
   if (sinks) cut(g, rise, pond, clear, out);
   yield;
   // Next to the line the land is as high as the line, less and less so towards a bridge.
-  const way = grade(g, rail, rise, pond, ground, lift), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]), quick);
+  const way = grade(g, rail, rise, pond, ground, lift, aloft), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]), quick);
   const hold = Float32Array.from(bridge, (_, n) => {
     let d = 0;
     while (d < 14 && !bridge[(n + d) % N] && !bridge[(n - d + N) % N]) d++;

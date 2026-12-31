@@ -1,10 +1,11 @@
 // The kinds of land the office can stand on, and which one is picked in this browser. Each has a folder of its own in biomes/, see docs/BIOMES.md.
 // A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
 import archipelago from './biomes/archipelago/index.js';
+import atlantis from './biomes/atlantis/index.js';
 import meadow from './biomes/meadow/index.js';
 import {dots} from './icons.js';
 
-const ALL = [meadow, archipelago];
+const ALL = [meadow, archipelago, atlantis];
 export const BIOMES = ALL.map(b => [b.key, b.name]);
 export const biome = key => ALL.find(b => b.key === key) ?? meadow;
 export const picked = () => biome(localStorage.getItem('biome')).key;

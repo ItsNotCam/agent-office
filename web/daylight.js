@@ -16,7 +16,7 @@ const blank = (width, height) => Object.assign(document.createElement('canvas'),
 
 // ---------- the light ----------
 
-// What each amount of red, green and blue is multiplied by, from night to day in even steps.
+// What each amount of red, green and blue is multiplied by, from night to day in even steps, unless the biome has `hours` of its own.
 const NIGHT = [.30, .45, .80], DAY = [1, 1, 1];
 const HUES = {dusk: [NIGHT, [.56, .43, .70], [.92, .58, .56], [1, .82, .62], DAY], dawn: [NIGHT, [.50, .50, .76], [.92, .72, .78], [1, .90, .86], DAY]};
 let kind = 'real';
@@ -24,7 +24,7 @@ let kind = 'real';
 const tinted = () => biome(picked()).air.tint;
 // The light there should be now, as [red, green, blue, how many of the lamps are on].
 function goal() {
-  const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = HUES[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
+  const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = (biome(picked()).air.hours ?? HUES)[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
   const tint = tinted();
   return [...all[n].map((v, k) => cap((v + (all[n + 1][k] - v) * (at - n)) * (tint?.[k] ?? 1))), cap((.74 - up) / .62)];
 }
@@ -101,7 +101,7 @@ function windows(name, all, w) {
 // Only what gives light in a picture, or null.
 function lights(key, all, w) {
   const only = ink => { const out = all.map(ink); return out.some(Boolean) ? out : null; };
-  if (typeof key !== 'string') return only(v => SHINE.has(v) ? v : 0);
+  if (typeof key !== 'string') return only(v => SHINE.has((v | 0xff000000) >>> 0) ? v : 0);  // however see-through it is
   if (looks.low[key]?.windows) return windows(key, all, w);
   const [, style, over = '', look, turn = ''] = key.match(FLOOR) ?? [];
   if (look) {  // its windows are what's different with everyone out

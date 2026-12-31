@@ -1,2 +1,2 @@
 // The light and the weather over the meadow.
-export default {tint: null, weather: {}, clouds: true, draw: null, look: null, haze: 1};
+export default {tint: null, hours: null, weather: {}, clouds: true, draw: null, glow: null, look: null, haze: 1};

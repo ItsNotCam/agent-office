@@ -85,4 +85,5 @@ function draw(canvas, at) {
   copy.width &&= 0;  // only that needs it
   if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
   weather.glow(c, part, unit);
+  if (air.glow) c.save(), air.glow(c, part, unit, time, weather.now), c.restore();
 }
