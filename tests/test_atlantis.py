@@ -1,4 +1,4 @@
-"""What lies over the picture in Atlantis: the light on the sea floor, the glowing tide and the jellyfish."""
+"""What's special about Atlantis: its cities in rings with tunnels between the buildings, the light on the sea floor, the glowing tide and the jellyfish."""
 import unittest
 
 from test_rooms import CHROME, result
@@ -77,11 +77,67 @@ LIGHT = """
   if (kinds.real) say('Atlantis has the weather from outside');
 """
 
+CITY = """
+import {biome} from '/biomes.js';
+import * as city from '/city.js';
+import {families} from '/families.js';
+import {spread} from '/plots.js';
+import {ready} from '/scene.js';
+const bad = new Set(), say = what => bad.add(what), FROM = {3: 0, 5: 0, 8: 6, 11: 6, 12: 11, 17: 13, 19: 3, 22: 21, 23: 21, 24: 21, 25: 21, 26: 21};
+const chat = k => ({id: `c${k}`, title: `${k}`, state: 'working', from: k in FROM ? {id: `c${FROM[k]}`, title: ''} : null, agents: [{id: `c${k}`, state: 'working', steps: [], name: ''}]});
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// How near a way comes to the walls of a building, as the largest of both distances from its middle: 1.5 is a tower's wall.
+const gap = ([p, q], {x, y}) => { let least = 99; for (let t = 0; t <= 1; t += .02) least = Math.min(least, Math.max(Math.abs(p[0] + (q[0] - p[0]) * t - x), Math.abs(p[1] + (q[1] - p[1]) * t - y))); return least; };
+try {
+  await ready;
+  for (const [n, town] of [[1, '/a'], [2, '/a'], [4, null], [7, '/a'], [13, '/a'], [20, null], [28, '/a'], [40, null]]) {
+    const chats = [...Array(n).keys()].map(chat), fams = families(chats), {n: size, dc, at, tie, look} = spread(fams, n % 2 === 0, town, 'atlantis');
+    const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents)}))), of = id => blocks.find(b => b.id === id);
+    const spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = of(c.id), b = of(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors}; }));
+    const s = city.build(document.createElement('canvas'), size, dc, blocks, spans, town && {group: 'town', busy: 0, failed: 0}, 'atlantis'), {ways, nodes} = s.city, towers = nodes.filter(o => !o.low), middle = towers.find(o => o.kind === 'atl-power');
+    if (towers.length !== n + 1) say(`${n} chats: there are ${towers.length} towers`);
+    for (const o of nodes) {
+      if (ways.some(w => gap(w, o) < 1.4)) say(`${n} chats: a tunnel runs through ${o.kind}`);
+      if (!ways.some(w => gap(w, o) < 2.2)) say(`${n} chats: no tunnel goes to ${o.kind}`);
+      if (nodes.some(b => b !== o && far([b.x, b.y], [o.x, o.y]) < 4.2)) say(`${n} chats: two buildings stand in each other`);
+    }
+    // Whatever way one goes, one gets everywhere: ways that touch, and those that end at one building, hang together.
+    const left = new Set(ways), next = [middle], been = new Set(next);
+    while (next.length) {
+      const o = next.pop(), near = w => o.length ? Math.min(...w.flatMap(p => o.map(q => far(p, q)))) < 1.2 || w.some(p => gap(o, {x: p[0], y: p[1]}) < .8) || o.some(p => gap(w, {x: p[0], y: p[1]}) < .8) : gap(w, o) < 2.2;
+      for (const w of left) if (near(w)) left.delete(w), next.push(w);
+      if (o.length) for (const b of nodes) if (!been.has(b) && gap(o, b) < 2.2) been.add(b), next.push(b);
+    }
+    for (const o of towers) if (!been.has(o)) say(`${n} chats: nobody can walk from the middle to ${o.kind}`);
+    // What stands on the terraces keeps clear of the towers and the tunnels, and everything's on the ground.
+    for (const t of s.things) if (/^atl-(flat|garden|dock|pump|shrine|farm|boiler)/.test(t.name ?? '')) {
+      const o = {x: t.x + 1.25, y: t.y + 1.25};
+      if (ways.some(w => gap(w, o) < 1.4) || towers.some(b => far([b.x, b.y], [o.x, o.y]) < 3)) say(`${n} chats: ${t.name} stands in the way`);
+      if ((t.z ?? 1) > 1) say(`${n} chats: ${t.name} isn't on the ground`);
+    }
+    for (const dt of [0, .1, 30]) s.step(dt);
+    if (s.moving.some(t => ![t.x, t.y, t.order].every(Number.isFinite) && !t.draw)) say(`${n} chats: something moves out of the world`);
+  }
+  // A building on a spot that's no longer one, from when the city had another plan, moves to one that is.
+  const ids = [0, 1, 2, 4, 6, 7, 9, 10], fams = families(ids.map(chat)), name = 'city atlantis:/old', {plots} = biome('atlantis').city;
+  const plan = town => { const {at, dc} = spread(fams, false, town, 'atlantis'); return Object.fromEntries(ids.map(k => [k, at[`c${k}`].map((v, n) => v - dc[n])])); };
+  const was = plan('/old'), rest = ids.slice(1).map(k => was[k]), reach = Math.max(...rest.map(plots.out)), stored = JSON.parse(localStorage.getItem(name));
+  const old = [...Array(1089).keys()].map(k => [k % 33 - 16, Math.floor(k / 33) - 16].map(v => v / 4)).find(p => plots.out(p) < reach && plots.out(p) % 2 > .5 && plots.out(p) % 2 < 1.5 && ![[0, 0], ...rest].some(q => plots.near(q, p)));
+  if (!old) say('no room for a building in an avenue');
+  stored.wide.at.c0 = old, localStorage.setItem(name, JSON.stringify(stored)), plan('/other');  // so that it's read again
+  const now = plan('/old');
+  if (String(now[0]) === String(old)) say(`a building still stands in an avenue, at ${old}`);
+  if (ids.slice(1).some(k => String(now[k]) !== String(was[k]))) say('others have moved too');
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class AtlantisTest(unittest.TestCase):
     def test_the_tide_goes_round_the_towers(self):
         result(self, START + TIDE + END)
+
+    def test_a_city_of_every_size(self):
+        result(self, CITY + END)
 
     def test_light_and_jellyfish(self):
         result(self, START + LIGHT + END)

@@ -33,7 +33,8 @@ for ([key] of BIOMES) for (const tall of [false, true]) {
     was = now;
   }
   const left = run(singles.slice(22, 24), 'two left', tall);
-  if (left.n > 4) say(`two chats take a city of ${left.n} by ${left.n}`);
+  const [lo, hi] = biome(key).city.plots.frame?.([[0, 0]]) ?? [0, 3];  // some have a middle that's always there
+  if (left.n > hi - lo + 1) say(`two chats take a city of ${left.n} by ${left.n}`);
   run([], 'nobody', tall);
   run(singles, 'a hundred and twenty chats', tall);
 }

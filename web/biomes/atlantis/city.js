@@ -246,6 +246,8 @@ function ground(s, plan) {
   const last = [power, ...nodes].filter(o => Math.abs(o.x - lift.x) < .1 && o.y < rail - 3).reduce((p, q) => q.y > p.y ? q : p);
   from(last, [0, 1], lift.y - lift.r - last.y);
 
+  Object.assign(s.city, {ways, nodes});
+
   // ---------- what stands on the terraces between the towers
   const beside = ([x, y], r) => ways.some(([p, q]) => { const d = far(p, q), t = clamp(((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / d / d); return far([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], [x, y]) < r; });
   const hides = (x, y, high) => nodes.some(o => !o.low && Math.abs((o.x - o.y) - (x - y)) * 16 < 86 && x + y > o.x + o.y && (x + y - o.x - o.y) * 8 < high + 16) || y > rail && y < rail + high / 8 + 2;

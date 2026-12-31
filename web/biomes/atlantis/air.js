@@ -113,13 +113,13 @@ export default {
       });
       over(c, part, u, fill, Math.sin(clock * (.9 + k * .2) + k) * (3 + k) + (current ? clock * (62 + 6 * k) : 0), -clock * (40 + 12 * k));
     }
-    if (scene?.site) { const k = (part[2] - part[0]) / (scene.part[2] - scene.part[0]); end(c, scene, scene.part[0] - part[0] / k, scene.part[1] - part[1] / k, k); }  // there's no water over the black beyond
+    if (scene?.site || scene?.fade) { const k = (part[2] - part[0]) / (scene.part[2] - scene.part[0]); end(c, scene, scene.part[0] - part[0] / k, scene.part[1] - part[1] / k, k); }  // there's no water over the black beyond
   },
   glow(c, part, unit, clock, {kind, asked}, scene) {
     if (kind === 'off' || asked !== 'meteors') return;
-    const u = Math.max(1, Math.round(unit)), {part: [l, t, r], bounds: [L, T, R, B], site} = scene, k = (part[2] - part[0]) / (r - l);
+    const u = Math.max(1, Math.round(unit)), {part: [l, t, r], bounds: [L, T, R, B], site, fade} = scene, k = (part[2] - part[0]) / (r - l);
     jellies(clock, ({img, W, H, x0, y0}, x, y) => everywhere(part, x, y, u, SIDE, (h, v) => {
-      const a = (h - part[0]) / k + l, b = (v - part[1]) / k + t, near = site ? Math.min(a - L, R - a, b - T, B - b) / 260 : 1;  // none swim beyond where the land ends
+      const a = (h - part[0]) / k + l, b = (v - part[1]) / k + t, near = site ? Math.min(a - L, R - a, b - T, B - b) / 260 : fade?.at(Math.min(1, Math.hypot(a - fade.x, 2 * (b - fade.y)) / fade.r)) ?? 1;  // none swim beyond where the land ends
       if (near > 0) c.globalAlpha = Math.min(1, near), c.drawImage(img, h - Math.round(x0) * u, v - Math.round(y0) * u, W * u, H * u);
     }));
   },
