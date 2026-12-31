@@ -80,8 +80,9 @@ class ServerTest(unittest.TestCase):
 
     def test_other_names_and_paths_are_refused(self):
         self.assertEqual(self.get("/api/state", host="evil.example:8770").status, 403)
-        for path in ("/../server/office.py", "/img/../../server/office.py", "/office.db", "/img/%2e%2e/index.html"):
+        for path in ("/../server/office.py", "/img/../../server/office.py", "/office.db", "/img/%2e%2e/index.html", "/biomes/../index.html", "/biomes/meadow/../../index.html"):
             self.assertEqual(self.get(path).status, 404, path)
+        self.assertEqual(self.get("/biomes/meadow/index.js").status, 200)
 
     def test_files_are_zipped_and_only_sent_again_once_changed(self):
         with tempfile.TemporaryDirectory() as web, mock.patch.object(office, "WEB", web):

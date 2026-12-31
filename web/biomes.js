@@ -1,17 +1,25 @@
-// The kinds of land the map can have, and which one is picked in this browser.
+// The kinds of land the office can stand on, and which one is picked in this browser. Each has a folder of its own in biomes/, see docs/BIOMES.md.
+// A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
+import archipelago from './biomes/archipelago/index.js';
+import meadow from './biomes/meadow/index.js';
 import {dots} from './icons.js';
 
-export const BIOMES = [['meadow', 'Meadow'], ['archipelago', 'Archipelago']];
-export const picked = () => { const kept = localStorage.getItem('biome'); return BIOMES.some(([k]) => k === kept) ? kept : 'meadow'; };
-export function pick(biome) {
-  localStorage.setItem('biome', biome);
+const ALL = [meadow, archipelago];
+export const BIOMES = ALL.map(b => [b.key, b.name]);
+export const biome = key => ALL.find(b => b.key === key) ?? meadow;
+export const picked = () => biome(localStorage.getItem('biome')).key;
+export function pick(key) {
+  localStorage.setItem('biome', key);
   document.dispatchEvent(new Event('biome'));  // the map listens
 }
-
-const INK = {g: '#74a850', d: '#3d7a40', t: '#8a5a3c', s: '#e2c98a', b: '#3f8fd8', w: '#a5d8ee', y: '#f2b63c'};
-const PICTURES = {
-  meadow: ['         ', '  ggg    ', ' ggggg   ', ' ggggd   ', '  gdd  y ', '   t  yyy', '   t   y ', 'ggggggggg', 'ddddddddd'],
-  archipelago: ['  gg gg  ', ' gggggdg ', ' g gtg d ', '   gt  d ', '    t    ', '    tt   ', '  sssss  ', 'bsssssssb', 'wbbwwbbww'],
-};
+// What something is kept under for this biome. The meadow came first, so for that it's the name alone.
+export const named = (name, key) => key === meadow.key ? name : `${name} ${key}`;
 // The picture for each choice in the menu.
-export const icon = biome => dots(PICTURES[biome], INK);
+export const icon = key => dots(biome(key).picture, biome(key).ink);
+
+// What there is to know about sprites, of all biomes together, as a sprite is only known by its name.
+const all = part => Object.assign({}, ...ALL.map(b => b.looks[part]));
+export const looks = {styles: all('styles')};
+// Which data center a sprite belongs to, as what its name begins with, or undefined when it's something else.
+const CENTERS = [...new Set(ALL.map(b => b.city.center))];
+export const central = name => CENTERS.find(c => name === c || name.startsWith(`${c}-`));

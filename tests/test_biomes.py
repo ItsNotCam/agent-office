@@ -1,0 +1,119 @@
+"""Every biome has every part there is, names only sprites that exist, and loads in a worker. And nothing outside web/biomes/ knows one by name."""
+import os
+import re
+import unittest
+
+from test_rooms import CHROME, result
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(os.path.dirname(HERE), "web")
+KEYS = sorted(os.listdir(WEB + "/biomes"))
+
+START = """
+import {WHERE} from '/atlas.js';
+import {BIOMES, biome, looks, named} from '/biomes.js';
+import {top, storeys} from '/city.js';
+const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = BIOMES.map(([key]) => biome(key));
+"""
+END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
+
+WHOLE = r"""
+const first = biome('meadow'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'looks', 'air'];
+for (const b of all) {
+  for (const part of PARTS) {
+    if (!b[part]) { say(`${b.key} has no ${part}`); continue; }
+    for (const k of Object.keys(first[part])) if (b[part][k] === undefined) say(`${b.key}: ${part}.${k} is missing`);
+    for (const k of Object.keys(b[part])) if (first[part][k] === undefined) say(`${b.key}: ${part}.${k} is nothing that a biome has`);
+  }
+  // Its picture for the menu, nine squares by nine, in inks that it has.
+  if (b.picture.length !== 9 || b.picture.some(row => row.length !== 9)) say(`${b.key}: its picture isn't nine by nine`);
+  for (const c of new Set(b.picture.join(''))) if (c !== ' ' && !b.ink[c]) say(`${b.key}: no ink ${c}`);
+  if (!/^[a-z]+$/.test(b.key) || !b.name) say(`${b.key} is no name for one`);
+}
+if (new Set(all.map(b => b.key)).size !== all.length) say('two have the same name');
+if (biome('the moon') !== first || biome(undefined) !== first) say('land that nobody knows');
+if (named('map', 'meadow') !== 'map') say('the meadow has lost its cities');
+"""
+
+SPRITES = r"""
+const has = (b, name, what) => { if (!WHERE[name]) say(`${b.key}: there's no sprite ${name}, ${what}`); };
+for (const b of all) {
+  const {many, one, low, center} = b.city;
+  if (many.some(s => !one.includes(s))) say(`${b.key}: a style for several chats that one chat can't have`);
+  for (const style of new Set([...many, ...one])) {
+    if (!looks.styles[style]) { say(`${b.key}: nothing is known of the style ${style}`); continue; }
+    if (!/^[a-z]+$/.test(style)) say(`${b.key}: ${style} is no name for a style`);
+    if (!(top(style) >= 0)) say(`${b.key}: how high is the roof of ${style}?`);
+    for (const look of ['on', 'red', 'calm', 'off']) for (const n of [1, 4, 7]) for (const [name, , , dark] of storeys(style, Array(n).fill(look), n)) has(b, name, 'a storey'), dark && has(b, dark, 'a storey in the dark');
+  }
+  if (low.length !== 6) say(`${b.key}: it takes six small buildings`);
+  for (const name of low) has(b, name, 'a small building');
+  for (const name of [center, `${center}-hot`, `${center}-roof-0`, `${center}-roof-1`, `${center}-up-0-0`, `${center}-up-4-1`, `${center}-cpu-0`, `${center}-disk-hot-6`]) has(b, name, 'a part of its data center');
+  for (const name of b.paint.grows) has(b, name, 'something that grows');
+  let r = 0;
+  for (let k = 0; k < 60; k++) has(b, b.land.tree(() => (r = (r + .37) % 1)), 'a tree');
+}
+// Every sprite that a biome says something about exists too.
+for (const style of Object.keys(looks.styles)) if (!Object.keys(WHERE).some(name => name.startsWith(`${style}-base`))) say(`there's no building ${style}`);
+"""
+
+# A worker has no document. If a biome asked for one while it's being loaded, no map would be painted any more.
+WORKER = r"""
+const code = `import('${location.origin}/biomes.js').then(({BIOMES}) => postMessage(BIOMES.map(b => b[0]).join()), e => postMessage(String(e.stack ?? e)));`;
+const worker = new Worker(URL.createObjectURL(new Blob([code], {type: 'text/javascript'})), {type: 'module'});
+let said = null;
+worker.onmessage = e => { said = e.data; }, worker.onerror = e => { said = e.message; };
+while (said === null) await fetch('/wait');
+if (said !== BIOMES.map(b => b[0]).join()) say(`in a worker: ${said}`);
+"""
+
+
+@unittest.skipUnless(CHROME, "needs Chrome or Chromium")
+class BiomesTest(unittest.TestCase):
+    def test_each_is_whole(self):
+        result(self, START + WHOLE + END)
+
+    def test_each_names_sprites_that_exist(self):
+        result(self, START + SPRITES + END)
+
+    def test_they_load_in_a_worker(self):
+        result(self, START + WORKER + END)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+class NamesTest(unittest.TestCase):
+    def test_only_a_biome_knows_its_own_name(self):
+        """What differs is looked up. So another biome is a folder and one line in the list."""
+        for f in sorted(os.listdir(WEB)):
+            if not f.endswith(".js") or f == "atlas.js":
+                continue
+            code = re.sub(r"//.*", "", read(f"{WEB}/{f}"))
+            if f == "biomes.js":
+                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("?? meadow", "").replace("meadow.key", "")
+            for key in KEYS:
+                self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")
+
+    def test_no_biome_loads_what_loads_the_biomes(self):
+        """Or whichever comes first would find the other half made."""
+        def seen(path, had):
+            for name in re.findall(r"^(?:import|export) .*?from '(\.[^']+)'", read(path), re.M):
+                to = os.path.normpath(os.path.join(os.path.dirname(path), name))
+                if to not in had:
+                    had.add(to), seen(to, had)
+            return had
+        for key in KEYS:
+            self.assertNotIn(WEB + "/biomes.js", seen(f"{WEB}/biomes/{key}/index.js", set()), key)
+
+    def test_the_page_asks_for_them_at_once(self):
+        asked = set(re.findall(r'modulepreload" href="/([^"]+)"', read(WEB + "/index.html")))
+        for key in KEYS:
+            for f in os.listdir(f"{WEB}/biomes/{key}"):
+                self.assertIn(f"biomes/{key}/{f}", asked)
+
+
+if __name__ == "__main__":
+    unittest.main()

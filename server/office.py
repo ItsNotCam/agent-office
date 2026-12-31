@@ -45,7 +45,7 @@ DATA = os.environ.get("OFFICE_DATA") or os.path.join(HOME, ".local/share/agent-o
 PORT = int(os.environ.get("OFFICE_PORT") or 8770)
 WEB = os.path.join(APP, "web")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".wasm": "application/wasm", ".ttf": "font/ttf"}
-FILES = re.compile(r"/(?:[a-z0-9-]+\.(?:css|js|wasm)|img/[a-z0-9-]+\.(?:webp|ttf))")
+FILES = re.compile(r"/(?:(?:biomes/[a-z0-9-]+/)?[a-z0-9-]+\.(?:css|js|wasm)|img/[a-z0-9-]+\.(?:webp|ttf))")
 POLL = 1.0
 NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminders per agent
 BEHIND, STALE = 10, 90_000  # a main chat's task list: tool calls, or ms, without a change before a reminder
