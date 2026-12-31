@@ -3,12 +3,11 @@ import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
 import {rng} from '../../ground.js';
 import * as burrow from './burrow.js';
-import {red} from './dust.js';
+import {bridge, heart, red} from './dust.js';
 import {ground} from './yard.js';
 
 const {PI, abs, ceil, cos, floor, hypot, max, min, round, sin} = Math;
 export const GATE = PI / 3;  // where a round place has its way in, seen from its middle
-export const HALF = [92, 122, 156, 190];  // half a side of the ball field, as the ride has it
 const step = (sizes, k) => max(0, sizes.filter(n => k >= n).length - 1);
 
 // The map's places are drawn pictures, from pixel/wastemap.py: hills with a vault, walled yards, the crater and the ball park, all without houses. What's put into one goes by dots on the
@@ -75,10 +74,10 @@ const FIELD = [1, 9, 16, 25], fair = {
 
 const YARD = [1, 4, 9, 16, 26];
 // Within a wall of scrap, round a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
-const heart = c => c.size > 1 || dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
+const walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
 // What stands so high in one that whoever flies has to stay clear of it: where, how far round it and how high, in tiles.
 export const peaks = c => {
-  const w = wide(walls(c.key, c.size)), what = heart(c), all = [[what, 0, -w * .02]];
+  const w = wide(walls(c.key, c.size)), what = heart(c.key, c.size > 1), all = [[what, 0, -w * .02]];
   if (c.size > 2) all.push(['tank', -w * .23, -w * .05]);
   return all.map(([name, u, v]) => ({x: c.x + u / 32 + v / 16, y: c.y + v / 16 - u / 32, r: name === 'mast' ? 1.2 : .9, tall: high(name) / 16}));
 };
@@ -86,7 +85,7 @@ const settlement = {
   often: 4,
   towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(walls(key, size))) + .3, up: high(walls(key, size)) + (size > 2 ? 20 : 60)})},
   map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), name = walls(c.key, c.size), w = wide(name), what = heart(c), tall = high(what), [broad, hides] = {mast: [58, 104], tank: [50, 70]}[what], u0 = 0, v0 = -w * .02;
+    const put = placer(tools, c), name = walls(c.key, c.size), w = wide(name), what = heart(c.key, c.size > 1), tall = high(what), [broad, hides] = {mast: [58, 104], tank: [50, 70]}[what], u0 = 0, v0 = -w * .02;
     const clear = ([u, v]) => abs(u - u0) > broad || v < v0 - hides || v > v0 + 26;  // neither behind it nor in it
     put(name, 0, 0, -w / 32), put(what, u0, v0);
     if (c.size < 2) shacks(put, c, some([...arc(w * .35, 185, 355, 52), ...arc(w * .35, 20, 60, 52), ...arc(w * .2, 0, 360, 52)].filter(clear), looks.length), looks);
@@ -119,7 +118,7 @@ const long = n => 60 + n * 30, shanty = {
   often: 4, most: 12,
   towns: {hut: false, grown: k => step([1, 4, 7, 10, 13, 17, 21], k), plan: (key, r, most, size) => ({...none, ext: 7.4 + size * 1.5, up: 130})},
   map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), n = looks.length, w = long(n), r = rng(`${c.key} huts`), over = dice(`${c.key} bridge`) < .55;
+    const put = placer(tools, c), n = looks.length, w = long(n), r = rng(`${c.key} huts`), over = bridge(c.key);
     put(over ? 'deck0' : 'plane', over ? 10 : 20, over ? -26 : -38, -.6);
     shacks(put, c, looks.map((_, i) => [-w / 2 + (i + .5) * w / n + r() * 8 - 4, (i % 2 ? 4 : 34) + r() * 8]), looks);
     put('camp', w * .1 + 18, 58), put('tyres', -w / 2 - 26, 42), put('car0', w / 2 + 30, 30);

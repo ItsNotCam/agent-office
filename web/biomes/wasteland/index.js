@@ -1,4 +1,4 @@
-// The wasteland, long after the bombs, and people who made the best of it. Vaults behind sliding doors of steel in hills of boulders, a town round a radio dish that sank into a pool, one in an old ball field,
+// The wasteland, long after the bombs, and people who made the best of it. Vaults behind round doors like cogs in hills of boulders, a town round a radio dish that sank into a pool, one in an old ball field,
 // tidy settlements and leaning shanty towns. Between them goes a cracked road on which cows with two heads each pull a covered wagon.
 import sprites from './sprites.js';  // first, so that the files below find them
 import air from './air.js';

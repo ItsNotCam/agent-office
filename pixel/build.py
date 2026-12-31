@@ -30,12 +30,10 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key. They become a picture and a list of places in the biome's own folder, web/biomes/<key>/, so what one biome changes
 # touches no other's files, and the page only loads those of the biome on show.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled", "wastemap", "vault")}
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wastefolk", "wastecity", "wastemap", "vault")}
 # The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all else in their biome's picture: what all share and what the
 # train view shows of a biome are one picture for the graphics card, and many take none higher than MOST.
-SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|m-)|wv-")
-# What wastemap.py has taken the place of, which nothing shows any more.
-GONE = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak)")
+SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-")
 MOST, WIDE = 8192, 1024
 WEB = os.path.join(os.path.dirname(HERE), "web")
 names = {s.name for s in ALL}
@@ -77,7 +75,7 @@ for key, files in BIOMES.items():
     had = len(ALL)
     for name in files:
         importlib.import_module(name)
-    mine = [s for s in ALL[had:] if not GONE.match(s.name)]
+    mine = ALL[had:]
     if twice := sorted(names & {s.name for s in mine}):
         sys.exit(f"{key} has sprites that are called like others: {', '.join(twice)}")  # one would take the other's place
     names |= {s.name for s in mine}

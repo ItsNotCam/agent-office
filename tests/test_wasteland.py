@@ -7,7 +7,7 @@ from test_rooms import CHROME, result
 HERE = START.replace("const BIOME = 'meadow'", "const BIOME = 'wasteland'") + """
 import {biome} from '/biomes.js';
 import {bombs, falls} from '/biomes/wasteland/bombs.js';
-import {SHAPES, here, kit, shaped} from '/biomes/wasteland/shapes.js';
+import {SHAPES, here, kit, shaped, sort} from '/biomes/wasteland/shapes.js';
 import * as weather from '/weather.js';
 import * as snow from '/snow.js';
 import {WHERE} from '/atlas.js';
@@ -44,7 +44,7 @@ for (const p of [...land.wild, ...land.pits]) {
 }
 // Whoever walks about is somewhere.
 for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
-for (const t of s.moving) if (/^ws-go-(moss|knight|dog|windup|urn|armour|horned|butler)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
+for (const t of s.moving) if (/^ws-go-(scorpion|rat|dog|robot)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
 if (!s.moving.some(t => /^ws-go-/.test(t.name ?? ''))) say('nobody walks about');
 """
 
@@ -120,10 +120,10 @@ if (seen.size !== 8) say(`only ${[...seen]} are there`);
 
 # From a wagon everything on the map has a shape, but for people and dead trees, and every shape is somewhere.
 SHAPED = HERE + """
-const flat = /^ws-(dead|autumn|folk|go|saucer|lovers|gnomes|drive|deckchair|stargazer|plant|moss|signal|say|room|shaft|cage|dweller|join|gang|boom|bomb|park|parkgate|believer)/, seen = new Set();
+const flat = /^ws-(m-(dead|stump|bones|fence)|folk|go|gang|wall|way|boom|bomb)/, seen = new Set();
 for (const name of Object.keys(WHERE).filter(n => n.startsWith('ws-'))) {
   if (flat.test(name) === shaped(name)) say(`${name} ${shaped(name) ? 'has a shape for nothing' : 'has no shape'}`);
-  if (shaped(name)) seen.add(/^ws-([a-z]+)/.exec(name)[1]);
+  if (shaped(name)) seen.add(sort(name)[0]);
   if (shaped(name) && !wide.train.plants[name]) say(`${name} is drawn twice from a wagon`);
 }
 for (const what of Object.keys(SHAPES)) if (!seen.has(what)) say(`nothing is a ${what}`);

@@ -6,14 +6,14 @@ import {KITS} from './caravan.js';
 import {walker} from './dust.js';
 import {peaks} from './places.js';
 
-const {PI, atan2, floor, hypot, max, min, round} = Math, FOLK = ['folk0', 'wanderer', 'folk1', 'folk2'];
+const {PI, atan2, floor, hypot, max, min, round} = Math, FOLK = ['folk0', 'wanderer', 'folk1', 'folk3', 'folk2'];
 // Someone who walks along a track and back, and stands still a while at each end.
 function stroll(line, step, who, r) {
-  const pace = .55 + r() * .25, whole = (line.length - 1) * step, rest = 3 + r() * 9, turn = whole / pace + rest, from = r() * 2 * turn, frames = who === 'wanderer' ? 4 : 2;
+  const pace = .55 + r() * .25, whole = (line.length - 1) * step, rest = 3 + r() * 9, turn = whole / pace + rest, from = r() * 2 * turn;
   return (clock, high) => {
     const t = (clock + from) % (2 * turn), back = t >= turn, go = min(whole, (t % turn) * pace), d = (back ? whole - go : go) / step, n = min(line.length - 2, floor(d)), f = d - n, [a, b] = line[n], [u, v] = line[n + 1], [p, q] = line[max(0, n - 3)], [g, h] = line[min(line.length - 1, n + 4)];
     const x = a + (u - a) * f, y = b + (v - b) * f, way = (round(atan2(h - q, g - p) / PI * 2) + (back ? 2 : 0) + 4) % 4;
-    return {name: `ws-go-${who}-${way}-${go >= whole ? 0 : floor((clock + from) * 6) % frames}`, x, y, z: high(x, y), order: x + y, moves: true, fade: 1};
+    return {name: `ws-go-${who}-${way}-${go >= whole ? 0 : floor((clock + from) * 6) % 4}`, x, y, z: high(x, y), order: x + y, moves: true, fade: 1};
   };
 }
 
@@ -25,11 +25,11 @@ export default {
   pools: ({pits = []}) => pits.map(p => ({x: p.x, y: p.y, r: p.name === 'ws-pit2' ? 90 : 56, much: .34, at: .2})),
   moving(s, land, unseen, cities) {
     const {tracks = [], wild = [], pits = [], clear, field, high, tile, W, H, edge, awake} = land, r = rng('waste folk');
-    const walkers = tracks.filter(t => t.line.length > 30 && (!awake || awake.has(t.key))).flatMap(({line}, n) => Array.from({length: line.length > 120 ? 2 : 1}, (_, k) => stroll(line, .12, FOLK[(n + k * 2) % 4], r)));
-    // A few go round out there by themselves, where nothing stands in their way. The other creatures come back once they're drawn like the rest.
+    const walkers = tracks.filter(t => t.line.length > 30 && (!awake || awake.has(t.key))).flatMap(({line}, n) => Array.from({length: line.length > 120 ? 2 : 1}, (_, k) => stroll(line, .12, FOLK[(n + k * 2) % 5], r)));
+    // A few go round out there by themselves, where nothing stands in their way.
     const roomy = (x, y, room) => { const [u, v] = land.at(x, y); return edge(u, v) > .75 && field(clear, u, v) > room && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + 2) && [...wild, ...pits].every(p => hypot(p.x - x, p.y - y) > (/tower|ruin|crag|ridge|deck|dish/.test(p.name) ? 4 : 1.4)); }, beasts = [];
-    for (let n = 0, all = ['wanderer', 'dog', 'wanderer']; n < 900 && all.length; n++) {
-      const [x, y] = tile(r() * W, r() * H), who = all[0], long = /moss|horned/.test(who) ? 3 : 2, way = r() < .5, path = way ? [[x - long, y], [x + long, y]] : [[x, y - long], [x, y + long]];
+    for (let n = 0, all = ['scorpion', 'wanderer', 'dog', 'rat', 'robot', 'rat']; n < 1200 && all.length; n++) {
+      const [x, y] = tile(r() * W, r() * H), who = all[0], long = who === 'scorpion' ? 3 : 2, way = r() < .5, path = way ? [[x - long, y], [x + long, y]] : [[x, y - long], [x, y + long]];
       if ([...path, [x, y]].every(([a, b]) => roomy(a, b, 1.6))) beasts.push(walker(who, path, `wild ${n}`)), all.shift();
     }
     const spots = Array.from({length: 24}, () => { for (let n = 0; n < 60; n++) { const u = W * (.12 + r() * .76), v = H * (.16 + r() * .7), [x, y] = tile(u, v); if (edge(u, v) > .6 && field(clear, u, v) > 3.4 && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + 3)) return [x, y, high(x, y)]; } return null; }).filter(Boolean);

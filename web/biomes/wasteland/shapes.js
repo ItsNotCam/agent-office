@@ -1,12 +1,14 @@
 // What stands in the wasteland as those on a wagon see it: for every sprite of the map a shape of a few flat faces. A place is laid out by the very function that draws it on the map, in
-// places.js, so it's the same from both. SHAPES has one entry for each sort of sprite, by what its name begins with, and whatever has none stays a flat picture, such as people and dead trees.
+// places.js, so it's the same from both. SHAPES has one entry for each sort of sprite, by what its name says it is, and whatever has none stays a flat picture, such as people and dead trees.
 import {rng} from '../../ground.js';
+import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
-import {GATE, HALF, kinds} from './places.js';
+import {GATE, kinds} from './places.js';
 
-const {PI, abs, atan2, cos, floor, hypot, max, min, sin} = Math;
-const TEAL = [51, 163, 154], RED = [202, 70, 50], MUST = [228, 162, 38], CREAM = [245, 233, 198], BLUE = [66, 104, 168], BRASS = [195, 160, 44], BOMB = [109, 130, 114], BRICK = [138, 83, 68], PARK = [67, 128, 85], LAWN = [84, 102, 56], MOWN = [100, 120, 66], SAND = [163, 147, 108], RUST = [168, 92, 56], STEEL = [122, 136, 146], CON = [178, 172, 156], WOOD = [122, 92, 66], PLANK = [150, 116, 82], DARK = [44, 40, 50], ROCK = [150, 150, 142], GREY = [116, 118, 120], ROAD = [108, 113, 116], CROP = [84, 118, 58];
-const LIGHT = [255, 226, 150, 1], GLOW = [193, 243, 96, 1], FIRE = [255, 178, 72, 1], PAINTS = [TEAL, MUST, STEEL, RED, BLUE];
+const {PI, abs, cos, floor, hypot, max, min, sin} = Math;
+const ROCK = [150, 141, 122], PALE = [170, 161, 141], CON = [138, 131, 118], DIM = [104, 99, 91], EARTH = [100, 87, 63], DUST = [133, 117, 82], RUST = [134, 68, 42], OLD = [98, 50, 34], SCRAP = [112, 82, 58], WOOD = [88, 68, 48], PLANK = [116, 92, 66];
+const CREAM = [178, 170, 150], TEAL = [72, 112, 108], BLUE = [66, 84, 108], RED = [142, 58, 44], MUST = [168, 130, 58], GREEN = [86, 96, 66], STEEL = [112, 110, 106], DARK = [34, 29, 30], COG = [67, 85, 102], SHEEN = [95, 117, 136], SLUDGE = [96, 140, 40];
+const LIGHT = [255, 213, 113, 1], GLOW = [139, 187, 47, 1], FIRE = [255, 168, 72, 1], ALARM = [255, 84, 66, 1], SHEETS = [RUST, SCRAP, STEEL, OLD, RUST, CREAM, TEAL, WOOD, RED, BLUE];
 
 // ---------- faces ----------
 
@@ -44,175 +46,247 @@ export function kit(mesh, wake = 0) {
   return {face, box, lathe, bar};
 }
 
-// ---------- mountains ----------
+// ---------- what much of it is made of ----------
 
-// A heap of rock in a few large faces. `flat` is a cliff cut straight down on the side towards +v, for a door.
-function heap({face}, spot, wide, deep, high, seed, ink, flat = null) {
-  const r = rng(seed), sides = 9, rings = [[1.04, -.03], [.9, .2], [.62, .52], [.3, .84], [0, 1]], back = flat === null ? 0 : -deep * .7;
-  const all = rings.map(([out, up], n) => Array.from({length: sides}, (_, k) => {
-    const a = (k + (n % 2) * .5) / sides * 2 * PI, l = out * (.84 + r() * .3), h = high * (up + (n && n < 4 ? (r() - .5) * .12 : 0));
-    return [cos(a) * wide * l, flat === null ? sin(a) * deep * l : min(flat, back + sin(a) * deep * l * 1.2), h];
-  }));
-  for (let n = 1; n < rings.length; n++) for (let k = 0; k < sides; k++) {
-    const p = all[n - 1][k], q = all[n - 1][(k + 1) % sides], [s, t] = n % 2 ? [all[n][k], all[n][(k + sides - 1) % sides]] : [all[n][(k + 1) % sides], all[n][k]], mid = spot([0, back, high * .2]);
-    face([p, q, s, s].map(spot), ink, mid), face([p, s, t, t].map(spot), ink, mid);
+const wide = name => WHERE[`ws-m-${name}`][2];
+// `s`, moved by u, v and h.
+const by = (s, a, b, c = 0) => ([u, v, h]) => s([u + a, v + b, h + c]);
+// A boulder, or a heap: a few large faces, steep below and broken off flat on top.
+function heap({face}, spot, wide, deep, high, seed, ink, sides = 6, steep = true) {
+  const r = rng(seed), rings = steep ? [[1.02, -.08], [.96, .4], [.66, .82], [.3, 1], [0, 1.02]] : [[1.04, -.05], [.7, .36], [.34, .78], [0, 1]], turn = r();
+  const all = rings.map(([out, up], n) => Array.from({length: sides}, (_, k) => { const a = (k + turn + (n % 2) * .3) / sides * 2 * PI, l = out * (.8 + r() * .4); return [cos(a) * wide * l, sin(a) * deep * l, high * (up + (n && n < rings.length - 1 ? (r() - .5) * .14 : 0))]; })), mid = spot([0, 0, high * .2]);
+  for (let n = 1; n < rings.length; n++) for (let k = 0; k < sides; k++) { const m = (k + 1) % sides; face([all[n - 1][k], all[n - 1][m], all[n][m], all[n][k]].map(spot), typeof ink === 'function' ? ink(k, n) : ink, mid); }
+}
+// Many of them on an ellipse, the tallest in the middle. `room(u, v)` says where one may lie.
+function boulders(k, s, n, wide, deep, high, seed, room = () => true) {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + r(), d = Math.sqrt((i + .4) / n), u = cos(a) * d * wide, v = sin(a) * d * deep, tall = high * (1.08 - d * .85) * (.75 + r() * .4), across = high * (.26 + r() * .16) * (1.25 - d * .45);
+    if (room(u, v, across)) heap(k, by(s, u, v), across, across * (.8 + r() * .3), tall, `${seed} ${i}`, i % 3 ? ROCK : PALE);
   }
 }
-const PEAKS = [[150, 120, 150], [130, 110, 112], [190, 140, 196], [110, 90, 80], [170, 120, 170]], ROCKS = [[176, 150], [176, 170], [220, 200], [220, 230], [264, 280], [308, 340]];  // and those with a vault, as wide as in places.js
-
-// ---------- one entry for each sort of sprite ----------
-
-// Each gets the kit, the place, what's behind its name, its look, and how it's drawn: `at(way)` gives a place turned by `way`.
-const window_ = look => look === 'off' ? DARK : LIGHT;
-function house(k, spot, paint, tall, look, seed, wide = 26, deep = 24, lean = 0) {
-  const r = rng(seed), on = ([u, v, h]) => spot([u + h * lean, v, h]);
-  let z = 0, u = 0, v = 0;
-  for (let n = 0; n < tall; n++) {
-    const a = (wide - n * 2) / 2, b = (deep - n * 2) / 2;
-    k.box(on, [u - a, u + a], [v - b, v + b], [z, z + 17], paint);
-    for (const e of [-1, 1]) {
-      k.box(on, [u - a * .62, u + a * .1], e > 0 ? [v + b, v + b + .4] : [v - b - .4, v - b], [z + 6, z + 12], window_(look)), k.box(on, e > 0 ? [u + a, u + a + .4] : [u - a - .4, u - a], [v - b * .5, v + b * .5], [z + 6, z + 12], window_(look));
-      if (!n) k.box(on, [u + a * .32, u + a * .82], e > 0 ? [v + b, v + b + .5] : [v - b - .5, v - b], [0, 12], WOOD);
-    }
-    k.box(on, [u - a - 2, u + a + 2], [v - b - 2, v + b + 2], [z + 17, z + 19], n === tall - 1 ? STEEL : RUST), z += 19, u += (r() - .5) * 5, v += (r() - .5) * 5;
-  }
-  k.bar(on, [u - 6, v - 5, z], [u - 6, v - 5, z + 12], .8, DARK), k.box(on, [u - 7.4, u - 4.6], [v - 6.4, v - 3.6], [z + 12, z + 15], look === 'red' ? [255, 84, 66, 1] : look === 'off' ? DARK : GLOW);
-}
+const rubble = (k, s, wide, deep, seed, n = 9) => { const r = rng(`${seed} rubble`); heap(k, s, wide * 1.02, deep * 1.02, 6, `${seed} under`, DIM, 9, false); for (let i = 0; i < n; i++) { const a = r() * 6.3, d = .5 + r() * .5, t = 3 + r() * 6; heap(k, by(s, cos(a) * wide * d, sin(a) * deep * d), t, t * .8, t * 1.1, `${seed} ${i}`, i % 2 ? CON : DIM, 5); } };
+const window_ = look => ({on: LIGHT, calm: [214, 164, 84, 1], red: ALARM})[look] ?? DARK;
 const legs = (k, spot, low, high, tall, ink, w = 1.6) => { for (const a of [-1, 1]) for (const b of [-1, 1]) k.bar(spot, [a * low, b * low, -2], [a * high, b * high, tall], w, ink); };
-const along = n => +n * PI / 16 + PI / 4 + PI / 2;  // which way a piece of a wall lies, by its number
-export const SHAPES = {
-  rock(k, at, rest, seed) {
-    const [wide, high] = ROCKS[+rest], s = at(), door = -wide / 2 + 81;
-    heap(k, ([u, v, h]) => s([u + wide * .12, v, h]), wide * .46, wide * .3, high, `${seed} rock`, ROCK, -1), heap(k, ([u, v, h]) => s([u + wide * .4, v - wide * .3, h]), wide * .34, wide * .28, high * .6, `${seed} more`, GREY);
-    // The cliff that the door is in, which leans back into the mountain.
-    const top = 86, low = [[-92, 0], [90, 0], [104, -70], [-76, -70]].map(([u, v]) => s([u + door, v, -4])), up = [[-66, -1, top], [70, -1, top + 8], [76, -58, top * .5], [-50, -58, top * .5]].map(([u, v, h]) => s([u + door, v, h])), mid = s([door, -30, 30]);
-    for (let n = 0; n < 4; n++) k.face([low[n], low[(n + 1) % 4], up[(n + 1) % 4], up[n]], ROCK, mid);
-    k.face(up, ROCK, mid);
-  },
-  // A great cog in a round collar of concrete, with a low wing on either side and a paved yard before it. Whoever's at work has it rolled aside, and light falls out.
-  cog(k, at, rest) {
-    const s = at(), look = rest.split('-')[1], R = 33, M = 31, N = 12, open = look === 'on' || look === 'red', spot = (a, r, v, u = 0) => s([u + cos(a) * r, v, M + sin(a) * r]), heart = spot(0, 0, -6);
-    const lamp = {on: LIGHT, red: FIRE, calm: GLOW, off: DARK}[look];
+// What's left of a block of flats: its floors, with dark holes for windows, and torn off at the top. `gone` leaves its front open, so that the floors show.
+function block(k, s, a, b, floors, seed, ink = CON, gone = false) {
+  const r = rng(seed), F = 14;
+  for (let n = 0; n < floors; n++) {
+    const z = n * F, last = n === floors - 1, cut = last ? .3 + r() * .5 : 1;
+    if (gone) { k.box(s, [-a, a], [-b, b], [z, z + 2], ink, DIM), k.box(s, [-a, a], [-b, -b + 3], [z + 2, z + F], ink), k.box(s, [-a, -a + 3], [-b, b], [z + 2, z + F * cut], ink), k.box(s, [a - 3, a], [-b, last ? 0 : b], [z + 2, z + F], ink); continue; }
+    k.box(s, [-a, a * (last ? r() : 1)], [-b, b], [z, z + F * (last ? .7 : 1)], n % 2 ? ink : ink.map(v => v * .93), DIM);
+    if (last) { k.box(s, [-a, -a + 4], [-b, -b + 7], [z, z + F + r() * 9], ink), k.box(s, [a - 5, a], [-b, -b + 3], [z, z + F * r()], ink); break; }
     for (const e of [-1, 1]) {
-      k.box(s, e > 0 ? [24, 71] : [-71, -24], [0, 6], [-3, 45], CON);
-      for (const h of [12, 22, 32]) k.box(s, e > 0 ? [38, 64] : [-64, -38], [6, 6.6], [h, h + 5], lamp);
-      k.bar(s, [e * 60, 44, -1], [e * 60, 44, 44], 2, RUST), k.lathe(([u, v, h]) => s([u + e * 60, v + 44, h]), [[2, 41], [8, 43], [2, 47]], 8, n => n || !open ? RUST : LIGHT);
+      for (let u = -a + 4; u < a - 5; u += 9) if (r() < .86) k.box(s, [u, u + 5], e > 0 ? [b, b + .4] : [-b - .4, -b], [z + 4, z + 11], DARK);
+      for (let v = -b + 4; v < b - 5; v += 9) if (r() < .86) k.box(s, e > 0 ? [a, a + .4] : [-a - .4, -a], [v, v + 5], [z + 4, z + 11], DARK);
     }
-    const disc = (u, r, v, ink) => { for (let n = 0; n < N; n++) { const [a, b] = [n, n + 1].map(e => e * PI / N * 2); k.face([spot(a, 0, v, u), spot(a, r, v, u), spot(b, r, v, u), spot(b, 0, v, u)], ink, heart); } };
-    const wheel = (u, v) => {  // the cog itself: teeth all round, a rim, and a pale middle
-      for (let n = 0; n < N; n++) { const a = n * PI / N * 2, [p, q] = [a - .15, a + .15]; k.face([spot(p, 20, v, u), spot(p + .04, 25.5, v, u), spot(q - .04, 25.5, v, u), spot(q, 20, v, u)], BRASS, heart), k.face([spot(p, 25.5, v, u), spot(q, 25.5, v, u), spot(q, 25.5, v - 5, u), spot(p, 25.5, v - 5, u)], BRASS, spot(0, 0, v, u)); }
-      disc(u, 21.5, v + .1, BRASS), disc(u, 15, v + .5, [80, 94, 108]), disc(u, 8, v + .9, look === 'off' ? CON : MUST);
+  }
+}
+// A frame of beams.
+function frame(k, s, a, floors, ink) {
+  for (let n = 0; n < floors; n++) { const z = n * 16, q = [[-a, -a], [a, -a], [a, a], [-a, a]]; q.forEach(([u, v], i) => { const [x, y] = q[(i + 1) % 4]; if (n < floors - 1 || i < 2) k.bar(s, [u, v, z], [u, v, z + 16], 2.4, ink); if (n < floors - 1 || !i) k.bar(s, [u, v, z + 16], [x, y, z + 16], 2, ink); if ((n + i) % 3 === 0) k.bar(s, [u, v, z], [x, y, z + 16], 1.2, ink); }); }
+}
+// A ring of whatever sheets there were, with a gap for the way in and a beam over it, and `towers` to look out from.
+const WAY = 1.29;
+function ring(k, s, R, high, seed, towers = 0) {
+  const r = rng(seed), n = Math.ceil(2 * PI * R / 13), gap = max(9, R * .13);
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [i, i + 1.06].map(q => WAY + q / n * 2 * PI), [p, q] = [a, b].map(t => [cos(t) * R, sin(t) * R]), tall = high * (.78 + r() * .5), ink = SHEETS[floor(r() * SHEETS.length)], m = (a + b) / 2 - WAY;
+    if (min(m, 2 * PI - m) * R < gap) continue;
+    const o = r() * 1.6 - .8, four = [[p[0], p[1], -5], [q[0], q[1], -5], [q[0] + o, q[1], tall], [p[0] + o, p[1], tall * (.94 + r() * .1)]];
+    k.face(four.map(s), ink, s([0, 0, 0])), k.face(four.map(([u, v, h]) => s([u * .985, v * .985, h])), ink.map(v => v * .8), s([cos(a) * R * 2, sin(a) * R * 2, 0]));
+    if (i % 2) k.bar(s, [p[0], p[1], -4], [p[0], p[1], tall + 4], 1.5, WOOD);
+  }
+  const post = e => { const a = WAY + e * gap / R; return [cos(a) * R, sin(a) * R]; };
+  for (const e of [-1, 1]) { const [u, v] = post(e); k.box(s, [u - 3, u + 3], [v - 3, v + 3], [-4, high + 14], OLD), k.box(s, [u - 1.6, u + 1.6], [v - 1.6, v + 1.6], [high + 14, high + 18], LIGHT); }
+  k.bar(s, [...post(-1), high + 9], [...post(1), high + 9], 5, SCRAP);
+  for (let i = 0; i < towers; i++) {
+    const a = WAY + PI * (.62 + i / max(1, towers - 1) * .76), at = by(s, cos(a) * (R - 5), sin(a) * (R - 5));
+    legs(k, at, 7, 6, high + 12, WOOD), k.box(at, [-8, 8], [-8, 8], [high + 12, high + 14], PLANK), k.box(at, [-7, 7], [-7, 7], [high + 14, high + 19], RUST), legs(k, by(at, 0, 0, high + 16), 6, 6, 9, WOOD, 1), k.box(at, [-9, 9], [-9, 9], [high + 25, high + 27], OLD), k.box(at, [-1.6, 1.6], [-1.6, 1.6], [high + 20, high + 23], LIGHT);
+  }
+}
+// A shed of one or two storeys, no two storeys quite above each other, with a lean-to, a pipe, and light in it when somebody's at work.
+function shed(k, spot, look, seed, storeys, stilts, tank) {
+  const r = rng(seed), paint = () => SHEETS[floor(r() * 8)];
+  let z = 0, a = 12 + r() * 3, b = 10 + r() * 2;
+  if (stilts) legs(k, spot, 9, 8, 16, WOOD), z = 16, a = 10, b = 9;
+  for (let n = 0; n < storeys; n++) {
+    const s = by(spot, (r() - .5) * 4 * n, (r() - .5) * 4 * n), w = window_(look);
+    k.box(s, [-a, a], [-b, b], [z - (n || stilts ? 0 : 4), z + 13], paint());
+    for (const e of [-1, 1]) {
+      k.box(s, [-a * .6, -a * .1], e > 0 ? [b, b + .4] : [-b - .4, -b], [z + 5, z + 10], w), k.box(s, e > 0 ? [a, a + .4] : [-a - .4, -a], [-b * .4, b * .3], [z + 5, z + 10], w);
+      if (!n) k.box(s, [a * .3, a * .75], e > 0 ? [b, b + .5] : [-b - .5, -b], [z, z + 10], e > 0 && look !== 'off' ? w : WOOD);
+      k.box(s, [a * -.95, a * -.7], e > 0 ? [b, b + .3] : [-b - .3, -b], [z, z + 12], paint());
+    }
+    // A roof of two sheets, that hangs over.
+    const m = (r() - .5) * a, over = [z + 13, z + 15];
+    k.box(s, [-a - 2, m], [-b - 2, b + 2], over, OLD, paint()), k.box(s, [m, a + 2], [-b - 1, b + 3], [over[0] + .5, over[1] + .5], OLD, paint()), z += 15, a -= 2, b -= 1.4;
+  }
+  if (!stilts && r() < .6) k.box(spot, [12, 21], [-8, 6], [-3, 9], paint(), paint());
+  if (tank) k.lathe(by(spot, 2, -2), [[5, z], [5, z + 9], [.2, z + 11]], 8, TEAL); else k.bar(spot, [-5, -4, z - 2], [-5, -4, z + 10], 2, STEEL);
+}
+
+// ---------- one entry for each sort of piece on the map ----------
+
+// Each gets the kit, the place, its number, its look, and a seed: `at(way)` gives a place turned by `way`. They're as large as the pieces are drawn, in dots.
+export const SHAPES = {
+  // A hill of boulders, and one door: a cog of blue steel in a round collar with a yellow edge, as on the map. Whoever's at work has it rolled aside, and light falls out.
+  hill(k, at, n, look, seed) {
+    const W = wide(`hill${n}-off`), s = at(-PI / 4), d = at(), R = W * (n ? .085 : .1), [x, y] = [-W * .055, W * (n ? .14 : .17)], M = R + 1, N = 10, open = look === 'on' || look === 'red', spot = (a, r, v, u = 0) => d([x + u + cos(a) * r, y + v, M + sin(a) * r]), heart = spot(0, 0, -6);
+    // None of them before the door, whichever way it's looked at. In `s` a place lies turned by an eighth.
+    const clear = (u, v, r) => { const p = (u + v) * Math.SQRT1_2, q = (v - u) * Math.SQRT1_2; return abs(p - x) > R * 1.7 + r || q + r < y - R * .4; };
+    boulders(k, s, 15 + n * 5, W * .34, W * .2, W * .27, `${seed} hill`, clear);
+    for (const e of [-1, 1]) heap(k, by(d, x + e * R * 2.3, y - R * .5), R * .95, R * 1.2, R * 2.2, `${seed} by ${e}`, PALE), heap(k, by(d, x + e * R * 2.1, y + R * 1.1), R * .5, R * .6, R * .7, `${seed} low ${e}`, ROCK);
+    heap(k, by(d, x, y - R * 1.7), R * 2.2, R * 1.3, R * 3, `${seed} over`, ROCK, 8);
+    k.box(d, [x - R * 1.5, x + R * 1.5], [y - R * 2, y - 2], [-4, M + R * 1.35], CON), k.box(d, [x - R * 1.75, x + R * 1.75], [y - R, y + 1.5], [M + R * 1.2, M + R * 1.55], PALE);
+    for (const e of [-1, 1]) k.box(d, e > 0 ? [x + R * 1.35, x + R * 1.7] : [x - R * 1.7, x - R * 1.35], [y - R, y + 2], [-4, M + R * 1.2], PALE);
+    const disc = (u, r, v, ink) => { for (let q = 0; q < N; q++) { const [a, b] = [q, q + 1].map(e => e * PI / N * 2); k.face([spot(a, 0, v, u), spot(a, r, v, u), spot(b, r, v, u), spot(b, 0, v, u)], ink, heart); } };
+    const cog = (u, v) => {
+      for (let q = 0; q < N; q++) { const a = q * PI / N * 2, [e, f] = [a - .17, a + .17]; k.face([spot(e, R * .7, v, u), spot(e + .04, R * .98, v, u), spot(f - .04, R * .98, v, u), spot(f, R * .7, v, u)], SHEEN, heart), k.face([spot(e, R * .98, v, u), spot(f, R * .98, v, u), spot(f, R * .98, v - 3, u), spot(e, R * .98, v - 3, u)], COG, spot(0, 0, v, u)); }
+      disc(u, R * .78, v + .1, SHEEN), disc(u, R * .66, v + .4, COG), disc(u, R * .34, v + .7, MUST), disc(u, R * .12, v + 1, DARK);
     };
-    for (let n = 0; n < 2 * N; n++) {
-      const [a, b] = [n, n + 1].map(e => e * PI / N);
-      k.face([spot(a, 23, 10), spot(a, R, 10), spot(b, R, 10), spot(b, 23, 10)], CON, heart), k.face([spot(a, R, 10), spot(b, R, 10), spot(b, R, -2), spot(a, R, -2)], CON, heart);
+    disc(0, R * 1.02, -1.4, open ? look === 'red' ? ALARM : LIGHT : DARK);
+    for (let q = 0; q < 2 * N; q++) {  // the collar, with the yellow edge that the teeth fit into
+      const [a, b] = [q, q + 1].map(e => e * PI / N);
+      k.face([spot(a, R * .84, .2), spot(a, R * 1.02, .8), spot(b, R * 1.02, .8), spot(b, R * .84, .2)], q % 2 ? MUST : [128, 96, 44], heart);
+      k.face([spot(a, R, 3), spot(a, R * 1.26, 3), spot(b, R * 1.26, 3), spot(b, R, 3)], q % 5 ? CREAM : PALE, heart), k.face([spot(a, R * 1.26, 3), spot(b, R * 1.26, 3), spot(b, R * 1.26, -2), spot(a, R * 1.26, -2)], CON, spot(0, 0, 0));
     }
-    if (open) disc(0, 23, .5, look === 'on' ? [255, 238, 190, 1] : [248, 176, 72, 1]), wheel(-15, 3); else disc(0, 23, .5, DARK), wheel(0, 6);
-    k.box(s, [-71, 71], [6, 56], [-6, 1.4], ROAD);
-    for (const e of [-1, 1]) for (const h of [5, 10]) k.box(s, e > 0 ? [26, 71] : [-71, -26], [54, 55.4], [h, h + 1.4], RUST), k.box(s, e > 0 ? [70, 71.4] : [-71.4, -70], [6, 55], [h, h + 1.4], RUST);
+    cog(open ? -R * .95 : 0, open ? 3.4 : 1);
+    for (const e of [-1, 1]) k.box(d, [x + e * R * .8 - 2, x + e * R * .8 + 2], [y, y + 4], [M + R * 1.12, M + R * 1.12 + 4], {on: LIGHT, red: ALARM, calm: GLOW}[look] ?? DARK);
+    k.box(d, [x - R * 1.3, x + R * 1.3], [y, y + R * 2.6], [-5, 1], EARTH, DUST);
   },
-  house: (k, at, rest, seed) => house(k, at(), PAINTS[+rest[0]], +rest[1], rest.slice(3), seed),
-  hut: (k, at, rest, seed) => house(k, at(), [RUST, TEAL, RED, WOOD, MUST][+rest[0]], [2, 3, 1, 2, 3][+rest[0]], rest.slice(2), seed, 24, 21, [.12, -.13, .07, -.08, .13][+rest[0]]),
-  bowl() {},  // it's down in the ground, which from a wagon is behind the wall
-  pool() {},  // and so is this
-  // The bomb that never went off, on its nose: a fat body with a band, and a boxed tail.
-  relic(k, at) {
-    const s = at(-PI / 4), t = .63, tip = ([u, v, h]) => s([u * cos(t) + h * sin(t), v, h * cos(t) - u * sin(t)]);
-    k.lathe(tip, [[9, -8], [17, 14], [17, 19], [17.3, 24], [17, 44], [8, 66], [7, 80]], 12, n => n === 2 ? MUST : BOMB);
-    for (const [u, U, v, V] of [[-16, 16, -.8, .8], [-.8, .8, -16, 16]]) k.box(tip, [u, U], [v, V], [56, 82], BOMB);
-    for (const e of [-1, 1]) k.box(tip, e > 0 ? [15, 17] : [-17, -15], [-17, 17], [70, 86], RED), k.box(tip, [-17, 17], e > 0 ? [15, 17] : [-17, -15], [70, 86], RED);
-  },
-  scrap(k, at, rest) {
-    const [tall, n] = rest.split('-').map(Number), s = at(along(n)), high = [36, 21][tall], inks = [RUST, STEEL, RUST, CON, CREAM];
-    k.box(s, [-11.6, 0], [-1.5, 1.5], [-4, high + n * 5 % 7], inks[(n * 3 + tall) % 5]), k.box(s, [0, 11.6], [-1, 2], [-4, high - 4 + n * 3 % 8], [RUST, STEEL, CON][n % 3]);
-  },
-  fence(k, at, rest) { const s = at(along(rest)); k.box(s, [-8.8, -7.2], [-.8, .8], [-3, 11], WOOD); for (const z of [5, 9]) k.box(s, [-8, 8], [-.5, .5], [z - .7, z + .7], RUST); },
-  gate(k, at) { const s = at(GATE + PI / 2); for (const u of [-23, 23]) k.box(s, [u - 4, u + 4], [-4, 4], [-3, 42], CON), k.box(s, [u - 2, u + 2], [-2, 2], [46, 50], LIGHT); for (let n = 0; n < 6; n++) k.box(s, [-30 + n * 10, -20 + n * 10], [-3, 3], [40, 46], n % 2 ? DARK : MUST); },
-  // The ball field: its lawn in stripes with a square of sand, seats in steps, the green wall, floodlights, and low arches in front.
-  ball(k, at, rest) {
-    const s = at(), h = HALF[+rest];
-    for (let n = 0, all = 8; n < all; n++) k.box(s, [-h + 2 * h * n / all, -h + 2 * h * (n + 1) / all], [-h, h], [-3, 1], n % 2 ? LAWN : MOWN);
-    for (const [u, U, v, V] of [[18, 112, 18, 30], [18, 112, 100, 112], [18, 30, 30, 100], [100, 112, 30, 100]]) k.box(s, [u - h, U - h], [h - V, h - v], [1, 1.5], SAND);
-  },
-  seats(k, at, rest) {
-    const [n] = rest.split('-').map(Number), s = at(), half = HALF[n] / (n + 3);
-    for (let i = 0; i < 6; i++) k.box(s, [-7 * i - 7, -7 * i], [-half, half], [-3, 8 + i * 6], i % 2 ? RED : CREAM);
-    for (let v = -half + 4; v < half - 12; v += 18) k.box(s, [-48.6, -48], [v, v + 11], [4, 19], DARK), k.box(s, [-48.6, -48], [v, v + 11], [44, 55], DARK);
-    k.box(s, [-48.4, -42], [-half, half], [-3, 25], BRICK), k.box(s, [-48, -42], [-half, half], [25, 62], CON), k.box(s, [-48, -24], [-half + 1, half - 1], [62, 65], TEAL, STEEL), k.bar(s, [-27, 0, 30], [-27, 0, 62], 2, STEEL);
-  },
-  green(k, at, rest) { const [n] = rest.split('-').map(Number), s = at(), half = HALF[n] / (n + 3); k.box(s, [-half, half], [-5, 0], [-3, 49], PARK), k.box(s, [-half, half], [-5.4, .4], [49, 52], MUST), k.bar(s, [0, -2, 52], [0, -2, 65], 1.6, STEEL), k.box(s, [-half, half], [-2.4, -1.6], [64, 65], STEEL); },
-  flood(k, at, rest) { const s = at(rest === 'l' ? 0 : -PI / 2); for (const e of [-1, 1]) k.bar(s, [e * 5, 0, -2], [e * 2, 0, 118], 2.4, STEEL); k.box(s, [-15, 15], [1, 4], [118, 136], STEEL); for (const u of [-10, 0, 10]) for (const z of [121, 129]) k.box(s, [u - 3, u + 3], [4, 4.6], [z, z + 5], LIGHT); },
-  arches(k, at, rest) {
-    const s = at(), h = HALF[+rest], gate = h * .24 + 17;
-    for (const [u, U] of [[-h - 48, gate - 17], [gate + 17, h]]) {
-      k.box(s, [u, U], [h, h + 9], [-3, 25], BRICK), k.box(s, [u, U], [h - .4, h + 9.4], [25, 28], TEAL);
-      for (let q = u + 5; q < U - 12; q += 18) k.box(s, [q, q + 11], [h + 9, h + 9.5], [4, 19], DARK);
+  crag(k, at, n, look, seed) { boulders(k, at(-PI / 4), 13, 48, 30, 100, `${seed} crag`); },
+  ridge(k, at, n, look, seed) { boulders(k, at(-PI / 12), 13, 74, 16, 40, `${seed} ridge`); },
+  heap(k, at, n, look, seed) { boulders(k, at(-PI / 4), 10, 42, 22, 38, `${seed} heap`); },
+  rubble(k, at, n, look, seed) { rubble(k, at(), 13, 12, seed, 7); },
+  yard: (k, at, n, look, seed) => ring(k, at(), wide(`yard${n}`) * .345, 21, seed, 2),
+  town: (k, at, n, look, seed) => ring(k, at(), wide(`town${n}`) * .345, 32, seed, 3 + n),
+  // It's down in the ground, of which only the wall round it can be seen from a wagon.
+  bowl: (k, at, n, look, seed) => ring(k, at(), wide(`bowl${n}`) * .345, 23, seed),
+  // The old ball park: seats in steps along two sides, a low wall along the others, and floodlights, some of them out.
+  park(k, at, n, look, seed) {
+    const s = at(), h = wide(`park${n}`) * .245, r = rng(seed), gate = -h * .3;
+    for (const side of [s, at(-PI / 2)]) {
+      const turned = side === s ? ([u, v, z]) => s([u, v, z]) : ([u, v, z]) => s([v, u, z]);
+      for (let i = 0; i < 5; i++) for (let p = -h; p < h - 2; p += h / 4) if (r() < .9) k.box(turned, [p, p + h / 4], [-h - i * 6, -h - i * 6 + 6], [-3, 8 + i * 6 - (r() < .2 ? 5 : 0)], i % 2 ? RUST : SCRAP, i % 2 ? OLD : DIM);
+      k.box(turned, [-h - 30, h], [-h - 33, -h - 30], [-3, 37], TEAL);
+      for (let p = -h; p < h - 8; p += 18) k.box(turned, [p, p + 9], [-h - 33.5, -h - 33], [6, 19], DARK);
     }
-    k.box(s, [h, h + 6], [-h - 5, h + 9], [-3, 10], PARK), k.box(s, [h - .4, h + 6.4], [-h - 5, h + 9], [10, 13], MUST);
-    for (const e of [-16, 16]) k.box(s, [gate + e - 3, gate + e + 3], [h, h + 11], [-3, 44], CON), k.box(s, [gate + e - 2.4, gate + e + 2.4], [h + 4, h + 9], [47, 52], LIGHT);
-    k.box(s, [gate - 22, gate + 22], [h + 1, h + 11], [38, 47], TEAL);
-    for (let n = 0; n < 7; n++) k.box(s, [gate - 19 + n * 6, gate - 16 + n * 6], [h + 11, h + 11.4], [40.5, 44.5], LIGHT);
+    for (const [p, q] of [[-h, gate - 9], [gate + 9, h]]) k.box(s, [p, q], [h, h + 4], [-3, 15], CON), k.box(s, [p, q], [h - .3, h + 4.3], [9, 14], TEAL);
+    for (let p = -h; p < h; p += h / 5) k.box(s, [h, h + 4], [p, p + h / 5], [-3, 13 + r() * 4], r() < .6 ? TEAL : RUST);
+    for (const e of [-9, 9]) k.box(s, [gate + e - 2, gate + e + 2], [h - 1, h + 5], [-3, 24], OLD);
+    for (const [u, v, turn] of [[-h - 20, h - 8, .8], [-h - 20, -h - 20, 0], [h - 8, -h - 20, -.8]]) { const p = by(s, u, v); k.bar(p, [0, 0, 0], [turn * 2, 0, 84], 2.6, OLD), k.box(p, [-9, 9], [-1, 2], [84, 98], DIM); for (const a of [-6, 0, 6]) for (const z of [86, 92]) k.box(p, [a - 2, a + 2], [2, 2.5], [z, z + 4], r() < .4 ? LIGHT : DARK); }
   },
-  boiler(k, at) { const s = at(); k.lathe(s, [[17, -2], [17, 7], [13, 7], [13, 16], [13, 22], [13, 34], [2, 41]], 12, (n, m) => n < 2 ? CON : n === 3 && m % 3 === 0 ? LIGHT : n === 5 ? STEEL : n === 3 ? MUST : STEEL), k.lathe(([u, v, h]) => s([u - 4, v - 4, h]), [[4.5, 34], [4, 70], [4, 76], [.2, 76.2]], 8, n => n ? CREAM : RUST); },
-  stall(k, at, rest) {
-    const s = at(rest % 2 ? PI / 2 : 0), ink = [TEAL, MUST, RED][+rest];
-    k.box(s, [-9, 9], [-4, 4], [-1, 6], WOOD);
-    for (const u of [-9, 9]) for (const v of [-5, 6]) k.bar(s, [u, v, 0], [u, v, 15], 1, WOOD);
-    for (let n = 0; n < 6; n++) { const u = -11 + n * 3.7; k.face([s([u, -7, 19]), s([u + 3.7, -7, 19]), s([u + 3.7, 9, 14]), s([u, 9, 14])], n % 2 ? CREAM : ink, s([u, 0, 0])); }
-  },
-  tower(k, at) { const s = at(); legs(k, s, 9, 6, 40, WOOD), k.box(s, [-10, 10], [-10, 10], [40, 42], WOOD), k.box(s, [-8, 8], [-8, 8], [42, 48], RUST), legs(k, ([u, v, h]) => s([u, v, h]), 7, 7, 58, WOOD, .8), k.lathe(s, [[14, 57], [.5, 68]], 4, STEEL, .5), k.box(s, [-2, 2], [-2, 2], [51, 55], LIGHT); },
-  tank(k, at) { const s = at(); legs(k, s, 13, 9, 46, STEEL, 2), k.lathe(s, [[2, -2], [2, 46]], 6, RUST), k.lathe(s, [[1, 46], [15, 46], [15, 55], [15, 62], [15, 68], [16, 68], [2, 78]], 12, n => n === 2 ? CREAM : n > 3 || !n ? STEEL : RED); },
-  crops(k, at) { const s = at(); k.box(s, [-22, 22], [-15, 15], [-2, 1.4], WOOD, [96, 72, 54]); for (let u = -18; u <= 18; u += 7.2) for (let v = -11; v <= 11; v += 7.4) k.lathe(([a, b, h]) => s([a + u, b + v, h]), [[2.8, 1], [3, 3], [.4, 6]], 5, (u + v) % 3 > 1 ? [146, 152, 70] : CROP); },
-  pump(k, at) { const s = at(); legs(k, s, 7, 2, 50, WOOD, 1.8), k.box(s, [8, 24], [2, 10], [-1, 4], STEEL), k.box(s, [-.6, .6], [-14, 0], [50, 54], RED); for (let n = 0; n < 8; n++) { const a = n * PI / 4, on = (b, r) => s([cos(b) * r, 4, 52 + sin(b) * r]); k.face([on(a, 2), on(a - .22, 14), on(a + .22, 14), on(a, 2)], n % 2 ? CREAM : STEEL, s([0, 0, 52])); } },
-  // The red filling station: a low building, a roof that sweeps up over the pumps, and the rocket on its far end.
-  redstation(k, at) {
-    const s = at(), w = (u, v, h) => s([u, v, h + u * .2]), from = s([20, 0, 24]);
-    k.box(s, [-62, -8], [-18, 16], [-3, 20], CREAM), k.box(s, [-62.4, -7.6], [-18.4, 16.4], [15, 17.4], RED), k.box(s, [-65, -5], [-21, 19], [20, 24], RED);
-    for (let u = -58; u < -12; u += 12) for (const v of [-18.6, 16]) k.box(s, [u, u + 9], [v, v + .6], [4, 13], LIGHT);
-    for (const h of [19.8, 24.4]) k.face([w(-22, -15, h), w(66, -15, h), w(66, 15, h), w(-22, 15, h)], RED, from);
-    for (const [p, q] of [[[-22, -15], [66, -15]], [[66, -15], [66, 15]], [[66, 15], [-22, 15]]]) k.face([w(...p, 19.8), w(...q, 19.8), w(...q, 24.4), w(...p, 24.4)], CREAM, from);
-    for (const v of [-13, 13]) k.bar(s, [62, v * 1.5, -2], [46, v * .5, 31], 3.4, STEEL), k.bar(s, [34, v * 1.5, -2], [46, v * .5, 31], 3.4, STEEL);
-    for (const u of [4, 16]) k.box(s, [u - 3, u + 3], [20, 25], [-1, 12], RED), k.box(s, [u - 4, u + 4], [21, 24], [12, 19], LIGHT);
-    for (let u = -60; u < -26; u += 8) k.box(s, [u - 1.6, u + 1.6], [14, 17], [25, 29], LIGHT);
-    const up = ([u, v, h]) => s([u + 46, v, h + 31]);
-    k.lathe(up, [[4, 6], [5, 13], [7, 26], [9, 39], [8.6, 57], [7.8, 60], [7, 68], [2, 79], [.2, 91]], 10, n => n === 4 || n > 6 ? CREAM : RED);
-    for (let n = 0; n < 4; n++) { const a = n * PI / 2 + PI / 4, on = (r, h) => up([cos(a) * r, sin(a) * r, h]); k.face([on(4, 36), on(17, 2), on(20, 2), on(5, 14)], RED); }
-  },
-  motorway(k, at) {
-    const s = at(), T = 70;
-    for (const [p, q] of [[-130, -16], [26, 130]]) {
-      k.box(s, [p, q], [-20, 20], [T, T + 9], CON, ROAD);
-      for (const v of [-19, 19]) k.box(s, [p + 6, q - 8], [v - 1, v + 1], [T + 9, T + 14], CON);
-      for (const u of [p + 22, q - 22]) k.lathe(([a, b, h]) => s([a + u, b, h]), [[6.4, -3], [6.4, T - 10], [14, T]], 8, CON);
+  // A motorway that leads nowhere any more, on its last pillars.
+  deck(k, at, n) {
+    const s = at(), T = 54, half = [142, 134, 52][n], gap = n === 1 ? [-6, 12] : null;
+    for (const [p, q] of gap ? [[-half, gap[0]], [gap[1], half]] : [[-half, half]]) {
+      k.box(s, [p, q], [-17, 17], [T, T + 8], CON, DIM);
+      for (const v of [-16, 16]) for (let u = p + 3; u < q - 12; u += 13) k.box(s, [u, u + 11], [v - 1, v + 1], [T + 8, T + 12], floor(u / 13) % 3 ? PALE : RUST);
+      for (let u = p + 8; u < q - 8; u += 16) k.box(s, [u, u + 8], [-.6, .6], [T + 8, T + 8.3], CREAM);
     }
-    k.box(([u, v, h]) => s([u, v, h + u * .3 + 5]), [-18, 16], [-18, 16], [0, 8], CON, ROAD);
+    for (const u of [[-104, 0, 104], [-100, 76], [-28, 30]][n]) k.box(s, [u - 7, u + 7], [-8, 8], [-5, T], CON), k.box(s, [u - 9, u + 9], [-14, 14], [T - 7, T], PALE);
+    for (const e of [-1, 1]) for (const v of [-10, 0, 9]) k.bar(s, [e * half, v, T + 4], [e * (half + 6), v + 1, T - 3], 1, OLD);
+    if (n < 2) SHAPES.car(k, () => by(s, half * .4, 6, T + 8), 0, '', 'on the deck'), SHAPES.car(k, () => by(s, half * .62, -6, T + 8), 0, '', 'behind it');
   },
-  airliner(k, at) {
-    const s = at(), ring = (u, r, h) => Array.from({length: 10}, (_, n) => { const a = (n + .5) * PI / 5; return [u, cos(a) * r, h + sin(a) * r]; }), body = [[-96, 8, 24], [-40, 17, 19], [70, 17, 19], [92, 12, 17.5], [104, 4, 15]].map(q => ring(...q));
-    for (let n = 1; n < body.length; n++) for (let m = 0; m < 10; m++) k.face([body[n - 1][m], body[n - 1][(m + 1) % 10], body[n][(m + 1) % 10], body[n][m]].map(s), n === 3 && (m === 1 || m === 2) ? DARK : m === 4 || m === 9 ? TEAL : CREAM, s([0, 0, 19]));
-    for (const v of [-16.6, 16]) for (let u = -38; u < 68; u += 9) k.box(s, [u, u + 4], [v, v + .6], [22, 26], DARK);
-    for (const v of [-1.6, 1.6]) k.face([s([-94, v, 26]), s([-60, v, 34]), s([-88, v, 74]), s([-104, v, 74])], TEAL, s([-85, 0, 40]));
-    for (const h of [11, 14]) k.face([s([26, 12, h]), s([-22, 12, h]), s([-46, 84, h - 3]), s([-22, 84, h - 3])], CREAM, s([0, 40, 12.5]));
-    k.box(s, [-6, 22], [46, 58], [2, 13], STEEL);
+  // A plane with propellers that came down and broke in two, with one wing beside it.
+  plane(k, at) {
+    const s = at(PI - 1.33), ring = (u, r, h) => Array.from({length: 9}, (_, n) => { const a = (n + .5) * PI / 4.5; return [u, cos(a) * r, h + sin(a) * r]; });
+    const tube = (list, turn) => { const all = list.map(q => ring(...q).map(turn)); for (let n = 1; n < all.length; n++) for (let m = 0; m < 9; m++) k.face([all[n - 1][m], all[n - 1][(m + 1) % 9], all[n][(m + 1) % 9], all[n][m]], m === 0 || m === 8 ? STEEL : (n * 5 + m) % 7 ? CREAM : SCRAP, turn([(list[n - 1][0] + list[n][0]) / 2, 0, list[n][2]])); };
+    const back = ([u, v, h]) => s([u - 6, v - 9 - u * .08, h]);
+    tube([[14, 15, 14], [40, 15, 14], [74, 14, 13], [92, 9, 11], [99, 2, 9]], s), tube([[-14, 15, 14], [-50, 12, 17], [-96, 4, 23]], back);
+    for (const [u, t] of [[14.4, s], [-14.4, back]]) { const o = ring(u, 13.5, 14).map(t); for (let m = 0; m < 9; m++) k.face([o[m], o[(m + 1) % 9], t([u, 0, 14]), t([u, 0, 14])], DARK, t([0, 0, 14])); }
+    for (const v of [-1, 1]) { for (let u = 22; u < 70; u += 9) k.box(s, [u, u + 4], v > 0 ? [14.6, 15.2] : [-15.2, -14.6], [15, 19], DARK); for (let u = -50; u < -18; u += 9) k.box(back, [u, u + 4], v > 0 ? [12.6, 14.6] : [-14.6, -12.6], [16, 20], DARK); }
+    k.box(s, [76, 86], [-9, 9], [19, 24], DARK);
+    for (const v of [-1.4, 1.4]) k.face([[-94, v, 25], [-66, v, 28], [-90, v, 64], [-104, v, 64]].map(back), TEAL, back([-85, 0, 40]));
+    for (const e of [-1, 1]) k.face([[-92, e * 3, 25], [-76, e * 3, 24], [-90, e * 34, 27], [-100, e * 34, 27]].map(back), CREAM, back([-88, 0, 0]));
+    // One wing still on, low, with its engine, and the other thrown aside.
+    for (const h of [7, 10]) k.face([[58, -13, h], [28, -13, h], [22, -62, h - 6], [40, -62, h - 6]].map(s), CREAM, s([40, -40, 6])), k.face([[24, 26, h - 6], [-4, 30, h - 6], [-46, 104, h - 7], [-32, 108, h - 6]].map(s), h > 8 ? CREAM : STEEL, s([-10, 66, 1]));
+    k.box(s, [38, 68], [-36, -25], [2, 13], STEEL);
+    for (const [a, b] of [[9, 9], [-9, 9]]) k.bar(s, [69, -30 - a, 7 - b], [69, -30 + a, 7 + b], 2, OLD);
   },
-  washing(k, at) { const s = at(-PI / 4); for (const u of [-21, 21]) k.bar(s, [u, 0, -2], [u, 0, 20], 1.4, WOOD); k.bar(s, [-21, 0, 20], [21, 0, 20], .5, CREAM), [BLUE, RED, CREAM, RED, TEAL].forEach((ink, n) => k.box(s, [-17 + n * 7, -12 + n * 7], [-.3, .3], [12 - n % 2 * 2, 20], ink)); },
-  drum(k, at) { const s = at(); k.lathe(s, [[4, -1], [4, 9]], 8, RUST), k.lathe(s, [[3.4, 9], [2.6, 13], [.2, 19]], 5, FIRE); },
-  barrel(k, at, rest) { const s = at(); k.lathe(s, [[3.4, -1], [3.4, 8.5], [.2, 8.6]], 8, n => n && rest === '1' ? GLOW : RUST); },
-  pylon(k, at, rest, seed) {
-    const s = at(floor(dice(seed) * 4) * PI / 2), up = (a, b, t) => [a * 9 * (1 - t * .88) + 5.8 * t, b * 9 * (1 - t * .88), 96 * t], feet = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-    feet.forEach(([a, b], n) => { const [c, d] = feet[(n + 1) % 4]; k.bar(s, up(a, b, -.03), up(a, b, 1), 1.8, STEEL); for (const t of [0, .25, .5]) k.bar(s, up(a, b, t), up(c, d, t + .25), 1, STEEL); });
-    for (const [t, half] of [[.78, 20], [.94, 14]]) { k.bar(s, [5.8 * t, -half, 96 * t], [5.8 * t, half, 96 * t], 1.8, STEEL); for (const v of [-half, half]) k.bar(s, [5.8 * t, v, 96 * t], [5.8 * t, v, 96 * t - 6], 1.6, CREAM); }
+  // The radio dish, tilted at a sky that says nothing any more.
+  dish(k, at) {
+    const s = at(PI / 4 + .5), t = .75, tip = ([u, v, h]) => s([u * cos(t) + h * sin(t), v, 74 + h * cos(t) - u * sin(t)]), rings = [[5, 0], [24, 5], [40, 15], [51, 29]];
+    legs(k, s, 20, 8, 62, OLD, 3), legs(k, s, 14, 14, 26, RUST, 2), k.box(s, [-15, 15], [-15, 15], [24, 28], SCRAP), k.box(s, [-9, 9], [-9, 9], [58, 70], OLD), k.box(s, [-12, 4], [-12, 6], [-3, 14], RUST);
+    for (let n = 1; n < rings.length; n++) for (let m = 0; m < 14; m++) {
+      if (n === 3 && m === 4) continue;
+      const on = ([r, h], q, o = 0) => { const a = q / 14 * 2 * PI; return tip([cos(a) * r, sin(a) * r, h + o]); }, four = o => [on(rings[n - 1], m, o), on(rings[n - 1], m + 1, o), on(rings[n], m + 1, o), on(rings[n], m, o)], ink = (m * 3 + n) % 5 ? CON : RUST;
+      k.face(four(.6), ink, tip([0, 0, -40])), k.face(four(-.6), OLD, tip([0, 0, 90]));
+    }
+    for (const a of [0, 2.1, 4.2]) k.bar(tip, [cos(a) * 42, sin(a) * 42, 18], [0, 0, 44], 1.6, OLD);
+    k.box(tip, [-3, 3], [-3, 3], [40, 48], RUST);
   },
-  wreck(k, at, rest, seed) {
-    const s = at(dice(seed) * 6.3), ink = [TEAL, RED, CREAM][+rest], over = ([u, v, h]) => s([u * (1 - (h - 6) * .05), v * (1 - (h - 6) * .04), h]);
-    k.box(s, [-13, 13], [-6, 6], [1, 7], ink, ink), k.box(over, [-8, 7], [-5.6, 5.6], [7, 11.4], DARK, ink), k.box(s, [13, 14], [-5.5, 5.5], [2, 4.4], STEEL);
-    for (const v of [-5.6, 4.6]) k.face([s([-14, v, 7]), s([-6, v, 7]), s([-13, v, 11]), s([-15, v, 11])], ink), k.box(s, [-10.8, -5.2], [v > 0 ? 5 : -6.6, v > 0 ? 6.6 : -5], [-1, 4], DARK), k.box(s, [5.2, 10.8], [v > 0 ? 5 : -6.6, v > 0 ? 6.6 : -5], [-1, 4], DARK);
+  tank(k, at) { const s = at(); legs(k, s, 17, 12, 62, OLD, 2.6); for (const h of [18, 40]) for (const e of [-1, 1]) k.bar(s, [-15, e * 15, h], [15, e * 14, h + 16], 1, RUST), k.bar(s, [e * 15, -15, h], [e * 14, 15, h + 16], 1, RUST); k.lathe(s, [[2, -2], [2, 62]], 6, RUST), k.lathe(s, [[1, 60], [17, 62], [17, 74], [17, 88], [19, 88], [1, 100]], 11, (n, m) => n > 2 ? RUST : (n + m * 2) % 5 ? CREAM : SCRAP); },
+  // A tower of junk, one hut on another, with a fire on top.
+  mast(k, at, n, look, seed) {
+    const s = at(), r = rng('mast');
+    let z = 0;
+    for (const [w, h] of [[22, 16], [17, 15], [20, 13], [13, 15], [9, 16], [6, 22]]) { const u = (r() - .5) * 5, v = (r() - .5) * 5, ink = SHEETS[floor(r() * 5)]; k.box(by(s, u, v), [-w, w], [-w, w], [z - (z ? 0 : 4), z + h], ink), k.box(by(s, u, v), [-w - 3, w + 3], [-w - 3, w + 3], [z + h, z + h + 2], OLD, SCRAP); for (const e of [-1, 1]) if (w > 8) k.box(by(s, u, v), [-w * .5, -w * .1], e > 0 ? [w, w + .4] : [-w - .4, -w], [z + 5, z + 10], LIGHT), k.box(by(s, u, v), e > 0 ? [w, w + .4] : [-w - .4, -w], [w * .1, w * .5], [z + 5, z + 10], DARK); z += h + 2; }
+    k.lathe(s, [[7, z], [9, z + 6]], 7, OLD), k.lathe(s, [[7, z + 5], [4, z + 11], [.2, z + 19]], 5, FIRE), k.bar(s, [8, 0, 60], [26, 0, 66], 1.6, WOOD);
   },
-  peak(k, at, rest, seed) { const [a, b, h] = PEAKS[+rest], s = at(); heap(k, s, a / 2, b / 2, h, `${seed} a`, GREY), heap(k, ([u, v, z]) => s([u + a * .4, v + 20, z]), a * .3, b * .34, h * .55, `${seed} b`, GREY); if (rest % 2) heap(k, ([u, v, z]) => s([u - a * .42, v - 10, z]), a * .3, b * .3, h * .5, `${seed} c`, GREY); },
+  // Blocks of the old city. One leans on the next, one has lost its front, and of some there's only the frame, or the ground floor.
+  tower(k, at, n, look, seed) {
+    const s = at(), lean = t => ([u, v, h]) => s([u + 20 - h * t, v + 6, h]);
+    rubble(k, s, [26, 38, 44, 40, 38, 34, 50, 50][n], [26, 36, 36, 36, 36, 32, 42, 42][n], `${seed} foot`, 10);
+    if (n === 0) block(k, s, 13, 13, 10, 'tower 0');
+    if (n === 1) block(k, by(s, -8, -8), 24, 19, 9, 'tower 1'), block(k, by(s, 20, 6), 9, 15, 4, 'tower 1 low');
+    if (n === 2) block(k, by(s, 8, -16), 13, 13, 9, 'tower 2'), block(k, by(lean(-.2), -34, 22), 12, 11, 7, 'tower 2 leans');
+    if (n === 3) block(k, by(s, -4, -6), 31, 17, 7, 'tower 3', CON, true);
+    if (n === 4) heap(k, s, 32, 32, 34, 'tower 4', DIM, 9, false), block(k, by(s, 0, 0, 16), 9, 9, 5, 'tower 4');
+    if (n === 5) frame(k, s, 16, 7, OLD);
+    if (n > 5) for (const [u, v, a, b, f] of n === 6 ? [[0, -26, 42, 9, 2], [-34, 6, 9, 22, 2], [32, 4, 9, 20, 2]] : [[-8, -28, 32, 4, 3], [-40, 0, 4, 24, 2], [36, -14, 4, 12, 3], [4, 30, 18, 4, 1]]) block(k, by(s, u, v), a, b, f, `${seed} ${u}`);
+  },
+  // Houses that burnt down, a chimney that's all there is of one, a row of bricks, a diner, a factory, and a church.
+  ruin(k, at, n, look, seed) {
+    const s = at(), brick = [104, 66, 50], soot = [84, 77, 70], pipe = (u, v, h, w = 4) => { k.lathe(by(s, u, v), [[w * 1.2, -2], [w, h], [w * 1.2, h], [w * 1.1, h + 4]], 7, brick); };
+    rubble(k, s, 38, 32, `${seed} foot`, 8);
+    if (n === 0) block(k, by(s, -6, -4), 18, 15, 3, 'ruin 0', soot), pipe(-14, -12, 50);
+    if (n === 1) block(k, by(s, -8, 0), 17, 15, 2, 'ruin 1', soot), k.face([[-27, -16, 24], [-27, 16, 24], [18, 16, 4], [18, -16, 4]].map(s), DIM, s([0, 0, 0])), k.bar(s, [-26, 0, 34], [16, 0, 8], 2, WOOD);
+    if (n === 2) pipe(-4, -4, 56, 5), k.bar(s, [14, -4, 0], [14, -4, 22], 2, WOOD), k.bar(s, [26, -4, 0], [26, -4, 24], 2, WOOD), k.bar(s, [12, -4, 22], [28, -4, 24], 2, WOOD);
+    if (n === 3) block(k, s, 22, 16, 2, 'ruin 3', soot), pipe(-8, -6, 30, 3);
+    if (n === 4) block(k, by(s, -6, -4), 38, 10, 3, 'ruin 4', brick);
+    if (n === 5) k.box(s, [-20, 18], [-15, 13], [-3, 15], CREAM), k.box(s, [-21, 19], [-16, 14], [14, 18], TEAL, DIM), k.box(s, [-16, 2], [13, 13.5], [4, 12], DARK), k.box(s, [18, 18.5], [-9, 6], [4, 12], DARK), pipe(-8, -8, 26, 3);
+    if (n === 6) block(k, by(s, 2, 2), 27, 17, 2, 'ruin 6', soot), pipe(-20, -14, 62), pipe(8, -16, 48), k.lathe(by(s, -34, 12), [[8, -2], [8, 14], [1, 18]], 8, RUST);
+    if (n === 7) block(k, by(s, 4, 6), 25, 13, 2, 'ruin 7', soot), block(k, by(s, 26, -14), 8, 8, 3, 'ruin 7 tower', soot), k.lathe(by(s, 26, -14), [[8, 34], [.2, 72]], 4, DIM);
+    if (n === 8) for (const [u, U, v, V, h] of [[-30, 28, -24, -21, 9], [-30, -27, -24, 22, 7], [-30, 10, 20, 23, 5], [25, 28, -24, 6, 6], [-4, -1, -22, 12, 7], [6, 14, -20, -12, 13]]) k.box(s, [u, U], [v, V], [-3, h], CREAM);
+  },
+  shack: (k, at, n, look, seed) => shed(k, at(), look, `shack ${n}`, [2, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 1][n], n === 4, n === 1 || n === 10),
+  bus(k, at) { const s = at(); k.box(s, [-25, 25], [-8, 8], [3, 19], OLD, SCRAP); for (const v of [-8.5, 8]) for (let u = -21; u < 16; u += 8) k.box(s, [u, u + 6], [v, v + .5], [10, 16], DARK); for (const u of [-25.5, 25]) k.box(s, [u, u + .5], [-6, 6], [10, 16], DARK); for (const u of [-17, 15]) k.box(s, [u - 3, u + 3], [-8.6, 8.6], [-1, 5], DARK); },
+  // A car on its wheels, or one on its side.
+  car(k, at, n, look, seed) {
+    const on = at(dice(seed) * 6.3), s = n ? ([u, v, h]) => on([u, 6 - h, v + 7]) : on, ink = [CREAM, RUST, TEAL, OLD][floor(dice(`${seed} paint`) * 4)];
+    k.box(s, [-13, 13], [-6, 6], [2, 7], ink, ink), k.box(s, [-8, 6], [-5.4, 5.4], [7, 11.5], DARK, ink);
+    for (const u of [-8, 8]) for (const e of [-1, 1]) k.box(s, [u - 2.7, u + 2.7], e > 0 ? [5, 6.5] : [-6.5, -5], [-1, 4.4], DARK);
+  },
+  tyres(k, at) { const s = at(); for (const [u, v, n] of [[0, 0, 5], [-10, 3, 3], [9, 5, 3], [3, -10, 4], [-5, 12, 2], [13, -6, 1]]) k.lathe(by(s, u, v), [[5.4, -1], [5.8, n * 1.4], [5, n * 2.8], [2.4, n * 2.8], [.1, n * 2.8 - 1]], 8, (r, m) => r > 2 ? DARK : (m + n) % 3 ? [60, 52, 50] : OLD); },
+  board(k, at, n, look, seed) { const s = at(dice(seed) * 1.2 - .6); for (const u of [-12, 11]) k.bar(s, [u, 0, -3], [u + 1, 0, 40], 2.2, WOOD); k.box(s, [-14, 14], [-1, 1], [21, 37], PLANK), k.box(s, [-12, 3], [1, 1.4], [24, 34], CREAM), k.box(s, [5, 12], [1, 1.4], [23, 31], RUST); },
+  camp(k, at) { const s = at(); for (let n = 0; n < 7; n++) { const a = n * .9; heap(k, by(s, cos(a) * 11, sin(a) * 11), 3.4, 3, 4, `camp ${n}`, DIM, 5); } k.lathe(s, [[5, -1], [5.4, 8], [4.4, 8]], 7, OLD), k.lathe(s, [[4.4, 7], [3, 11], [.2, 17]], 5, FIRE); },
+  pylon(k, at, n, look, seed) {
+    const s = at(floor(dice(seed) * 4) * PI / 2), up = (a, b, t) => [a * 9 * (1 - t * .88) + 5.8 * t, b * 9 * (1 - t * .88), 90 * t], feet = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    feet.forEach(([a, b], n) => { const [c, d] = feet[(n + 1) % 4]; k.bar(s, up(a, b, -.03), up(a, b, 1), 1.8, DIM); for (const t of [0, .25, .5]) k.bar(s, up(a, b, t), up(c, d, t + .25), 1, OLD); });
+    for (const [t, half] of [[.78, 20], [.94, 14]]) { k.bar(s, [5.8 * t, -half, 90 * t], [5.8 * t, half, 90 * t - (t < .8 ? 5 : 0)], 1.8, DIM); for (const v of [-half, half]) k.bar(s, [5.8 * t, v, 90 * t], [5.8 * t, v, 90 * t - 14], .6, DARK); }
+  },
+  fallen(k, at) { const s = at(-.35), feet = [[-7, 1], [7, 1], [6, 13], [-6, 13]], tip = [58, 0, 5]; feet.forEach(([v, h], n) => { const [w, i] = feet[(n + 1) % 4]; k.bar(s, [-34, v, h], tip, 1.8, DIM), k.bar(s, [-34, v, h], [-34, w, i], 1.4, OLD), k.bar(s, [-34, v, h], [4, w * .6, i * .7 + 2], 1, OLD); }); k.bar(s, [30, -20, 1], [32, 18, 12], 1.8, DIM), k.bar(s, [44, -12, 1], [45, 12, 9], 1.6, DIM); },
+  // Stalls, washing, water, a tank on wheels, beds of something green, a tent, a table, crates, an old lamp, and scrap.
+  junk(k, at, n, look, seed) {
+    const s = at(), posts = (a, b, h) => { for (const u of [-a, a]) for (const v of [-b, b]) k.bar(s, [u, v, -2], [u, v, h], 1.4, WOOD); }, crate = (u, v, z, w, ink = PLANK) => k.box(by(s, u, v), [-w, w], [-w, w], [z, z + w * 1.8], ink);
+    if (n < 2) { posts(12, 9, 19), k.box(s, [-11, 11], [2, 8], [-2, 8], PLANK); for (let q = 0; q < 6; q++) k.face([[-15 + q * 5, -11, 24], [-10 + q * 5, -11, 24], [-10 + q * 5, 12, 17], [-15 + q * 5, 12, 17]].map(s), n && q % 2 ? RED : CREAM, s([0, 0, 0])); crate(-5, 4, 8, 2, GREEN), crate(4, 5, 8, 2.4, MUST), k.box(s, [-1, 1], [-1, 1], [13, 16], LIGHT); }
+    if (n === 2) { const t = at(-PI / 4); for (const u of [-20, 20]) k.bar(t, [u, 0, -2], [u, 0, 24], 1.8, WOOD); k.bar(t, [-20, 0, 22], [20, 0, 22], .5, DIM), [CREAM, BLUE, CREAM, RED, TEAL].forEach((ink, q) => k.box(t, [-17 + q * 7, -12 + q * 7], [-.3, .3], [12 - q % 2 * 3, 22], ink)); }
+    if (n === 3) k.lathe(s, [[2.4, -1], [2, 26], [3.4, 27], [.2, 31]], 7, TEAL), k.bar(s, [0, 0, 24], [11, 0, 18], 2, TEAL), k.lathe(by(s, -10, 4), [[5, -1], [5, 13], [.2, 13.2]], 8, TEAL), k.lathe(by(s, 9, 8), [[4.4, -1], [4.4, 11], [.2, 11.2]], 8, RUST);
+    if (n === 4) { const lie = ([u, v, h]) => s([h - 14, v, u + 11]); k.lathe(lie, [[.2, -1], [8, 0], [8, 12], [8, 26], [.2, 27]], 9, (r, m) => r === 2 && m % 4 === 0 ? RUST : CREAM); for (const u of [-9, 8]) k.box(s, [u - 3, u + 3], [-8, 8], [-1, 5], DARK); }
+    if (n === 5 || n === 6) { k.box(s, [-17, 17], [-11, 11], [-2, 5], RUST, [70, 56, 42]); for (let u = -12; u <= 12; u += 8) for (const v of [-6, 0, 6]) k.lathe(by(s, u, v), [[2.4, 4], [2.6, 7], [.3, 10]], 5, (u + v) % 3 ? GREEN : [116, 108, 62]); }
+    if (n === 7) for (const e of [-1, 1]) k.face([[-16, 0, 23], [16, 0, 22], [18, e * 14, -1], [-17, e * 13, -1]].map(s), e > 0 ? CREAM : SCRAP, s([0, 0, 0])), k.bar(s, [e * 16, 0, -1], [e * 16, 0, 25], 1.4, WOOD);
+    if (n === 8) k.box(s, [-15, 15], [-6, 6], [8, 10], PLANK), posts(12, 4, 8), k.box(s, [-14, 14], [9, 13], [4, 6], PLANK), k.box(s, [-14, 14], [-13, -9], [4, 6], PLANK);
+    if (n === 9) crate(-9, -5, -1, 7), crate(7, -6, -1, 6, SCRAP), crate(-1, 8, -1, 5, RUST), crate(-4, -5, 11.6, 5, WOOD);
+    if (n === 10) k.bar(s, [0, 0, -2], [1, 0, 42], 2, OLD), k.bar(s, [1, 0, 41], [9, 0, 43], 1.6, OLD), k.box(s, [7, 11], [-2, 2], [39, 42], LIGHT);
+    if (n === 11) for (let q = 0; q < 9; q++) { const a = q * 2.4, d = q * 1.6; k.box(by(at(q), 0, d), [-5, 5], [-2, 2], [-2, 13 - q], SHEETS[q % 9]); }
+  },
   // A crater: a rim of earth with a pool in it that glows.
-  pit(k, at, rest) { const r = [16, 26, 40][+rest], s = at(), EARTH = [128, 112, 84]; k.lathe(s, [[r * 1.4, -1], [r * 1.05, r * .16], [r * .74, 1.2]], 14, n => n ? [104, 90, 68] : EARTH), k.lathe(s, [[r * .75, 1.3], [r * .4, 1.4], [.1, 1.5]], 14, n => n ? [226, 255, 150, 1] : GLOW); },
+  pit(k, at, n) { const r = [16, 26, 40][n], s = at(); k.lathe(s, [[r * 1.4, -1], [r * 1.05, r * .16], [r * .74, 1.2]], 14, n => n ? [70, 58, 44] : EARTH), k.lathe(s, [[r * .75, 1.3], [r * .4, 1.4], [.1, 1.5]], 14, n => n ? GLOW : SLUDGE); },
 };
-const NAME = /^ws-([a-z]+)-?(.*)$/, sort = name => { const [, what, rest] = NAME.exec(name.replace(/^ws-([a-z]+)(\d)/, 'ws-$1-$2')) ?? []; return SHAPES[what] ? [what, rest] : null; };
+const NAME = /^ws-(?:m-)?([a-z]+)(\d*)(?:-([a-z]+))?$/;
+export const sort = name => { const [, what, n, look] = NAME.exec(name) ?? []; return SHAPES[what] ? [what, +n, look] : null; };
 export const shaped = name => !!sort(name);
 
 // ---------- all of it ----------
@@ -222,9 +296,9 @@ export function stand(tools, {land, all}) {
   const {detailed: {mesh, parts}, high, pool, pools, shady, sprite} = tools;
   const part = (x, y, r, make) => { const from = mesh.i.length; make(), parts.push({x, y, r, levels: [{off: 0, from, many: mesh.i.length - from}]}); };
   const put = (name, x, y, z) => {
-    const [what, rest] = sort(name) ?? [];
+    const [what, n, look] = sort(name) ?? [];
     if (!what) return sprite(mesh, name, x, y, z);
-    SHAPES[what](kit(mesh, dice(`${x} ${y} wakes`) * .6), way => here(x, y, z / 16, way), rest, `${name} ${x} ${y}`);
+    SHAPES[what](kit(mesh, dice(`${x} ${y} wakes`) * .6), way => here(x, y, z / 16, way), n, look, `${name} ${x} ${y}`);
   };
   for (const c of all) {
     const draw = kinds[c.kind]?.map.town;
@@ -237,5 +311,13 @@ export function stand(tools, {land, all}) {
     const r = rng(`${c.key} at the gate`);
     for (let n = 0; n < 4; n++) { const a = GATE + (r() - .5) * .9, d = c.ext + .6 + r() * 1.4, [x, y] = [c.x + cos(a) * d, c.y + sin(a) * d]; sprite(mesh, `ws-folk-${floor(r() * 4)}-${n % 2}`, x, y, high(x, y)); }
   }
-  for (const p of [...land.wild ?? [], ...land.pits ?? []]) if (shaped(p.name)) part(p.x, p.y, p.name.startsWith('ws-peak') ? 9 : 5, () => put(p.name, p.x, p.y, high(p.x, p.y)));
+  // Boulders along the track.
+  const r = rng('waste boulders');
+  land.line.forEach(([x, y], n) => {
+    if (n % 5 || r() > .2) return;
+    const a = r() * 2 * PI, d = 1.3 + r() * 4, u = x + cos(a) * d, v = y + sin(a) * d, [i, j] = land.at(u, v), size = 2.5 + r() * r() * 9;
+    if (land.field(land.clear, i, j) < .35 || land.line.some(([p, q]) => hypot(p - u, q - v) < 1.2)) return;
+    part(u, v, 1, () => heap(kit(mesh), here(u, v, high(u, v) / 16), size, size * (.7 + r() * .4), size * (.7 + r() * .7), `boulder ${n}`, r() < .6 ? ROCK : PALE, 5)), shady.push([u, v, size / 18, size / 24]);
+  });
+  for (const p of [...land.wild ?? [], ...land.pits ?? []]) if (shaped(p.name)) part(p.x, p.y, /tower|ruin|crag|ridge|deck|dish/.test(p.name) ? 9 : 5, () => put(p.name, p.x, p.y, high(p.x, p.y)));
 }

@@ -1,4 +1,4 @@
-"""A vault close by, seen from above without its ceiling: steel walls a tile at a time, floors, doors, the great sliding door, signs, and who lives there. All of it is drawn here dot by dot on the 2:1
+"""A vault close by, seen from above without its ceiling: steel walls a tile at a time, floors, doors, the great round door, signs, and who lives there. All of it is drawn here dot by dot on the 2:1
 grid, so that it joins up without a seam, but for the furniture, which vaultcut.py has cut out of drawn sheets.
 
 A room is lit in four ways, one for each state of its chat, and every piece is there in all four: `on` lit, `red` amber, `calm` soft and greenish, `off` dark.
@@ -10,6 +10,7 @@ from PIL import Image
 
 from tiles import keep
 from vaultcut import RAMPS, lined
+from wastecog import STEEL as COG, cog, collar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOOKS = ("on", "red", "calm", "off")
@@ -414,55 +415,44 @@ def furniture(name, look, flip=False):
 # ---------- the great door ----------
 
 def gate(paint, look):
-    """Two slabs of steel as high as two men, half slid apart in a square frame in the left wall. Drawn a slice at a time from the back to the front, x being how far a slice is into the hall.
-    `paint` is the colour of the worn band across them, and the lock behind shines through between them in the colour of the state."""
-    S, W, H, GAP = 84, 29, 52, 6                                                 # the size of the picture, half as wide as the opening is, how high it is, and half the gap
+    """A cog twice as high as a man, in a round collar in the left wall. When somebody's at work or waits it's rolled half aside, and the lock behind it shines in the colour of the state. Drawn
+    a slice at a time from the back to the front, x being how far a slice is into the hall. `paint` is the colour of the worn band on the collar's foot."""
+    S, R, T, MID = 84, 27, 7, 31                                                 # the size of the picture, how far the teeth reach, how thick the collar is, and how high the middle is
     px = np.zeros((2 * S, 2 * S, 4), np.uint8)
     sx, sy = np.meshgrid(np.arange(-S, S) + .5, np.arange(-S, S) + .5)
     st, ink = lambda n: (*RAMPS["steel"][n], 255), (*RAMPS["ink"][0], 255)
     glow = {"on": ("cream", 2), "red": ("amber", 2), "calm": ("green", 2), "off": ("steel", 1)}[look]
-    worn = lambda y, z, by, much: np.vectorize(lambda a, b: dice("worn", a, b) < much)(np.floor(y / by).astype(int), np.floor(z / by).astype(int))
+    aside = 25 if look in ("on", "red") else 0
 
     def slices(x0, x1):
         for t in range(x0, x1 + 1):
             y = t - sx
-            yield t, y, (t + y) / 2 - sy, t == x1
+            yield t, -y, (t + y) / 2 - sy, t == x1
 
-    for t, y, z, last in slices(-THICK, 3):  # the frame, of two posts and a beam, with the lock behind it
-        frame = (np.abs(y) < W + 7) & (z >= 0) & (z < H + 8)
-        hole = (np.abs(y) < W) & (z < H)
+    for t, a, z, last in slices(-THICK, 3):                                      # the collar on its foot, with the lock behind it
+        b, d = z - MID, np.hypot(a, z - MID)
+        frame, hole = ((d < R + T) | (np.abs(a) < R + T) & (z < MID * .55)) & (z >= 0), d < R + 1
         if t < -2:
-            px[frame & hole] = ink if t < -3 or look == "off" else (*RAMPS[glow[0]][0 if look == "on" else 1], 255)
+            lock = ink if t < -3 or look == "off" else (*RAMPS[glow[0]][1], 255)
+            px[frame & hole] = lock
         m = frame & ~hole
         px[m] = st(3) if last else st(6 if t == 2 else 5)
         if last:
-            px[m & (z > H + 6.6)] = st(6)
-            px[m & ((np.abs(y) > W + 5.6) | (z < 3))] = st(1)
-            px[m & (np.mod(z, 13) < 1.1) & (z < H)] = st(1)
-            px[m & (np.mod(y, 11) < 1.1) & (z > H)] = st(1)
-            px[m & worn(y, z, 3, .1)] = (*RAMPS["rust"][1], 255)
-            px[(np.abs(np.abs(y) - W) < .9) & (z < H) & (z >= 0)] = ink
-    for t, y, z, last in slices(-3, 1):  # the slabs
-        m = (np.abs(y) > GAP) & (np.abs(y) < W - .5) & (z >= 0) & (z < H - .5)
-        px[m] = st(5) if not last else st(3)
-        if last:
-            a = np.abs(y)
-            px[m & (a < GAP + 2)] = st(6)                                        # the edges where they meet
-            px[m & (np.mod(z + 4, 16) < 3)] = st(4)                              # ribs across them, each with its shadow
-            px[m & (np.mod(z + 5, 16) < 1)] = st(1)
-            px[m & (z > 25) & (z < 32)] = paint                                  # what's left of a painted band
-            px[m & (z > 25) & (z < 32) & worn(y, z, 2, .3)] = st(3)
-            px[m & (np.hypot(a - 21, np.mod(z + 4, 16) - 8) < 1.2)] = st(5)      # bolts
-            px[m & worn(y, z, 4, .08)] = (*RAMPS["rust"][1], 255)
-            px[m & (z < 4)] = st(1)
-    for t, y, z, last in slices(1, 4):  # a bar on each slab, to pull it by
-        m = (np.abs(np.abs(y) - 11) < 1.5) & (z > 13) & (z < 23)
-        px[m] = st(6) if last else ink
-    for a in (-W - 4, W + 3):  # a lamp on each side
+            edge, ring, inks = collar(a, b, R, T)
+            foot = m & ~ring
+            px[foot & (z > 5) & (z < 9)] = paint
+            px[foot & (z < 2)] = st(1)
+            for part in (edge & (d >= R - 1), ring & (z >= 0)):
+                px[part, :3], px[part, 3] = inks[part], 255
+    for t, a, z, last in slices(-2, 1 if not aside else 0):                      # the cog
+        is_, inks = cog(a + aside, z - MID, R - 1, aside / R)
+        m = is_ & (np.hypot(a, z - MID) < R) & (z >= 0)
+        px[m, :3], px[m, 3] = inks[m] if last else COG[1], 255
+    for side in (-1, 1):                                                         # a lamp on each side
         for t in (3, 4):
             y = t - sx
             z = (t + y) / 2 - sy
-            m = (np.abs(y - a) < 2.5) & (np.abs(z - 34) < 4)
+            m = (np.abs(-y - side * 21.5) < 2.5) & (np.abs(z - MID - 21.5) < 2.5)
             px[m] = ink if t == 3 else (*RAMPS[glow[0]][glow[1]], 255)
     return lit(Image.fromarray(px), "hall"), (S, S)
 

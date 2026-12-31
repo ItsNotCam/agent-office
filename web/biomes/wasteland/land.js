@@ -3,6 +3,7 @@ import {WHERE} from '../../atlas.js';
 import {hills, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
 import {way} from './places.js';
+import {BED, INKS, coarse, hash, pick} from './soil.js';
 
 const {atan2, ceil, cos, floor, hypot, max, min, PI, round, sin} = Math;
 const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
@@ -10,7 +11,6 @@ const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
 // ---------- the lie of it ----------
 
 // `green` says what kind of ground a spot is, from dark to light: soot below -2, burnt, dark earth, earth round 0, dust, and dead straw above 2. Below BED it's the river: mud, and then sludge.
-const BED = -3.4;
 export function lie(g, {clear, rise, pond, green, wet, mean}, {rail, cities}) {
   const {cells, X, Y} = g, swell = hills('waste swells', 15), dull = hills('waste ground', 11), dry = hills('waste grass', 5), rag = hills('waste rags', 1.6);
   const all = cities.map(c => [c.x, c.y, c.ext + 1.5, /^(shelter|shanty)$/.test(c.kind) ? 0 : c.ext + .4]);  // and how far the river's bed keeps from its middle: only a fence or a wall stops it
@@ -114,26 +114,10 @@ function wilds({W, H, tile, at, edge, field}, {clear, wet}, {line, stops}, citie
 // ---------- its colours ----------
 
 const hex = list => list.map(rgb);
-// The ride still has these.
-export const GROUND = hex([0x6f654c, 0x807558, 0x918666]), DRY = hex([0x6c643e, 0x80774b]), SAND = hex([0xa3936c, 0xb3a37c]);
-const SOIL = hex([0x3f362c, 0x51463a, 0x64573f, 0x766649, 0x867654, 0x958560]), RIVER = hex([0x4e4431, 0x4a4f33, 0x5d6440]);
-const INKS = [...SOIL, ...RIVER], LEVELS = [-2, -1.1, -.2, 1, 2];
-const least = (tint, soft) => { let n = 0; while (n < 5 && tint > LEVELS[n] + soft) n++; return n; };
-// Grit: a dot here and there that's a step darker or lighter, some of them two or three side by side.
-const hash = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-export function pick(deep, tint, i, v, b, crop, face, j) {
-  if (tint < BED) return tint < BED - 1.5 - (b - .5) * .3 ? tint < BED - 2.4 - (b - .5) * .8 && hash(i >> 4, v) < .35 ? 8 : 7 : 6;
-  const n = least(tint, (b - .5) * .34), grit = hash(i >> 1, v), much = hash(i >> 4, v >> 3);
-  if (grit < .012 + much * .05) return max(0, n - 1);
-  if (grit > .985) return min(5, n + 1);
-  return n;
-}
-export const coarse = (deep, tint) => tint < BED ? tint < BED - 1.5 ? 7 : 6 : least(tint, 0);
-
 // ---------- the path ----------
 
 // There's none: only where wagons have gone for two hundred years. Two faint ruts, worn away in places, in the colour of the ground they're in, a step darker.
-const RUT = .23;
+export const RUT = .23;
 const worn = (n, side) => hash(floor(n / 7) + 5000, side) > .2;
 // The tracks to the places, on the flat map: the same ruts, fainter.
 function* streets(land, take) {
