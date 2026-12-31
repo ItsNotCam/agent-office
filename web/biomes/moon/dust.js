@@ -50,7 +50,9 @@ function rille({W, H, tile}, homes) {
 // Lays out the land, and once the cities are level works out where the shadows fall.
 export function lie(g, {clear, rise, pond, green, mean}, {levels, streets, rail}) {
   const {cells, cols, rows, X, Y, at} = g, homes = domes(levels), line = rail.line.filter((_, n) => n % 6 === 0);
-  const far = (x, y) => { let d = 1e9; for (const p of line) { const u = p[0] - x, v = p[1] - y, e = u * u + v * v; if (e < d) d = e; } return Math.sqrt(d); };
+  // How far the track is. Two points in a row are at most `pace` apart, so from one that's far off the next few can't be the nearest.
+  const pace = line.reduce((most, p, n) => n ? Math.max(most, hypot(p[0] - line[n - 1][0], p[1] - line[n - 1][1])) : most, 1e-6);
+  const far = (x, y) => { let d = 1e9; for (let n = 0; n < line.length;) { const u = line[n][0] - x, v = line[n][1] - y, e = Math.sqrt(u * u + v * v); if (e < d) d = e; n += Math.max(1, Math.ceil((e - d) / pace - 1e-6)); } return d; };
   const places = camps(g, clear, homes, far), holes = craters(g, homes, places, far), bump = hills('hills', 6.5), swell = hills('swell', 17), sea = hills('seas', 15), tone = hills('tone', 12), wrinkle = hills('wrinkle', 9);
   for (let k = 0; k < cells; k++) {
     const x = X[k], y = Y[k], rough = ease((sea(x, y) - .4) / .12), free = ease((clear[k] - 2) / 7), ridge = Math.max(0, 1 - Math.abs(wrinkle(x, y) - .5) * 26);
