@@ -205,6 +205,12 @@ kit.ground = streets({low: ['core'], metro: null});
 const houses = rest(city());
 if (!houses.has('core') || [...houses].some(name => name.startsWith('low-'))) say(`its own small houses: ${[...houses].filter(name => name.startsWith('low-') || name === 'core')}`);
 
+// And what's on a block that's neither a building's nor in a park is the biome's to say, in the city and past its edge.
+const asked = new Set();
+kit.ground = streets({metro: null, low: ['core'], parks: {kinds: [], edge: []}, outside: (i, j, from, inTown, {low}) => { asked.add(inTown); return {ground: 'dirt', put: [{name: low[0], x: i * 7 + 1.5, y: j * 7 + 1.5, z: 1}]}; }});
+const plain = city(), lies = kinds(new Set(plain.land(...plain.bounds).map(f => f.name)));
+if (asked.size !== 2 || !lies.has('dirt') || !lies.has('core') || ['pave', 'grass', 'water', 'low', 'bays', 'pond'].some(k => lies.has(k))) say(`its own empty blocks: ${[...lies]}, asked of ${[...asked]}`);
+
 // A ground can ask for more room round the buildings, for a dome. Everything keeps its place in it.
 kit.ground = streets({metro: null});
 const narrow = city('meadow', 0);
