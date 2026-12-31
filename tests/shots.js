@@ -15,7 +15,8 @@ const {sheet, ready} = await import('/scene.js');
 await ready;
 const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js', '/weather.js', '/biomes.js'].map(m => import(m)));
 const {tint, draw, glow} = biome(BIOME).air;
-const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}); };
+const tidy = async () => { await rest(0), window.gc?.(); };  // drops old pictures at once, which else pile up
+const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}), await tidy(); };
 const wanted = name => !ONLY || ONLY.some(o => name.includes(o));
 // What the biome has in the air, over the picture and in its light, as sky.js does it.
 function airy(s, part, times) {
@@ -60,7 +61,7 @@ async function ride(s, list, places) {
     const view = document.querySelector('#cab canvas'), copy = Object.assign(document.createElement('canvas'), {width: view.width, height: view.height});
     pass(100), copy.getContext('2d').drawImage(view, 0, 0);
     await put(name, copy);
-    cab.leave();
+    cab.leave(), copy.width = 0, await tidy();
   }
   light('day');
 }

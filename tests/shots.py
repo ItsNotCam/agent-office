@@ -7,6 +7,9 @@
 import argparse, functools, http.server, json, os, subprocess, sys, tempfile, threading
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Drawing without a stand-in for a graphics card, and clearing up after every picture, takes about half the memory.
+LEAN = ["--disable-accelerated-2d-canvas", "--disable-gpu-compositing", "--js-flags=--expose-gc", "--disable-extensions", "--disable-background-networking", "--disable-component-update",
+        "--disable-sync", "--no-first-run", "--disable-default-apps"]
 VIEWS = [("map-10", "Map"), ("close", "Map, close by"), ("train", "From the train"), ("city", "City"), ("map-night", "Map at night"), ("close-night", "Close by at night"), ("train-night", "Train at night"), ("city-one", "City of one repo")]
 
 
@@ -54,7 +57,7 @@ addEventListener('error', e => tell(e.error?.stack ?? e.message)); addEventListe
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=os.path.abspath(web)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        chrome = subprocess.Popen(["google-chrome", "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--window-size=1400,900", f"--user-data-dir={profile}", f"http://127.0.0.1:{server.server_port}/shot.html"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        chrome = subprocess.Popen(["google-chrome", "--headless=new", *LEAN, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--window-size=1400,900", f"--user-data-dir={profile}", f"http://127.0.0.1:{server.server_port}/shot.html"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         ok = done.wait(400)
         chrome.terminate(), chrome.wait()
     server.shutdown()
