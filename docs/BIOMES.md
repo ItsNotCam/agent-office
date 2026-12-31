@@ -46,7 +46,8 @@ more than 30 points within the city, and where there's none there are no cars.
 
 | field | |
 |---|---|
-| `shape: null` or `(g, made, about, quick) => more` | fills `made.rise` (height), `made.pond` (how deep the water is, below 0 on land) and `made.green` (how lush) for every cell of `g`. `made` also has `clear` and `wet` (how far to anything built, and to the river) and `mean(x, y)`, the height the cities round a spot ask for. `about` is `{levels, streets, rail}`. What it returns is added to the land, for its other hooks |
+| `shape: null` or `(g, made, about, quick) => more` | fills `made.rise` (height), `made.pond` (how deep the water is, below 0 on land) and `made.green` (how lush) for every cell of `g`. `made` also has `clear` and `wet` (how far to anything built, and to the river) and `mean(x, y)`, the height the cities round a spot ask for. `about` is `{levels, streets, rail}`. What it returns is added to the land, for its other hooks. It may return a function instead, which is called once the cities are level, and what that returns is added |
+| `shore` | whether `pond` is water that laps round the cities, as the sea does with its islands: it's then held off their paving, and the land falls to it |
 | `lift` | how high the railway crosses water |
 | `sunk` | how far below its banks water lies |
 | `cut`, `river`, `fields` | whether water is cut into the land, a river runs through it, and there are fields |
@@ -54,10 +55,15 @@ more than 30 points within the city, and where there's none there are no cars.
 | `bare: null` or `levels => (x, y) => pond` | where there's water while the rest isn't known yet |
 | `tree: r => name` | what grows between a city's houses, or null for nothing |
 
-With a `shape` there's none of the meadow's hills and lakes, and the valley of the river and the dry ground by the stations are up to it too. `rise`
-may go below 0, as in a trench, and the railway crosses a dip on a bridge by itself. `pond` and `green` are all that `pick` is told of a spot, so
-`shape` can put into them whatever that needs, such as where a dry river bed runs or how high the rock is. What it returns has to be plain data,
-as it's handed from a worker to the page.
+With a `shape` there's none of the meadow's hills and lakes, and keeping the lakes and the river off the paving is up to it, or to `shore`. It has
+`clear` for how near that is. The cities are levelled after it, and the ground under them is flat whatever it made, which `test_cities_are_level` in
+`tests/test_map.py` holds a biome's own land to as well. `rise` may go below 0, as in a trench, and the railway crosses a dip on a bridge by itself.
+`pond` and `green` are all that `pick` is told of a spot, so `shape` can put into them whatever that needs, such as where a dry river bed runs or how
+high the rock is. A `pond` above 0 counts as water all the same: the railway bridges it, `lift` high, and nothing grows in it. What `shape` adds to
+the land has to be plain data, as it's handed from a worker to the page.
+
+A river is led between the cities if `river` says so, and `made.wet` is how far a spot is from it, below 0 in it. A `shape` does with that what it
+likes: without one, it's water.
 
 ## `paint`: how the map is painted (paint.js, and cabland.js for the streets)
 
@@ -83,11 +89,11 @@ The **flat map** has a byte for every pixel of the picture, row by row: 0 for no
 in a city that's asleep, 6 to 10 the same in one that's awake, and 11 a dirt track. Their colours are `paving` and `dirt`, and it's lifted to the
 height of the land by itself. `streets` returns it, best made with `take(Uint8Array, land.W * land.H)`. Its `tools` are `asleep` and `awake`, each
 `{pave: [n, n], curb, road, line}`, `dirt`, `usual(land, take)`, which is the meadow's, so it can be given a land with fewer streets, yards or lots,
-and `footprint(lot)`, `outside(points)`, `box(points, grow, dot)` and `grain(x, y)` from paint.js.
+and `footprint(lot)`, `outside(points)`, `box(points, grow, dot)` and `grain(x, y)` from paint.js. Both are generators, so it's `yield* usual(land, take)`.
 
 `railway` draws straight onto the picture, along `land.line`, where `land.spans` says it's on a bridge and `land.bored` that it's inside a mountain.
 Its `tools` are `spot(u, v, colour, fade)`, which sets a dot, `glow`, so that `land.field(glow, u, v)` is how much to fade it there, `pack([r, g, b])`,
-which makes a colour for `spot`, and `grain(x, y)`.
+which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the trains hang from a beam, as there's only the beam's shadow then.
 
 `streets` and `railway` are about the map only. What a train's passengers see of them is up to `train`.
 
@@ -96,17 +102,24 @@ which makes a colour for `spot`, and `grain(x, y)`.
 | field | |
 |---|---|
 | `peak` | the colours of the mountains over tunnels, see mountain.js, or null for bare rock |
-| `still: null` or `(land, figure, cities) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays` |
+| `still: null` or `(land, figure, cities, spot) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
-| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, and `hung` whether it hangs from a beam |
+| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
+
+`train.front`, `.middle` and `.back` are each `(way, lo, hi, climb) => picture`, as `facing` of voxel.js makes them, and as long as the meadow's
+(`CAR`). A coach going into a tunnel shows only between `lo` and `hi` pixels along it.
 
 `art` and `picture` are `{img, ax, ay}`: a canvas, and the spot in it that stands on the ground. `z` is how high that is, in pixels, and what has a
 higher `order` is drawn over what has a lower one. A house has `x + y` of its tile plus 3, a train or car `x + y` of where it is. `cities` are
 `{x, y, ext, level, box, key}`: the middle as a tile, how far out in tiles, how high in pixels, and the room it takes on the page as `[left, top,
 right, bottom]` in pixels from its middle, its height already in it.
+
+`spot(d, half)` says where something is that's `d` tiles along the line and reaches `half` tiles either way, as for the coaches: `{x, y, z, climb,
+way, lo, hi, order, over}`, or null inside a mountain. It has the `order` of a coach there, and `order + over` is just above it. `land.line` is the
+line itself, with its points `land.step` tiles apart, `land.track(d)` how high it runs `d` tiles along, and `land.spans` where it's on a bridge.
 
 **Something see-through over a city**, such as a dome, is a figure with an `order` above all that's under it (`c.x + c.y + c.ext * 1.5 + 3` clears its
 houses), and in two halves if a train in front of it isn't to be behind the glass. It's see-through by the alpha of its own picture, which the light
