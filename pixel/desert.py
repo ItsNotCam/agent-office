@@ -277,6 +277,7 @@ def lying(left, blanket):
 
 for k, (left, cloth) in enumerate(((False, 1), (True, 0), (False, 2))):
     keep(Drawn(f"dz-lying-{k}", lying(left, cloth)))
+keep(Drawn("dz-couch-ur", lying(False, 1))), keep(Drawn("dz-couch-dl", lying(True, 2)))  # those waiting where cars are parked
 
 
 # ---------- the walls of a town ----------
