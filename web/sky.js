@@ -69,7 +69,7 @@ function draw(canvas, at) {
   clouds.step(still ? 9 : dt, {cloud: kind === 'off' || !air.clouds ? null : cloud, wind: still ? [0, 0] : wind, gloomy});  // with nothing moving, they're all there at once
   clouds.aim(scene);
   const {style} = scene.canvas, sharp = Math.min(1.5, window.devicePixelRatio || 1), k = scene.zoom * sharp, [l, t, r, b] = scene.part, [w, h] = [r - l, b - t].map(v => Math.round(v * k));
-  const box = [style.left, style.top, style.width, style.height], time = still ? 0 : weather.time(), key = [...box, w, h, clouded && air.clouds && clouds.mark(k), weather.look(), veil, air.draw && [picked(), air.look?.(time, weather.now)]].join();
+  const box = [style.left, style.top, style.width, style.height], time = still ? 0 : weather.time(), key = [...box, w, h, clouded && air.clouds && clouds.mark(k), weather.look(), veil, air.draw && [picked(), air.look ? air.look(time, weather.now) : [time, weather.now.asked]]].join();
   if (key === drawn) return;  // nothing has moved by enough to see
   drawn = key;
   [canvas.style.left, canvas.style.top, canvas.style.width, canvas.style.height] = box;

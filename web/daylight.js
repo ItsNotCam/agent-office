@@ -26,7 +26,7 @@ const tinted = () => biome(picked()).air.tint;
 function goal() {
   const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = HUES[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
   const tint = tinted();
-  return [...all[n].map((v, k) => (v + (all[n + 1][k] - v) * (at - n)) * (tint?.[k] ?? 1)), cap((.74 - up) / .62)];
+  return [...all[n].map((v, k) => cap((v + (all[n + 1][k] - v) * (at - n)) * (tint?.[k] ?? 1))), cap((.74 - up) / .62)];
 }
 let state = [...DAY, 0], was = state, gone = 1, made = 0;  // the light there is, what it's easing from, how far that is, and when pictures were last made for it
 let inks = null;  // for each amount of red, green and blue what's left of it, or null by day
@@ -43,6 +43,8 @@ function colours(rgb) {
     haze: `rgb(${STAGE.map((v, k) => Math.round(v * (1 - rgb[k])))})`,  // nothing gets darker than the stage
   };
 }
+// The same a dot at a time: what each amount of red, green and blue becomes.
+const table = rgb => rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
 // Moves the light on. A change of more than a little takes two seconds.
 export function step(dt) {
   const to = goal(), key = picked(), turned = key !== shown && (shown !== undefined || !!tinted());
@@ -56,7 +58,7 @@ export function step(dt) {
   if (hour.stamp === stamp || gone < 1 && t - made < 100) return;
   hour.stamp = stamp, made = t;
   Object.assign(now, colours(rgb));
-  inks = day ? null : rgb.map((v, k) => Uint8Array.from({length: 256}, (_, n) => Math.min(255, n * v + STAGE[k] * (1 - v))));
+  inks = day ? null : table(rgb);
   if (day || turned || pictures.size > 500) pictures.clear(), others = new WeakMap(), Object.assign(coat, {width: 0, height: 0, of: null});
 }
 globalThis.document?.addEventListener('biome', () => step(0));  // before the map is drawn again
@@ -72,7 +74,7 @@ const strong = v => (255 << 24 | [16, 8, 0].reduce((all, s) => all | Math.min(25
 // What gives light in the sprites is for the biomes to say, see biomes/meadow/looks.js.
 const FLOOR = new RegExp(`^(${Object.keys(looks.styles).join('|')})(-over-[xy])?-(on|on2|on3|calm|red)(-\\d)?$`);
 const each = (all, what) => Object.entries(all).filter(([, v]) => v[what]).map(([name, v]) => [name, set(v[what])]);
-const LOBBY = new Map(each(looks.styles, 'lobby')), LAMP = each(looks.styles, 'lamps'), HALL = new Map(each(looks.centers, 'lights')), GLOW = [...each(looks.plants, 'glow'), ...each(looks.others, 'glow')];
+const LOBBY = new Map(each(looks.styles, 'lobby')), LAMP = each(looks.styles, 'lamps'), HALL = new Map(each(looks.centers, 'lights')), GLOW = [...each(looks.plants, 'glow'), ...each(looks.others, 'glow')].sort(([a], [b]) => b.length - a.length);  // the longer a beginning of a name, the sooner it counts
 const SHINE = set(looks.shine);  // the lights of trains, cars and stations
 
 const pad = document.createElement('canvas');
@@ -141,27 +143,49 @@ function shaded(key, asleep = false) {
 // ---------- in a city ----------
 
 // A city is always seen by day, so under a biome with a tint all it gets is the tint. This is what its scene asks for instead of `hour`, below.
-const blues = new Map();  // its pictures, tinted
-function blue(img, asleep) {
-  const own = typeof img !== 'string', key = asleep ? `${img} asleep` : img;
-  let out = blues.get(key);
-  if (out) return out;
-  const [x, y, w, h] = own ? [0, 0, img.width, img.height] : WHERE[img], from = own ? img : asleep ? greyed(img) : sheet;
-  out = blank(w, h);
-  const k = out.getContext('2d'), put = how => { k.globalCompositeOperation = how, k.drawImage(from, x, y, w, h, 0, 0, w, h); };
+const blues = new Map();  // its sprites, tinted
+let painted = new WeakMap(), floors = new WeakMap(), frosted = new WeakMap();  // the same of pictures that aren't from the sheet, of its floor, and of the snow on that
+// A picture, or the part of it at x, y, in the city's light. Where it's see-through it stays so.
+function copied(from, x, y, w, h) {
+  const out = blank(w, h), k = out.getContext('2d'), put = how => { k.globalCompositeOperation = how, k.drawImage(from, x, y, w, h, 0, 0, w, h); };
   put('source-over');
   for (const [how, colour] of [['multiply', city.tint], ['lighter', city.haze]]) k.globalCompositeOperation = how, k.fillStyle = colour, k.fillRect(0, 0, w, h);
   put('destination-in');
-  if (sheet.complete && sheet.naturalWidth) blues.set(key, out);
   return out;
 }
+function blue(img, asleep) {
+  const own = typeof img !== 'string', all = own ? painted : blues, key = asleep ? `${img} asleep` : img;
+  let out = all.get(key);
+  if (out) return out;
+  out = own ? copied(img, 0, 0, img.width, img.height) : copied(asleep ? greyed(img) : sheet, ...WHERE[img].slice(0, 4));
+  if (sheet.complete && sheet.naturalWidth) all.set(key, out);
+  return out;
+}
+// The floor fades out at its edges, where laying a colour over it would leave a halo. So it's done a dot at a time, once for each floor and light.
+function floored(ground) {
+  let out = floors.get(ground);
+  if (out) return out;
+  const {width: w, height: h} = ground, data = ground.getContext('2d').getImageData(0, 0, w, h), d = data.data, [r, g, b] = city.inks;
+  for (let n = 0; n < d.length; n += 4) d[n] = r[d[n]], d[n + 1] = g[d[n + 1]], d[n + 2] = b[d[n + 2]];
+  out = blank(w, h), out.getContext('2d').putImageData(data, 0, 0);
+  floors.set(ground, out);
+  return out;
+}
+// The snow on it is pale, so a colour laid over it does. It's the same picture until its `stamp` changes.
+function snowed({canvas, stamp}) {
+  let had = frosted.get(canvas);
+  if (had?.stamp !== stamp) frosted.set(canvas, had = {stamp, img: copied(canvas, 0, 0, canvas.width, canvas.height)});
+  return had.img;
+}
+const forget = () => { blues.clear(), painted = new WeakMap(), floors = new WeakMap(), frosted = new WeakMap(); };
 const city = {
-  stamp: '', tint: '', veil: null, haze: '',
+  stamp: '', tint: '', veil: null, haze: '', inks: null,
   turn() {},
-  ground(k) {
-    const {width: w, height: h} = k.canvas;
-    for (const [how, colour] of [['multiply', city.tint], ['lighter', city.haze]]) k.globalCompositeOperation = how, k.fillStyle = colour, k.fillRect(0, 0, w, h);
-    k.globalCompositeOperation = 'source-over';
+  // The floor and the snow on it, as `underlay` in scene.js has just drawn them, once more in this light.
+  ground(k, scene, l, t) {
+    const {width: w, height: h} = k.canvas, z = scene.times, x = l - scene.ground.reach[0], y = t - scene.ground.reach[1];
+    k.globalCompositeOperation = 'copy', k.drawImage(floored(scene.ground), x, y, w / z, h / z, 0, 0, w, h), k.globalCompositeOperation = 'source-over';
+    if (scene.frost) k.drawImage(snowed(scene.frost), x / 2, y / 2, w / z / 2, h / z / 2, 0, 0, w, h);
   },
   beams() {},
   paint(c, scene, t, u, v) {
@@ -182,10 +206,13 @@ const city = {
 };
 // That for a city now, or undefined when the biome has no tint.
 export function inCity() {
-  const tint = tinted();
-  if (!tint) return;
+  const tint = tinted()?.map(cap);
+  if (!tint) {
+    if (city.stamp) forget(), city.stamp = '';
+    return;
+  }
   const stamp = `city ${tint}`;
-  if (city.stamp !== stamp) blues.clear(), Object.assign(city, colours(tint), {stamp});
+  if (city.stamp !== stamp) forget(), Object.assign(city, colours(tint), {stamp, inks: table(tint)});
   return city;
 }
 

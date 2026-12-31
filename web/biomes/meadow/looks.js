@@ -2,8 +2,12 @@
 // The biomes' lists are put together, as a sprite is only known by its name: a name means the same everywhere, and a biome lists only its own.
 // Inks are colours of the sprites, as 'rrggbb rrggbb'. Everything but `above` and `turn` of a style can be left out.
 //
+// Shapes are lists of solids, in sixteenths of a tile, made with what's in solids.js: a box, a tube, a ball or a dome, or a floor of any outline that bulges
+// everywhere. They're for the view from a train, which wraps each sprite round its solids, so they have to be what the sprite was drawn from.
+// What stands on the ground has its walls go on down into it: every small building, the base of a style and the first part of a data center, see grounded().
+//
 // styles: {name: …}  The office buildings. A name is one lower-case word without hyphens. The sprites are name-base, name-(on|on2|on3|off|red|calm)[-turn],
-//                    name-roof[-turn] and name-over-(x|y)-(under|on…|roof).
+//                    name-roof[-turn] and name-over-(x|y)-(under|on…|roof). Below, k is the one digit a sprite's name ends with, as `turn` has it, or 0.
 //   above            how high it reaches over its top floor, in pixels
 //   turn: k => ''    what the sprites of floor k (and the roof on k floors) end with
 //   outline: (k, o) => points    the shape of floor k, `o` outside the wall. A square without one
@@ -17,7 +21,7 @@
 //   bridge           the same for the roofs of its bridges, name-over-…-roof
 //   (The windows of the floors are what differs from name-off.)
 // low: {name: …}     The small buildings.
-//   solids           what it's made of
+//   solids           what it's made of. Without them it's a flat picture from a train
 //   windows          [ink of the left wall or '', of the windows in it, of those in the right wall or '']
 //   snow
 // centers: {name: …} The data centers, by what their sprites begin with: name, name-hot, name-up-…, name-roof-…, name-cpu-… and so on.

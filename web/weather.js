@@ -82,8 +82,9 @@ export function pick(kind) {
 
 // Another biome has rules of its own, which hold at once.
 globalThis.document?.addEventListener('biome', () => {
-  if (now.kind !== 'off') become(now.asked);
-  turn(99);
+  const had = now.kind, {clouds} = biome(picked()).air;
+  if (had !== 'off') become(now.asked);
+  if (now.kind !== had || !clouds !== !now.cloud) turn(99);  // where the rules are the same, it goes on as it was
 });
 
 // ---------- the weather there really is ----------

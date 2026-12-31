@@ -4,16 +4,22 @@ import {WHERE} from './atlas.js';
 import {central, looks} from './biomes.js';
 import {square} from './solids.js';
 
+// Whether a sprite stands on the ground itself, so that its walls may go on down into it: a small house, and the ground floor of a building or a data center.
+export function grounded(name) {
+  const center = central(name);
+  return !!looks.low[name] || (center ? name === center || name === `${center}-hot` : name.endsWith('-base') && !!looks.styles[name.slice(0, -5)]);
+}
+
 // The solids a sprite is made of, or null when it isn't a building. The biomes say what each is made of, see biomes/meadow/looks.js.
 export function solids(name) {
   if (looks.low[name]) return looks.low[name].solids ?? null;
   const center = central(name);
   if (center) return looks.centers[center]?.solids?.(name.slice(center.length)) ?? null;
   const [, style, part, turn = 0] = name.match(/^([a-z]+)-(base|roof|on|on2|on3|off|red|calm)(?:-(\d))?$/) ?? [], is = looks.styles[style];
-  if (!is?.roof) return null;
+  if (!is) return null;
   const {inset = 0, ledge = 0, outline} = is, shape = outline ?? ((k, o) => square(3 + inset - o, 3 + inset - o, 42 - 2 * inset + 2 * o, 42 - 2 * inset + 2 * o));
   if (part === 'base') return is.base?.() ?? [{points: outline ? shape(0, 1.5) : square(2, 2, 44, 44), z: 0, h: 14}];
-  if (part === 'roof') return [{points: shape(+turn, 1), z: 0, h: 2}, ...is.roof(+turn)];
+  if (part === 'roof') return [{points: shape(+turn, 1), z: 0, h: 2}, ...is.roof?.(+turn) ?? []];
   return is.floor?.(+turn) ?? [{points: shape(+turn, 0), z: 0, h: 11}, ...ledge ? [{points: shape(+turn, ledge), z: 0, h: 2}] : []];
 }
 
