@@ -187,8 +187,10 @@ const WEED = {what: 6, reach: [2.45, .55]};
 const SKY = `float puffs(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .28 + noise(p * 4.3 + 3.) * .17; }
 void main() {
   vec3 w = normalize(v_way);
-  float b = dots(gl_FragCoord.xy / 2.), up = max(0., w.z), night = smoothstep(.45, .9, u_on.x), dark = night * (1. - u_air.x * .8), round = atan(w.y, w.x);
-  vec3 c = mix(u_sky, u_high, floor(pow(up, .55) * 11. + b) / 11.);
+  float b = dots(gl_FragCoord.xy / 2.), up = max(0., w.z), night = smoothstep(.45, .9, u_on.x), murk = smoothstep(.012, .07, u_fog), dark = night * (1. - u_air.x * .8) * (1. - murk), round = atan(w.y, w.x);
+  // In blown sand the low sky is the very colour that what's far off fades into, so nothing stands out of it as a ghost, and
+  // nothing that's painted on the sky shows from further off than the land does.
+  vec3 c = mix(u_sky, u_high, floor(mix(pow(up, .55), smoothstep(.2, .8, up), murk) * 11. + b) / 11.);
   if (dark > 0. && up > .02) {
     vec2 cell = floor(vec2(round * 140., w.z * 160.));
     float band = exp(-pow(dot(w, normalize(vec3(.52, .36, -.74))) * 4.2, 2.));
@@ -198,8 +200,8 @@ void main() {
   vec3 orb = normalize(vec3(-.55, .62, .42));
   float near = dot(w, orb);
   if (u_air.y < .6) {
-    c += (1. - night) * (1. - u_air.y) * vec3(1., .74, .36) * floor(pow(max(0., near), 60.) * 5. + b * .7) * .07;
-    if (near > .9966) c = mix(mix(vec3(1., .96, .78), vec3(.88, .9, 1.) * (noise(w.xy * 90.) > .6 ? .84 : 1.), step(.5, u_on.x)), c, u_air.x * .6);
+    c += (1. - night) * (1. - u_air.y) * (1. - murk) * vec3(1., .74, .36) * floor(pow(max(0., near), 60.) * 5. + b * .7) * .07;
+    if (near > .9966) c = mix(mix(vec3(1., .96, .78), vec3(.88, .9, 1.) * (noise(w.xy * 90.) > .6 ? .84 : 1.), step(.5, u_on.x)), c, max(u_air.x * .6, murk * .75));
   }
   if (u_air.x > .02 && w.z > .05) {  // a few high thin streaks, warm from the sand
     vec2 p = w.xy / (w.z + .14) * vec2(.7, 2.1) + u_air.zw;
@@ -214,14 +216,14 @@ void main() {
     if (w.z < ridge) {
       float layer = mod(floor(w.z * 230. + noise(vec2(round * 30., 1.)) * 1.4), 3.);
       vec3 rock = mix(vec3(.5, .22, .24), vec3(.74, .4, .28), layer * .5) * (t - .5 < -wide * .35 ? 1.2 : 1.);
-      c = mix(rock * u_tint + STAGE * (1. - u_tint), u_sky, .46 + .3 * smoothstep(.05, -.02, w.z));
+      c = mix(rock * u_tint + STAGE * (1. - u_tint), u_sky, mix(.46 + .3 * smoothstep(.05, -.02, w.z), 1., murk));
     }
     // Dunes before them, with sharp crests, and heat that makes their edge tremble by day.
     float f = fract(round * 5.5704 + noise(vec2(round * 2., 5.)) * 1.4), profile = f < .68 ? pow(f / .68, 1.7) : 1. - pow((f - .68) / .32, .62);
     float dune = .002 + profile * (.01 + .02 * noise(vec2(round * 3.1, 7.))) + sin(round * 260. + u_on.w * 3.4) * .0007 * (1. - night);
     if (w.z < dune) {
       vec3 sand = f < .68 ? vec3(.86, .62, .38) : vec3(.66, .39, .27);
-      c = mix(sand * u_tint + STAGE * (1. - u_tint), u_sky, .3 + .4 * smoothstep(.02, -.02, w.z));
+      c = mix(sand * u_tint + STAGE * (1. - u_tint), u_sky, mix(.3 + .4 * smoothstep(.02, -.02, w.z), 1., murk));
     }
   }
   o = vec4(behind(c), 1);
