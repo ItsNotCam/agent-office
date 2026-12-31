@@ -310,6 +310,87 @@ try {
 } catch (e) { say(e.stack); }
 """
 
+# A made-up land through the hooks of the map's parts, painted by the page itself, as a worker has its own copy of the biomes.
+HOOKS = r"""
+delete globalThis.Worker;
+const {BIOMES, biome} = await import('/biomes.js'), {build} = await import('/map.js'), {sheet} = await import('/scene.js'), {TYPES, run} = await import('/trains.js'), {CAR, facing} = await import('/voxel.js');
+await sheet.decode();
+const bad = new Set(), say = m => bad.add(m), {towns, land, paint, map} = biome('meadow'), called = new Set();
+// Whether this hook is asked, and what it then does.
+const seen = (name, does) => (...all) => (called.add(name), does(...all));
+const block = ink => { const img = Object.assign(document.createElement('canvas'), {width: 8, height: 8}), c = img.getContext('2d'); c.fillStyle = ink, c.fillRect(0, 0, 8, 8); return {img, ax: 4, ay: 7}; };
+try {
+  // Two types of trains of its own, with their stations and tunnels. One of them hangs.
+  const KITS = Object.fromEntries(TYPES.map(([type], n) => {
+    const [platform, hole] = [block('#c0f'), block('#0cf')], coach = ink => facing([CAR, 7, 9], () => ink);
+    return [type, {train: {front: coach([220, 0, 0]), middle: coach([0, 220, 0]), back: coach([0, 0, 220])}, station: seen(`station ${type}`, () => platform), mouth: seen(`mouth ${type}`, () => hole), up: 5 + n * 4, hung: n > 0, platform, hole}];
+  }));
+  const dome = block('#8cf'), fish = block('#fc0'), LOTS = [[3, 3], [-3, 3], [3, -3], [-3, -3], [6, 6]];
+  towns.plan = seen('plan', () => {
+    const line = turn => Array.from({length: 200}, (_, k) => [Math.cos(turn) * (k * .16 - 16), Math.sin(turn) * (k * .16 - 16)]);
+    return {streets: [line(0), line(1.6), Array.from({length: 300}, (_, k) => [Math.cos(k / 47.7) * 8, Math.sin(k / 47.7) * 8])], lots: LOTS};
+  });
+  Object.assign(land, {
+    river: false, cut: false, fields: false, sunk: 0, lift: 3, tree: seen('tree', () => null), bores: seen('bores', bores => bores), bare: seen('bare', () => () => -9),
+    shape: seen('shape', ({cells, X, Y}, made) => {
+      for (let k = 0; k < cells; k++) made.rise[k] = made.mean(X[k], Y[k]) + Math.sin(X[k] / 3) * 6 - 4, made.pond[k] = -9, made.green[k] = 1;
+      if (made.wet.some(d => d < 9)) say('there is a river after all');
+      return seen('shaped', () => ({mark: 'shaped'}));
+    }),
+  });
+  Object.assign(paint, {
+    inks: [[200, 20, 200]], pick: seen('pick', () => 0), coarse: seen('coarse', () => 0), quick: null, grows: [], over: seen('over', () => {}),
+    scatter: seen('scatter', function* () { return []; }),
+    streets: seen('streets', function* (ground, take, tools) { const flat = yield* tools.usual({...ground, lots: []}, take); if (!flat.includes(tools.awake.road)) say('the usual streets are no help'); return flat; }),
+    railway: seen('railway', function* (ground, {spot, glow, pack, grain}) { for (let n = 0; n < ground.line.length; n++) spot(...ground.over(n, 0).map(Math.round), pack([255, 255, 0]), ground.field(glow, ...ground.over(n, 0))); }),
+  });
+  Object.assign(map, {
+    autos: [], trains: type => KITS[type],
+    still: seen('still', (ground, figure, cities, spot, dc) => {
+      if (cities.some(c => ![c.x, c.y, c.ext, c.level, ...c.box].every(Number.isFinite) || !c.key)) say('a city is not told of');
+      if ([...cities, dc].some(c => !c.plots?.length || c.plots.some(q => ![q.x, q.y, q.up].every(Number.isFinite)))) say('it is not told where the buildings are, and how high');
+      if (dc.key !== null || ![dc.x, dc.y, dc.ext, dc.level, ...dc.box].every(Number.isFinite) || Math.abs(ground.high(dc.x, dc.y) - dc.level) > .1) say('the data center is not told of');
+      if (!Array.from({length: 40}, (_, k) => spot(k * 3, .5)).some(q => q && Number.isFinite(q.order + q.over + q.z))) say('nothing can go along the railway');
+      return cities.map(c => figure(dome, c.x, c.y, c.level, c.x + c.y + c.ext * 1.5 + 3));
+    }),
+    lights: seen('lights', () => [{x: 1, y: 1, z: 2, r: 33}]),
+    moving: seen('moving', (scene, ground, unseen, cities) => () => [{...fish, x: cities[0].x, y: cities[0].y, z: 9, order: 99}]),
+  });
+
+  const canvas = document.createElement('canvas'), list = [1, 4, 9].map((k, n) => ({key: `/src/own-${n}`, k, states: Array(k).fill('working'), run: {busy: 1, failed: 0}}));
+  const shown = async hung => {
+    for (let n = 0; n < 1500; n++) {
+      const s = build(canvas, list, () => {});
+      if (s.backdrop.reach && !!s.site.hung === hung) return s;
+      await fetch('/wait'), await new Promise(go => setTimeout(go, 40));
+    }
+    throw new Error('the map was never painted');
+  };
+  for (const [type] of TYPES) {
+    run(type);
+    const kit = KITS[type], s = await shown(kit.hung), coaches = s.moving.filter(t => t.train !== undefined), shows = img => s.moving.filter(t => t.img === img).length;
+    if (!coaches.length || coaches.some(t => !Object.values(kit.train).includes(t.art)) || s.trains.coaches.some(art => !Object.values(kit.train).includes(art))) say(`${type}: not its own coaches`);
+    if (s.trains.up !== kit.up / 16) say(`${type}: they run ${s.trains.up * 16} up`);
+    if (shows(kit.platform.img) !== list.length) say(`${type}: ${shows(kit.platform.img)} platforms of its own`);
+    if (s.site.rail.bores.length && shows(kit.hole.img) !== s.site.rail.bores.length * 2) say(`${type}: not its own tunnels`);
+    if (shows(dome.img) !== list.length || !shows(fish.img)) say(`${type}: what stands or moves there is missing`);
+    if (s.moving.some(t => t.beam === .75)) say(`${type}: cars drive where there are none`);
+    if (!s.lights.some(l => l.r === 33)) say(`${type}: its lamp is out`);
+    if (s.site.land.mark !== 'shaped' || s.site.land.biome !== 'meadow') say(`${type}: the land is not as shaped`);
+    for (const c of s.site.all) if (c.used.some(q => !LOTS.some(([x, y]) => q.x === x && q.y === y))) say(`${type}: a house is off the plan`);
+    for (const c of s.site.all) if (Math.abs(s.site.land.high(c.x, c.y) - c.level) > .1) say(`${type}: a city is not level on land of its own`);
+  }
+  for (const name of ['plan', 'shape', 'shaped', 'tree', 'bores', 'bare', 'pick', 'coarse', 'over', 'scatter', 'streets', 'railway', 'still', 'lights', 'moving', ...TYPES.flatMap(([t]) => [`station ${t}`])]) if (!called.has(name)) say(`${name} is never asked`);
+  // Mountains in its own colours, up to the green at their foot.
+  const {mountain} = await import('/mountain.js'), {rng} = await import('/ground.js'), one = ink => [ink, ink, ink];
+  const hill = mountain(rng('own'), 80, 50, 1, {lit: one([9, 9, 9]), shaded: one([9, 9, 9]), white: one([9, 9, 9]), blue: one([9, 9, 9]), foot: one([255, 0, 255])});
+  if (!new Uint32Array(hill.getContext('2d').getImageData(0, 0, hill.width, hill.height).data.buffer).includes(0xffff00ff)) say('a mountain has no foot of its own');
+  // What trains are made of is the same every time it's asked for, as it's kept by it.
+  for (const [key] of BIOMES) { const {trains} = biome(key).map; if (trains) for (const [type] of TYPES) { const a = trains(type), b = trains(type); if (Object.keys(a.train).some(k => a.train[k] !== b.train[k])) say(`${key}: new coaches every time`); } }
+} catch (e) { say(e.stack); }
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 ALONE = """
 import {sheet} from '/scene.js';
 delete globalThis.Worker;
@@ -355,6 +436,9 @@ class ArchipelagoTest(MapTest):
 class PageTest(unittest.TestCase):
     def test_a_page_without_workers(self):
         result(self, ALONE)
+
+    def test_a_land_of_its_own_gets_what_it_asks_for(self):
+        result(self, HOOKS)
 
     def test_the_land_is_picked_in_the_settings(self):
         result(self, START + PICKED + END)

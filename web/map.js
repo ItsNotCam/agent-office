@@ -1,31 +1,37 @@
 // The map: one city per repo, as big as it has chats, and a railway that runs through all of them. Which chats they are is inside.
-import {picked} from './biomes.js';
-import {lighthouse, sailors} from './boats.js';
+import {biome, named, picked} from './biomes.js';
 import {HALL, PAD, lay, levels, wake} from './chart.js';
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
 import {alive, bare, rng, still} from './ground.js';
 import {save, saved} from './mapcache.js';
-import {open, volcano} from './isles.js';
 import * as monorail from './monorail.js';
-import {GREEN, mountain} from './mountain.js';
+import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
 import {STEP, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
 import {far, settle} from './towns.js';
-import {hung} from './trains.js';
+import {running as picking} from './trains.js';
 import * as rails from './voxel.js';
 
-const {CAR, autos} = rails, COACH = 1.66;  // tiles from one coach to the next
+const {CAR} = rails, COACH = 1.66;  // tiles from one coach to the next
+// What trains look like, see `trains` in docs/BIOMES.md. These are today's two types, which a biome has unless it says otherwise.
+const USUAL = {
+  default: {train: rails.train, station: rails.station, mouth: rails.mouth, up: 0, hung: false},
+  futuristic: {train: monorail.train, station: monorail.station, mouth: monorail.mouth, up: monorail.AIR, hung: true},
+};
+const kit = (key, type) => biome(key).map.trains?.(type) ?? USUAL[type];
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'};
 const LIFT = 1;  // pixels that houses stand above the land
+// What a map's name says of its biome: nothing for the one that came first, as with `named`.
+const marked = key => named('', key) ? [key] : [];
 
 // Where these cities are and how large the map is, which is known at once.
-function place(cities, biome) {
-  const {all, dc, edges} = settle(cities, biome), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
-  return {all, dc, edges, biome, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
+function place(cities, key) {
+  const {all, dc, edges} = settle(cities, key), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
+  return {all, dc, edges, biome: key, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
 }
 let kept = null, next = null;  // the map on show, and the one that's being painted to take its place
 let show = null;  // draws the map afresh
@@ -69,7 +75,7 @@ function* make(map, awake) {
   if (!map.land) {
     const found = yield job.laid, {rail, land, wild} = found ?? (yield* lay(map));
     map.all.forEach((c, n) => Object.assign(c, wild[n]));
-    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1, map.biome === 'archipelago' ? GREEN : undefined))});
+    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1, biome(map.biome).map.peak ?? undefined))});
   }
   map.land = wake(map.land, awake, map.hung);
   yield LAID;
@@ -97,7 +103,7 @@ function* painted(map, job, kept, key) {
 function work(map, job) {
   const go = got => {
     if (next !== map && kept !== map) return map.job?.stop();  // another one is wanted by now
-    if (unseen && kept.picture && kept.hung === map.hung) return void (held = () => go(got));  // other trains show from a train too
+    if (unseen && kept.picture && kept.type === map.type) return void (held = () => go(got));  // other trains show from a train too
     const until = performance.now() + (kept.picture ? 8 : 16);  // with only a coarse map to look at, there's less to hold up
     let step = job.next(got);
     while (!step.done && !step.value && performance.now() < until) step = job.next();
@@ -108,26 +114,26 @@ function work(map, job) {
     show();
   };
   // With a map already there, more changes may follow, and only the last is painted. Whoever picks other trains is waiting for them.
-  const start = () => setTimeout(go, kept.picture && kept.hung === map.hung ? 1200 : 0);
+  const start = () => setTimeout(go, kept.picture && kept.type === map.type ? 1200 : 0);
   if (!kept.picture) job.next();  // the worker can begin right away
   sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
 function current(cities) {
-  const beam = hung();
-  if (unseen && kept?.picture && kept.hung === beam) return kept;
-  const biome = picked(), id = JSON.stringify([...biome === 'meadow' ? [] : [biome], ...cities.map(c => [c.key, c.k])]), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
-  const same = map => map?.id === id && map.look === look && map.hung === beam;
+  const type = picking();
+  if (unseen && kept?.picture && kept.type === type) return kept;
+  const key = picked(), id = JSON.stringify([...marked(key), ...cities.map(c => [c.key, c.k])]), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
+  const same = map => map?.id === id && map.look === look && map.type === type;
   if (same(kept)) next = null;
   else if (!same(next)) {
     const had = [next, kept].find(map => map?.id === id) ?? {};
-    next = {...had, id, look, hung: beam, cities, picture: null, works: had.hung === beam ? had.works : null};
-    if (!next.all) Object.assign(next, place(cities, biome));
+    next = {...had, id, look, type, hung: kit(key, type).hung, cities, picture: null, works: had.type === type ? had.works : null};
+    if (!next.all) Object.assign(next, place(cities, key));
     const job = make(next, awake);
-    if (!kept?.picture || kept.biome !== biome) {  // nothing to look at yet, or it's of other land, so the cities stand on plain grass for now, and the rest comes as it's ready
+    if (!kept?.picture || kept.biome !== key) {  // nothing to look at yet, or it's of other land, so the cities stand on plain grass for now, and the rest comes as it's ready
       kept = next;
       for (const c of kept.all) c.trees ??= [], c.drives ??= [];
-      const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept), biome === 'archipelago' ? open(levels(kept)) : null), awake});
+      const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept), biome(key).land.bare?.(levels(kept)), key), awake});
       kept.rough = dust(sketch(land), land);
     }
     work(next, job);
@@ -143,7 +149,7 @@ export function build(canvas, cities, again, ver) {
   show = again, version = ver;
   const map = current(cities), {all, dc, origin, size, area, picture} = map, land = map.land ?? map.bare, {high} = land, s = new Scene(canvas, 1, 1);
   Object.assign(s, {left: origin[0], top: origin[1], w: size[0], h: size[1], bounds: area, part: area, backdrop: picture ?? map.rough, pace: 50, towns: {}, site: map.land ? map : {...map, land, rail: {stops: []}}});
-  const drives = [], fans = [];
+  const drives = [], fans = [], {center} = biome(map.biome).city;
   for (const c of all) {
     const now = cities.find(q => q.key === c.key) ?? map.cities.find(q => q.key === c.key);
     const {hut, sign} = town(s, c, now, land, drives);
@@ -152,11 +158,11 @@ export function build(canvas, cities, again, ver) {
   }
 
   // The data center is four halls, two by two. The one in front has the readings on it, and the others follow it.
-  const ground = high(dc.x, dc.y), halls = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { hall(s, dc.x - 1.5 + a * HALL, dc.y - 1.5 + b * HALL); return s.center; }), lead = halls[3];
+  const ground = high(dc.x, dc.y), halls = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { hall(s, dc.x - 1.5 + a * HALL, dc.y - 1.5 + b * HALL, center); return s.center; }), lead = halls[3];
   for (const h of halls) for (const t of [h.hall, h.cpu, h.gpu, h.ram, h.disk, h.roof, ...h.up]) t.z += ground;
   lead.sign = [dc.x - HALL, dc.y - HALL, halls[0].sign[2] + ground];
   const follow = () => {
-    lead.roof.name = `dc-roof-${turn(s)}`;
+    lead.roof.name = `${center}-roof-${turn(s)}`;
     for (const h of halls) for (const k in h) {
       if (k === 'up') h.up.forEach((t, n) => { t.name = lead.up[n].name; });
       else if (k !== 'sign') h[k].name = lead[k].name;
@@ -175,8 +181,8 @@ export function build(canvas, cities, again, ver) {
 }
 
 // One city's houses, its own data center and its trees. Its cars are added to `drives`.
-function town(s, c, {key, states, run}, {high}, drives) {
-  const group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
+function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
+  const {city: {center}, map: {autos}} = biome(kind), group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
   const stand = (name, x, y, z, more) => Object.assign(s.put(name, x, y, {solid: false, z}), {group, ...more});
   let peak = Infinity;  // the highest spot of all its houses, down from tile 0, 0
   c.used.forEach((q, m) => {
@@ -189,26 +195,31 @@ function town(s, c, {key, states, run}, {high}, drives) {
     }
     peak = Math.min(peak, (x + y + 1) * 8 - z - top(q.style));
   });
-  const hut = small(s, c.x + c.hut[0] - 1.5, c.y + c.hut[1] - 1.5, ground + LIFT, group, run), [hx, hy, hz] = hut.sign;
+  const hut = small(s, c.x + c.hut[0] - 1.5, c.y + c.hut[1] - 1.5, ground + LIFT, group, run, center), [hx, hy, hz] = hut.sign;
   peak = Math.min(peak, (hx + hy) * 8 - hz);
 
   for (const [name, x, y] of c.trees) stand(name, x - .5, y - .5, high(x, y));
   if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10});
-  for (let n = 0; n < Math.min(9, awake && 1 + awake); n++) drives.push({line: c.drives[n % c.drives.length], art: autos[Math.floor(r() * autos.length)], pace: .8 + r() * .5, from: r() * 60});
+  for (let n = 0; c.drives.length && autos.length && n < Math.min(9, awake && 1 + awake); n++) drives.push({line: c.drives[n % c.drives.length], art: autos[Math.floor(r() * autos.length)], pace: .8 + r() * .5, from: r() * 60});
   return {hut, sign: [c.x, c.y, (c.x + c.y) * 8 - peak + 8]};
 }
 
 // ---------- the railway and the cars ----------
 
 const figure = (what, x, y, z, order) => ({...what, x, y, z, order});
+// The data center, told to a biome the way a city is, so it can put something round it too: four halls, each with the room of a city's own.
+const hub = ({x, y, ext, level}) => {
+  const plots = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => ({x: a * HALL, y: b * HALL, up: 96})), wide = 2 * HALL * 16 + 50, high = 2 * HALL * 8;
+  return {x, y, ext, level, key: null, plots, box: [-wide, -high - 96 - level, wide, high + 26 - level]};
+};
 // The spot so many tiles along the line.
 const along = ({line, long}, d) => {
   const N = line.length, u = (d % long + long) % long / STEP, n = Math.floor(u), f = u - n, a = line[n % N], b = line[(n + 1) % N];
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 };
 // What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
-function* works({rail, hung, land, hills}) {
-  const still = [], platforms = [], holes = [], {high, track, light, smoke} = land, {station, mouth} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
+function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
+  const still = [], platforms = [], holes = [], {high, track} = land, {station, mouth, up} = kit(key, type), own = biome(key).map;
   for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
@@ -231,13 +242,10 @@ function* works({rail, hung, land, hills}) {
     holes.push({from, deep: to - from, ends});
     yield;
   }
-  if (hung) yield* overhead(rail, land, still, running(rail, track, platforms, holes));
-  if (light) {
-    const x = light.x, y = light.y;
-    still.push(figure(lighthouse(), x, y, high(x, y), x + y));
-  }
+  const spot = running(rail, track, platforms, holes);
+  if (hung) yield* overhead(rail, land, still, spot);
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
-  if (smoke) { const img = volcano(rng(smoke.seed), smoke.wide, smoke.high, 1, true); still.push(figure({img, ax: img.width / 2, ay: img.height - 16}, smoke.x, smoke.y, 0, smoke.x + smoke.y)); }
+  still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
@@ -278,7 +286,7 @@ export function running(rail, track, platforms, holes) {
 
 // Returns what gives everything on the tracks and the streets as it is right now.
 function moving(s, map, drives) {
-  const {rail, hung, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
+  const {rail, hung, type, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train, up} = kit(map.biome, type), own = biome(map.biome).map;
   for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26});
 
   // A coach at `d` along the line, as part of train `n`. One that hangs has a shadow on the ground, and that's where its light falls too.
@@ -298,9 +306,8 @@ function moving(s, map, drives) {
     const x = p[0] + (q[0] - p[0]) * f - Math.sin(way) * .26, y = p[1] + (q[1] - p[1]) * f + Math.cos(way) * .26;
     return figure({...unseen ? null : art(way), art, way, beam: .75}, x, y, high(x, y) + 1, x + y);
   };
-  if (map.land.light) { const {x, y} = map.land.light; s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z: high(x, y), r: 40}); }
-  if (map.land.smoke) { const {x, y, high: tall} = map.land.smoke; s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z: tall * 2 + 6, r: 26}); }
-  const afloat = map.land.ferries ? sailors(s, map.land, () => unseen) : () => [];
+  for (const lamp of own.lights?.(map.land) ?? []) s.lights.push({kind: 'lamp', where: 'floor', flat: true, ...lamp});
+  const others = own.moving?.(s, map.land, () => unseen, map.all) ?? (() => []);
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
   s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
@@ -312,6 +319,6 @@ function moving(s, map, drives) {
   };
   return () => {
     const all = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH, n)));
-    return [...still, ...all, ...drives.map(car), ...afloat()];
+    return [...still, ...all, ...drives.map(car), ...others()];
   };
 }

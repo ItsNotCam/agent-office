@@ -176,11 +176,17 @@ API(sea) void sea(i32 from, i32 to, f32 *X, f32 *Y, f32 *clear, f64 *levels, i32
 }
 
 // ---------- the picture ----------
-#define BANK 8  // as in web/ground.js
+// Which ink a spot of the meadow has, as `pick` in web/biomes/meadow/land.js.
+static inline i32 meadowly(f64 deep, f64 tint, f64 b, i32 crop, i32 face) {
+  enum { WET = 0, SAND = 3, GREEN = 4, CROP = 8, BARE = 16 };
+  if (face) return BARE + (face > 1 + b);
+  if (deep > 0) return WET + (i32)min(2, max(0, __builtin_floor(2.4 - deep * 2.2 + b)));
+  return deep > -.28 ? SAND : crop ? CROP + crop - 1 : GREEN + (i32)max(0, min(3, __builtin_floor(tint + b * .5 + .25)));
+}
 
 // Which ink a spot of the archipelago has, as `pick` in web/isles.js.
 #define PATCH(x, y) (f64)p[((y) & 255) << 8 | ((x) & 255)]
-static inline i32 pick(const f32 *p, f64 deep, f64 tint, i32 i, i32 v, f64 b) {
+static inline i32 islely(const f32 *p, f64 deep, f64 tint, i32 i, i32 v, f64 b) {
   enum { SURF = 7, CORAL = 9, DUNE = 11, LEAF = 14 };
   f64 slow = PATCH(i >> 1, v), quick = PATCH(i * 2 + 90, v * 4 + 40);
   if (deep > 0) {
@@ -198,9 +204,9 @@ static inline i32 pick(const f32 *p, f64 deep, f64 tint, i32 i, i32 v, f64 b) {
 }
 
 static inline u32 part(f64 dark, f64 v, f64 f) { return (u32)__builtin_nearbyint(dark + (v - dark) * f); }
-typedef struct { i32 w, h, cols, rows; f32 *maps[6], *columns; u8 *crops, *shadow, *kind; u32 *dots; i32 *from; f64 *parts; u32 *whole; const f32 *patches; f64 stage[3], bayer[16]; } Wild;  // `patches` only for the archipelago
+typedef struct { i32 w, h, cols, rows; f32 *maps[6], *columns; u8 *crops, *shadow, *kind; u32 *dots; i32 *from; f64 *parts; u32 *whole; const f32 *patches; i32 variant; f64 stage[3], bayer[16], sunk; } Wild;  // `variant` says which biome's `pick` it is
 API(wild) void wild(const Wild *l, i32 from, i32 to) {
-  i32 w = l->w, h = l->h, rows = l->rows; const f32 *isles = l->patches; f64 sunk = isles ? 0 : BANK; f32 *C[6]; for (i32 m = 0; m < 6; m++) C[m] = l->columns + m * rows;
+  i32 w = l->w, h = l->h, rows = l->rows; f64 sunk = l->sunk; f32 *C[6]; for (i32 m = 0; m < 6; m++) C[m] = l->columns + m * rows;
   f32 *up = C[0], *ea = C[1], *so = C[2], *br = C[3], *po = C[4], *gr = C[5]; f64 S0 = l->stage[0], S1 = l->stage[1], S2 = l->stage[2];
   for (i32 i = from; i < to; i++) {
     i32 left = i >> 2; f64 p = (i & 3) / 4.;
@@ -214,10 +220,11 @@ API(wild) void wild(const Wild *l, i32 from, i32 to) {
       u8 what = deep > 0 ? 0 : 4;
       for (i32 v = (row < last + 1 ? row : last + 1) > 0 ? (row < last + 1 ? row : last + 1) : 0, m = v * w + i; v <= (row > last ? row : last) && v < h; v++, m += w) {
         f64 b = l->bayer[(v & 3) * 4 + (i & 3)]; i32 ink, light = 3;
-        if (isles) ink = pick(isles, deep, tint, i, v, b);
-        else if (deep > 0 && !pool && last >= 0 && v < row) ink = 16 + (v - last > 1 + b);
-        else if (deep > 0) ink = (i32)min(2, max(0, __builtin_floor(2.4 - deep * 2.2 + b)));
-        else ink = deep > -.28 ? 3 : crop ? crop : 4 + (i32)max(0, min(3, __builtin_floor(tint + b * .5 + .25)));
+        i32 face = sunk && deep > 0 && !pool && last >= 0 && v < row ? v - last : 0;
+        switch (l->variant) {
+          case 1: ink = islely(l->patches, deep, tint, i, v, b); break;
+          default: ink = meadowly(deep, tint, b, crop, face);
+        }
         if (deep <= 0) light = (i32)max(0, min(6, ROUND(slope * 6 + (b - .5) * .3) + 3));
         i32 q = ink * 14 + light * 2 + dark; const f64 *c = l->parts + q * 3;
         l->dots[m] = f == 1 ? l->whole[q] : 0xff000000u | part(S2, c[2], f) << 16 | part(S1, c[1], f) << 8 | part(S0, c[0], f);

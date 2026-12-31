@@ -1,8 +1,8 @@
 // Charts the land of a map, whose cities are already in their places: the railway through them, the streets, the trees and how the land lies. It needs
 // nothing of the page, as a worker does this.
+import {biome} from './biomes.js';
 import {far, toPx, toTile} from './dice.js';
 import {hills, rng, survey} from './ground.js';
-import {HEAD, ashore, plant, sea} from './isles.js';
 import {even, plan} from './railway.js';
 
 export const PAD = [420, 300];  // pixels of land around it all
@@ -26,13 +26,15 @@ function near(points, r) {
   };
 }
 // Trees wherever there's a gap between a city's houses, as [name, x, y].
-function trees(c, rail, dc, tracks, biome) {
+function trees(c, rail, dc, tracks, tree) {
   const r = rng(`${c.key} trees`), out = [], paved = near(c.streets.flat().filter((_, n) => n % 3 === 0), 1);
   const taken = (x, y) => c.plots.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 1.95) || paved(x, y);
   const railed = p => tracks(...p) || rail.stops.some(t => far([t.x, t.y], p) < 3.2) || rail.bores.some(b => far([b.x, b.y], p) < b.r) || far([dc.x, dc.y], p) < 6;
   for (let n = 0; n < 160 && out.length < 4 + c.used.length; n++) {
     const a = r() * 6.29, d = Math.sqrt(r()) * (c.ext + 2.2), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    if (!taken(x, y) && !railed([c.x + x, c.y + y])) out.push([biome === 'archipelago' ? plant(r) : r() < .75 ? 'tree' : 'bush', c.x + x, c.y + y]);
+    if (taken(x, y) || railed([c.x + x, c.y + y])) continue;
+    const name = tree(r);  // or nothing, where nothing grows
+    if (name) out.push([name, c.x + x, c.y + y]);
   }
   return out;
 }
@@ -88,8 +90,8 @@ function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
-  const {all, dc, edges: [l, t, r, b], origin, area, biome} = map, wet = biome === 'archipelago', rail = yield* plan(all, dc);
-  if (wet) rail.bores = ashore(rail.bores, levels(map));
+  const {all, dc, edges: [l, t, r, b], origin, area, biome: key} = map, {shape, shore, lift, sunk, cut, river: flows, fields, bores: kept, tree} = biome(key).land, rail = yield* plan(all, dc);
+  if (kept) rail.bores = kept(rail.bores, levels(map));
   const {line, stops, bores} = rail;
   yield;
   const close = (p, x, y, r) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r, track = near(line.filter((_, n) => n % 6 === 0), 1.5);
@@ -101,22 +103,22 @@ export function* lay(map) {
   const along = s => [-24, -18, -12, -6, 0, 6, 12, 18, 24].map(k => [...line[(Math.round(s.at / rail.step) + k + line.length) % line.length], .6]);
   const pads = [...all, {...dc, key: null}].map(({key, level}) => ({level, spots: [...yards.filter(y => y.key === key), ...stops.filter(s => s.key === key).flatMap(along), ...streets.filter(s => s.key === key).flatMap(s => s.points.filter((_, n) => n % 6 === 0 || n === s.points.length - 1).map(p => paving(...p, s.mid, s.until)))]}));
   yield;
-  const river = wet ? [] : flow([l - PAD[0], t - PAD[1], r + PAD[0], b + PAD[1]], [t + (b - t) * .86, t + (b - t) * .24], pads.flatMap(p => p.spots), rail);
+  const river = flows ? flow([l - PAD[0], t - PAD[1], r + PAD[0], b + PAD[1]], [t + (b - t) * .86, t + (b - t) * .24], pads.flatMap(p => p.spots), rail) : [];
   yield;
-  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), pads, ...wet && {sea, lift: HEAD}});
+  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), pads, biome: key, shape, shore, lift, sunk, cut, fields});
   land.lots = lots(map);
   yield;
   const wild = [], tracks = near(line.filter((_, n) => n % 3 === 0), 1.9);
   for (const c of all) {
     yield;
-    wild.push({trees: trees(c, rail, dc, tracks, biome), drives: c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30)});
+    wild.push({trees: trees(c, rail, dc, tracks, tree), drives: c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30)});
   }
   for (const s of rail.stops) delete s.city;  // only the way was planned with it
   return {rail, land, wild};
 }
 // Where every building stands, to pave and shade the ground around it: {key, x, y, name, up}, with x, y the tile its sprite stands on.
-function lots({all, dc}) {
-  const hall = (key, x, y) => ({key, x: x - 1.5, y: y - 1.5, name: 'dc', up: 42});
+function lots({all, dc, biome: kind}) {
+  const {center} = biome(kind).city, hall = (key, x, y) => ({key, x: x - 1.5, y: y - 1.5, name: center, up: 42});
   return [...all.flatMap(c => [
     ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), hall(c.key, c.x + c.hut[0], c.y + c.hut[1]),
   ]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => hall(null, dc.x + a * HALL, dc.y + b * HALL))];
