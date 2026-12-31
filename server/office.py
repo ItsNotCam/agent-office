@@ -494,7 +494,7 @@ def biome_pictures(files):
 def read_page(files=None):
     """The page, which asks for the files of every biome at once, but only for the picture of the one that was picked, see early.js. So a new one needs no lines of its own there."""
     files = files or biome_files()
-    asks = [f"<script async src=\"/early.js\" data-sprites='{json.dumps(biome_pictures(files))}'></script>", *(f'<link rel="modulepreload" href="{f}">' for f in files)]
+    asks = [f"<script src=\"/early.js\" data-sprites='{json.dumps(biome_pictures(files))}'></script>", *(f'<link rel="modulepreload" href="{f}">' for f in files)]
     with open(PAGE, encoding="utf-8") as f:
         return f.read().replace("<!-- biomes -->", "\n".join(asks))
 

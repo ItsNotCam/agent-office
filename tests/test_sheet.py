@@ -133,7 +133,7 @@ const $ = id => f.contentDocument.getElementById(id), until = async (what, test)
 await until('the map', () => $('tags').querySelector('.plate') && !$('sky').hidden);
 const asked = () => [...new Set(f.contentWindow.performance.getEntriesByType('resource').map(r => r.name.match(/biomes.([a-z]+).sprites.webp/)?.[1]).filter(Boolean))].join();
 if (asked() !== FIRST) say(`with ${FIRST} it asks for the sprites of ${asked()}`);
-if (!f.contentDocument.head.querySelector(`link[rel=preload][href*="${FIRST}/sprites.webp"]`)) say('it does not ask for them early');
+if (f.contentWindow.performance.getEntriesByType('resource').find(r => r.name.includes(`${FIRST}/sprites.webp`))?.initiatorType !== 'link') say('it only asks for them once its code is there');  // and not early.js before that
 $('biome').value = SECOND, $('biome').dispatchEvent(new f.contentWindow.Event('change'));
 await until('the other biome', () => localStorage.getItem('biome') === SECOND);
 await until('the sprites of the other', () => asked() === `${FIRST},${SECOND}`);
