@@ -141,7 +141,7 @@ if (!lying || snow.depth()) say(`where it never snows, ${snow.depth()} is left o
 land('meadow'), pick('snow');
 const {kinds, icon, local} = await import('/weather.js');
 if (kinds().length !== 10 || local('snow') !== 'snow') say(`the meadow has ${kinds()}`);
-biome('archipelago').air = {...biome('meadow').air, kinds: {clear: 'Clear skies', storm: 'Sandstorm', fog: ['Haze', Array(9).fill('y'.repeat(9))]}};
+biome('archipelago').air = {...biome('meadow').air, kinds: {real: 'Real time', clear: 'Clear skies', storm: 'Sandstorm', fog: ['Haze', Array(9).fill('y'.repeat(9))]}};
 land('archipelago');
 if (kinds().join() !== 'random,Random,real,Real time,clear,Clear skies,fog,Haze,storm,Sandstorm') say(`the menu has ${kinds()}`);
 if (now.kind !== 'clear' || local('snow') !== 'clear' || local('storm') !== 'storm' || local('off') !== 'off') say(`snow that it doesn't have is ${now.kind}`);
@@ -149,7 +149,7 @@ if (icon('fog') === icon('storm') || !icon('fog').includes('#f2b63c')) say('its 
 land('meadow'), pick('random');
 for (let n = 0; n < 60; n++) { land('meadow'), pick('random'), land('archipelago'); if (!['clear', 'storm', 'fog'].includes(now.kind)) say(`by chance it has ${now.kind}`); pick('random'); if (!['clear', 'storm', 'fog'].includes(now.kind)) say(`and ${now.kind}`); }
 biome('archipelago').air = {...biome('meadow').air, kinds: {clear: 'Clear skies', meteors: 'Meteor shower'}}, land('archipelago');
-if (kinds().join() !== 'random,Random,clear,Clear skies,meteors,Meteor shower') say(`where the real weather is always the same the menu has ${kinds()}`);
+if (kinds().join() !== 'random,Random,clear,Clear skies,meteors,Meteor shower') say(`without the real weather the menu has ${kinds()}`);
 biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], weather: {rain: 'clear', snow: 'clear'}, clouds: false}, land('archipelago'), pick('snow');
 // A city's floor gets the tint, and stays as see-through as it was.
 const blank = () => Object.assign(document.createElement('canvas'), {width: 8, height: 8}), ground = Object.assign(blank(), {reach: [0, 0, 8, 8]}), g = ground.getContext('2d');
