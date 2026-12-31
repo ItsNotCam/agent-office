@@ -143,6 +143,7 @@ try {
 """
 
 INSIDE = """
+import {biome} from '/biomes.js';
 import {build as inside} from '/city.js';
 const canvas = document.createElement('canvas'), blocks = [0, 1, 2].map(k => ({group: `chat${k}`, style: 'brick', i: k % 2, j: k >> 1, floors: ['on', 'calm']}));
 try {
@@ -158,6 +159,15 @@ try {
     if (s.train(left + 300 * s.zoom, top) !== undefined) say('it can be pointed at from far off');
   }
   if (!(seen > 60 && middle > 20 && away > 5)) say(`in two minutes the plane shows ${seen} times, ${middle} of those in the middle, and is away ${away} times`);
+  // Where the ground builds a dome over it all, it passes above that, and the city is drawn as ever.
+  const own = biome(BIOME), was = own.city;
+  own.city = {...was, ground: (s, plan) => { const under = was.ground(s, plan); s.lid = 900; return under; }};
+  const under = inside(canvas, 2, [1, 1], blocks, [], {group: 'dc', busy: 0, failed: 0});
+  own.city = was;
+  let one;
+  for (let t = 0; t < 60 && !one; t += .5) under.clock = t, under.tick(0), one = under.moving.find(t => t.rim === 'train:plane');
+  if (!(one?.z > 900)) say(`the plane passes ${one?.z} high over a dome of 900`);
+  under.draw();
 } catch (e) { say(e.stack); }
 """
 
