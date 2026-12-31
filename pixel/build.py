@@ -24,6 +24,7 @@ import private  # noqa: E402, F401, and what makes one somebody's own
 import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 import isles  # noqa: E402, F401, and the palms of the archipelago
+import desert  # noqa: E402, F401, and what grows, walks and stands in the desert
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 

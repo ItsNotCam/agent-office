@@ -129,7 +129,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, po
         for (let v = Math.max(0, Math.min(row, last + 1)); v <= (row > last ? row : last) && v < h; v++) {
           const b = BAYER[(v & 3) * 4 + (i & 3)], m = v * w + i;
           const face = sunk && deep > 0 && !pool && last >= 0 && v < row ? v - last : 0;  // how far down the far bank, seen from across sunken water
-          const ink = pick(deep, tint, i, v, b, crop, face);
+          const ink = pick(deep, tint, i, v, b, crop, face, j);
           const q = ink * 14 + (deep > 0 ? 3 : Math.max(0, Math.min(6, Math.round(slope * 6 + (b - .5) * .3) + 3))) * 2 + dark;
           if (f === 1) dots[m] = whole[q];
           else {

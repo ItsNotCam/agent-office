@@ -75,7 +75,8 @@ function* make(map, awake) {
   if (!map.land) {
     const found = yield job.laid, {rail, land, wild} = found ?? (yield* lay(map));
     map.all.forEach((c, n) => Object.assign(c, wild[n]));
-    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1, biome(map.biome).map.peak ?? undefined))});
+    const {hill, peak} = biome(map.biome).map;
+    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => (hill ?? mountain)(rng(`tunnel ${n}`), b.wide, b.high, 1, peak ?? undefined))});
   }
   map.land = wake(map.land, awake, map.hung);
   yield LAID;
