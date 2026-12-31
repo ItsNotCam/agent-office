@@ -65,10 +65,16 @@ export function stand(tools, map) {
     if (many > 1) bulb(tools, x, y, 1.35, lively);
   }
   for (const [x, y, name, z] of relics.get(land) ?? []) RUINS[name]?.(builder(mesh, x, y, z / 16, dice(`${x} ${y} turn`) * TAU), n => dice(`${x} ${y} ${n}`));
-  // Shoals along the line, a little way off on either side.
+  // Stones along the line, and shoals a little way off on either side, none of them in the tube.
+  const off = (x, y) => rail.line.reduce((m, [a, b], n) => n % 4 ? m : Math.min(m, Math.hypot(a - x, b - y)), 99);
+  for (let d = 0, n = 0; d < rail.long; d += 2.2, n++) {
+    const [x, y] = across(at(d), (dice(`stone ${n}`) < .5 ? 1 : -1) * (2 + dice(`far ${n}`) * 3));
+    if (off(x, y) > 1.8 && land.field(land.clear, ...land.at(x, y)) > .35) plant(small, .5 + dice(`size ${n}`), {what: 2, reach: [.6, .56]}, x, y, high(x, y) / 16);
+  }
   for (let d = 5, n = 0; d < rail.long; d += 9 + dice(`gap ${n}`) * 8, n++) {
     if (inside(d) > -2 || rail.stops.some(s => Math.abs(s.at - d) < 4)) continue;
-    const p = at(d), [x, y] = across(p, (n % 2 ? 1 : -1) * (2.3 + dice(`side ${n}`) * 2.2));
+    const p = at(d), [x, y] = across(p, (n % 2 ? 1 : -1) * (2.5 + dice(`side ${n}`) * 2.2));
+    if (off(x, y) < 2.4) continue;  // the line comes by again
     plant(small, 1, {what: 3, reach: [1.5, 1.7]}, x, y, Math.max(high(x, y) / 16 + .4, p.z + dice(`up ${n}`) * 1.1 - .4));
   }
 }

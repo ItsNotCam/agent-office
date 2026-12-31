@@ -158,7 +158,7 @@ export default {
   murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .35, meteorstorm: 1}[asked] ?? 0}),
   edge: (pond, low) => [low / 16, -9],
   tufts: {greens: [['#12332f', '#1c4a41', '#2f6b55'], ['#15302f', '#1f4644', '#336560'], ['#2b2c3a', '#473d4b', '#6d5560']], tips: [null, null, null, null, null, null, '#8fb7a4', null]},
-  stone: {size: 1.2, what: 2, reach: [.6, .56], shadow: [.2, .12]},
+  stone: null,  // sunken.js puts some further off, clear of the tube
   poles: false,
   // What's in the water, see air.js: specks that hardly move, bubbles that rise, flakes that sink, a current, and what glows by itself.
   falls({kind, asked}) {

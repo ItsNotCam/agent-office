@@ -93,6 +93,7 @@ function* terraces(land, take, {asleep, awake}) {
 }
 // The tunnels of every city: along its streets, and from each building straight to the nearest of them. A list of {x, y, lively, lines, knots, many}: `lines`
 // are [from, to], `thin` those to a building, `knots` where they meet, and `many` is how many streets there are.
+const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]], ASLANT = [1, 3, 5, 7, 9, 11, 13, 15].map(k => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
 export function network({streets, awake, lots}) {
   const by = new Map(), out = [];
   for (const s of streets) (by.get(s.key) ?? by.set(s.key, []).get(s.key)).push(s);
@@ -108,14 +109,14 @@ export function network({streets, awake, lots}) {
         from = on && Math.hypot(...on) < .5 ? n : n + 1;
       }
     }
-    for (const at of mine) {  // straight along x or y, past no other building
+    for (const at of mine) {  // straight along x or y, past no other building, or else aslant or closer by one
       let best = null;
-      for (const [a, b] of lines) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [ways, room, most] of [[STRAIGHT, 1.7, 9], [STRAIGHT, 1.5, 15], [ASLANT, 1.7, 15]]) if (!best) for (const {0: a, 1: b, thin} of lines) for (const [u, v] of ways) {
         const long = [b[0] - a[0], b[1] - a[1]], cross = u * long[1] - v * long[0];
         if (Math.abs(cross) < 1e-6) continue;
         const e = a[0] - at[0], f = a[1] - at[1], d = (e * long[1] - f * long[0]) / cross, t = (e * v - f * u) / cross;
-        if (d < 1 || t < .02 || t > .98 || d > (best?.d ?? 9)) continue;
-        if (mine.some(o => o !== at && Math.abs((o[0] - at[0]) * v - (o[1] - at[1]) * u) < 1.7 && (o[0] - at[0]) * u + (o[1] - at[1]) * v > 0 && (o[0] - at[0]) * u + (o[1] - at[1]) * v < d)) continue;
+        if (d < 1 || t < .02 || t > .98 || d > (best?.d ?? most) || thin && t * Math.hypot(...long) < 1.8) continue;  // it may join another's tunnel, but not within its walls
+        if (mine.some(o => o !== at && Math.abs((o[0] - at[0]) * v - (o[1] - at[1]) * u) < room && (o[0] - at[0]) * u + (o[1] - at[1]) * v > 0 && (o[0] - at[0]) * u + (o[1] - at[1]) * v < d)) continue;
         best = {d, to: [at[0] + u * d, at[1] + v * d]};
       }
       if (best) lines.push([at, best.to]), lines.at(-1).thin = true;

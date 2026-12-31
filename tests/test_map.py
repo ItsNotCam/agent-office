@@ -284,6 +284,54 @@ try {
 } catch (e) { say(e.stack); }
 """
 
+# The tunnels, the railway's tube and the sea floor of Atlantis, on the map and from a train.
+DEEP = """
+import * as cab from '/cabland.js';
+import {biome} from '/biomes.js';
+import {network} from '/biomes/atlantis/land.js';
+import {lay, wake} from '/chart.js';
+import {load} from '/fast.js';
+import {scatter} from '/paint.js';
+await load();
+const done = job => { let step; while (!(step = job.next()).done); return step.value; }, far = (x, y, [[a, b], [c, d]]) => { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(a + u * t - x, b + v * t - y); };
+try {
+  let towers = 0, alone = 0;
+  for (const n of [1, 2, 5, 9, 14]) {
+    localStorage.removeItem(KEPT);
+    const name = `${n} cities below`, list = repos(n, name), {all, dc, edges} = settled(list), [l, t, right, b] = edges;
+    const {land: ground, rail, wild} = done(lay({biome: BIOME, all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]})), land = wake(ground, new Set(list.map(c => c.key)));
+    all.forEach((c, k) => Object.assign(c, wild[k]));
+    // Tunnels are straight and level, lead from every tower to a street, and never through another one.
+    const cities = network(land);
+    for (const c of all) {
+      const its = cities.find(k => Math.hypot(k.x - c.x, k.y - c.y) < .5), spots = c.used.map(q => [c.x + q.x, c.y + q.y]);
+      if (!its?.lines.length) { say(`${name}: ${c.key} has no tunnels`); continue; }
+      for (const [from, to] of its.lines) for (let k = 0; k <= 20; k++) {
+        const x = from[0] + (to[0] - from[0]) * k / 20, y = from[1] + (to[1] - from[1]) * k / 20;
+        if (Math.hypot(x - c.x, y - c.y) < c.ext && Math.abs(land.high(x, y) - c.level) > .6) say(`${name}: a tunnel of ${c.key} isn't level`);
+        if (spots.some(([u, v]) => Math.hypot(u - from[0], v - from[1]) > .1 && Math.abs(u - x) < 1.1 && Math.abs(v - y) < 1.1)) say(`${name}: a tunnel of ${c.key} goes through a tower`);
+      }
+      for (const [x, y] of spots) if (towers++, !its.lines.some(one => far(x, y, one) < .1)) alone++;
+    }
+    // Nothing grows or has sunk where the tube runs, and that's clear of the ground.
+    const line = rail.line, clear = (x, y) => Math.min(...line.filter((_, k) => k % 3 === 0).map(([u, v]) => Math.hypot(u - x, v - y)));
+    for (const [u, v, what] of done(scatter(land, undefined, true))) if (!what.kind && clear(...land.tile(u, v)) < .9) say(`${name}: ${what.width ? 'a rock' : what} is in the way of the tube`);
+    // From a train the tube has ribs all along but in the rock, and glass, and none of the meadow's rails, banks and bridges.
+    const map = {biome: BIOME, all, dc, rail, land, works: {still: []}}, {mesh, glass} = cab.build(map, new Map(list.map(c => [c.key, c.key]))), S = cab.FLOATS, ribs = [], kinds = new Set();
+    for (let k = 0; k < mesh.n; k++) kinds.add(mesh.v[k * S + 11]), mesh.v[k * S + 11] === cab.KIND.BANK && k % 4 === 0 && ribs.push(mesh.v.subarray(k * S, k * S + 3));
+    for (const kind of ['BRIDGE', 'RAIL']) if (kinds.has(cab.KIND[kind])) say(`${name}: the tube still has the meadow's ${kind.toLowerCase()}`);
+    if (!glass?.many && !glass?.length && !glass?.n) say(`${name}: there's no glass`);
+    const bored = d => rail.bores.some(b => d > b.from * rail.step - 3 && d < b.to * rail.step + 3);
+    for (let k = 0; k < line.length; k += Math.round(12 / rail.step)) if (!bored(k * rail.step)) { const [x, y] = line[k], z = land.track(k * rail.step) / 16; if (!ribs.some(p => Math.hypot(p[0] - x, p[1] - y) < 6 && p[2] > z + 1)) say(`${name}: the tube has no roof at ${Math.round(k * rail.step)}`); }
+  }
+  if (alone > towers * .04) say(`no tunnel leads to ${alone} of ${towers} towers`);
+  // Its weather: nothing falls from the sky or lies on the ground, and it's all something else.
+  const {air, train} = biome(BIOME), seen = Object.keys(air.kinds).map(asked => JSON.stringify([train.falls({kind: 'clear', asked}), train.murk({kind: 'clear', asked})]));
+  if (Object.values(air.weather).some(k => k !== 'clear') || air.clouds || !('snow' in air.weather)) say('it rains or snows on the sea floor');
+  if (new Set(seen).size !== seen.length) say('two kinds of weather look the same from a train');
+} catch (e) { say(e.stack); }
+"""
+
 # The settings, where the land is picked.
 PICKED = """
 document.body.insertAdjacentHTML('beforeend', '<button id="gear"></button><div id="settings" popover></div><ol id="overdraw"></ol><dl id="timing"></dl>');
@@ -430,6 +478,13 @@ class ArchipelagoTest(MapTest):
 
     def test_what_is_on_land_and_what_is_at_sea(self):
         self.on(ISLES)
+
+
+class AtlantisTest(MapTest):
+    biome = "atlantis"
+
+    def test_tunnels_and_the_tube(self):
+        self.on(DEEP)
 
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
