@@ -57,12 +57,13 @@ function near(all, most) {
   }
   return (x, y) => squares.get(Math.floor(x / SQUARE) * 1e4 + Math.floor(y / SQUARE)) ?? [];
 }
+const long = (a, b) => Math.sqrt(a * a + b * b);  // much quicker than Math.hypot, and it's asked for a million times
 // How far a spot is from its wall, or from its foot.
-const off = ({x, y, r, round, dome}, u, v) => round || dome ? Math.hypot(u - x, v - y) - r : Math.hypot(Math.max(0, Math.abs(u - x) - r), Math.max(0, Math.abs(v - y) - r));
+const off = ({x, y, r, round, dome}, u, v) => round || dome ? long(u - x, v - y) - r : long(Math.max(0, Math.abs(u - x) - r), Math.max(0, Math.abs(v - y) - r));
 
 // How high it flies where nothing's in the way, and how much higher it has to be there for what stands within `room` tiles of it.
 function levels({all, land}, things) {
-  const by = near(things, 2), base = (x, y) => land.high(x, y) / 16 + LOW + (HIGH - LOW) * ease((Math.min(...all.map(c => Math.hypot(x - c.x, y - c.y) - c.ext)) + 1) / 10);
+  const by = near(things, 2), out = (x, y) => { let d = Infinity; for (const c of all) d = Math.min(d, long(x - c.x, y - c.y) - c.ext); return d; }, base = (x, y) => land.high(x, y) / 16 + LOW + (HIGH - LOW) * ease((out(x, y) + 1) / 10);
   const more = (x, y, room, low = base(x, y)) => {
     let z = low;
     for (const o of by(x, y)) {

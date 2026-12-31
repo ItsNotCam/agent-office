@@ -11,10 +11,10 @@ const named = (d, cities) => cities.find(c => Math.hypot(c.x - d.x, c.y - d.y) <
 function strips(land, d, key) {
   const out = d.R + 3.4, wide = Math.ceil(out * 23), high = Math.ceil(out * 11.5), lit = sheetOf(2 * wide, 2 * high), c = pen(lit);
   // The whole garden glows, and some of that falls through the glass onto the waste round it.
-  const glow = c.createImageData(2 * wide, 2 * high);
-  for (let j = 0; j < 2 * high; j++) for (let i = 0; i < 2 * wide; i++) {
-    const far = Math.hypot(i - wide, (j - high) * 2) / 22.63, much = far < d.R ? .17 - .05 * far / d.R : .26 * Math.max(0, 1 - (far - d.R) / 3.2);
-    if (much > 0) glow.data.set([255, 186, 92, Math.floor(much * 14 + BAYER[(j & 3) * 4 + (i & 3)]) / 14 * 255], (j * 2 * wide + i) * 4);
+  const glow = c.createImageData(2 * wide, 2 * high), dots = glow.data;
+  for (let j = 0, k = 0; j < 2 * high; j++) for (let i = 0; i < 2 * wide; i++, k += 4) {
+    const far = Math.sqrt((i - wide) ** 2 + ((j - high) * 2) ** 2) / 22.63, much = far < d.R ? .17 - .05 * far / d.R : .26 * Math.max(0, 1 - (far - d.R) / 3.2);
+    if (much > 0) dots[k] = 255, dots[k + 1] = 186, dots[k + 2] = 92, dots[k + 3] = Math.floor(much * 14 + BAYER[(j & 3) * 4 + (i & 3)]) / 14 * 255;
   }
   c.putImageData(glow, 0, 0);
   for (const s of land.streets) if (s.key === key) s.points.forEach(([x, y], n, line) => {
