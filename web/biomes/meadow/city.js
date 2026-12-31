@@ -9,7 +9,8 @@
 //                 size(cells, tall)   how large the city is with buildings there, in pixels. The smallest plan wins
 //                 out(p)              how far a block is from the data center, which decides between plans of one size
 //   ground(s, plan)   lays everything that isn't a chat's building: the ground, what stands there and what moves. Here it's
-//                     streets.js with nothing changed. docs/BIOMES.md says what `s` and `plan` are and what it returns.
+//                     streets.js with one thing said: the greens with ponds keep the dice they've always had, so they
+//                     come up where they did. docs/BIOMES.md says what `s` and `plan` are and what it returns.
 //   link(s, plan, span)   joins two blocks of one building. Here the floors carry on over the street.
 //
 // Another biome changes what it likes: `{...meadow, ground: streets({lamps: null}), link: myTubes}`.
@@ -35,6 +36,6 @@ export default {
   low: ['low-shops', 'low-flats', 'low-houses', 'low-school', 'low-houses', 'low-depot'],
   center: 'dc',
   plots,
-  ground: streets(),
+  ground: streets({parks: {dicedAs: {green: 'meadow'}}}),
   link: floorsOver,
 };

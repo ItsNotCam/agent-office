@@ -2,7 +2,7 @@
 import {PITCH, dice} from './traffic.js';
 
 const SIZES = [1, 2, 3, 4, 4, 5], WIDE = 3;  // how many blocks may be joined, as often as they're listed, and how many of them in a row
-const KINDS = ['lake', 'woods', 'meadow', 'garden', 'pitch', 'cars'];  // what they can be, and what they can be past the city's edge
+const KINDS = ['lake', 'woods', 'green', 'garden', 'pitch', 'cars'];  // what they can be, and what they can be past the city's edge
 const LOT = 3, BAY = .75;  // the most blocks in a car park, and how wide one car's place is
 const APART = {pitch: 5, cars: 4};  // how many blocks there are at least between two of a kind, or 2, so that none are side by side
 const LOW = ['low-shops', 'low-houses', 'low-flats', 'low-houses'];
@@ -13,7 +13,7 @@ const block = v => Math.floor(v / PITCH), inside = v => v - block(v) * PITCH, ro
 
 // Joins blocks of an n by n city and the ring around it. `taken` says which ones have to stay as they are.
 // It goes by where a block is, counted with `from`, so that parks mostly stay as chats come and go.
-export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes']} = {}) {
+export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes'], dicedAs = {}} = {}) {
   const free = new Map(), of = new Map(), all = [], roll = (p, k) => dice(`${p[0] + from},${p[1] + from} ${k}`);
   for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) if (!taken(i, j)) free.set(`${i},${j}`, [i, j]);
   const rail = (p, q) => p[0] === q[0] && p[1] + q[1] === 2 * n - 1;  // the metro runs along that street
@@ -28,7 +28,7 @@ export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes']}
       if (!next) break;
       cells.push(next);
     }
-    const town = cells.some(c => Math.min(...c) >= 0 && Math.max(...c) < n), luck = kind => roll(p, kind) * (kind === 'cars' ? .5 : 1), choice = town ? kinds : edge, fit = choice.filter(kind => kind !== 'cars' || cells.length <= LOT).sort((a, b) => luck(a) - luck(b));
+    const town = cells.some(c => Math.min(...c) >= 0 && Math.max(...c) < n), luck = kind => roll(p, dicedAs[kind] ?? kind) * (kind === 'cars' ? .5 : 1), choice = town ? kinds : edge, fit = choice.filter(kind => kind !== 'cars' || cells.length <= LOT).sort((a, b) => luck(a) - luck(b));
     const far = kind => all.every(o => o.kind !== kind || o.cells.every(a => cells.every(b => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) >= (APART[kind] ?? 2))));
     const park = {cells, roll: k => roll(p, k), kind: fit.find(far) ?? (choice.includes('woods') ? 'woods' : choice[0])};
     if (!park.kind || cells.length < 2 && park.kind !== 'cars') continue;  // a block by itself isn't a park
@@ -74,7 +74,7 @@ export function furnish(park, on, {cars = CARS, low = LOW} = {}) {
 
   if (kind === 'lake') benches(), trees(.75);
   if (kind === 'woods') trees(.85);
-  if (kind === 'meadow') {
+  if (kind === 'green') {
     cells.forEach(([i, j], k) => { if (k % 2 === 0) add('pond', i * PITCH + 1.6, j * PITCH + 1.4, 0); });
     benches(), trees(.28);
   }

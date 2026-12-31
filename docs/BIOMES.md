@@ -180,7 +180,7 @@ With no arguments it's the meadow's. A name is that of a sprite, and null leaves
 | `props` | other names for what stands about: `tree`, `bush`, `bench-r`, `pond`, `court`, `bays`, `low-…`, parked cars and `metro-…` |
 | `low` | six small buildings for empty blocks and parks of homes |
 | `outside` | `(i, j, from, inTown, {low, cars}) => {ground, lake, put: [{name, x, y, z}]}`: what's on a block that's neither a building's nor in a park |
-| `parks` | `{kinds, edge}`: the kinds of park in the city and past its edge, from `lake`, `woods`, `meadow`, `garden`, `pitch`, `cars` and, past the edge, `homes` |
+| `parks` | `{kinds, edge}`: the kinds of park in the city and past its edge, from `lake`, `woods`, `green`, `garden`, `pitch`, `cars` and, past the edge, `homes`. `dicedAs: {kind: name}` rolls a kind's dice under another name, which changes where it comes up |
 | `beyond` | `(x, y, past, plan) =>` another tile for one that's `past` tiles outside the city, `''` to leave it bare, or nothing to keep it. Where it answers, nothing stands or drives |
 | `vehicles` | `{car, moto, bus, parked}`: lists of names, of which `-ul`, `-ur`, `-dl` and `-dr` are the sprites |
 | `walkers` | what people's sprites begin with: `walker-<0…3>-<0|1>` |
