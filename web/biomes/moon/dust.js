@@ -88,6 +88,10 @@ export function lie(g, {clear, rise, pond, green, mean}, {levels, streets, rail}
   }
   return () => {
     for (const [x, y, r, z] of homes) around(x, y, r + 6, (k, d) => { rise[k] = z + (rise[k] - z) * ease((d - r - 3) / 3); });
+    for (let k = 0; k < cells; k++) {  // it levels out towards the edge of the map, as the plain beyond is flat
+      const c = k % cols, r = floor(k / cols), d = Math.min(c, cols - 1 - c, 2 * r, 2 * (rows - 1 - r));
+      if (d < 18) rise[k] *= ease(d / 18);
+    }
     dark(g, rise, pond, SUN.drop);
     for (const q of holes) around(q.x, q.y, q.s, (k, d) => {  // the wall towards the sun hides it: a clean crescent
       const x = (X[k] - q.x) / q.s, y = (Y[k] - q.y) / q.s, off = q.old ? .26 : .46, e = hypot(x - .96 * off, y + .28 * off) - 1;

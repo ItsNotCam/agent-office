@@ -11,6 +11,7 @@ import {paint} from './land.js';
 const none = {size: 0, what: 2, reach: [0, 0], shadow: [0, 0]}, ORB = 'normalize(vec3(-.55, .62, .42))';
 const stone = (size, wide, high) => ({size, what: 2, reach: [.75, .9], shadow: [wide, high]}), tree = what => ({size: .8, what, reach: [.62, 1.5], shadow: [.3, .7]});
 
+const PAST = 4e6;  // how deep the far end of the ground is said to be, 160 tiles past the edge of the map. That's how the shader knows how far out it is
 export default {
   ...meadow,
   consts: {
@@ -36,11 +37,14 @@ export default {
   },
   water: `c = SHADE[0];`,  // there's none
   // Flat patches of one grey each, that only mix where they meet. Under LIT in dust.js the sun doesn't get there, and lower still there's ice.
-  land: `float tint = v_is.y + (noise(p * .55 + 11.) - .5) * .9 + (noise(p * 1.9 + 3.) - .5) * .22 + clamp(v_is.z, -.35, .35) * 3.4;
-    c = DUST[clamp(int(floor(tint + (b - .5) * .2 + .5)), 0, 6)];
+  // Past the edge of the map, `past` tiles of it, the grey of that edge soon gives way to other patches and craters. A long way off it's as plain as the sky's foot.
+  land: `float past = deep < -60. ? -deep * ${(160 / PAST).toFixed(9)} : 0., out_there = smoothstep(0., 12., past);
+    float tint = mix(v_is.y + clamp(v_is.z, -.35, .35) * 3.4, 2.5 + (noise(p * .04 + 5.) - .5) * 2.8 + (noise(p * .11 + 31.) - .5) * .8, out_there) + ((noise(p * .55 + 11.) - .5) * .9 + (noise(p * 1.9 + 3.) - .5) * .22) * (1. - smoothstep(8., 40., past));
+    c = DUST[clamp(int(floor(mix(tint, 3., smoothstep(50., 140., past)) + (b - .5) * .2 + .5)), 0, 6)];
+    if (past > 0.) c = pits(pits(c, p + 5.7, 13., .24, step(9., past) * (1. - smoothstep(40., 80., past))), p + 60.3, 31., .3, step(16., past) * (1. - smoothstep(70., 120., past)));
     c = pits(c, p, 4.2, .3, 1. - smoothstep(40., 70., far));
     c = pits(c, p + 17.3, 1.6, .16, 1. - smoothstep(14., 26., far));
-    if (deep < -5. - (b - .5) * .3) c = deep > -11. ? SHADE[0] : FROST[clamp(int(floor(noise(p * 2.7) * 3.4 - .2)), 0, 2)];`,
+    if (deep < -5. - (b - .5) * .3 && past == 0.) c = deep > -11. ? SHADE[0] : FROST[clamp(int(floor(noise(p * 2.7) * 3.4 - .2)), 0, 2)];`,
   bank: `c = DUST[1];`,
   rock: `c = light > .5 ? DUST[clamp(int(floor(light * 5. + (b - .5) * .6)), 2, 6)] : SHADE[1];`,
   plant: `// A boulder, or something in a white tub: a tree, a pointed one, one in bloom, a bed of flowers or a pool.
@@ -123,7 +127,7 @@ export default {
       } else if (off < 1.045 && light > .0) c = vec3(.3, .55, .85);
     }
     // Hills all round, a long way off: lit on the side of the sun, black on the other, and as sharp as those near by.
-    float turn = floor(round * 300.) / 300., rise = floor(w.z * 300.) / 300.;
+    float foot = -u_eye.z / 300., turn = floor(round * 300.) / 300., rise = floor((w.z - foot) * 300.) / 300.;  // from higher up you see more of the plain before them
     for (int k = 0; k < 2; k++) {
       float f = float(k), low = k == 0 ? .03 : .006, tall = k == 0 ? .085 : .05;
       vec2 p = vec2(cos(turn), sin(turn)) * (k == 0 ? 3.1 : 5.3) + 20. * f, q = vec2(cos(turn + .03), sin(turn + .03)) * (k == 0 ? 3.1 : 5.3) + 20. * f;
@@ -134,7 +138,7 @@ export default {
         c = rock * u_tint + STAGE * (1. - u_tint);
       }
     }
-    if (w.z < .004) c = DUST[3] * u_tint + STAGE * (1. - u_tint);
+    if (w.z < foot + .004) c = DUST[3] * u_tint + STAGE * (1. - u_tint);
     c = mix(c, u_sky, clamp(max(u_sky.r - .03, 0.) * 2.6, 0., 1.) * smoothstep(.34, .0, w.z + (b - .5) * .05));  // dust that hangs low hides what's behind it
     o = vec4(behind(c), 1);
   }`,
@@ -158,7 +162,7 @@ export default {
   mouth: ({mesh, carved}, {x, y, z, way}) => carved(mesh, [4, 22, 20], (u, v, h) => Math.abs(v) < 6 && h < 14 ? null : Math.abs(v) < 8 && h < 16 ? Math.floor((v + h + 40) / 2) % 2 ? [224, 116, 46] : [40, 41, 58] : [232, 233, 238], (u, v, h) => [x + (u * Math.cos(way) - v * Math.sin(way)) / 16, y + (u * Math.sin(way) + v * Math.cos(way)) / 16, z - .1 + h / 16]),
   colours: {clear: [[.03, .025, .045], [.03, .025, .045]], grey: [[.03, .025, .045], [.03, .025, .045]], fog: [[.47, .45, .52], [.2, .19, .25]]},
   haze: {still: 0, rain: 0, snow: 0, fog: .055},
-  edge: (pond, low) => [low / 16, -1],
+  edge: () => [0, -PAST],  // the dust goes on
   shadow: 'vec3(.2, .19, .26)',
   dry: 1,  // a stone may lie in the dark as well
   board: ['#15121e', '#e07a34', '#2c2a3c', '#fbf6ea'],

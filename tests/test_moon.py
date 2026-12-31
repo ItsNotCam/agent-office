@@ -21,6 +21,8 @@ try {
     homes.forEach((p, k) => homes.slice(0, k).forEach(q => { if (far(p, q) < p[2] + q[2]) say(`${name}: the domes of ${p[3]} and ${q[3]} are in each other`); }));
     for (const c of all) for (const q of c.plots) if (Math.hypot(q.x, q.y) + 1.5 > round(c)) say(`${name}: a house of ${c.key} is cut by the glass`);
     for (const h of homes) if (rail.line.some(p => far(p, h) < h[2] + .5)) say(`${name}: the railway cuts the dome of ${h[3]}`);
+    // The plain past the edge of the map is flat, so any height left there would run on as a ridge to the hills.
+    if (land.X.some((_, k) => { const c = k % land.cols, r = Math.floor(k / land.cols); return (!c || !r || c === land.cols - 1 || r === land.rows - 1) && k < land.cells && Math.abs(land.rise[k]) > .01; })) say(`${name}: the edge of the map isn't level`);
     if (land.gates.length !== n) say(`${name}: ${land.gates.length} stations with a lock`);
     for (const {line} of land.trails) {
       if (homes.some(h => line.some(p => far(p, h) < h[2] - .1))) say(`${name}: a rover drives through the glass`);
