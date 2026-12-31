@@ -100,7 +100,7 @@ export default {
         return gauge < 0 ? null : [box(5.5 + gauge * 9.7, 45, 6.5, 8, .5, 19, true), box(45, 38.6 - gauge * 6, 6.5, .5, 5, 19, true)];
       },
     },
-  }, plants: {}, tiles: {islewater: 'clear', sand: 'land', lawn: 'land', cobble: 'paved', isleroad: 'street', 'isleroad-x': 'street', 'isleroad-y': 'street', 'islezebra-x': 'street', 'islezebra-y': 'street'}, others: {islelantern: {glow: 'eba349 fbd07d fff1c4 c5742e'}, islesignal: {snow: 'd8bd84 b59a66'}, isleshelter: {snow: 'd8bd84 b59a66 e9d6a2'}, islebuggy: {snow: null, part: .3}, islebus: {snow: 'e9d6a2 f6ebc8 d8bd84'},
+  }, plants: {}, tiles: {islewater: 'clear', sand: 'land', lawn: 'land', cobble: 'paved', road: 'street', 'road-x': 'street', 'road-y': 'street', 'zebra-x': 'street', 'zebra-y': 'street'}, others: {islelantern: {glow: 'eba349 fbd07d fff1c4 c5742e'}, islesignal: {snow: 'd8bd84 b59a66'}, isleshelter: {snow: 'd8bd84 b59a66 e9d6a2'}, islebuggy: {snow: null, part: .3}, islebus: {snow: 'e9d6a2 f6ebc8 d8bd84'},
     islemarket: {snow: 'fffbf0 efe7d9', part: .7}, islehibiscus: {snow: null, part: .4}, islebougain: {snow: null, part: .4}, islelounger: {snow: 'fffbf0'}, parasol: {snow: null, part: .3}, hut: {snow: null, part: .4}, 'span-': {snow: 'b9ac98 d4c9b4'}}, shine: '',
   low: Object.fromEntries(Object.entries(low).map(([name, v]) => [name, {windows: WINDOWS, ...v}])),
 };

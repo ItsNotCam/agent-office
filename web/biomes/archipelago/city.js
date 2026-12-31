@@ -66,10 +66,10 @@ const bridge = (y, {dc}) => { const v = y - dc[1] * PITCH; return v === 5 || v =
 // What grows: palms most of all, and in between hibiscus and bougainvillea.
 const green = (x, y) => { const luck = dice(`green ${x} ${y}`); return luck < .16 ? 'islehibiscus' : luck < .28 ? 'islebougain' : tree(x, y); };
 const town = streets({
-  tiles: {road: 'isleroad', zebra: 'islezebra', pave: 'cobble', grass: 'lawn', dirt: 'sand', water: 'islewater'},
+  tiles: {pave: 'cobble', grass: 'lawn', dirt: 'sand', water: 'islewater'},
   props: {tree: green, bush: (x, y) => dice(`bush ${x} ${y}`) < .5 ? 'islehibiscus' : 'islebougain', pond: 'islepool', court: 'islecourt', bays: 'islemarket', 'bench-r': 'islelounger-r'},
   low: HOMES,
-  trees: 'palm-2', lamps: 'islelantern', signals: 'islesignal', stops: {bay: 'islebay', shelter: 'isleshelter'},
+  trees: 'palm-2', lamps: 'islelantern', signals: 'islesignal', stops: {bay: 'bay', shelter: 'isleshelter'},
   parks: {kinds: ['woods', 'lake', 'garden', 'lake', 'green', 'pitch'], edge: ['lake', 'woods', 'homes', 'garden', 'green'], apart: (p, q, from) => p[0] === q[0] && Math.min(p[1], q[1]) + from === 0},
   vehicles: {car: ['islebuggy-white', 'islebuggy-taxi', 'islebuggy-red', 'islebuggy-blue'], moto: ['islescoot-red', 'islescoot-teal'], bus: ['islebus'], parked: []},
   beyond(x, y, past, plan) {

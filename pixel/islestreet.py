@@ -1,4 +1,4 @@
-"""What an archipelago's cities have instead of asphalt, lamp posts and cars: paths worn into the grass, bamboo and paper lanterns,
+"""What an archipelago's cities have instead of lamp posts and cars: bamboo and paper lanterns,
 thatched shelters, beach buggies, scooters and an open bus, and on the grass pools, hibiscus and a market. All of it starts out bright, as what's round
 the buildings is darkened. Every name begins with isle."""
 import numpy as np
@@ -13,30 +13,11 @@ def box(s, x, y, z, w, d, h, ramp, lit=0, tex=None, line=False):
     return part(s, x, y, z, w, d, h, ramp, lit, tex, line)
 
 
-# ---------- the streets ----------
-
-def worn(x, y):
-    """A path trodden into the grass: a few bare tufts and paler patches, and no pattern."""
-    return (noise(np.floor(x / 3), np.floor(y / 3), 33) > .83) * 1 - (noise(np.floor(x), np.floor(y), 31) > .9)
-
-
-def floor(name, tex, ramp="trail", lit=0):
+def floor(name, tex, ramp, lit=0):
     keep(Sprite(name, outline=False).box(0, 0, -1, 16, 16, 1, ramp, tex, lit, line=False))
 
 
-for name in ("isleroad", "isleroad-x", "isleroad-y"):
-    floor(name, lambda f, x, y, z: worn(x, y))
-# Where people cross: a few flat stepping stones.
-stones = lambda u, v: np.where((np.floor(u) % 5 < 3) & (v > 5) & (v < 11), 1, 0)
-floor("islezebra-x", lambda f, x, y, z: stones(y, x))
-floor("islezebra-y", lambda f, x, y, z: stones(x, y))
-
-bay = lambda f, x, y, z: np.where((x < 1) | (x > 31) | (y < 1) | (y > 13), -1, 0)
-keep(Sprite("islebay-x", (2, 1), outline=False).box(0, 1, -1, 32, 14, 1, "trail", bay, 0, line=False))
-keep(Sprite("islebay-y", (1, 2), outline=False).box(1, 0, -1, 14, 32, 1, "trail", lambda f, x, y, z: bay(f, y, x, z), 0, line=False))
-
-
-# ---------- what stands along them ----------
+# ---------- what stands along the streets ----------
 
 s = Sprite("islelantern")  # a paper lantern on a bamboo post
 box(s, 7.5, 7.5, 1, 1.2, 1.2, 16, "oak", 1), box(s, 7.5, 8, 16, 4, .8, .8, "oak", 0)
