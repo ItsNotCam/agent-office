@@ -115,7 +115,7 @@ const carved = new Map();
 //   span, near                    how far it is from its middle to the tip of a wing, in pixels of the map and of a city
 export function plane(model) {
   if (!carved.has(model)) {
-    const shape = solid(model), scaled = {}, kept = new Map();
+    const larger = LARGER * (model.large ?? 1), shape = solid(model), scaled = {}, kept = new Map();
     // With one of its frames, or without for -1, as with a shadow. A frame is made when it's first shown.
     const spots = (scale, n) => scaled[`${scale} ${n}`] ??= n < 0 ? outside(shape, scale) : joined(spots(scale, -1), outside(solid(model, model.frames[n]), scale));
     const show = (scale, way, lean, climb, flat, by, n = -1) => {
@@ -126,8 +126,8 @@ export function plane(model) {
       return kept.get(key);
     };
     carved.set(model, {
-      span: span(model) * LARGER, near: span(model) * NEAR,
-      art: (way, climb, lean, by = 1, n = 0) => show(LARGER, way, lean, climb, false, by, n), shadow: (way, by = 1) => show(LARGER, way, 0, 0, true, by),
+      span: span(model) * larger, near: span(model) * NEAR,
+      art: (way, climb, lean, by = 1, n = 0) => show(larger, way, lean, climb, false, by, n), shadow: (way, by = 1) => show(larger, way, 0, 0, true, by),
       passing: (way, n = 0) => show(NEAR, way, 0, 0, false, 1, n), passed: way => show(NEAR, way, 0, 0, true, 1),
     });
   }

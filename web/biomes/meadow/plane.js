@@ -1,5 +1,6 @@
 // The first plane: a small red one with cream wings and an open cockpit. What a plane is made of:
 //   called      what the page calls it: "Plane ride", "Ride this plane"
+//   large       how many times as large as this one it's drawn on the map. The ride has it as large as its parts say
 //   parts       everything but what turns, counted from the middle of the plane in sixteenths of a tile: u to the front, v to the right and w up. Each is one of
 //     tube: something round that lies along the plane, as rings from back to front: [u, half as wide, half as high, w of its middle]. `v` is how far to the right it is
 //     wing: something flat, as strips from the middle out: [v, u of its back, u of its front, w, how thick]
@@ -15,7 +16,7 @@
 // Another biome's can start from this one, here in blue and with floats:
 //   {...meadow, ink: {red: [60, 120, 180]}, parts: [...meadow.parts, {tube: [[-5, .3, .3, -4], [0, .9, .7, -4], [6, .2, .2, -3.6]], v: 2.7, both: true, ink: 'cream'}]}
 export default {
-  called: 'plane', ink: {},
+  called: 'plane', large: 1, ink: {},
   parts: [
     {tube: [[-7.8, .35, .45, .7], [-5, .95, 1.05, .4], [-2.2, 1.5, 1.6, .1], [1.4, 1.65, 1.75, 0], [4.4, 1.6, 1.65, 0], [6.5, 1.35, 1.4, 0], [7, .95, 1, 0]], ink: ['red', 'red', 'red', 'red', 'cream', 'dark'], stripe: 'cream'},  // a stripe goes along its sides
     {tube: [[7, .8, .8, 0], [7.6, .6, .6, 0], [8.1, .1, .1, 0]], ink: 'steel'},

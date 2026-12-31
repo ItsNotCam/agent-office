@@ -76,6 +76,12 @@ const FIELD = [1, 9, 16, 25], fair = {
 const YARD = [1, 4, 9, 16, 26];
 // Within a wall of scrap, round the old red filling station, a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
 const heart = c => red(c.key) ? 'station' : c.size > 1 || dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
+// What stands so high in one that whoever flies has to stay clear of it: where, how far round it and how high, in tiles.
+export const peaks = c => {
+  const w = wide(walls(c.key, c.size)), what = heart(c), all = [[what, what === 'station' ? w * .05 + 40 : 0, what === 'station' ? -w * .05 : -w * .02]];
+  if (c.size > 2) all.push(['tank', -w * .23, -w * .05]);
+  return all.map(([name, u, v]) => ({x: c.x + u / 32 + v / 16, y: c.y + v / 16 - u / 32, r: name === 'mast' ? 1.2 : .9, tall: high(name) / 16}));
+};
 const settlement = {
   often: 4,
   towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(walls(key, size))) + .3, up: high(walls(key, size)) + (size > 2 ? 20 : 60)})},

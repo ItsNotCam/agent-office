@@ -467,6 +467,7 @@ It goes round through all the cities, passes over the city you're in, and can be
 | `parts` | what it's built of. `biomes/meadow/plane.js` explains how, and the rules for it |
 | `propellers` | what turns, or `[]` |
 | `frames` | what changes all the time, such as a flame: lists of more parts, shown one after the other, twelve a second, or `[]`. They may reach 16 to the back, and have no shadow. `biomes/moon/plane.js` has a flame |
+| `large` | how many times as large as others it's drawn on the map, 1 if it's left out. The ride has it as large as its parts say |
 | `ink` | its own colours, or others for the shared ones: `INK` in `planes.js`. The pilot is in `skin`, `cap` and `scarf`, and the windscreen in `pane` |
 
 It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over
