@@ -142,6 +142,17 @@ tell(`RESULT ${bad.length} |${bad.join('|')}|END`);
 """
 
 
+# The browser's clock doesn't wait for a picture to be unpacked either: it would run out, and the check with it, whenever that takes a bit longer.
+HOLD = """{
+  const unpack = HTMLImageElement.prototype.decode;
+  HTMLImageElement.prototype.decode = function () {
+    let busy = true;
+    (async () => { while (busy) await fetch('/wait'); })();
+    return unpack.call(this).finally(() => busy = false);
+  };
+}"""
+
+
 class Pages(http.server.SimpleHTTPRequestHandler):
     check = ""
 
@@ -151,7 +162,7 @@ class Pages(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/wait":  # the browser's clock stands still meanwhile, and it doesn't wait for workers
             time.sleep(.02)
-        page = {"/check.html": ("text/html", '<!DOCTYPE html><meta charset="utf-8"><body><header></header><script type="module" src="/check.js"></script>'),
+        page = {"/check.html": ("text/html", f'<!DOCTYPE html><meta charset="utf-8"><body><header></header><script>{HOLD}</script><script type="module" src="/check.js"></script>'),
                 "/check.js": ("text/javascript", self.check), "/wait": ("text/plain", "")}.get(self.path)
         if not page:
             return super().do_GET()
