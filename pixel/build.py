@@ -1,5 +1,6 @@
 """Draws the tileset into the page: python3 pixel/build.py [a bigger copy to look at.png]"""
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -24,18 +25,21 @@ import private  # noqa: E402, F401, and what makes one somebody's own
 import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 import isles  # noqa: E402, F401, and the palms of the archipelago
-import islecity  # noqa: E402, F401, and its buildings
-import islestreet  # noqa: E402, F401, and what is in their streets
-import desert  # noqa: E402, F401, and what grows, walks and stands in the desert
-import medina  # noqa: E402, F401, and its town
-import luna  # noqa: E402, F401, and what stands on the moon
-import atlantis  # noqa: E402, F401, and the city under the sea
-import solar  # noqa: E402, F401, and the garden cities under their domes
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 
+# What each biome has of its own, in the order they came. Each gets a block of the sheet below those before it, so nothing that was there moves when a biome
+# is added or changed: the train view looks a wall up by its place, and one that moves may differ by a dot.
+BIOMES = (("islehouse", "islecity", "islestreet"), ("desert", "medina"), ("luna",), ("atlantis",), ("solar",))
+groups = [list(ALL)]
+for names in BIOMES:
+    had = len(ALL)
+    for name in names:
+        importlib.import_module(name)
+    groups.append(ALL[had:])
+
 WEB = os.path.join(os.path.dirname(HERE), "web")
-sheet, where = pack(ALL, 1024)
+sheet, where = pack(groups, 1024)
 out = io.BytesIO()
 sheet.save(out, "WEBP", lossless=True, exact=True, method=6)
 with open(WEB + "/img/atlas.webp", "wb") as f:

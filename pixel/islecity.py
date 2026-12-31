@@ -5,7 +5,7 @@ import numpy as np
 
 from city import A, B, FLOOR, STREET, looks, panes, ring, rounded
 from engine import LEFT, RIGHT, TOP, Sprite, noise
-from isles import hip, part, planks, straw
+from islehouse import hip, part, planks, straw
 from tiles import ALL, keep
 
 rail = lambda f, x, y, z: -1 * (np.floor(x + y) % 3 == 0)

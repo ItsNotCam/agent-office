@@ -5,7 +5,7 @@ import numpy as np
 
 from city import heading
 from engine import LEFT, TOP, Sprite, noise
-from isles import part, planks, straw
+from islehouse import part, planks, straw
 from tiles import both, keep
 
 

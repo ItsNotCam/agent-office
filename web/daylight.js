@@ -16,7 +16,7 @@ const blank = (width, height) => Object.assign(document.createElement('canvas'),
 
 // ---------- the light ----------
 
-// What each amount of red, green and blue is multiplied by, from night to day in even steps, unless the biome has `hours` of its own.
+// What each amount of red, green and blue is multiplied by, from night to day in even steps, unless the biome has `hues` of its own.
 const NIGHT = [.30, .45, .80], DAY = [1, 1, 1];
 const HUES = {dusk: [NIGHT, [.56, .43, .70], [.92, .58, .56], [1, .82, .62], DAY], dawn: [NIGHT, [.50, .50, .76], [.92, .72, .78], [1, .90, .86], DAY]};
 let kind = 'real';
