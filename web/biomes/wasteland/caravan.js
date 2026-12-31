@@ -48,8 +48,8 @@ const trailer = band => facing([CAR, 11, 14], (u, v, z) => {
   if (z > 6 && z < 10 && t > .4) return PANE;
   return z > 3 && z < 6 ? band : TIN;
 });
-const covered = {front: cow([112, 66, 52], [140, 100, 80]), middle: null, back: wagon};
-const modern = {front: cow([98, 74, 62], [145, 125, 100]), middle: null, back: trailer([72, 102, 90])};
+const covered = [cow([112, 66, 52], [140, 100, 80]), wagon];
+const modern = [cow([98, 74, 62], [145, 125, 100]), trailer([72, 102, 90])];
 
 // A halt: a deck of planks by the road, a bench under a roof of tin on crooked posts, and a lamp. `v` counts across, towards the road.
 const HALT = [46, 13, 20], halt = side => (u, v, z) => {
@@ -65,5 +65,5 @@ const HALT = [46, 13, 20], halt = side => (u, v, z) => {
   return null;
 };
 const kept = new Map(), once = (turn, side) => { const k = `${Math.round(turn * 100)} ${side}`; return kept.get(k) ?? kept.set(k, carve(turn, HALT, halt(side))).get(k); };
-const kit = train => ({train, station: once, mouth: () => null, up: 0, hung: false});
+const kit = train => ({train, station: once, mouth: () => null, up: 0, hung: false, called: 'caravan'});
 export const KITS = {default: kit(covered), futuristic: kit(modern), halt: side => ({size: HALT, paint: halt(side)})};

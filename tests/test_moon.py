@@ -82,14 +82,14 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 WEATHER = """
 import {pick as land} from '/biomes.js';
 import {falls} from '/biomes/moon/air.js';
-const {kinds, local, now, pick, drift} = await import('/weather.js'), bad = new Set(), say = m => bad.add(m);
+const {kinds, sort, now, pick, drift} = await import('/weather.js'), bad = new Set(), say = m => bad.add(m);
 try {
   land('moon');
   if (kinds().map(([k]) => k).join() !== 'random,clear,storm,meteors,meteorstorm') say(`the menu has ${kinds().map(([k]) => k)}`);
   if (kinds().find(([k]) => k === 'storm')[1] !== 'Solar storm') say('its storm is not from the sun');
   for (const k of ['cloudy', 'fog', 'rain', 'storm', 'snow']) {
     pick(k); for (let n = 0; n < 200; n++) drift(.1, {bounds: [0, 0, 900, 600]});
-    if (local(k) !== 'clear' || now.kind !== 'clear') say(`${k} is ${local(k)} on the moon`);
+    if (now.kind !== (k === 'storm' ? k : 'clear') || sort(k).rain || sort(k).snow || sort(k).fog) say(`${k} is ${now.kind} on the moon, made of ${JSON.stringify(sort(k))}`);
     if (now.rain > .01 || now.snow > .01 || now.fog > .01) say(`with ${k} something falls`);
     if (falls(now).long) say(`with ${k} it rains on the train`);
   }

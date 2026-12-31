@@ -778,7 +778,7 @@ function point(e) {
   const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns,.badge-pic'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
   $('view').classList.toggle('on', !!on?.drawn);
   $('view').classList.toggle('out', on?.agent === exit.ID);
-  $('view').title = on?.chat === TRAIN + cab.PLANE ? `Ride this ${flier()}` : on?.chat.startsWith(TRAIN) ? 'Ride this train' : '';
+  $('view').title = on?.chat === TRAIN + cab.PLANE ? `Ride this ${flier()}` : on?.chat.startsWith(TRAIN) ? `Ride this ${scene.trains.called}` : '';
   if (same) return;
   hover = on;
   tip = on?.drawn && !button && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
@@ -815,7 +815,7 @@ function getOn(n) {
   $('view').parentElement.classList.toggle('riding', could);
   map.hide(could);
   $('no-cab').hidden = could;
-  if (!could) $('no-cab').textContent = `This browser can't show the view from the ${n === cab.PLANE ? flier() : 'train'}. It needs WebGL 2.`, setTimeout(() => { $('no-cab').hidden = true; }, 6000);
+  if (!could) $('no-cab').textContent = `This browser can't show the view from the ${n === cab.PLANE ? flier() : scene.trains.called}. It needs WebGL 2.`, setTimeout(() => { $('no-cab').hidden = true; }, 6000);
   live.draw();
 }
 function getOff() {

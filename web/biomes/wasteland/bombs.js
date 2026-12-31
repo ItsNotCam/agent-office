@@ -2,7 +2,7 @@
 import {dice} from '../../dice.js';
 
 const {floor, max, min, PI} = Math, EVERY = 13, FALL = 2.2, GROW = 5.4, GONE = 10, HIGH = 330;
-export const falls = now => now?.asked === 'meteorstorm' && now.kind !== 'off';
+export const falls = now => now?.kind === 'meteorstorm';
 // `spot(k)` says where the k-th comes down, as a tile, and how high the ground is there. Gives what's to be seen now. With reduced motion the clock stands still, and none fall.
 export const bombs = (s, spot) => now => {
   if (!falls(now) || !s.clock) return [];

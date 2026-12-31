@@ -1,6 +1,6 @@
 // The light and the weather. The land died of drought, so it never rains or snows here. There's dust in the air, which stays out of the domes, and now and then
 // their seeds go out on the wind, see bloom.js.
-import {rng} from '../../ground.js';
+import {ashore, rng} from '../../ground.js';
 import meadow from '../meadow/air.js';
 import {BLOOM, bloom, streams, told} from './bloom.js';
 import {domes, outline} from './domes.js';
@@ -36,27 +36,18 @@ export default {
     clear: 'Clear skies', fog: 'Dust haze', storm: ['Dust storm', ['  oooooo ', ' oyyyyyyo', 'oyyyyyoo ', ' oooooo  ', '  oyyyyo ', '   oooo  ', '  oyyo   ', '   oo    ', '    o    ']], meteors: 'Meteor shower',
     [BLOOM]: ['Seed storm', ['  w w w  ', ' w  w  w ', '  w w w  ', '   www   ', ' w  y  w ', '    y    ', ' w  o    ', '    o  w ', '    o    ']],
   },
-  weather: {storm: 'fog', [BLOOM]: 'clear'},
+  sorts: {storm: {as: 'fog'}, [BLOOM]: {as: 'clear'}},
   tint: null, clouds: true, haze: 1.1,
   shelter: scene => all(scene).map(q => q.line),
-  look: (clock, now) => { told(now); return now.fog || bloom().flying ? [clock, now.fog, now.asked].join() : ''; },
+  look: (clock, now) => { told(now); return now.fog || bloom().flying ? [clock, now.fog, now.kind].join() : ''; },
   draw(c, [l, t, r, b], unit, clock, now, scene) {
     told(now);
     const {flying} = bloom();
     if (!now.fog && !flying) return;
-    const storm = now.asked === 'storm', k = (r - l) / (scene.part[2] - scene.part[0]), dot = Math.max(1, Math.round(unit)), roofs = all(scene);
+    const storm = now.kind === 'storm', k = (r - l) / (scene.part[2] - scene.part[0]), dot = Math.max(1, Math.round(unit)), roofs = all(scene);
     const inside = (x, y) => roofs.some(q => { const i = (x / k - q.u) / q.wide, j = y / k - q.v, h = j < 0 ? j / q.high : j / q.low; return i * i + h * h < 1; });
     if (flying) streams(c, [l, t, r, b], unit, clock, inside);
     if (now.fog) dusty(c, [l, t, r, b], unit, clock, now, storm, k, dot, inside);
-    // On the map all of it ends where the land does, bit by bit.
-    if (!scene.site || !scene.bounds) return;
-    const [L, T, R, B] = scene.bounds.map(v => v * k), soft = 260 * k;
-    c.globalCompositeOperation = 'destination-out';
-    for (const [x0, y0, x1, y1, box] of [[L, 0, L + soft, 0, [l, t, L + soft - l, b - t]], [R, 0, R - soft, 0, [R - soft, t, r - R + soft, b - t]], [0, T, 0, T + soft, [l, t, r - l, T + soft - t]], [0, B, 0, B - soft, [l, B - soft, r - l, b - B + soft]]]) {
-      if (box[2] <= 0 || box[3] <= 0) continue;
-      const fade = c.createLinearGradient(x0, y0, x1, y1);
-      fade.addColorStop(0, '#000'), fade.addColorStop(1, 'rgba(0,0,0,0)'), c.fillStyle = fade, c.fillRect(...box);
-    }
-    c.globalCompositeOperation = 'source-over';
+    ashore(c, [l, t, r, b], scene);
   },
 };

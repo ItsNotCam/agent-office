@@ -1,6 +1,6 @@
 // The light and the weather over the moon. There's no air that could turn the light red or blue: the sun is white until it's gone, and then only the Earth
 // shines, faint and cool. Nor are there clouds, fog, rain or snow. There are meteors, like everywhere, and now and then a storm from the sun.
-import {BAYER, rng, sheetOf, pen} from '../../ground.js';
+import {BAYER, ashore, rng, sheetOf, pen} from '../../ground.js';
 import meadow from '../meadow/air.js';
 
 const {floor, max, min, round, sin, PI} = Math;
@@ -47,25 +47,14 @@ function solar(c, part, unit, u, clock) {
   });
 }
 
-// Wipes it out towards the end of the land, so that none of it hangs over the black beyond.
-const EDGE = 260;
-function ends(c, [l, t, r, b], {part, bounds}) {
-  const k = (r - l) / (part[2] - part[0]), [L, T, R, B] = bounds.map(v => v * k), deep = EDGE * k;
-  c.globalAlpha = 1, c.globalCompositeOperation = 'destination-out';
-  for (const [x, y, dx, dy, near] of [[L, 0, 1, 0, l - L], [R, 0, -1, 0, R - r], [0, T, 0, 1, t - T], [0, B, 0, -1, B - b]]) if (near < deep) {
-    const fade = c.createLinearGradient(x, y, x + dx * deep, y + dy * deep);
-    fade.addColorStop(0, '#000'), fade.addColorStop(1, '#0000'), c.fillStyle = fade, c.fillRect(l, t, r - l, b - t);
-  }
-  c.globalCompositeOperation = 'source-over';
-}
-const stormy = ({kind, asked}) => kind !== 'off' && asked === 'storm';
+const stormy = ({kind}) => kind === 'storm';
 const FLARE = ['    y    ', '  y y  y ', '   yyy  o', ' yyyyyoor', '  yyyoor ', ' yyyyyoor', '   yyy  o', '  y y  y ', '    y    '];
 export default {
-  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, weather: {storm: 'clear'},
+  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, sorts: {storm: {as: 'clear'}},
   kinds: {clear: 'Clear skies', storm: ['Solar storm', FLARE], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
   draw(c, part, unit, clock, now, scene) {
     ease(clock, stormy(now));
-    if (amount.solar) solar(c, part, unit, max(1, round(unit)), clock), scene?.site && ends(c, part, scene);
+    if (amount.solar) solar(c, part, unit, max(1, round(unit)), clock), ashore(c, part, scene);
     c.globalAlpha = 1;
   },
   look: (clock, now) => stormy(now) || amount.solar ? clock : '',

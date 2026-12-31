@@ -103,7 +103,7 @@ function fit(unit) {
 // Everything has its place in the scene's pixels, and its speed in dots a second. `h` is how high it is above that place, in dots.
 const MOST = 600, GONE = 0, SPARK = 1, DROP = 2, PUFF = 3, STEAM = 4, G = 210, WIND = 7;
 const [X, Y, H, VX, VY, VH, AGE, LIFE] = times(8, () => new Float32Array(MOST)), WHAT = new Uint8Array(MOST), SIZE = new Uint8Array(MOST);
-let next = 0, scene = null, where = '', kind = '', clock = 0, wait = 0, more = 0, rested = 0, moving = 0;
+let next = 0, scene = null, where = '', kind = 0, clock = 0, wait = 0, more = 0, rested = 0, moving = 0;
 let stars = [], rocks = [], blasts = [], rings = [], marks = [], glows = [];
 const flashes = [-9, -9, -9];  // when the last three were
 
@@ -173,13 +173,13 @@ function hush(soon) {
   for (let n = 0; n < MOST; n++) if (WHAT[n]) [AGE[n], LIFE[n]] = short(AGE[n], LIFE[n]);
 }
 const older = (list, dt) => list.filter(p => (p.age += dt) < p.life);
-// Moves everything on, and sends the next one when it's time. `to` is the kind of weather, and `over` the scene it's above.
+// Moves everything on, and sends the next one when it's time. `to` is 1 for a shower and 2 for a storm, and `over` the scene it's above.
 export function drift(dt, to, over) {
   const place = [!!over.site, ...over.bounds].join();
   scene = over;
   if (place !== where) clear(), where = place;
   if (to !== kind) hush(.6), kind = to, wait = .2, more = 4;
-  const storm = kind === 'meteorstorm', on = storm || kind === 'meteors';
+  const storm = kind > 1, on = kind > 0;
   if (!on && !moving && !marks.length) {
     if (art) Object.assign(art, {canvas: null, u: 0});  // its memory goes back
     return void (dot = 0);
@@ -247,7 +247,7 @@ function bits(c, what, inks) {
   }
 }
 // Whether there's nothing to draw, now or soon. With reduced motion there never is.
-const idle = () => !scene || calm() || !moving && !marks.length && !kind.startsWith('meteor');
+const idle = () => !scene || calm() || !moving && !marks.length && !kind;
 // Differs whenever it would look different.
 export const look = () => calm() ? '' : !moving ? [kind, ...marks.map(p => step(p, 45))].join() : clock;
 // Draws what doesn't shine: burnt ground, splashes, smoke and the rocks.

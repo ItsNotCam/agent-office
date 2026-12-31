@@ -69,18 +69,19 @@ const kinds = {
   meteorstorm: ['Glowing tide', ['         ', '  bbb    ', ' bwwwb  b', 'bww bwwww', 'bw   bbb ', ' b     w ', '  w bbb  ', 'bbbbwwwbb', 'wwww   ww']],
 };
 
+const WATER = {as: 'clear'};
 export default {
-  tint: null, kinds, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 1.7,
-  thunder: false, shelter: null, hues: {
+  tint: null, kinds, clouds: false, haze: 1.7,
+  // None of it falls from a sky: `draw` and train.js show what each is. `glow` is what shines by itself, jellyfish above 0 and the tide below
+  sorts: {cloudy: {gloomy: true}, fog: WATER, rain: WATER, storm: {...WATER, gloomy: true}, snow: WATER, meteors: {...WATER, glow: .8}, meteorstorm: {...WATER, glow: -1}}, shelter: null, hues: {
     dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],
     dawn: [[.17, .36, .46], [.27, .50, .56], [.49, .73, .71], [.77, .92, .88], [1, 1, 1]],
   },
-  draw(c, part, unit, clock, {kind, asked}, scene) {
-    const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
-    if (off) asked = 'clear';
-    turn(asked === 'meteorstorm', clock);
-    if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
-    if (asked === 'clear' || asked === 'meteors') {  // they come and go
+  draw(c, part, unit, clock, {kind}, scene) {
+    const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, current = kind === 'storm';
+    turn(kind === 'meteorstorm', clock);
+    if (kind === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
+    if (['off', 'clear', 'meteors'].includes(kind)) {  // they come and go
       c.imageSmoothingEnabled = true;
       for (let n = 0; n < 5; n++) {
         const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .25, wide = h * (.5 + n * .37 % .5);
@@ -88,7 +89,7 @@ export default {
       }
       c.globalAlpha = 1, c.imageSmoothingEnabled = false;
     }
-    if (asked === 'fog') {
+    if (kind === 'fog') {
       const fine = Math.max(1, Math.round(unit * 1.3)), fill = cloud(c, fine);
       c.fillStyle = 'rgba(58,112,100,.24)', c.fillRect(l, t, w, h), c.fillStyle = fill;
       for (const [pace, dx, dy] of [[9, 0, 0], [-5, 190, 120]]) {
@@ -100,11 +101,11 @@ export default {
       const near = k > 1, long = current ? near ? 9 : 5 : 1, fill = tile(`specks ${k} ${long}`, k, near ? 3 : 9, put => put(near ? 'rgba(190,236,222,.55)' : 'rgba(120,190,176,.4)', 0, 0, long, 1));
       over(c, part, u, fill, clock * (current ? 130 + 55 * k : 2 + 1.6 * k), Math.sin(clock * (.4 + k * .13) + k * 2) * 5 + clock * (current ? 20 + 5 * k : 1.4 + k * .5));
     }
-    if (asked === 'snow') for (let k = 0; k < 6; k++) {
+    if (kind === 'snow') for (let k = 0; k < 6; k++) {
       const big = k % 3 === 2 ? 2 : 1;
       over(c, part, u, tile(`flakes ${k}`, k, big > 1 ? 50 : 90, put => put(big > 1 ? 'rgba(226,250,240,.92)' : 'rgba(150,204,192,.8)', 0, 0, big, big)), Math.sin(clock * (.22 + k * .05) + k * 1.7) * 12, clock * (8 + 2.6 * k));
     }
-    if (asked === 'rain' || current) for (let k = 0; k < 6; k++) {
+    if (kind === 'rain' || current) for (let k = 0; k < 6; k++) {
       const big = [1, 1, 3, 3, 5, 5][k], ink = big > 1 ? 'rgba(178,250,232,.85)' : 'rgba(150,226,210,.75)';
       const fill = tile(`bubbles ${k}`, k, [46, 46, 13, 13, 4, 4][k], put => {
         if (big === 1) return put(ink, 0, 0, 1, 1);
@@ -115,8 +116,8 @@ export default {
     }
     if (scene?.site || scene?.fade) { const k = (part[2] - part[0]) / (scene.part[2] - scene.part[0]); end(c, scene, scene.part[0] - part[0] / k, scene.part[1] - part[1] / k, k); }  // there's no water over the black beyond
   },
-  glow(c, part, unit, clock, {kind, asked}, scene) {
-    if (kind === 'off' || asked !== 'meteors') return;
+  glow(c, part, unit, clock, {kind}, scene) {
+    if (kind !== 'meteors') return;
     const u = Math.max(1, Math.round(unit)), {part: [l, t, r], bounds: [L, T, R, B], site, fade} = scene, k = (part[2] - part[0]) / (r - l);
     jellies(clock, ({img, W, H, x0, y0}, x, y) => everywhere(part, x, y, u, SIDE, (h, v) => {
       const a = (h - part[0]) / k + l, b = (v - part[1]) / k + t, near = site ? Math.min(a - L, R - a, b - T, B - b) / 260 : fade?.at(Math.min(1, Math.hypot(a - fade.x, 2 * (b - fade.y)) / fade.r)) ?? 1;  // none swim beyond where the land ends

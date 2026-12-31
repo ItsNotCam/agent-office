@@ -10,10 +10,10 @@ const SEA_WATER = `float slow = noise(p * .45 + 3.), tone = deep < 1.2 ? deep * 
       if (deep > .7 && deep < 3. && slow > .42 && noise(p * 1.4 + 60.) > .72 - .1 * b) c = REEF[int(b + small > .5)];
       if (abs(deep - .42 - slow * .3 - .07 * sin(u_on.w * .5 + noise(p) * 6.)) < .05 && small > -.08) c = mix(c, vec3(.78, .87, .88), .5);  // a wave that breaks before the shore
       flat_on *= smoothstep(-1., 2.4, deep);
-      if (u_gale > 0.) {  // a heavy swell that runs before the wind, its crests torn white
+      if (u_own.x > 0.) {  // a heavy swell that runs before the wind, its crests torn white
         float swell = sin(dot(p, vec2(2.3, .8)) - u_on.w * 5. + noise(p * .7) * 6.), froth = noise(p * vec2(2., 6.) - u_on.w * vec2(5., 1.6));
-        c *= 1. - .22 * u_gale * smoothstep(.2, -.9, swell);
-        if (swell + froth * 1.1 + (b - .5) * .4 > 1.45 && u_gale > b) c = vec3(.88, .93, .96);
+        c *= 1. - .22 * u_own.x * smoothstep(.2, -.9, swell);
+        if (swell + froth * 1.1 + (b - .5) * .4 > 1.45 && u_own.x > b) c = vec3(.88, .93, .96);
       }`;
 // The volcano, the rocks in the sea, and green mountains.
 const PEAKY = `if (sort == 0) {
@@ -51,9 +51,18 @@ function stand({mesh, detailed, pools, shady, outcrops, high, carved, pool, outc
 // In a hurricane the trees bend over downwind and thrash, palms most of all.
 const bend = (glsl, from, to) => { if (!glsl.includes(from)) throw new Error(`no ${from} in the meadow's plants`); return glsl.replace(from, to); };
 const THRASH = bend(bend(bend(meadow.plant,
-  "(tree || palm ? .012 : 0.);", "(tree || palm ? .012 : 0.);\n    if (tree) sway.xy += u_gale * vec2(1., .3) * (.12 + .06 * sin(u_on.w * 8. + seed * 40.) + .03 * sin(u_on.w * 19. + seed * 7.));"),
-  "size + sway.xy * 2.;", "size + sway.xy * 2. + u_gale * vec2(1., .3) * (.52 + .2 * sin(u_on.w * 6. + seed * 40.) + .09 * sin(u_on.w * 15. + seed * 9.)) * size;\n      tall *= 1. - .14 * u_gale;"),
-  "+ .3 * sin(float(k % 7) * 5. + seed * 20.)", "+ .3 * sin(float(k % 7) * 5. + seed * 20.) + u_gale * .45 * sin(u_on.w * 13. + float(k) * 2.4 + seed * 30.)");
+  "(tree || palm ? .012 : 0.);", "(tree || palm ? .012 : 0.);\n    if (tree) sway.xy += u_own.x * vec2(1., .3) * (.12 + .06 * sin(u_on.w * 8. + seed * 40.) + .03 * sin(u_on.w * 19. + seed * 7.));"),
+  "size + sway.xy * 2.;", "size + sway.xy * 2. + u_own.x * vec2(1., .3) * (.52 + .2 * sin(u_on.w * 6. + seed * 40.) + .09 * sin(u_on.w * 15. + seed * 9.)) * size;\n      tall *= 1. - .14 * u_own.x;"),
+  "+ .3 * sin(float(k % 7) * 5. + seed * 20.)", "+ .3 * sin(float(k % 7) * 5. + seed * 20.) + u_own.x * .45 * sin(u_on.w * 13. + float(k) * 2.4 + seed * 30.)");
+
+// The whole sky is low cloud then that races by, torn and dark, with lightning in it now and then.
+const STORM = `if (u_own.x > 0. && w.z > -.02) {
+    vec2 q = w.xy / (w.z + .16) * 1.6 + u_on.w * vec2(.9, .28);
+    float churn = puffs(floor((q + puffs(q * .7 - u_on.w * .35) * 1.4) * 22.) / 22.), torn = floor(churn * 9. + b) / 9.;
+    vec3 murk = mix(vec3(.17, .2, .27), vec3(.58, .63, .7), smoothstep(.28, .76, torn));
+    float tick = floor(u_on.w * 9.), flash = step(.975, hash(vec2(tick, 7.))) * smoothstep(.35, .7, churn);
+    c = mix(c, murk * u_tint + STAGE * (1. - u_tint) + flash * .5, .9 * u_own.x * smoothstep(-.02, .06, w.z));
+  }`;
 
 // How much of a hurricane there is on a ride. It comes with the storm's rain, which is the only rain that heavy, and it's all round you.
 const gale = now => raging(now) ? Math.max(0, Math.min(1, (now.rain - .7) / .3)) : 0;
@@ -66,7 +75,8 @@ const falls = (now, much = gale(now)) => !much ? null : [
 
 export default {
   ...meadow,
-  gale,
+  tell: (now, still) => [still ? 0 : gale(now)],
+  storm: STORM,
   falls,
   plant: THRASH,
   consts: {

@@ -103,25 +103,25 @@ if (snow.depth()) say('ash lies like snow');
 const s = build(canvas, list, () => {}), {draw, glow} = wide.air, drawn = [], fades = [];
 s.part = [...s.bounds];
 const pen = {save() {}, restore() {}, set fillStyle(v) {}, set globalAlpha(v) { this.a = v; }, set globalCompositeOperation(v) { fades.push(v); }, createLinearGradient: () => ({addColorStop() {}}), createRadialGradient: () => ({addColorStop() {}}), fillRect(...at) { drawn.push([...at, this.a ?? 1]); }};
-const count = (asked, more) => { drawn.length = fades.length = 0; draw(pen, s.part, 1, 3, {kind: 'fog', asked, fog: 1, cloud: 1, ...more}, s); return drawn.length; };
+const count = (kind, more) => { drawn.length = fades.length = 0; draw(pen, s.part, 1, 3, {kind, fog: 1, cloud: 1, ...more}, s); return drawn.length; };
 for (const kind of ['fog', 'storm', 'snow']) { if (count(kind) < 200) say(`${kind} is ${drawn.length} dots`); if (!fades.includes('destination-out')) say(`${kind} hangs over the black beyond the land`); }
-if (count('clear', {kind: 'clear', fog: 0}) || count('storm', {kind: 'off'})) say('something blows when it should not');
+if (count('clear', {fog: 0}) || count('off')) say('something blows when it should not');
 // Lightning: never bright all at once, less than once in four seconds, and none at a standstill.
 let on = false, times = 0, last = 0;
 for (let t = 1; t < 60; t += .02) {
-  drawn.length = 0, pen.a = 0, glow(pen, s.part, 1, t, {kind: 'fog', asked: 'storm'}, s);
+  drawn.length = 0, pen.a = 0, glow(pen, s.part, 1, t, {kind: 'storm'}, s);
   const a = drawn.length ? pen.a : 0;
   if (Math.abs(a - last) > .15 || a > .85) say(`the light jumps from ${last.toFixed(2)} to ${a.toFixed(2)}`);
   if (drawn.length && !on) times++;
   on = !!drawn.length, last = a;
 }
 if (!times || times > 15) say(`it flashes ${times} times a minute`);
-drawn.length = 0, glow(pen, s.part, 1, 0, {kind: 'fog', asked: 'storm'}, s);
+drawn.length = 0, glow(pen, s.part, 1, 0, {kind: 'storm'}, s);
 if (drawn.length) say('it flashes at a standstill');
 """
 
 BOMBS = HERE + """
-const list = repos(9, 'bombs'), now = {kind: 'cloudy', asked: 'meteorstorm'};
+const list = repos(9, 'bombs'), now = {kind: 'meteorstorm'};
 localStorage.removeItem(KEPT);
 await painted(canvas, list, 'the map');
 const s = build(canvas, list, () => {}), {land, all, dc} = s.site, move = wide.map.moving(s, land, () => false, all), hit = t => /^ws-(boom|bomb)/.test(t.name ?? ''), seen = new Set(), where = new Set();
@@ -133,12 +133,12 @@ for (s.clock = .1; s.clock < 200; s.clock += .25) {
     for (const c of all) if (away(t, c) < c.ext + 1) say(`a bomb falls on ${c.key}`);
     if (land.line.some(([x, y]) => Math.hypot(x - t.x, y - t.y) < 1)) say('a bomb falls on the road');
   }
-  if (move({kind: 'clear', asked: 'clear'}).some(hit)) say('bombs fall out of a clear sky');
+  if (move({kind: 'clear'}).some(hit)) say('bombs fall out of a clear sky');
 }
 if (seen.size !== 9 || where.size < 6) say(`${seen.size} pictures of bombs in ${where.size} spots`);
 s.clock = 0;
 if (move(now).some(hit)) say('bombs fall at a standstill');
-if (falls({kind: 'off', asked: 'meteorstorm'}) || !falls(now)) say('bombs come at the wrong time');
+if (falls({kind: 'off'}) || !falls(now)) say('bombs come at the wrong time');
 """
 
 

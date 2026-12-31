@@ -211,7 +211,7 @@ function matrix({eye, go, side, up}, wide, high) {
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, out = outside(), high = Math.tan(VIEW / 2), wide = high * W / H;
   aim(dt);
-  const inner = flying() ? fly(s, dt) : look(on, s, dt), eye = air.shaken(on, s, out && !flying() ? chase(on, s, dt, inner) : inner), view = matrix(eye, wide, high), cab = !out && !flying();
+  const inner = flying() ? fly(s, dt) : look(on, s, dt), eye = out && !flying() ? chase(on, s, dt, inner) : inner, view = matrix(eye, wide, high), cab = !out && !flying();
   const now = air.around(on, s, eye, dt), {tint, lamps, haze, deep, tell} = now;
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);

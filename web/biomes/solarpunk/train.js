@@ -15,7 +15,7 @@ const LEAVES = [[18, 62, 48], [30, 92, 58], [44, 124, 64], [72, 156, 70], [116, 
 const plant = `float size = v_data.x, seed = v_data.y, best = 1e9;
     int what = int(v_data.z + .5);
     if (what == 8) {
-      float up = clamp((u_weather.y - .03 - seed * .5) * 9., 0., 1.), high = 1.9 * size * up, many = 3. + floor(seed * 37.) - 4. * floor(seed * 9.25), w = .66 * size * up;
+      float up = clamp((u_own.x - .03 - seed * .5) * 9., 0., 1.), high = 1.9 * size * up, many = 3. + floor(seed * 37.) - 4. * floor(seed * 9.25), w = .66 * size * up;
       if (up <= 0.) discard;
       vec3 way = normalize(v_at - u_eye), to = u_eye - v_foot - vec3(sin(u_on.w * .8 + seed * 40.) * .05, cos(u_on.w * .7 + seed * 30.) * .05, high);
       bool open = false;
@@ -135,7 +135,7 @@ void main() {
     c = mix(c, u_sky, smoothstep(.02, -.03, w.z));
   }
   // The bursts of a seed storm, ten of them at a time, each somewhere else all round: up in a streak, and then a ball of petals that sinks.
-  if (u_weather.y > .02 && w.z > 0.) for (int k = 0; k < 10; k++) {
+  if (u_own.x > .02 && w.z > 0.) for (int k = 0; k < 10; k++) {
     float T = u_on.w / 5. + float(k) * .37, n = floor(T), s = (T - n) * 5., i = float(k) * 7.3, high = .13 + .2 * hash(vec2(n, i)), a = s - 1., off = round - 6.28318 * hash(vec2(n + 3., i + 1.));
     vec2 d = vec2((off - 6.28318 * floor(off / 6.28318 + .5)) * sqrt(1. - high * high), w.z - high);
     if (abs(d.x) > .34) continue;
@@ -168,11 +168,11 @@ const pane = `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {
     vec3 shine = mix(u_sky, u_high, clamp(r.z * 1.2, 0., 1.)) * vec3(.9, 1., .98);
     vec3 add = shine * a * day;
     float sun = dot(r, normalize(vec3(-.55, .62, .42)));
-    if (outside && u_on.x < .5) add += vec3(1., .92, .72) * (sun > .985 ? .62 : sun > .955 + b * .015 ? .3 : sun > .88 + b * .05 ? .1 : 0.) * (1. - u_weather.x);
+    if (outside && u_on.x < .5) add += vec3(1., .92, .72) * (sun > .985 ? .62 : sun > .955 + b * .015 ? .3 : sun > .88 + b * .05 ? .1 : 0.) * (1. - u_thick);
     // The lamps of the city in it.
     float warm = outside ? .2 + floor(rim * 6. + b) / 6. * .5 + .2 * smoothstep(.5, 0., out_.z) : .05 + rim * .1;
     add += vec3(1., .7, .36) * warm * lamps, a = mix(a, a * .5 + warm * .5, lamps);
-    if (u_weather.x > 0. && !outside) add = mix(add, u_sky, u_weather.x * .72), a = mix(a, 1., u_weather.x * .72);
+    if (u_thick > 0. && !outside) add = mix(add, u_sky, u_thick * .72), a = mix(a, 1., u_thick * .72);
     vec3 steel = vec3(.36, .41, .48) * u_tint + vec3(.5, .33, .14) * lamps;
     return vec4(mix(add, steel, lines), mix(a, 1., lines));
   }`;
@@ -230,7 +230,7 @@ export default {
       else if (fine > .05 && abs(noise(p * 1.9 + 60.) - .5) < .016 && broad > .42) c = mix(c, vec3(.22, .195, .185), fine);  // cracks
       if (speck > .992) c = vec3(.49, .29, .2);
       // Where seeds came down in a bloom, thickest by the domes
-      float lush = u_weather.y * (.64 + max(0., g - 6.) * .1) - noise(p * .42 + 9.) * .95 - tuft * .22 - b * .06;
+      float lush = u_own.x * (.64 + max(0., g - 6.) * .1) - noise(p * .42 + 9.) * .95 - tuft * .22 - b * .06;
       if (lush > 0. && deep < -.2) {
         c = LAWN[clamp(int(floor(1.2 + lush * 5. + (blade - .5) * 2. - bump)), 0, 3)] * 1.12;
         if (lush > .1 && noise(p * 2.3 + 30.) > .5 && speck * .7 + tuft * .5 > .78) c = BLOOM[int(hash(floor(p * 3.) + 5.) * 3.99)] * 1.2;
@@ -246,9 +246,9 @@ export default {
   }`,
   colours: {clear: [[.98, .86, .66], [.33, .62, .82]], grey: [[.6, .58, .56], [.42, .45, .5]], fog: [[.77, .73, .67], [.7, .68, .65]], night: [[.92, .72, .62], [.62, .44, .44]]},
   // Under a dome the air is clear, and nothing falls. No snow lies there on the ground, and none on any sprite.
-  own: now => { told(now); return bloom().grown; },
+  tell: now => { told(now); return [bloom().grown]; },
   // Sand in a storm, and seeds that drift by in a bloom
-  falls: now => { told(now); const {flying} = bloom(); return now.asked === 'storm' ? {much: now.fog, speed: 1.6, long: .16, ink: [.86, .7, .48, .5]} : {much: flying * .45, speed: .22, long: 0, near: .7, ink: [1, .9, .62, .95]}; },
+  falls: now => { told(now); const {flying} = bloom(); return now.kind === 'storm' ? {much: now.fog, speed: 1.6, long: .16, ink: [.86, .7, .48, .5]} : {much: flying * .45, speed: .22, long: 0, near: .7, ink: [1, .9, .62, .95]}; },
   indoors: ([x, y], {land}) => Math.max(0, Math.min(1, within(land.domes)(x, y) * 1.2 + .3)),
   haze: {still: .0105, rain: .012, snow: .015, fog: .07},
   edge: (pond, low) => [low / 16, pond > .2 ? pond : -.8],

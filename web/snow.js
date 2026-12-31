@@ -5,7 +5,7 @@ import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
 import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
 import {sheet} from './scene.js';
-import {local, now} from './weather.js';
+import {now, snows, sort} from './weather.js';
 
 const cap = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 const blank = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
@@ -31,9 +31,9 @@ const toward = (at, to) => Math.abs(to - at) < 4 ? at + Math.sign(to - at) : at 
 
 // Lets snow build up and melt.
 export function fall(dt) {
-  if (local('snow') !== 'snow') lying = 0;  // where it never snows, none is left lying
+  if (!snows()) lying = 0;  // where it never snows, none is left lying
   else if (calm()) lying = now.snow ? .6 : 0;
-  else lying = cap(lying + dt * (now.kind === 'snow' ? 1 / 150 : now.kind === 'off' ? -1 / 3 : -(1 + now.rain * 1.5) / 110));
+  else lying = cap(lying + dt * (sort(now.kind).snow ? 1 / 150 : now.kind === 'off' ? -1 / 3 : -(1 + now.rain * 1.5) / 110));
 }
 // Does that, and brings the snow on this scene up to date. With no time passed it only does the latter.
 export function step(scene, dt) {

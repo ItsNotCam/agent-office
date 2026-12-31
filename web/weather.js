@@ -1,5 +1,5 @@
 // The weather over the map and the cities: which kind it is, and the rain, snow, fog and lightning themselves.
-import {biome, picked} from './biomes.js';
+import {BIOMES, biome, picked} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, patches, rng, tiled} from './ground.js';
 import {dots} from './icons.js';
@@ -10,12 +10,34 @@ export const KINDS = [['random', 'Random'], ['real', 'Real time'], ['clear', 'Cl
 
 // ---------- which of them there are here ----------
 
+// What each kind is made of. `cloud`, `rain`, `snow` and `fog` run from 0 to 1, `wind` is in pixels of the drawing a second, and with `gloomy` the clouds are grey. `thunder` is lightning now and
+// then, `meteors` is 1 for a shower and 2 for a storm of them, and `often` says how likely it is when it's left to chance.
+const NONE = {cloud: 0, rain: 0, snow: 0, fog: 0, wind: [8, 2], gloomy: false, thunder: false, meteors: 0, often: 1};
+const SORTS = {
+  off: {often: 0},
+  clear: {cloud: .12, often: 3},
+  cloudy: {cloud: .75, wind: [10, 2], often: 3},
+  fog: {cloud: .4, fog: 1, wind: [6, 1]},
+  rain: {cloud: .85, rain: .7, wind: [12, 2], gloomy: true, often: 2},
+  storm: {cloud: 1, rain: 1, wind: [26, 5], gloomy: true, thunder: true},
+  snow: {cloud: .7, snow: .8, wind: [9, 2], gloomy: true, often: 2},
+  meteors: {cloud: .12, meteors: 1},
+  meteorstorm: {cloud: .35, wind: [14, 3], gloomy: true, meteors: 2},
+};
 // A biome that names its `kinds` of weather has no others, neither in the menu nor by chance. Each has a name there, and can have a picture. The real
-// weather is one of them, for land that has the same weather as outside.
-const own = kind => [biome(picked()).air.kinds?.[kind]].flat(), has = kind => kind === 'off' || !biome(picked()).air.kinds || !!own(kind)[0];
-export const kinds = () => KINDS.filter(([k]) => k === 'random' || has(k)).map(([k, name]) => [k, own(k)[0] ?? name]);
-// What a kind is here: itself, what the biome shows instead, or clear skies where there's no such thing.
-export const local = kind => biome(picked()).air.weather[kind] ?? (has(kind) ? kind : 'clear');
+// weather is one of them, for land that has the same weather as outside. What a kind is made of there can differ, and there can be kinds that no other
+// biome has: see `sorts` in docs/BIOMES.md.
+const names = () => biome(picked()).air.kinds, own = kind => [names()?.[kind]].flat();
+export const kinds = () => [...KINDS.filter(([k]) => k === 'random' || !names() || names()[k]), ...Object.keys(names() ?? {}).filter(k => !KINDS.some(([had]) => had === k)).map(k => [k])].map(([k, name]) => [k, own(k)[0] ?? name]);
+const tables = new WeakMap();  // for each biome's air, what all of its kinds are made of
+function table() {
+  const {air} = biome(picked()), {sorts, kinds} = air;
+  if (!tables.has(air)) tables.set(air, Object.fromEntries(['off', ...Object.keys(kinds ?? SORTS)].filter(k => k !== 'real').map(k => [k, {...NONE, ...SORTS[sorts[k]?.as ?? k] ?? SORTS.clear, often: SORTS[k]?.often ?? 1, ...sorts[k]}])));
+  return tables.get(air);
+}
+// What a kind is made of here, which is clear skies where there's no such thing. And whether it ever snows.
+export const sort = kind => table()[kind] ?? table().clear;
+export const snows = () => Object.values(table()).some(s => s.snow);
 
 // ---------- a small picture of each ----------
 
@@ -32,52 +54,41 @@ const PICTURES = {
   meteors: ['       bb', '     bbb ', '   y bb  ', '   yb  b ', ' yyyyy b ', '  yyo b  ', '  yoo    ', ' yy oo   ', '         '],
   meteorstorm: ['      r o', '    r oy ', '   royyo ', '  royywyo', '  kkoyyo ', ' kddkoor ', ' kddk r  ', '  kk     ', 'o    r  o'],
 };
-export const icon = kind => dots(own(kind)[1] ?? PICTURES[kind], INK);
+export const icon = kind => dots(own(kind)[1] ?? PICTURES[kind] ?? PICTURES.clear, INK);
 
 // ---------- which kind it is ----------
 
-// `cloud`, `rain`, `snow` and `fog` run from 0 to 1, and `wind` is in pixels of the drawing a second.
-const SORTS = {
-  off: {cloud: 0, rain: 0, snow: 0, fog: 0, wind: [8, 2]},
-  clear: {cloud: .12, rain: 0, snow: 0, fog: 0, wind: [8, 2]},
-  cloudy: {cloud: .75, rain: 0, snow: 0, fog: 0, wind: [10, 2]},
-  fog: {cloud: .4, rain: 0, snow: 0, fog: 1, wind: [6, 1]},
-  rain: {cloud: .85, rain: .7, snow: 0, fog: 0, wind: [12, 2]},
-  storm: {cloud: 1, rain: 1, snow: 0, fog: 0, wind: [26, 5]},
-  snow: {cloud: .7, rain: 0, snow: .8, fog: 0, wind: [9, 2]},
-  meteors: {cloud: .12, rain: 0, snow: 0, fog: 0, wind: [8, 2]},
-  meteorstorm: {cloud: .35, rain: 0, snow: 0, fog: 0, wind: [14, 3]},
-};
-const GLOOMY = ['rain', 'storm', 'snow', 'meteorstorm'];  // these have grey clouds
 const CHANGE = 2;  // seconds from one kind of weather to the next
-const OFTEN = {clear: 3, cloudy: 3, rain: 2, snow: 2, fog: 1, storm: 1, meteors: 1, meteorstorm: 1};  // how likely each is when it's left to chance
 
-// How it is right now.
-export const now = {kind: 'clear', asked: 'clear', ...SORTS.clear, gloomy: false};  // `asked` is the kind it would be, had the biome none of its own instead
+// How it is right now: which `kind` it is, and as much of all that's in it as there is by now. A number that only this biome's kinds have is in here too.
+export const now = {kind: 'clear', ...NONE, ...SORTS.clear};
+let wanted = 'clear', aim = '';  // the kind that was picked, which this biome may not have, and what's to be in the air
 let until = Infinity;  // when random weather turns into something else
 let was = 'clear';  // what it was before it was turned off
 
 const toward = (v, goal, most) => v + Math.max(-most, Math.min(most, goal - v));
 // Moves everything towards this kind of weather, by a share of all the way there.
 function turn(share) {
-  const to = SORTS[now.kind], clouds = biome(picked()).air.clouds;
-  for (const k of ['cloud', 'rain', 'snow', 'fog']) now[k] = k === 'cloud' && !clouds ? 0 : toward(now[k], to[k], share);
+  const to = sort(now.kind), {clouds} = biome(picked()).air;
+  for (const k in {...now, ...to}) if (typeof (to[k] ?? now[k]) === 'number') now[k] = toward(now[k] ?? 0, to[k] ?? 0, share);
+  if (!clouds) now.cloud = 0;
   now.wind = now.wind.map((v, n) => toward(v, to.wind[n], 20 * share));
 }
-function become(asked) {
-  const kind = local(asked);
-  Object.assign(now, {kind, asked, gloomy: GLOOMY.includes(kind)});
+function become(kind) {
+  wanted = kind, now.kind = table()[kind] ? kind : 'clear';
+  const {gloomy, thunder, meteors, often} = sort(now.kind);
+  Object.assign(now, {gloomy, thunder, meteors, often}), aim = JSON.stringify([sort(now.kind), biome(picked()).air.clouds]);
   if (calm()) turn(99);
 }
 // Random weather holds for 4 to 6 minutes and is then something else.
 const hold = () => { until = performance.now() + (4 + Math.random() * 2) * 60_000; };
 function chance() {
-  const all = Object.keys(OFTEN).filter(k => k !== now.asked && has(k)).flatMap(k => Array(OFTEN[k]).fill(k));
+  const all = Object.entries(table()).flatMap(([k, {often}]) => k === wanted ? [] : Array(often).fill(k));
   hold();
   become(all[Math.floor(Math.random() * all.length)] ?? 'clear');
 }
 export function pick(kind) {
-  if (kind !== 'real' && !SORTS[kind]) kind = 'random';
+  if (kind !== 'real' && !SORTS[kind] && !BIOMES.some(([key]) => biome(key).air.kinds?.[kind])) kind = 'random';
   until = Infinity;
   real = kind === 'real';
   document.getElementById('weather')?.removeAttribute('title');
@@ -91,9 +102,9 @@ export function pick(kind) {
 
 // Another biome has rules of its own, which hold at once.
 globalThis.document?.addEventListener('biome', () => {
-  const had = now.kind, {clouds} = biome(picked()).air;
-  if (had !== 'off') until < Infinity && !has(now.asked) ? chance() : become(now.asked);
-  if (now.kind !== had || !clouds !== !now.cloud) turn(99);  // where the rules are the same, it goes on as it was
+  const had = aim;
+  if (now.kind !== 'off') until < Infinity && !table()[wanted] ? chance() : become(wanted);
+  if (aim !== had) turn(99);  // where the same is in the air, it goes on as it was
 });
 
 // ---------- the weather there really is ----------
@@ -120,8 +131,8 @@ async function look_outside() {
 // Turns the weather off, clouds and lying snow and all, or back on as it was.
 export function play(on) {
   if (on === (now.kind !== 'off')) return;
-  if (!on) was = now.asked;
-  else if (until < Infinity && !has(was)) return chance();  // it was turned off in another biome
+  if (!on) was = wanted;
+  else if (until < Infinity && !table()[was]) return chance();  // it was turned off in another biome
   else if (until < Infinity) hold();
   else if (real) look_outside();
   become(on ? was : 'off');
@@ -146,9 +157,9 @@ export function drift(dt, scene) {
   flown.snow.forEach((at, n) => move(at, now.wind[0] * [1, 1.6, 2.6][n], SINK[n]));
   move(flown.fog, now.wind[0] + 4, now.wind[1]);
   if (!now.fog) bank = null;
-  if (now.kind !== 'storm' && !(now.asked === 'storm' && biome(picked()).air.thunder)) flash.next = clock + 5;  // a biome's storm may be a dry one
+  if (!now.thunder) flash.next = clock + 5;
   else if (clock > flash.next) flash.at = clock, flash.next = clock + 16 + Math.random() * 34;
-  meteors.drift(dt, now.kind, scene);
+  meteors.drift(dt, now.meteors, scene);
 }
 
 // ---------- drawing ----------

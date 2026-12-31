@@ -28,7 +28,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
 5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
-6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing and what no biome may do. All the tests come last.
+6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture and what no biome may do. All the tests come last.
 
 ### Looks: what the first six taught
 
@@ -53,7 +53,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 ## Rules
 
-- Every part is **whole**: it has every field that the meadow's has. Start from it: `export default {...meadow, sunk: 0}`.
+- Every part is **whole** once `biomes.js` has it: a field you leave out is the meadow's. So say only what differs, and import the meadow's part only to build on one of its fields.
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
   `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
@@ -196,7 +196,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
 | `glow: null` or `'r,g,b'` | the colour of the light that lies round a city and its stations at night, null for that of street lamps |
 | `carved` | the same for what goes on the ground or in the air, or stands there and moves, such as a door: no wake, and `autos` doesn't have to have it, whose things drive in the streets by themselves |
-| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, two of the middle one, or none if it's null, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
+| `trains: null` or `type => ({train, station, mouth, up, hung, called})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, which makes four coaches, or a list of as many as there are, from the first on, in which you sit. An animal that pulls wagons can be the first, as in the wasteland. `called` is what the page calls it, in small letters: "Ride this train". `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 
 A figure of `moving` may paint itself, with `draw(c, scene, hour)`, for what lies over all of the picture and would take far too long as sprites side by
 side, such as light on a sea floor. It's called in its turn by `order`, and `hour.light` is `[red, green, blue, how many of the lamps are on]`, each from 0 to 1. `hour` is null by plain day. So nothing tints it: it has to
@@ -244,17 +244,17 @@ biome's map.
 | `glass: null` or `(tools, map) => …`, and `pane` | what's see-through, such as a tube or a dome over a city: `glass` builds it, `pane` is the GLSL that colours it |
 | `colours: {clear, grey, fog}` | the sky's colours, each `[low, high]`. With `night`, what those two are multiplied by at night |
 | `haze: {still, rain, snow, fog}` | how thick the air is, before `air.haze` |
-| `falls: null` or `now => ({much, speed, long, ink, near})` | what's in the air in place of rain and snow, such as bubbles or dust |
+| `falls: null` or `now => ({much, speed, long, ink, near, blow, slant})` | what's in the air in place of rain and snow, such as bubbles or dust. Or a list of several |
 | `indoors: null` or `(eye, {land}) => 0..1` | how far you're under a roof, where the air is clear and nothing comes down |
-| `own: null` or `now => 0..1` | how far on something is that only this biome has, for its shaders |
-| `gale` | left out, or `now => 0…1`: how hard it blows. Every shader of the ride has it as `u_gale`, for what bends, breaks or churns, and the sky races with cloud. 0 with reduced motion. `falls` may then give a list, each with its own `blow` in tiles a second and `slant` for its streaks |
+| `tell: null` or `(now, still) => [number, …]` | up to four numbers about the weather that only this biome knows, for its GLSL: all its shaders have them as `u_own`, for what bends, glows or churns. `still` is true with reduced motion |
+| `storm` | GLSL for what the weather does to the built-in sky, over the clouds and behind the horizon. See the archipelago's hurricane |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
 | `bore: null` or GLSL | how a tunnel looks inside, in place of brick |
-| `murk: null` or `now => ({thick, gloomy, more})` | how foggy and how gloomy it is, where `air.weather` makes something else of fog and clouds, and `u_more`, from -1 to 1, for its own GLSL |
+| `murk: null` or `now => ({thick, gloomy, dull})` | how foggy it is in the ride, whether the sky is grey, and in which colours it is in this weather, in place of `colours.grey`, where that's another matter than on the map. Any of the three |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam. The ground stays under its bed then, also where the map has a bridge |
@@ -431,23 +431,24 @@ whose walls go on down into the ground: every small building, the base of a styl
 |---|---|
 | `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
 | `hues: null` or `{dusk, dawn}` | the light of the hours itself, in place of the usual one: five colours each, `[r, g, b]` from 0 to 1, from the middle of the night to full day, before `tint` |
-| `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
-| `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
+| `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of those in `KINDS` in `weather.js`. A key that isn't in there is a kind that only this biome has |
+| `sorts: {kind: {…}}` | what a kind is made of here, where that differs from `SORTS` in `weather.js`, and what one of its own is made of. See below |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
-| `thunder` | whether lightning flashes in a storm also where `weather` shows something else for one, as in a sandstorm. Where the storm is a storm, it always does |
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `glow: null` or `(c, part, unit, clock, now, scene) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `shelter: null` or `scene => [[[x, y], …], …]` | what's under a roof, such as a dome, as outlines in the drawing's own pixels: no rain, snow or fog of `weather.js` is drawn in those. `draw` has to leave them out by itself |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
 
-**Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
-biome, this one has random weather, and that one has its snow again later. `Real time`, the weather outside, is only offered where `kinds` has `real: 'Real time'`: it's for land like that at home, as the meadow and the archipelago are, and not for the moon. What's in `kinds` can still be something else than its name says, with
-`weather` and `draw`: under water `{rain: 'clear'}` keeps the drops away and `draw` makes bubbles for `now.asked === 'rain'`, and `kinds` calls it Bubbles.
+**What a kind of weather is made of**: `cloud`, `rain`, `snow` and `fog` from 0 to 1, `wind` as `[across, down]`, `gloomy` for grey clouds, `thunder` for lightning now and then, `meteors`, 1 for a shower and 2 for a storm of them, and
+`often`, how likely it is by chance. What `sorts` leaves out is as that kind is on the meadow, or with `as` as another kind is there: `{storm: {as: 'fog', thunder: true}}` is a dry storm in thick dust. A kind that the meadow doesn't have begins as clear skies.
 
-**Replaced weather** holds whether it's picked in the menu, random or real, and at once when the biome is picked. The menu keeps what was chosen.
-`weather.now.kind` is what's shown and `now.asked` what it would have been, so `draw` can still make something of a storm. Where snow is replaced, none
-lies. Random weather chooses by what's asked for, so the same may show twice in a row.
+Any other number in there is the biome's own: `{storm: {as: 'fog', rads: 1}}`. All numbers come and go over two seconds, and `weather.now` has them for `draw`, `glow`, `map.moving`, and `falls`, `murk` and `tell` of the ride: `now.rads` there. `now.kind` is the kind itself, which changes at once.
+What it looks like is for `draw` and the ride to say: under water `rain: {as: 'clear'}` keeps the drops away, `draw` makes bubbles where `now.kind === 'rain'`, and `kinds` calls it Bubbles.
+
+**Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
+biome, this one has random weather, and that one has its snow again later: what was picked is kept in the browser by its key. So a key of a kind may not change once people have it. `Real time`, the weather outside, is only offered where `kinds` has
+`real: 'Real time'`: it's for land like that at home, as the meadow and the archipelago are, and not for the moon. Where no kind has `snow` in it, none lies.
 
 **`draw`** gets the canvas of the sky after the clouds and the weather, and before the light of the hour goes over it all, so it leaves the tint alone.
 `part` is what's in view as `[left, top, right, bottom]` in the canvas's pixels, `unit` how large a dot of what falls is in those (a pixel of the
@@ -455,7 +456,7 @@ drawing, or more when that's tiny), `clock` the seconds things have moved on, an
 turned off too, with `now.kind` as `'off'`.
 
 `scene.part` is what's in view in the drawing's own pixels, so `k = (part[2] - part[0]) / (scene.part[2] - scene.part[0])` turns those into the canvas's. On the map, which alone has a `scene.site`, `scene.bounds` is where the land ends. Whatever is
-more than a few drops, such as the arms of a storm, has to fade out towards there, over some 260 pixels like the clouds, or it hangs over the black beyond.
+more than a few drops, such as dust or the arms of a storm, has to fade out towards there, or it hangs over the black beyond: `ashore(c, part, scene)` of `ground.js` does that to all that's drawn so far.
 
 ## `plane`: what flies over it (planes.js, plane.js, cockpit.js, flight.js)
 

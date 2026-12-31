@@ -9,7 +9,7 @@ const cap = v => Math.max(0, Math.min(1, v)), TURN = 2 * Math.PI, REACH = 10;  /
 // How many seeds are in the air and how far the green has come, both from 0 to 1. Whoever draws asks, so it goes on in every view.
 const state = {flying: 0, grown: 0};
 let last = 0, on = false;
-export const told = now => { on = now.asked === BLOOM; };
+export const told = now => { on = now.kind === BLOOM; };
 export function bloom() {
   const at = performance.now() / 1000, dt = Math.min(1, Math.max(0, at - last));
   last = at;
