@@ -78,9 +78,6 @@ const town = streets({
     return Math.max(out(x, y), out(x + 1, y), out(x, y + 1), out(x + 1, y + 1)) < -.5 ? 'sand' : '';
   },
 });
-// Near the water a street is a boardwalk.
-const boards = (f, out) => f.name?.startsWith('isleroad') && out(f.x + .5, f.y + .5) > -BEACH - 2.2 ? {...f, name: 'isleboards'} : f;
-
 // What's on the beach, and the walls of the bridge, within [l, t, r, b] of the drawing.
 function beach(s, plan) {
   const {n, dc, from, W, mid, to, used} = plan, {out} = shore(plan), at = from * PITCH, all = [], add = (name, x, y) => all.push({name, x, y, z: 1});
@@ -125,8 +122,7 @@ function fleet(plan) {
 let boats = null;  // kept when the city is drawn again, so nothing jumps
 function ground(s, plan) {
   const isle = shore(plan), all = town(s, plan), land = s.land, more = beach(s, plan);
-  s.floor = s.floor.map(f => boards(f, isle.out));
-  s.land = (...part) => { const flat = land(...part).map(f => boards(f, isle.out)), first = flat.findIndex(f => f.z), what = [...first < 0 ? [] : flat.slice(first), ...more(...part)]; return [...first < 0 ? flat : flat.slice(0, first), ...what.sort((p, q) => p.x + p.y - q.x - q.y)]; };
+  s.land = (...part) => { const flat = land(...part), first = flat.findIndex(f => f.z), what = [...first < 0 ? [] : flat.slice(first), ...more(...part)]; return [...first < 0 ? flat : flat.slice(0, first), ...what.sort((p, q) => p.x + p.y - q.x - q.y)]; };
   s.backdrop = isle.sea;
   if (boats?.key !== isle.key) boats = {...fleet(plan), key: isle.key};
   const {step, moving} = boats;

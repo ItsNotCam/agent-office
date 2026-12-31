@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 
 from engine import INK, LEFT, PAL, TOP, Sprite, noise
-from tiles import keep
+from tiles import ALL, keep
 
 W, H, X, Y = 30, 34, 15, 30  # room to draw in, and where the foot of the trunk is
 
@@ -58,9 +58,9 @@ keep(Palm("palm-2", 1, 9, [(4, 3, 1), (-4, 3, 0), (7, 2, 4), (-7, 2, 4), (4, 1, 
 # All that's round the buildings is darkened in a city, so these start out bright.
 speck = lambda f, x, y, z: (noise(np.floor(x), np.floor(y), 6) > .64).astype(int)
 keep(Sprite("sand", outline=False).box(0, 0, -1, 16, 16, 1, "sand", speck, 0, line=False))
-keep(Sprite("lawn", outline=False).box(0, 0, -1, 16, 16, 2, "tropic", lambda f, x, y, z: (noise(np.floor(x), np.floor(y)) > .88) * 1 - (noise(np.floor(x / 3), np.floor(y / 3), 5) > .82), 0, line=False))
-slabs = lambda f, x, y, z: np.where(f == TOP, -((np.floor(x) % 8 == 0) | (np.floor(y + (np.floor(x / 8) % 2) * 4) % 8 == 0)).astype(int) + (noise(np.floor(x / 8), np.floor((y + (np.floor(x / 8) % 2) * 4) / 8), 2) > .75), 0)
-keep(Sprite("cobble", outline=False).box(0, 0, -1, 16, 16, 2, "slab", slabs, 0, line=False))
+keep(Sprite("lawn", outline=False).box(0, 0, -1, 16, 16, 2, "tropic", lambda f, x, y, z: -((noise(np.floor(x / 3), np.floor(y / 3), 5) > .86).astype(int)), -1, line=False))
+# Under the offices: one pale tone, so that they're what one sees.
+keep(Sprite("cobble", outline=False).box(0, 0, -1, 16, 16, 2, "slab", lambda f, x, y, z: -((noise(np.floor(x), np.floor(y), 2) > .93).astype(int)), 0, line=False))
 
 # A bridge for the two lanes of a street along x, a tile at a time: its wall in front with an arch in it, and the wall at the back.
 arch = lambda f, x, y, z: np.where((f == LEFT) & (np.hypot(x - 8, (z + 11) * .8) < 6.4), -9, np.where((f == LEFT) & (np.abs(np.hypot(x - 8, (z + 11) * .8) - 7) < .6), 1, -(noise(np.floor(x / 4), np.floor(z / 3), 8) > .8).astype(int)))
@@ -242,3 +242,9 @@ for i, (x, y, wall, roof) in enumerate(((0, 0, "amber", "red"), (23, 0, "pink", 
     part(s, x + 9, y + 15, 0, 3, .4, 6, "wood", -1)
     left(s, x + 3, y + 15, 3, on=i != 1)
     right(s, x + 15, y + 6, 3, on=i != 2)
+
+
+# The houses are a step duller than the offices. Their panes keep their ink, by which they light up at night.
+for s in ALL:
+    if s.name.startswith("low-isle-"):
+        s.parts = [(k, g, ramp, tex, lit - (ramp != "navy"), faces, line) for k, g, ramp, tex, lit, faces, line in s.parts]
