@@ -4,6 +4,7 @@ import {CAR, LONG, MOUTH, PLATFORM, WARM, carve, facing} from '../../voxel.js';
 import {over, pipe} from './glass.js';
 import {peak, vents} from './land.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
+import {glowing, tide} from './tide.js';
 import {rippling} from './water.js';
 
 const rgb = h => [h >> 16, h >> 8 & 255, h & 255], lamp = h => [...rgb(h), 1];
@@ -96,11 +97,11 @@ export default {
   tall: null,  // nothing that swims by reaches higher than the towers
   lights: land => vents(land).map(([x, y, z]) => ({x, y, z: z + 10, r: 24, ink: '255,110,80'})),
   moving(s, land, unseen, cities) {
-    const bubble = bubbles();
+    const bubble = bubbles(), shine = glowing(f => f.plane ? 26 : f.train !== undefined ? 13 : f.art === whale ? 30 : f.art === manta ? 17 : f.art === boat ? 12 : 0);
     const hot = vents(land), {W, H, tile, high} = land, [x0, y0] = tile(W * .5, H * .5), span = Math.hypot(...tile(W, H).map((v, k) => v - [x0, y0][k]));
     return () => {
       if (unseen()) return [];
-      const t = s.clock, out = [rippling(t, .6)];
+      const t = s.clock, out = [rippling(t, .6 * (1 - tide.much)), shine(t)];
       for (const [n, [x, y, z]] of hot.entries()) for (let k = 0; k < 4; k++) {
         const u = (t * .22 + k / 4 + n * .37) % 1;
         out.push({...bubble[k % 3], x: x + Math.sin(u * 9 + n) * .22 * u, y: y - Math.sin(u * 7 + n) * .22 * u, z: z + 18 + u * 74, order: x + y + .4, moves: true, fade: 1 - u * u});

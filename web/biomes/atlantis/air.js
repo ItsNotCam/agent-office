@@ -2,8 +2,10 @@
 //   clear        specks that drift, and shafts of light from far above     cloudy   none of that light
 //   fog          clouds of silt                                            rain     bubbles that stream up
 //   storm        a strong current, with bubbles, and lamps that flicker    snow     flakes that sink from above and never lie
-//   meteors      jellyfish that glow                                       meteorstorm   a whole swarm of them
+//   meteors      a swarm of jellyfish that glow                            meteorstorm   the glowing tide, see tide.js
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
+import {SIDE, jellies} from './jelly.js';
+import {tide, turn} from './tide.js';
 
 const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift');
 // What drifts is in tiles that come again and again, each moved as a whole, so a picture takes as many fills as there are tiles and not one for every speck.
@@ -21,7 +23,6 @@ function tile(id, k, many, paint) {
 }
 // One of these over all that's in view, `x` and `y` dots of `u` further than where it began.
 const over = (c, [l, t, right, b], u, fill, x, y) => { const i = Math.round(x) * u, j = Math.round(y) * u; c.save(), c.translate(i, j), c.scale(u, u), c.fillStyle = fill, c.fillRect((l - i) / u, (t - j) / u, (right - l) / u, (b - t) / u), c.restore(); };
-const JELLIES = Array.from({length: 26}, () => ({x: r(), y: r(), pace: .7 + r() * .6, phase: r() * TAU}));
 // Calls `each` with every place in view where a spot is that comes again every `side` dots.
 function everywhere([l, t, right, b], x, y, unit, side, each) {
   const wide = Math.round(side * unit), left = l + wrap(Math.round(x * unit) - l, wide), top = t + wrap(Math.round(y * unit) - t, wide);
@@ -55,17 +56,6 @@ function cloud(c, u) {
   silt = {u, fill: c.createPattern(large, 'repeat')};
   return silt.fill;
 }
-// A jellyfish, a letter for each dot. It draws its bell in as it rises.
-const BELLS = [
-  ['   eeeee   ', '  eddddde  ', ' edddddddde', ' eddwdwddde', 'edddddddddde', 'e e e e e e', ' c  c c  c ', ' c c  c  c ', '  c c  c c ', '  c  c c   ', ' c   c  c  ', '     c     '],
-  ['    eee    ', '   eddde   ', '  eddddde  ', '  edwdwde  ', '  eddddde  ', '  edddddde ', '  e e e e  ', '   c c c   ', '   c c c   ', '   c c c   ', '    c c    ', '    c c    '],
-];
-const HUES = [{e: '#d6bfff', d: 'rgba(150,110,240,.62)', w: '#fff0ff', c: 'rgba(190,150,255,.75)'}, {e: '#a9fbf0', d: 'rgba(50,190,190,.6)', w: '#f0fffb', c: 'rgba(120,240,230,.75)'}, {e: '#ffd0b0', d: 'rgba(235,110,120,.6)', w: '#fff2e2', c: 'rgba(255,160,140,.75)'}];
-function jelly(c, x, y, u, look, hue) {
-  BELLS[look].forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== ' ') c.fillStyle = HUES[hue][row[i]], c.fillRect(x + i * u, y + j * u, u, u); });
-}
-const swarm = asked => asked === 'meteorstorm' ? 26 : asked === 'meteors' ? 8 : 0;
-
 // Their names down here, and their pictures for the menu, in the letters of INK in weather.js.
 const kinds = {
   clear: ['Clear water', [' ww   ww ', 'w  www  w', '  y  y  y', '  y  y  y', ' y  y  y ', ' y  y  y ', 'y  y  y  ', '         ', 'bbbbbbbbb']],
@@ -75,7 +65,7 @@ const kinds = {
   storm: ['Strong current', ['         ', '     ww  ', '    w  w ', 'bbbbbbbw ', '         ', 'wwwwwwww ', '        w', 'bbbbb ww ', '         ']],
   snow: ['Marine snow', ['  w    g ', '     w   ', ' g     w ', '   w     ', '      g  ', 'w   w    ', '       w ', '  g  w   ', ' w     g ']],
   meteors: ['Jellyfish', ['  rrrrr  ', ' rwrrrrr ', 'rrrrrrrrr', 'rrrrrrrrr', ' r r r r ', ' o o o o ', '  o o o  ', ' o o o o ', '         ']],
-  meteorstorm: ['Jellyfish swarm', ['  rrr    ', ' rwrrr   ', ' o o o   ', ' o o bbb ', '    bwbbb', ' yy g g g', 'yyyyg g g', ' g g     ', ' g g     ']],
+  meteorstorm: ['Glowing tide', ['         ', '  bbb    ', ' bwwwb  b', 'bww bwwww', 'bw   bbb ', ' b     w ', '  w bbb  ', 'bbbbwwwbb', 'wwww   ww']],
 };
 
 export default {
@@ -87,6 +77,8 @@ export default {
   draw(c, part, unit, clock, {kind, asked}) {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
+    turn(asked === 'meteorstorm', clock);
+    if (tide.much > .01) c.fillStyle = `rgba(4,12,40,${.16 * tide.much})`, c.fillRect(l, t, w, h);
     if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
     if (asked === 'clear' || asked === 'meteors') {  // they come and go
       c.imageSmoothingEnabled = true;
@@ -123,8 +115,9 @@ export default {
     }
   },
   glow(c, part, unit, clock, {kind, asked}) {
-    const u = Math.max(1, Math.round(unit * 1.2));
-    if (kind !== 'off') for (const [n, p] of JELLIES.slice(0, swarm(asked)).entries()) everywhere(part, p.x * 760 + Math.sin(clock * .3 + p.phase) * 14, p.y * 760 - clock * 11 * p.pace, unit, 760, (x, y) => jelly(c, x, y, u, Math.sin(clock * 2.4 * p.pace + p.phase) > .2 ? 1 : 0, n % 3));
+    if (kind === 'off' || asked !== 'meteors') return;
+    const u = Math.max(1, Math.round(unit));
+    jellies(clock, ({img, W, H, x0, y0}, x, y) => everywhere(part, x, y, u, SIDE, (h, v) => c.drawImage(img, h - Math.round(x0) * u, v - Math.round(y0) * u, W * u, H * u)));
   },
   look: null,
 };

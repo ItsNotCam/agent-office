@@ -19,6 +19,8 @@ export default {
     METALS: `const vec3 METALS[${METALS.length}] = vec3[${METALS.length}](${list(METALS)});`, KELP: `const vec3 KELP[4] = vec3[4](${list(KELP)});`, CORAL: `const vec3 CORAL[4] = vec3[4](${list(CORAL)});`, FISH: `const vec3 FISH[3] = vec3[3](${list(FISH)});`,
     // How much light comes down from above: none when it's gloomy, which shows in the colours of the water, and little at night.
     sunlit: 'float sunlit() { return clamp(u_high.g / max(u_sky.g, .001) * 1.6 - 2.1, 0., 1.) * (1. - .7 * u_on.x); }',
+    // Light down here falls in blocks, like the rest of the picture: the middle of the one that a spot is in. They're larger further off, so each stays a few dots on the screen.
+    blocks: 'vec3 blocks(vec3 p, float far) { float many = far < 3. ? 22. : far < 8. ? 14. : far < 18. ? 8. : 4.; return (floor(p * many + .01) + .5) / many; }',
     // The web of light that waves far above throw on all that's down here, from 0 to 1: where two smooth noises that drift are both about halfway.
     web: `float web(vec2 p) {
       float t = u_on.w * .16;
@@ -78,6 +80,31 @@ export default {
       if (q.y < .3 && abs(q.x) < .2 - q.y * .3) c = mix(STONES[1], vec3(1., .45, .28), step(.24, q.y)), glow = c;
       else if (l < r && (l > r * .62 || d.x < 0. && d.y > 0.)) c = vec3(.7, .95, .92);
       else discard;
+    } else if (what == 5) {  // a jellyfish: a bell one can see through, that beats, and under it arms with frills and long threads
+      if (u_more < .01 || fract(seed * 91.) > u_more) discard;
+      float beat = fract(t * (.28 + .1 * fract(seed * 5.)) + seed * 7.), in_ = beat < .32 ? smoothstep(0., .32, beat) : 1. - smoothstep(.32, 1., beat), lean = (fract(seed * 23.) - .5) * .7, C = cos(lean), S = sin(lean);
+      vec2 o = q - vec2(.35 * sin(t * .17 + seed * 40.), 3.4 + .5 * sin(t * .13 + seed * 20.) + .1 * in_), e = vec2(o.x * C - o.y * S, o.x * S + o.y * C);
+      float w = 1. - .2 * in_, h = .78 + .2 * in_, x = e.x / w, y = e.y / h, across = sqrt(max(0., 1. - x * x)), rim = (.22 + .05 * abs(sin(asin(clamp(x, -1., 1.)) * 6.))) * across, r = length(vec2(x, max(0., y))), light = -1., seen = 0.;
+      if (abs(x) < 1. && r < 1. && y > -rim) {
+        float edge = pow(y > 0. ? r : abs(x), 4.), rib = max(0., cos(asin(clamp(x / sqrt(max(.05, 1. - max(0., y) * max(0., y))), -1., 1.)) * 10.) - .72) * step(y, .86), heart = 0.;
+        for (int k = 0; k < 4; k++) { float a = k < 2 ? .3 : .13; heart = max(heart, (k < 2 ? .8 : .5) * max(0., 1. - abs(length(vec2(x - (k % 2 == 0 ? a : -a), (y - (k < 2 ? .36 : .56)) * 1.5)) / (k < 2 ? .2 : .15) - .75) * 2.6)); }
+        light = .24 + .14 * max(0., y) + .5 * edge + rib * .45 + heart * .5 + .9 * max(0., 1. - length(vec2(x + .42, (y - .66) * 1.3)) / .2) + .45 * step(y, .07 - rim);
+        seen = .62 + .5 * edge + rib + heart;
+      } else if (e.y < .1) {
+        float d = -e.y;
+        for (int k = 0; k < 4; k++) {  // the arms
+          float n = float(k), end = 1.7 + .5 * fract(seed * 31. + n * .37), m = (n - 1.5) * .17 * w * (1. + .35 * d / end) + sin(d * 2.3 - beat * 6.2832 + n * 1.3) * .16 * min(1., d), half_ = .15 * (1. - d / end) * (.75 + .25 * sin(d * 13. + n * 2.)), s = abs(e.x - m);
+          if (d < end && s < half_ && light < 0.) light = .34 + .4 * s / half_, seen = .95 - .6 * d / end;
+        }
+        for (int k = 0; k < 9 && light < 0.; k++) {  // the threads
+          float n = float(k), a = (n + .5) / 9. * 2. - 1., from = w * sin(a * 1.45), end = 3.1 * (.6 + .4 * fract(seed * 17. + n * .618)), m = from * (1. - .16 * min(1.5, d)) + sin(d * 2.3 - beat * 6.2832 + n * .4) * (.13 + .05 * abs(a)) * min(1., d);
+          if (d < end && abs(e.x - m) < max(.013, length(v_at - u_eye) * .0014 / size)) light = .5 - .3 * d / end, seen = 1.1 * (1. - d / end);
+        }
+      }
+      if (light < 0. || seen < b) discard;
+      vec3 hue = fract(seed * 77.) < .4 ? vec3(.56, .46, 1.) : fract(seed * 77.) < .75 ? vec3(.26, .82, .88) : vec3(1., .5, .76);
+      float step_ = floor(light * 5. + b * .75) / 5.;
+      c = mix(hue * (.3 + step_), vec3(1., .98, 1.), smoothstep(.55, 1.1, step_)), glow = c, shine = .55;
     } else if (what > 8) discard;
     else {  // coral and weed: branches, and stones: lumps. Both are balls with a ragged edge
       vec3 way = normalize(v_at - u_eye), n = vec3(0, 0, 1);
@@ -107,7 +134,7 @@ export default {
       vec2 lean = w.xy / (w.z + .75);
       float ray = noise(vec2(atan(lean.y + .35, lean.x - .3) * 7., u_on.w * .07)) * .7 + noise(vec2(atan(lean.y + .35, lean.x - .3) * 17., 9. - u_on.w * .05)) * .3;
       c += vec3(.16, .3, .25) * floor(smoothstep(.5, .8, ray) * smoothstep(.0, .3, up) * 4. + b * .9) / 4. * sun * .8;
-      if (up > .35) c += vec3(.3, .42, .34) * floor(web(w.xy / w.z * 2.6) * 3. + b * .8) / 3. * smoothstep(.35, .95, up) * sun;
+      if (up > .35) c += vec3(.3, .42, .34) * floor(web(floor(w.xy / w.z * 34.) / 34. * 2.6) * 3. + hash(floor(w.xy / w.z * 34.)) * .8) / 3. * smoothstep(.35, .95, up) * sun;
     }
     if (w.z < .3 && w.z > -.05) for (int k = 0; k < 2; k++) {
       float many = k == 0 ? 150. : 96., spot = (round / 6.28319 + .5) * many, n = floor(spot), x = abs(fract(spot) - .5), luck = hash(vec2(n, 7. + float(k))), town = smoothstep(.5, .72, noise(normalize(w.xy) * 2.3 + (k == 0 ? 9. : 40.)));
@@ -118,18 +145,17 @@ export default {
       c = mix(c, u_sky * .5, fade * smoothstep(-.03, .015, w.z));
       if (lit > 0. && fract(spot * (k == 0 ? 8. : 11.)) < .6) c = mix(c, vec3(1., .78, .42), fade * (.45 + .35 * u_on.x));
     }
-    // Jellyfish that glow and rise, in that weather: a bell that beats, and threads that wave under it. The small ones are further off.
-    if (u_more > .01 && w.z < .8) for (int k = 0; k < 3; k++) {
-      float many = k == 0 ? 40. : k == 1 ? 24. : 13.;
-      vec2 at = vec2(round / 6.28319 * many, w.z * many / 6.28319 - u_on.w * (k == 2 ? .05 : .035)), n = floor(at);
-      float luck = hash(n + float(k) * 31.), phase = hash(n + 7.) * 6.28319, beat = sin(u_on.w * 2.2 + phase);
-      if (luck > u_more * .42) continue;
-      vec2 q = fract(at) - vec2(.5 + .18 * sin(phase + u_on.w * .3), .6);
-      float wide = .17 + .02 * beat, tall = .16 - .025 * beat, in_ = q.y > -.03 ? length(vec2(q.x / wide, max(0., q.y) / tall)) : 9., thread = 0.;
-      if (q.y <= -.03 && q.y > -.42) { float x = (q.x + .025 * sin(q.y * 24. + u_on.w * 2. + phase)) / wide * 2.5; thread = step(abs(x), 2.2) * step(abs(fract(x + .5) - .5), .17) * step(b * .9, 1. + q.y * 2.3); }
-      vec3 hue = fract(luck * 77.) < .4 ? vec3(.72, .5, 1.) : fract(luck * 77.) < .75 ? vec3(.35, .95, .9) : vec3(1., .55, .5);
-      c = mix(c, hue + (in_ > .78 && in_ < 1. ? .22 : 0.), (in_ < 1. ? .42 + .4 * smoothstep(.5, 1., in_) : thread * .6) * (k == 0 ? .45 : k == 1 ? .7 : .95) * smoothstep(.8, .6, w.z));
-      if (in_ >= 1.) c += hue * .1 * smoothstep(.42, .1, length(q - vec2(0, .02)));  // its glow in the water round it
+    // The glowing tide hangs in the water too, as curtains of light that fold and drift, in blocks like all the rest of it.
+    if (u_more < -.01 && w.z > -.08) {
+      float turn = (floor((round / 6.28319 + .5) * 540.) + .5) / 540. * 6.28319 - 3.14159, high = floor(w.z * 86.) / 86., light = 0.;
+      vec2 dir = vec2(cos(turn), sin(turn));
+      for (int k = 0; k < 2; k++) {
+        float n = float(k), fold = noise(dir * (2.6 + n * 1.7) + vec2(u_on.w * .035, n * 17.)), foot = .03 + .16 * noise(dir * 2. + 40. + n * 9.) + .035 * sin(fold * 40.), up_ = (high - foot) / (.2 + .3 * noise(dir * 9. + n * 5.));
+        float sheet = smoothstep(.34, .0, abs(fold - .5)) * (.45 + .75 * noise(dir * 46. + vec2(0., u_on.w * .25)));
+        light += sheet * smoothstep(-.09, .0, up_) * pow(max(0., 1. - up_), 1.8) * (k == 0 ? 1. : .6);
+      }
+      float cell = hash(vec2(turn * 97., high * 311.)), step_ = floor(light * 5. + cell * .9) / 5.;
+      c = c * mix(1., .55, -u_more) - u_more * (vec3(.03, .22, .62) * step_ + vec3(.12, .3, .2) * step(.75, step_));
     }
     // A whale, far off, that takes minutes to go by.
     vec2 q = vec2(mod(round - u_on.w * .011 + 1.1, 6.28319) - 3.14159, w.z - .3 - .02 * sin(u_on.w * .2)) * vec2(5.2, 7.);
@@ -141,9 +167,20 @@ export default {
     }
     o = vec4(behind(c), 1);
   }`,
+  // `u_more` is above 0 for jellyfish, see `plant`, and below for the glowing tide: waves of blue light that roll over all that's down here, and a glow round the train where it stirs the water.
   over: `vec3 over(vec3 c, vec3 p, float open) {
     float far = distance(p, u_eye), much = open * sunlit() * (1. - smoothstep(9., 22., far));
-    return much > .01 ? c + (c * .42 + vec3(.05, .1, .085)) * floor(web(p.xy + p.z * vec2(.35, .2)) * 4. + .3) / 4. * much : c;
+    if (u_more < -.01 && open > .5) {
+      vec3 g = blocks(p, far);
+      float cell = hash(g.xy * 7.3 + g.z * 41.7), back = fract(u_on.w * .11 - dot(g.xy, vec2(.8, .6)) * .075 - noise(g.xy * .23) * .55), rough = noise(g.xy * 1.7 + g.z);
+      float light = back < .02 + .05 * rough ? 1. : pow(max(0., 1. - back / .6), 2.4) * (.3 + .9 * rough), stir = .6 * smoothstep(3.4, .8, abs(far - 1.6)) * noise(g.xy * 3. + u_on.w * .6);
+      float step_ = floor((light + stir) * 4. + cell * .9) / 4.;
+      c = c * mix(1., .6, -u_more) - u_more * (vec3(.04, .28, .74) * min(step_, 1.) + vec3(.2, .4, .25) * step(1., step_));
+      if (fract(cell * 57. + .13 * floor(u_on.w * 3. + cell * 9.)) < .012 + .03 * light && far > 1.5) c = mix(c, vec3(.75, .97, 1.), -u_more);  // what glitters
+    }
+    if (much < .01) return c;
+    vec3 g = blocks(p, far);
+    return c + (c * .45 + vec3(.05, .1, .085)) * floor(web(g.xy + g.z * vec2(.35, .2)) * 3. + hash(g.xy * 7.3 + g.z * 41.7) * .9) / 3. * much;
   }`,
   pane: `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {
     vec3 to = normalize(u_eye - p);
@@ -155,7 +192,7 @@ export default {
   glass() {},  // railway.js puts the panes in as it lays the line
   colours: {clear: [[.055, .255, .275], [.17, .56, .52]], grey: [[.05, .19, .215], [.055, .21, .23]], fog: [[.17, .29, .26], [.19, .33, .29]]},
   haze: {still: .026, rain: 0, snow: 0, fog: .055},
-  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .35, meteorstorm: 1}[asked] ?? 0}),
+  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm', 'meteorstorm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .8, meteorstorm: -1}[asked] ?? 0}),
   edge: (pond, low) => [low / 16, -9],
   tufts: {greens: [['#12332f', '#1c4a41', '#2f6b55'], ['#15302f', '#1f4644', '#336560'], ['#2b2c3a', '#473d4b', '#6d5560']], tips: [null, null, null, null, null, null, '#8fb7a4', null]},
   stone: null,  // sunken.js puts some further off, clear of the tube
@@ -164,7 +201,7 @@ export default {
   falls({kind, asked}) {
     const specks = {much: .16, speed: .05, long: 0, ink: [.62, .84, .78, .55], near: 2};
     if (kind === 'off') return {...specks, much: 0};
-    return {rain: {much: .7, speed: -1.5, long: 0, ink: [.72, .97, .92, .8], near: 1.3}, storm: {much: .8, speed: -.5, long: .12, ink: [.66, .9, .86, .5], near: 1.3}, snow: {much: 1, speed: .32, long: 0, ink: [.86, .97, .93, .9], near: 1.2}, meteors: {much: .1, speed: -.12, long: 0, ink: [.84, .66, 1, .95], near: 1.6}, meteorstorm: {much: .4, speed: -.16, long: 0, ink: [.84, .66, 1, .95], near: 1.4}}[asked] ?? specks;
+    return {rain: {much: .7, speed: -1.5, long: 0, ink: [.72, .97, .92, .8], near: 1.3}, storm: {much: .8, speed: -.5, long: .12, ink: [.66, .9, .86, .5], near: 1.3}, snow: {much: 1, speed: .32, long: 0, ink: [.86, .97, .93, .9], near: 1.2}, meteors: {much: .1, speed: -.12, long: 0, ink: [.84, .66, 1, .95], near: 1.6}, meteorstorm: {much: .9, speed: -.04, long: 0, ink: [.45, .86, 1, 1], near: 1.2}}[asked] ?? specks;
   },
   plants: {
     ...Object.fromEntries([.62, .85, 1.1, 1.4].map((size, n) => [`atl-kelp-${n}`, {size, what: 0, reach: [.62, 2.3], shadow: [.25, .3]}])),
