@@ -4,6 +4,7 @@ import {HOT, TAILS, WET} from './meteors.js';
 
 export const MOST = 2600;  // dots
 const any = (lo, hi) => lo + Math.random() * (hi - lo), ink = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => v / 255), [FIRE, SPLASH] = [HOT, WET].map(all => all.map(ink)), STARS = TAILS.map(all => all.map(ink)), SMOKE = [[.42, .39, .44], [.3, .27, .33], [.2, .18, .23]];
+const FUMES = [[.79, .47, .35], [.7, .67, .69], [.55, .53, .56]];  // a volcano's
 const SKY = 260, PULL = 9, TAIL = 26;  // how far off the stars are, in tiles, how fast things fall, and how many dots there are behind each
 
 // All that flies over one map. `line` is where the rails are, which nothing hits.
@@ -71,5 +72,21 @@ export class Meteors {
       dot(...b.at, b.size * (b.pull > 1 ? 1 - f * .5 : .7 + f * .8), b.inks[Math.min(b.inks.length - 1, Math.floor(f * b.inks.length))], b.pull > 1 ? 1 : 1 - f * f);
     }
     return this.many;
+  }
+  // The smoke over a volcano, if there is one, after what step() wrote. `shade` puts a colour in the light of the hour, and far off it's as the `sky`.
+  fume(clock, eye, haze, shade, sky) {
+    const {smoke} = this.land;
+    if (!smoke) return 0;
+    const {x, y, high} = smoke, top = this.land.high(x, y) / 16 + high / 10, off = Math.hypot(x - eye[0], y - eye[1]) * haze, lost = 1 - Math.exp(-off * off), before = this.many;
+    if (lost > .97) return 0;
+    const inks = FUMES.map(c => shade(c).map((v, k) => v + (sky[k] - v) * lost));
+    for (let n = 0; n < 10; n++) {
+      const t = (clock * .045 + n / 10) % 1, blown = t * t * 3.4 + Math.sin(t * 9 + n) * .12, fade = Math.min(1, t * 8) * (1 - t) ** .8 * .95, R = .22 + t * .95;
+      for (let k = 0; k < 6 && this.many < MOST; k++) {  // each puff is a few dots
+        const a = k * 2.4 + n, r = k ? R * .6 : 0;
+        this.dots.set([x + blown + Math.cos(a) * r, y - blown + Math.sin(a) * r, top - .3 + t * 6.5 + Math.sin(k * 1.9 + n) * R * .45, R * (k ? .8 : 1.1), ...inks[t < .06 ? 0 : k % 2 + 1], fade], this.many++ * 8);
+      }
+    }
+    return this.many - before;
   }
 }

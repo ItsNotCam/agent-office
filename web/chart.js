@@ -2,6 +2,7 @@
 // nothing of the page, as a worker does this.
 import {far, toTile} from './dice.js';
 import {rng, survey} from './ground.js';
+import {HEAD, ashore, plant, sea} from './isles.js';
 import {band, even, plan} from './railway.js';
 
 export const PAD = [420, 300];  // pixels of land around it all
@@ -25,13 +26,13 @@ function near(points, r) {
   };
 }
 // Trees wherever there's a gap between a city's houses, as [name, x, y].
-function trees(c, rail, dc, tracks) {
+function trees(c, rail, dc, tracks, biome) {
   const r = rng(`${c.key} trees`), out = [], paved = near(c.streets.flat().filter((_, n) => n % 3 === 0), 1);
   const taken = (x, y) => c.plots.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 1.95) || paved(x, y);
   const railed = p => tracks(...p) || rail.stops.some(t => far([t.x, t.y], p) < 3.2) || rail.bores.some(b => far([b.x, b.y], p) < b.r) || far([dc.x, dc.y], p) < 6;
   for (let n = 0; n < 160 && out.length < 4 + c.used.length; n++) {
     const a = r() * 6.29, d = Math.sqrt(r()) * (c.ext + 2.2), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    if (!taken(x, y) && !railed([c.x + x, c.y + y])) out.push([r() < .75 ? 'tree' : 'bush', c.x + x, c.y + y]);
+    if (!taken(x, y) && !railed([c.x + x, c.y + y])) out.push([biome === 'archipelago' ? plant(r) : r() < .75 ? 'tree' : 'bush', c.x + x, c.y + y]);
   }
   return out;
 }
@@ -39,11 +40,13 @@ export const levels = ({all, dc}) => [...all.map(c => [c.x, c.y, c.ext + 3, c.le
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
-  const {all, dc, edges: [l, t, r, b], origin, area} = map, rail = yield* plan(all, dc), {line, stops, bores} = rail;
+  const {all, dc, edges: [l, t, r, b], origin, area, biome} = map, wet = biome === 'archipelago', rail = yield* plan(all, dc);
+  if (wet) rail.bores = ashore(rail.bores, levels(map));
+  const {line, stops, bores} = rail;
   yield;
   const course = [...Array(91)].map((_, k) => toTile(l - PAD[0] + (r - l + 2 * PAD[0]) * k / 90, t + (b - t) * (.86 - k / 90 * .62) + Math.sin(k / 90 * 11 + 1) * 60));
   const banks = [...all.map(c => [c.x, c.y, c.ext + 5.5]), [dc.x, dc.y, 8], ...stops.map(s => [s.x, s.y, 7]), ...bores.map(b => [b.x, b.y, b.r + 3])];
-  const river = even(band(course, banks, 120), .3, false).map(([x, y], k) => [x, y, 1 + Math.sin(k * .07) * .3]);
+  const river = wet ? [] : even(band(course, banks, 120), .3, false).map(([x, y], k) => [x, y, 1 + Math.sin(k * .07) * .3]);
   const close = (p, x, y, r) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r, track = near(line.filter((_, n) => n % 6 === 0), 1.5);
   const free = p => !track(p[0], p[1]) && !bores.some(b => close(p, b.x, b.y, b.r + .6));
   const streets = all.flatMap(c => c.streets.slice(0, c.used.length < 12 ? 2 : 3).map((line, n) => {
@@ -53,13 +56,13 @@ export function* lay(map) {
   const yard = (key, x, y, r) => Object.assign([x, y, r], {key});
   const yards = [...all.flatMap(c => c.plots.map(q => yard(c.key, c.x + q.x, c.y + q.y, 2.75))), yard(null, dc.x, dc.y, 4.7), ...stops.map(s => yard(s.key, s.x - s.dir[0], s.y - s.dir[1], 1.7))];
   yield;
-  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map)});
+  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), ...wet && {sea, lift: HEAD}});
   land.lots = lots(map);
   yield;
   const wild = [], tracks = near(line.filter((_, n) => n % 3 === 0), 1.9);
   for (const c of all) {
     yield;
-    wild.push({trees: trees(c, rail, dc, tracks), drives: c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30)});
+    wild.push({trees: trees(c, rail, dc, tracks, biome), drives: c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30)});
   }
   for (const s of rail.stops) delete s.city;  // only the way was planned with it
   return {rail, land, wild};

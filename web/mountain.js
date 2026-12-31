@@ -4,9 +4,11 @@ import {STAGE, pen, rgb, sheetOf} from './ground.js';
 const LIT = [0x7d7f8a, 0x6b6d79, 0x5a5c68].map(rgb), SHADED = [0x3f404d, 0x353643, 0x2b2c38].map(rgb);
 const WHITE = [0xe6ecf4, 0xc3cfe0].map(rgb), BLUE = [0x8797b6, 0x6d7d9e].map(rgb);  // snow in the light, and in the shade
 const FOOT = [0x356336, 0x2b5531].map(rgb), INK = rgb(0x17151f);
+const ROCKY = {lit: LIT, shaded: SHADED, white: WHITE, blue: BLUE};
+export const GREEN = {lit: [0x5f9544, 0x4b823c, 0x3a743a].map(rgb), shaded: [0x2a5e35, 0x1f4a31, 0x183b2b].map(rgb), white: [0x8fb858, 0x74a14b].map(rgb), blue: [0x3a743a, 0x2a5e35].map(rgb)};  // overgrown, up to its top
 
 // `r` rolls its dice, and `f` fades it into the dark around the map, from 1 to 0. Each of its pixels, which `wide` and `high` count, is two by two in the picture.
-export function mountain(r, wide, high, f) {
+export function mountain(r, wide, high, f, {lit, shaded, white, blue} = ROCKY) {
   const W = wide + 4, H = high + 14, small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = image.data;
   const put = (x, y, ink) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -50,13 +52,13 @@ export function mountain(r, wide, high, f) {
       const X = px + x, bow = Math.round(5 - 5 * ((X - W / 2) / (W / 2)) ** 2 + (X * 7 % 5 > 2 ? 1 : 0));  // the foot is round, and a bit uneven
       if (y > tall - 1 + bow) continue;
       const bright = x < crest[y], near = Math.abs(x - crest[y]) < 1 + y * .16, snow = y < cap + teeth[(X + W) % W] * (bright ? 1 : 1.3), rock = near ? 0 : y / tall > .72 ? 2 : 1;
-      let ink = snow ? bright ? WHITE[+(!near && x < -west[y] * .55)] : BLUE[+!near] : (bright ? LIT : SHADED)[rock];
+      let ink = snow ? bright ? white[+(!near && x < -west[y] * .55)] : blue[+!near] : (bright ? lit : shaded)[rock];
       for (const g of gullies) {
         const v = y - g.y;
-        if (v >= 0 && v <= g.long && Math.abs(x - g.from - g.side * v * g.fall) < 1 && (g.side < 0) === bright) ink = snow ? BLUE[+!bright] : bright ? SHADED[0] : LIT[2];
+        if (v >= 0 && v <= g.long && Math.abs(x - g.from - g.side * v * g.fall) < 1 && (g.side < 0) === bright) ink = snow ? blue[+!bright] : bright ? shaded[0] : lit[2];
       }
       if (y > tall - 5 + bow - (X * 5 % 7 > 3 ? 2 : 0) - (X * 3 % 11 > 7 ? 2 : 0)) ink = FOOT[+!bright];
-      if ((x === -west[y] || x === east[y] || y === 0) && y < tall - 4) ink = snow && bright ? BLUE[0] : INK;
+      if ((x === -west[y] || x === east[y] || y === 0) && y < tall - 4) ink = snow && bright ? blue[0] : INK;
       put(X, py + y, ink);
     }
   };

@@ -9,13 +9,15 @@ import {railway, timetable} from '/railway.js';
 import {rng} from '/ground.js';
 import {build} from '/map.js';
 import {sheet} from '/scene.js';
+const BIOME = 'meadow', KEPT = BIOME === 'meadow' ? 'map' : `map ${BIOME}`, settled = list => settle(list, BIOME), named = list => JSON.stringify([...BIOME === 'meadow' ? [] : [BIOME], ...list.map(c => [c.key, c.k])]);
+localStorage.setItem('biome', BIOME);
 const bad = new Set(), say = m => bad.add(m), r = rng('test'), STATES = ['working', 'idle', 'needs', 'dormant', 'failed', 'thinking'];
 if (!sheet.complete) await new Promise(done => sheet.onload = done);
 const repos = (n, name) => Array.from({length: n}, (_, i) => { const k = 1 + Math.floor(r() ** 3 * 12); return {key: `/src/${name}-${i}`, k, states: Array.from({length: k}, () => STATES[Math.floor(r() * 6)]), run: {busy: Math.floor(r() * 9), failed: +(r() < .2)}}; });
 // Has a map shown until it's painted, which a worker does while the page's clock runs on much too fast.
 const painted = async (canvas, list, name) => {
   let done = false;
-  const again = () => { const {backdrop, site} = build(canvas, list, again); done ||= !!backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k])); };
+  const again = () => { const {backdrop, site} = build(canvas, list, again); done ||= !!backdrop.reach && site.id === named(list); };
   again();
   for (let n = 0; !done; n++) { if (n > 1000) throw new Error(`${name} was never painted`); await fetch('/wait'), await new Promise(go => setTimeout(go, 60)); }
 };
@@ -32,11 +34,11 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 PLACES = """
 for (let seed = 0; seed < 6; seed++) for (let n = 1; n <= 12; n++) {
   const name = `${n} repos, ${seed}`, list = repos(n, name);
-  localStorage.removeItem('map');
-  const start = settle(list), was = mids(start);
+  localStorage.removeItem(KEPT);
+  const start = settled(list), was = mids(start);
   clash(start, name);
   if (!Object.values(was).flat().every(Number.isFinite)) say(`${name}: a city is nowhere`);
-  if (moved(was, mids(settle(list))).length) say(`${name}: cities move when nothing has changed`);
+  if (moved(was, mids(settled(list))).length) say(`${name}: cities move when nothing has changed`);
   if (seed < 2 && n % 3 !== 2) {
     const rail = railway(start.all, start.dc), {total, where} = timetable(rail);
     if (!rail.line.flat().every(Number.isFinite) || rail.stops.length !== n) say(`${name}: the railway is broken`);
@@ -46,26 +48,26 @@ for (let seed = 0; seed < 6; seed++) for (let n = 1; n <= 12; n++) {
   }
   if (n < 3) continue;
   // One closes. The others stay, unless that leaves far too much room.
-  const gone = Math.floor(r() * n), fewer = settle(list.filter((_, i) => i !== gone)), after = mids(fewer);
+  const gone = Math.floor(r() * n), fewer = settled(list.filter((_, i) => i !== gone)), after = mids(fewer);
   if (n > 5 && moved(was, after).length) say(`${name}: closing one moves ${moved(was, after)}`);
   // A new one comes, and takes a free spot.
-  localStorage.setItem('map', JSON.stringify({at: was, center: was.center}));
-  const more = settle([...list, ...repos(1, `${name} new`)]);
+  localStorage.setItem(KEPT, JSON.stringify({at: was, center: was.center}));
+  const more = settled([...list, ...repos(1, `${name} new`)]);
   if (moved(was, mids(more)).length) say(`${name}: a new one moves ${moved(was, mids(more))}`);
   clash(more, `${name} and a new one`);
   // One grows. Whoever isn't near it stays.
-  localStorage.setItem('map', JSON.stringify({at: was, center: was.center}));
-  const grown = settle(list.map((c, i) => i ? c : {...c, k: c.k + 1}));
+  localStorage.setItem(KEPT, JSON.stringify({at: was, center: was.center}));
+  const grown = settled(list.map((c, i) => i ? c : {...c, k: c.k + 1}));
   clash(grown, `${name}, and one has grown`);
   if (n > 7 && moved(was, mids(grown)).length > n - 2) say(`${name}: one that grows moves them all`);
 }
 // After most have closed the map is laid out again, as small as a new one.
 const list = repos(12, 'many');
-localStorage.removeItem('map');
-settle(list);
-const left = [list[0], list[11]], size = ({edges: [l, t, r, b]}) => (r - l) * (b - t), loose = size(settle(left));
-localStorage.removeItem('map');
-if (loose > 2.01 * size(settle(left))) say('the map stays far too roomy');
+localStorage.removeItem(KEPT);
+settled(list);
+const left = [list[0], list[11]], size = ({edges: [l, t, r, b]}) => (r - l) * (b - t), loose = size(settled(left));
+localStorage.removeItem(KEPT);
+if (loose > 2.01 * size(settled(left))) say('the map stays far too roomy');
 """
 
 SHOWN = """
@@ -75,7 +77,7 @@ const until = (list, name) => painted(canvas, list, name);
 const finite = (s, name) => { for (const t of [...s.things, ...s.moving]) if (![t.x, t.y, t.z ?? 0, t.order].every(Number.isFinite)) say(`${name}: ${t.name ?? 'something carved'} is nowhere`); };
 try {
   for (const n of [1, 2, 3, 5, 8, 12]) {
-    localStorage.removeItem('map');
+    localStorage.removeItem(KEPT);
     const name = `${n} repos`, list = repos(n, name), first = build(canvas, list, () => {});
     if (n === 1 && (first.moving.length || first.backdrop.reach)) say(`${name}: something runs before there are tracks`);
     if (n === 1 && (first.site.land.spans.length || !first.things.length)) say(`${name}: the city isn't there from the start`);
@@ -117,7 +119,7 @@ const whole = (mesh, name) => {
 };
 try {
   for (const n of [1, 4, 9]) {
-    localStorage.removeItem('map');
+    localStorage.removeItem(KEPT);
     const name = `${n} repos`, list = repos(n, name);
     await until(list);
     const s = build(canvas, list, () => {}), {rail} = s.site, made = land.build(s.site, new Map(list.map(t => [t.key, t.key]))), {v, i} = made.ground;
@@ -191,6 +193,8 @@ try {
       got.forEach((c, n) => { if (driven++, Math.cos(c.way - now[n].way) > 0) astray = Math.max(astray, Math.hypot(c.x - now[n].x, c.y - now[n].y)); });
     }
     if (n > 1 && !driven) say(`${name}: no cars from the train`);
+    const afloat = truth.at(s, s.clock).filter(t => t.ahead !== undefined), {ferries = [], sails = []} = s.site.land;
+    if (afloat.length !== ferries.length + sails.length) say(`${name}: ${afloat.length} boats from the train instead of ${ferries.length + sails.length}`);
     if (astray > .3) say(`${name}: a car is ${astray.toFixed(2)} tiles from where the map has it`);
     if (s.train(-9999, -9999) !== undefined) say(`${name}: a train where there's none`);
     // From a train the land stays as it is, however the chats change, and it catches up once the map is back.
@@ -212,8 +216,8 @@ import {fast, load} from '/fast.js';
 import {paint} from '/paint.js';
 const done = job => { let step; while (!(step = job.next()).done); return step.value; }, pixels = c => new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer);
 const make = list => {
-  localStorage.removeItem('map');
-  const {all, dc, edges} = settle(list), [l, t, right, b] = edges, {rail, land, wild} = done(lay({all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]}));
+  localStorage.removeItem(KEPT);
+  const {all, dc, edges} = settled(list), [l, t, right, b] = edges, {rail, land, wild} = done(lay({biome: BIOME, all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]}));
   const picture = done(paint(sheet, wake(land, new Set(list.slice(1).map(c => c.key)))));
   return {...land, line: rail.line.flat(), wild: JSON.stringify(wild), pixels: pixels(picture), kind: picture.spots.kind};
 };
@@ -222,6 +226,67 @@ await load();
 if (!fast(0)) say('the loops in WebAssembly never loaded');
 lists.map(make).forEach((quick, n) => { for (const [k, v] of Object.entries(slow[n])) if (ArrayBuffer.isView(v) || Array.isArray(v) && typeof v[0] === 'number') { const off = v.reduce((sum, q, i) => sum + (q !== quick[k][i]), 0); if (off || v.length !== quick[k].length) say(`${lists[n].length} repos: ${k} differs in ${off} places`); } else if (k === 'wild' && v !== quick[k]) say(`${lists[n].length} repos: the trees differ`); });
 """
+# Land and water of the archipelago, and what stands and sails there.
+ISLES = """
+import {BEACON} from '/boats.js';
+import * as cab from '/cabland.js';
+import {lay, wake} from '/chart.js';
+import {load} from '/fast.js';
+await load();
+const done = job => { let step; while (!(step = job.next()).done); return step.value; };
+try {
+  let docks = 0, lights = 0, fires = 0;
+  for (const n of [1, 2, 4, 7, 10, 14]) {
+    localStorage.removeItem(KEPT);
+    const name = `${n} islands`, list = repos(n, name), {all, dc, edges} = settled(list), [l, t, right, b] = edges;
+    const {land, rail} = done(lay({biome: BIOME, all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]}));
+    const deep = (x, y) => land.field(land.pond, ...land.at(x, y)), {piers, ferries, sails, light, smoke, peaks} = land;
+    for (const c of [...all, {...dc, plots: [], key: 'the data center'}]) if (deep(c.x, c.y) > -1 || c.plots.some(q => deep(c.x + q.x, c.y + q.y) > -.2)) say(`${name}: ${c.key} stands in the water`);
+    if (!(land.pond.reduce((sum, d) => sum + (d > 0), 0) > land.pond.length * .4)) say(`${name}: there's hardly any sea`);
+    rail.line.forEach(([x, y], k) => { if (deep(x, y) > .1 && land.run[k] < 4) say(`${name}: the railway runs through the sea`); });
+    for (const p of piers) if (deep(...p.from) > .1 || deep(...p.to) < .3) say(`${name}: the pier of ${p.key} doesn't go from land to water`);
+    if (new Set(piers.map(p => p.key)).size !== piers.length) say(`${name}: a city with two piers`);
+    for (const line of [...ferries, ...sails]) if (line.some(([x, y]) => !(deep(x, y) > .15))) say(`${name}: a boat runs ashore`);
+    if (light && deep(light.x, light.y) > -.3) say(`${name}: the lighthouse stands in the water`);
+    docks += piers.length, lights += !!light, fires += !!smoke;
+
+    // All of it is there from a train too.
+    const map = {biome: BIOME, all, rail, land: wake(land, new Set(list.map(c => c.key))), works: {still: []}}, {mesh, detailed} = cab.build(map, new Map(list.map(c => [c.key, c.key])));
+    const S = cab.FLOATS, at = ({v, n}, kind, ok) => { let sum = 0; for (let k = 0; k < n; k++) if (v[k * S + 11] === kind && ok(v.subarray(k * S, k * S + S))) sum++; return sum; }, near = (v, x, y, r) => Math.hypot(v[0] - x, v[1] - y) < r;
+    for (const p of piers) if (!at(mesh, cab.KIND.BUILT, v => near(v, ...p.to, 1.3))) say(`${name}: the pier of ${p.key} is missing from the train`);
+    if (light && !at(mesh, cab.KIND.PLAIN, v => near(v, light.x, light.y, .5) && v[2] > BEACON[0][2] / 16 - .5)) say(`${name}: the lighthouse is missing from the train`);
+    for (const p of peaks) if (!at(detailed.mesh, cab.KIND.ROCK, v => near(v, p.x, p.y, p.wide / 22) && v[12] === (p.kind === 'volcano' ? 1 : 2))) say(`${name}: a ${p.kind} is missing from the train`);
+  }
+  if (docks < 12 || lights < 4 || fires < 4) say(`only ${docks} piers, ${lights} lighthouses and ${fires} volcanoes on 6 maps`);
+} catch (e) { say(e.stack); }
+"""
+
+# The settings, where the land is picked.
+PICKED = """
+document.body.insertAdjacentHTML('beforeend', '<button id="gear"></button><div id="settings" popover></div><ol id="overdraw"></ol><dl id="timing"></dl>');
+await import('/settings.js');
+const canvas = document.createElement('canvas'), list = repos(4, 'picked'), menu = document.querySelector('#biome'), folds = [...document.querySelectorAll('#settings details')], heard = [];
+document.addEventListener('biome', () => heard.push(localStorage.getItem('biome')));
+if (folds.length !== 2 || folds.some(d => d.open)) say('the settings are open from the start');
+if (!folds[0].contains(menu) || document.querySelectorAll('#settings .set').length !== folds[1].querySelectorAll('.set').length + 1) say('a setting is in the wrong part');
+if (document.querySelectorAll('#settings summary svg').length !== 2 || menu.querySelectorAll('option svg').length !== menu.options.length) say('a picture is missing');
+if (menu.value !== 'meadow') say(`it starts with the ${menu.value}`);
+const pick = to => { menu.value = to, menu.dispatchEvent(new Event('change')); };
+try {
+  await painted(canvas, list, 'the meadow');
+  const was = localStorage.getItem('map');
+  pick('archipelago');
+  if (heard.join() !== 'archipelago') say('nobody hears of it');
+  if (build(canvas, list, () => {}).site.biome !== 'archipelago') say('the old land stays');
+  for (let n = 0; !build(canvas, list, () => {}).backdrop.reach; n++) { if (n > 1000) throw new Error('the islands never come'); await fetch('/wait'), await new Promise(go => setTimeout(go, 60)); }
+  if (localStorage.getItem('map') !== was || !localStorage.getItem('map archipelago')) say('the places of the cities are mixed up');
+  pick('meadow');
+  if (build(canvas, list, () => {}).site.biome !== 'meadow') say('there is no way back');
+  localStorage.setItem('biome', 'the moon');
+  if (build(canvas, list, () => {}).site.biome !== 'meadow') say('land that nobody knows');
+} catch (e) { say(e.stack); }
+"""
+
 ALONE = """
 import {sheet} from '/scene.js';
 delete globalThis.Worker;
@@ -234,20 +299,39 @@ document.body.textContent = `RESULT ${+!good} wrong|${good ? '' : 'without a wor
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class MapTest(unittest.TestCase):
+    def on(self, script):
+        """Runs it on this land. The tests below are for both."""
+        result(self, (START + script + END).replace("BIOME = 'meadow'", f"BIOME = '{self.biome}'", 1))
+
+    biome = "meadow"
+
     def test_cities_stay_where_they_are(self):
-        result(self, START + PLACES + END)
+        self.on(PLACES)
 
     def test_trains_wait_for_their_tracks(self):
-        result(self, START + SHOWN + END)
+        self.on(SHOWN)
 
     def test_webassembly_changes_nothing(self):
-        result(self, START + SAME + END)
+        self.on(SAME)
 
+    def test_the_view_from_a_train(self):
+        self.on(CAB)
+
+
+class ArchipelagoTest(MapTest):
+    biome = "archipelago"
+
+    def test_what_is_on_land_and_what_is_at_sea(self):
+        self.on(ISLES)
+
+
+@unittest.skipUnless(CHROME, "needs Chrome or Chromium")
+class PageTest(unittest.TestCase):
     def test_a_page_without_workers(self):
         result(self, ALONE)
 
-    def test_the_view_from_a_train(self):
-        result(self, START + CAB + END)
+    def test_the_land_is_picked_in_the_settings(self):
+        result(self, START + PICKED + END)
 
 
 if __name__ == "__main__":

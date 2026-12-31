@@ -22,3 +22,5 @@ export function icon(name, n = 2) {
   rows.forEach((r, y) => { for (const m of r.matchAll(/#+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`; });
   return `<svg class="px i-${name}" width="${w * n}" height="${h * n}" viewBox="0 0 ${w} ${h}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
 }
+// A small picture in colours, from rows of dots: a letter is one of the `inks` and a space is nothing.
+export const dots = (rows, inks) => `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" aria-hidden="true" shape-rendering="crispEdges">${rows.flatMap((row, y) => [...row].map((c, x) => c === ' ' ? '' : `<path fill="${inks[c]}" d="M${x} ${y}h1v1h-1z"/>`)).join('')}</svg>`;

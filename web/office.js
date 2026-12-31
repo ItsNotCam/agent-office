@@ -1,5 +1,6 @@
 // The Office: a city with one building per chat, the rooms inside, the sidebar, hover cards and the details panel.
-import {$, CROWN, SAY, appLink, bar, calm, called, current, dot, esc, files, full, hot, isOpen, job, line, live, load, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import {$, CROWN, SAY, appLink, bar, calm, called, current, dot, esc, files, full, hot, isOpen, job, line, live, load, menu, name, nest, openChat, pct, present, rank, report, short, steps, story, sync} from './common.js';
+import * as biomes from './biomes.js';
 import * as cab from './cab.js';
 import {STYLES, choose, chosen, face, picture, who} from './cast.js';
 import {act, away, clear, leavers, reroute} from './clockout.js';
@@ -337,7 +338,7 @@ function drawMap() {
   center.grow({busy, failed});
   forget(all.map(t => t.key));
   const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
-  make(['map', from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
+  make(['map', biomes.picked(), from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
@@ -956,8 +957,7 @@ export function start() {
     go(null, null);
     fade();
   };
-  const menu = (id, all, icon) => { $(id).innerHTML = `<button><selectedcontent></selectedcontent></button>${all.map(([k, said]) => `<option value="${k}">${icon(k)}<span>${said}</span></option>`).join('')}`; };
-  menu('weather', weather.KINDS, weather.icon);
+  menu($('weather'), weather.KINDS, weather.icon);
   $('weather').value = localStorage.getItem('weather') ?? 'random';
   weather.pick($('weather').value);
   const play = on => {
@@ -970,10 +970,17 @@ export function start() {
   play(localStorage.getItem('weather-on') !== 'false');
   $('weather-on').onclick = () => play($('weather-on').getAttribute('aria-pressed') !== 'true');
   $('weather').onchange = e => { localStorage.setItem('weather', e.target.value); weather.pick(e.target.value); play(true); };
-  menu('daylight', daylight.TIMES, clock.icon);
+  menu($('daylight'), daylight.TIMES, clock.icon);
   $('daylight').value = localStorage.getItem('daylight') ?? 'real';
   daylight.pick($('daylight').value);
   $('daylight').onchange = e => { localStorage.setItem('daylight', e.target.value); daylight.pick(e.target.value); };
+  document.addEventListener('biome', () => {  // the cities have other places on other land, so the train that's ridden there is gone too
+    if (cab.riding()) getOff();
+    if (o.hidden || !onMap()) return;
+    const fade = dissolve($('picture'));
+    go(null, null);
+    fade();
+  });
   clock.start();
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();
