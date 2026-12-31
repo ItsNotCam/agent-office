@@ -99,6 +99,18 @@ def marcher(step=0, lamp=2):
     return out + [pole(0, 0, 42, 5, 2, "wsblue", 10), pole(0, 0, 44, 5.4, 2.4, "wsblue", 10, taper=-.8, lit=.4), block(2, -4, 42, 5.4, 8, 1, "wsblack", lit=1), ball(5.2, 0, 44.6, 1.1, "wsmust", glow=True, lit=1)]
 
 
+def windup(step=0, key=0.):
+    """A tin toy as tall as a person that somebody must still be winding up: a square body in red and yellow tin, a square head with two dials for eyes, and a large key that turns in its back."""
+    s, out = 1.8 * np.sin(np.pi / 2 * step), []
+    for e, a in ((-1, s), (1, -s)):
+        out += [block(a - 2.4, e * 3.4 - 2, 2, 4.8, 4, 8, "wsteel", lit=.6), block(a - 3.4, e * 3.4 - 2.8, 0, 8, 5.6, 2.6, "wsblue"), block(-1.6 - a, e * 8.4 - 1.5, 11, 3.6, 3, 11, "wsmust"), ball(.2 - a, e * 8.4, 10, 2.2, "wsred", lit=.6)]
+    face = lambda u, w, z, side: [((side == 0) & (z < 15) & (z > 12.4) & (np.abs(w) < 4.6) & (np.mod(w + 5, 2.4) < 1.2), "wsblack", 1), ((side < 4) & (z > 20.6), "wsmust", 0)]
+    out += [block(-4.6, -6.4, 9.6, 9.2, 12.8, 13, "wsred", skin=face), block(-3.6, -4.8, 24, 7.6, 9.6, 8.6, "wsteal", lit=.3), pole(0, 0, 22.4, 2, 2, "wsteel", 8)]
+    out += [bar((4, e * 2.3, 28.6), (5, e * 2.3, 28.6), 1.8, "wslight", 10, glow=True, lit=1, line=False) for e in (-1, 1)] + [bar((5, e * 2.3 + .5, 28.4), (5.6, e * 2.3 + .5, 28.4), .8, "wsblack", line=False) for e in (-1, 1)]
+    c, d = np.cos(key), np.sin(key)
+    return out + [bar((-4, 0, 16), (-10, 0, 16), 1.1, "wsteel", lit=1), *[ball(-11, e * 4.2 * c, 16 + e * 4.2 * d, 3.6, "wsmust", 3.6 * abs(c) + 1.2, 3.6 * abs(d) + 2, lit=.6) for e in (-1, 1)], block(-2.4, -3, 32.6, 4.8, 6, 1.6, "wsred", lit=.4)]
+
+
 def mole(up=1.):
     """It pops out of its hole, looks about with its large teeth, and is gone."""
     z = -9 + 12 * up
