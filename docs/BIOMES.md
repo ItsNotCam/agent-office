@@ -80,17 +80,117 @@ See the head of `web/biomes/meadow/train.js`, which lists every field.
 
 ## `city`: the city you zoom into (city.js, plots.js, streets.js)
 
+`city.build` puts each chat's building on its block and the data center on its own, asks `link` to join what belongs together, then asks
+`ground` for everything else. So the ground, what's round the city, what stands about and what moves are all the biome's.
+
 | field | |
 |---|---|
-| `many`, `one` | the building styles for several chats, whose blocks can be joined, and for a single one. Each is a key of `looks.styles` |
+| `many`, `one` | the building styles for several chats, whose blocks can be joined, and for a single one. Each is a key of `looks.styles`. A building keeps its style, and one this biome hasn't got is replaced |
 | `low` | six small buildings for the map, from the middle of a city out |
-| `center` | what the sprites of its data centers begin with |
-| `plots` | how buildings are spread over the grid of blocks, see plots.js |
-| `ground(s, plan)` | lays everything that isn't a chat's building: the ground, what's round the city, what stands there, and what moves. See streets.js |
+| `center` | what the sprites of its data centers begin with, see below |
+| `plots` | how buildings are spread over the grid of blocks, for plots.js |
+| `ground(s, plan)` | lays everything that isn't a chat's building. `streets(…)` from streets.js makes the meadow's, with what you want different |
 | `link(s, plan, span)` | joins two blocks of one building: floors over the street, a bridge, a glass tube |
 
-A block is always 7 tiles from the next: 5 for the block, of which a building has the middle 3, and 2 for the street between. A building is a base
-of 14 pixels, floors of 11, and a roof.
+A block is always 7 tiles from the next: 5 for the block, of which a building has the middle 3, and 2 for the street between. A tile is 32
+pixels wide and 16 high, and the spot `x, y, z` is drawn at `(x - y) * 16, (x + y) * 8 - z`. A building is a base of 14 pixels, floors of
+11, and a roof.
+
+### Sprites it needs
+
+For each style in `many` and `one`: `<style>-base`, `<style>-<look><turn>` for the looks `on`, `on2`, `on3`, `red`, `calm` and `off`, and
+`<style>-roof<turn>`. Styles in `many` also need `<style>-over-<x|y>-<under|on|on2|on3|red|calm|off|roof>`, unless `link` draws something
+else. `looks.styles[style]` says how far a sign clears the roof (`above`) and each floor's ending (`turn(k)`).
+
+For `center`, say `dc`: `dc`, `dc-hot`, `dc-roof-<0|1>`, `dc-up-<0…4>-<0|1>`, and `dc-<cpu|gpu|ram|disk>-<0…6>` and `…-hot-<0…6>`.
+
+### `plots`
+
+A block is `[a, b]` counted from the data center's.
+
+| field | |
+|---|---|
+| `near(p, q)` | whether buildings on `p` and `q` would be too close: one would hide the other, or its sign |
+| `slots(rows)` | the blocks a building may stand on. More rows must give more room |
+| `size(cells, tall)` | how large the city is with buildings on `cells`, in a window higher than wide (`tall`) or not. The smallest wins |
+| `out(p)` | how far a block is from the data center, which decides between plans of one size |
+
+Each biome keeps its own note of where buildings stand, in the browser: `city` and `city:<repo>` for the meadow, `city <key>` and
+`city <key>:<repo>` for another. So changing back finds every building where it was.
+
+### `ground(s, plan)`
+
+Called once for each drawing of the city, when the buildings already stand on `s`, a `Scene`. It returns `{step(dt), moving()}`: `step` moves
+on by `dt` seconds, and `moving` gives what to show now, as `{name, x, y, z, order, moves: true, fade}`, where `fade` is how solid it is.
+A picture made at run time has `img, ax, ay` instead of `name`: a canvas, and the spot in it that stands on the floor.
+
+`plan` has:
+
+| | |
+|---|---|
+| `biome` | its key. What's kept from one drawing to the next, such as traffic, must not be carried over to another |
+| `n`, `dc` | the grid is `n` by `n` blocks, and `dc` is the data center's, as `[i, j]` |
+| `blocks` | `[{group, style, i, j, floors}]`, one for each chat's building. `floors` are looks from the ground up |
+| `spans` | `[{group, style, a, b, floors}]`, what joins the blocks `a` and `b` into one building |
+| `own` | null, or in the city of one repo `{group, busy, failed}` of its data center |
+| `used` | a `Set` of `"i,j"`: the blocks with a building, the data center among them |
+| `from` | what to add to a block's numbers when rolling dice for it, so it stays the same as the city grows |
+| `W`, `mid`, `to` | the city is `W` tiles across, `mid` is its middle, and the drawing reaches `to` tiles from there |
+| `base`, `floor` | 14 and 11 |
+| `hung` | whether trains hang, see trains.js |
+| `plot(i, j)` | the tile `[x, y]` where that block's building begins |
+| `roof(i, j)` | how high that block's roof begins, in pixels, or null when nothing stands there |
+| `stand(name, x, y, z = 1)` | puts a sprite there that can't be clicked |
+| `widen(left, top, right, bottom)` | shows that many more pixels round the buildings, to make room for something big. One number widens all sides |
+
+What a ground may set on `s`:
+
+| | |
+|---|---|
+| `s.lay(name, x, y)` | a tile of the floor, painted once |
+| `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker. It must stay a function, as the snow asks it too |
+| `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
+| `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
+| `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
+| `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
+| `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
+
+`order` says what's drawn over what, the higher the nearer: buildings are at `x + y + 3`, what `floorsOver` draws at `x + y + 8.4`, and the
+metro at 9000 to 9400.
+
+### `link(s, plan, span)`
+
+`floorsOver` (streets.js) carries the upper floors on over the street. A ground can also join buildings that have nothing to do with each
+other, with walkways or tubes: it has every block and how high its roof is.
+
+### See-through things, such as bubbles and domes
+
+Push a canvas with see-through colours to `s.things` (no `group`), with an `order` above what it covers: `x + y + 9` for a dome over one block,
+something huge such as `1e5` for one over the city. Pointing and clicking go through it to the building, and signs are over everything.
+It isn't outlined with a building, or greyed with a dormant one. Use `widen` if it wouldn't fit in the window, and `beyond`, `s.fade`,
+`s.backdrop` or your own `s.land` for another land outside it.
+
+### `streets(…)`: the ground with streets
+
+With no arguments it's the meadow's. A name is that of a sprite, and null leaves the thing out.
+
+| option | |
+|---|---|
+| `tiles` | other names for `road`, `zebra`, `pave`, `grass`, `dirt`, `water` and `bank`. `road-x` and the like keep their ending if there's such a sprite |
+| `props` | other names for what stands about: `tree`, `bush`, `bench-r`, `pond`, `court`, `bays`, `low-…`, parked cars and `metro-…` |
+| `low` | six small buildings for empty blocks and parks of homes |
+| `outside` | `(i, j, from, inTown, {low, cars}) => {ground, lake, put: [{name, x, y, z}]}`: what's on a block that's neither a building's nor in a park |
+| `parks` | `{kinds, edge}`: the kinds of park in the city and past its edge, from `lake`, `woods`, `meadow`, `garden`, `pitch`, `cars` and, past the edge, `homes` |
+| `beyond` | `(x, y, past, plan) =>` another tile for one that's `past` tiles outside the city, `''` to leave it bare, or nothing to keep it. Where it answers, nothing stands or drives |
+| `vehicles` | `{car, moto, bus, parked}`: lists of names, of which `-ul`, `-ur`, `-dl` and `-dr` are the sprites |
+| `walkers` | what people's sprites begin with: `walker-<0…3>-<0|1>` |
+| `trees`, `lamps` | the small tree and the lamp by every building |
+| `stops` | `{bay, shelter}`, with sprites `-x` and `-y`. With null the buses just pass |
+| `signals` | `signal-<red|amber|green>` |
+| `metro` | what its sprites begin with: `metro-track`, `-pier`, `-station`, `-car`, `-front`, `-back`, and where trains hang `-beam`, `-pylon`, `-station`, `-tube-rear`, `-tube-front`, `-tube-back` |
+
+`metro: null` leaves the metro out. For a track of another shape, call `metro.build(s, n, name, plan.hung)` and
+`metro.show(train, clock, add, name, walker, plan.hung)` with a `name(part)` of your own, or write another.
 
 ## `looks`: facts about its sprites (shapes.js, daylight.js, snow.js)
 
