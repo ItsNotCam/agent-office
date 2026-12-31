@@ -19,5 +19,5 @@ export const paint = {
   paving: [[0x34333f, 0x393945, 0x474755, 0x23222b, 0x4b4840], [0x56566a, 0x5e5f74, 0x9091a6, 0x3b3b4a, 0xe8c266]], dirt: 0x4a4234,
   rails: {sleeper: 0x64503f, rail: 0xaab0c0, cope: 0xaaa190, ballast: [0x3b3841, 0x45414a]},
   bridge: {stone: [0x8d8577, 0x7b7468, 0x69635a], dim: [0x4a4640, 0x3f3b37]},  // its wall in front, and the one behind it
-  scatter: null, grows: ['tree', 'bush', 'sheep'], over: null, streets: null, railway: null,
+  scatter: null, grows: ['tree', 'bush', 'sheep'], over: null, streets: null, lamps: true, railway: null,
 };

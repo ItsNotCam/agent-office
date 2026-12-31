@@ -40,7 +40,7 @@ export const lighthouse = () => carve(0, ...BEACON);
 
 // A few white dots in two lines behind a boat, that way round.
 const wakes = [];
-function wake(turn) {
+export function wake(turn) {
   const k = (Math.round(turn / Math.PI * 16) % 32 + 32) % 32;
   if (wakes[k]) return wakes[k];
   const R = 26, img = sheetOf(2 * R, R + 4), c = img.getContext('2d'), [co, si] = [Math.cos(k * Math.PI / 16), Math.sin(k * Math.PI / 16)];

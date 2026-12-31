@@ -8,7 +8,6 @@ import {PITCH, clear, reach} from './traffic.js';
 import {hung} from './trains.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
-export const ONE = biome().city.one;  // for towns.js, until it asks the biome
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
 
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'}, WORST = ['red', 'on', 'calm', 'off'];

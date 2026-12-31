@@ -13,17 +13,30 @@ document.body.append(document.getElementById('cab')), document.getElementById('c
 localStorage.clear(), localStorage.setItem('biome', BIOME);
 const {sheet, ready} = await import('/scene.js');
 await ready;
-const [map, city, plots, {families}, daylight, cab, trains] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js'].map(m => import(m)));
+const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js', '/weather.js', '/biomes.js'].map(m => import(m)));
+const {tint, draw} = biome(BIOME).air;
 const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}); };
 const wanted = name => !ONLY || ONLY.some(o => name.includes(o));
-// A part of a scene, [left, top, right, bottom], `times` as large.
+// What the biome has in the air, over the picture and in its light, as sky.js does it.
+function airy(s, part, times) {
+  const {canvas} = s, over = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), c = over.getContext('2d'), [x, y] = part.map(v => v * times), veil = s.hour && (s.site ? daylight.now : s.hour).veil;
+  c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now), c.restore();
+  if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, canvas.width, canvas.height);
+  const both = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), k = both.getContext('2d');
+  k.drawImage(canvas, 0, 0), k.drawImage(over, 0, 0);
+  return both;
+}
+// A part of a scene, [left, top, right, bottom], `times` as large. Where the biome has a light of its own, that's on it by day too.
 async function shot(name, s, part, times = 1) {
   if (!wanted(name)) return;
   const [l, t, r, b] = part.map(Math.round);
   Object.assign(s, {part: [l, t, r, b], reach: s.site ? undefined : [l, t, r, b], times, zoom: times}), Object.assign(s.canvas, {width: (r - l) * times, height: (b - t) * times});
-  s.draw(), await put(name, s.canvas);
+  if (tint && !s.site) s.hour = daylight.inCity();
+  else if (tint) s.hour ??= daylight.hour;
+  s.draw(), await put(name, draw ? airy(s, [l, t], times) : s.canvas);
 }
 const light = kind => { daylight.pick(kind), daylight.step(9), daylight.step(9); };
+if (tint) light('day');
 
 const STATES = ['working', 'idle', 'needs', 'working', 'dormant', 'thinking', 'working', 'quiet', 'failed', 'working'], NAMES = ['web-shop', 'sales-reports', 'docs-site', 'photo-library', 'atlas', 'inbox', 'garden', 'radio', 'ledger', 'compass', 'harbour', 'kiln'];
 const repos = n => NAMES.slice(0, n).map((name, i) => { const k = [9, 6, 4, 3, 3, 2, 2, 1, 1, 1, 5, 2][i]; return {key: `/src/${name}`, k, states: Array.from({length: k}, (_, j) => STATES[(i * 3 + j) % 10]), run: {busy: (i * 5) % 4, failed: +(i === 4)}}; });

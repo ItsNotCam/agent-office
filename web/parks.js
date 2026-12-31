@@ -13,10 +13,10 @@ const block = v => Math.floor(v / PITCH), inside = v => v - block(v) * PITCH, ro
 
 // Joins blocks of an n by n city and the ring around it. `taken` says which ones have to stay as they are.
 // It goes by where a block is, counted with `from`, so that parks mostly stay as chats come and go.
-export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes'], dicedAs = {}} = {}) {
+export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes'], dicedAs = {}, apart = null} = {}) {
   const free = new Map(), of = new Map(), all = [], roll = (p, k) => dice(`${p[0] + from},${p[1] + from} ${k}`);
   for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) if (!taken(i, j)) free.set(`${i},${j}`, [i, j]);
-  const rail = (p, q) => p[0] === q[0] && p[1] + q[1] === 2 * n - 1;  // the metro runs along that street
+  const rail = (p, q) => p[0] === q[0] && p[1] + q[1] === 2 * n - 1 || !!apart?.(p, q, from);  // the metro runs along that street, and the biome may want others to stay
   for (const p of [...free.values()].sort((p, q) => roll(p, 'turn') - roll(q, 'turn'))) {
     if (of.has(`${p}`)) continue;
     const cells = [p], most = SIZES[Math.floor(roll(p, 'size') * SIZES.length)], fits = q => {

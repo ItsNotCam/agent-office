@@ -235,11 +235,13 @@ function pool(r, much, deep = false, cool = false) {
   k.drawImage(small, 0, 0, w * DOT, h * DOT);
   return pools[id] = out;
 }
+// The streets that have lamps along them, if there are any.
+export const lamplit = ({biome: key, streets}) => { const {paint} = biome(key); return paint.lamps && paint.streets !== false ? streets : []; };
 // Every lamp of the cities that are awake, as {x, y, img, at}, where `at` is when it comes on: street by street, from one end to the other.
 const lamps = new WeakMap();
 function lampsOf({left, top, site: {all: cities, rail, land}}) {
   if (lamps.has(land)) return lamps.get(land);
-  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), cool: () => pool(r, much, deep, true), at});
+  const {high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), cool: () => pool(r, much, deep, true), at});
   for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
   // What the windows and doors throw onto the ground, in front of the two walls that show.
   for (const lot of land.lots ?? []) {
@@ -249,7 +251,7 @@ function lampsOf({left, top, site: {all: cities, rail, land}}) {
     add((l + r) / 2, b + .6, size, tall ? .34 : .28, when, true);
     add(r + .6, (t + b) / 2, size, tall ? .22 : .18, when, true);
   }
-  streets.forEach((s, n) => {
+  lamplit(land).forEach((s, n) => {
     if (!awake.has(s.key)) return;
     const line = s.points.filter(p => Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until), first = dice(`${s.key} street ${n}`) * .7;
     for (let k = 5; k < line.length - 1; k += 13) {  // by turns on either side of the street

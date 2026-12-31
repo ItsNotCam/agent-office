@@ -79,7 +79,8 @@ likes: without one, it's water.
 | `scatter: null` or `function*(land, hidden, plain)` | what grows and stands out there, as `[u, v, sprite or picture, height]` |
 | `grows` | the sprites that `scatter` uses |
 | `over: null` or `(c, land) => …` | draws on the land before anything stands on it |
-| `streets: null`, `false` or `function*(land, take, tools)` | the streets and squares on the flat map, instead of the meadow's, or none at all. See below |
+| `streets: null`, `false` or `function*(land, take, tools)` | the streets and squares on the flat map, instead of the meadow's, or none at all, on the map and from a train. See below |
+| `lamps` | whether there are lamps along the streets, whose light lies on the map at night and which a train passes. Without streets there are none |
 | `railway: null` or `function*(land, tools)` | draws the bridges and the track, instead of the meadow's. See below |
 
 A biome that has a `pick` of its own needs a `coarse` of its own too, and `quick: null`, or it'd get the meadow's. `inks` has to hold the colours
@@ -95,7 +96,7 @@ and `footprint(lot)`, `outside(points)`, `box(points, grow, dot)` and `grain(x, 
 Its `tools` are `spot(u, v, colour, fade)`, which sets a dot, `glow`, so that `land.field(glow, u, v)` is how much to fade it there, `pack([r, g, b])`,
 which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the trains hang from a beam, as there's only the beam's shadow then.
 
-`streets` and `railway` are about the map only. What a train's passengers see of them is up to `train`.
+`railway`, and `streets` when it's a function, are about the map only. What a train's passengers see of them is up to `train`.
 
 ## `map`: what stands and moves on it (map.js, cab.js)
 
@@ -151,6 +152,7 @@ biome's map.
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `tunnel` | which sort of mountain is over the tunnels |
 | `stand: null` or `(tools, map) => …` | what else stands there |
+| `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
@@ -261,11 +263,11 @@ With no arguments it's the meadow's. A name is that of a sprite, and null leaves
 | option | |
 |---|---|
 | `tiles` | other names for `road`, `zebra`, `pave`, `grass`, `dirt`, `water` and `bank`. `road-x` and the like keep their ending if there's such a sprite |
-| `props` | other names for what stands about: `tree`, `bush`, `bench-r`, `pond`, `court`, `bays`, `low-…`, parked cars and `metro-…` |
+| `props` | other names for what stands about: `tree`, `bush`, `bench-r`, `pond`, `court`, `bays`, `low-…`, parked cars and `metro-…`. Or `(x, y) => name`, by where it stands |
 | `low` | six small buildings for empty blocks and parks of homes |
 | `outside` | `(i, j, from, inTown, {low, cars}) => {ground, lake, put: [{name, x, y, z}]}`: what's on a block that's neither a building's nor in a park |
-| `parks` | `{kinds, edge}`: the kinds of park in the city and past its edge, from `lake`, `woods`, `green`, `garden`, `pitch`, `cars` and, past the edge, `homes`. `dicedAs: {kind: name}` rolls a kind's dice under another name, which changes where it comes up |
-| `beyond` | `(x, y, past, plan) =>` another tile for one that's `past` tiles outside the city, `''` to leave it bare, or nothing to keep it. Where it answers, nothing stands or drives |
+| `parks` | `{kinds, edge}`: the kinds of park in the city and past its edge, from `lake`, `woods`, `green`, `garden`, `pitch`, `cars` and, past the edge, `homes`. `dicedAs: {kind: name}` rolls a kind's dice under another name, which changes where it comes up. `apart: (p, q, from) => bool` keeps the street between two blocks from being swallowed by a park |
+| `beyond` | `(x, y, past, plan) =>` another tile for one that isn't the buildings' own, `''` to leave it bare, or nothing to keep it. `past` is how many tiles it is outside the grid, below 0 inside. Where it answers, nothing stands or drives, there are no parks, and streets that only led there are grass. So the city can be of any shape, as the archipelago's is |
 | `vehicles` | `{car, moto, bus, parked}`: lists of names, of which `-ul`, `-ur`, `-dl` and `-dr` are the sprites |
 | `walkers` | what people's sprites begin with: `walker-<0…3>-<0|1>` |
 | `trees`, `lamps` | the small tree and the lamp by every building |

@@ -59,16 +59,33 @@ function street(x, y, {arms, shut}) {
   return 'pave';
 }
 
+// Which streets are left when the city ends at `gone` tiles, like `join` says it: one is shut from the block where it ends, and so is one that only leads there.
+function through(n, {shut, ...rest}, gone) {
+  const ends = new Set(), is = (way, k, b) => shut(way, k, b) || ends.has(`${way} ${k} ${b}`);
+  for (const way of ['x', 'y']) for (let k = -2; k <= n; k++) for (let b = -2; b <= n + 1; b++) {
+    const across = k * PITCH + 6, along = b * PITCH;
+    if ([0, 1, 2, 3, 4].some(v => way === 'x' ? gone(along + v, across) : gone(across, along + v))) ends.add(`${way} ${k} ${b}`);
+  }
+  for (let more = true; more;) {
+    more = false;
+    for (let i = -2; i <= n; i++) for (let j = -2; j <= n; j++) {
+      const open = [['x', j, i], ['x', j, i + 1], ['y', i, j], ['y', i, j + 1]].filter(arm => !is(...arm));
+      if (open.length === 1) ends.add(open[0].join(' ')), more = true;
+    }
+  }
+  return {...rest, shut: is, arms: (i, j) => [is('x', j, i), is('x', j, i + 1), is('y', i, j), is('y', i, j + 1)].filter(gone => !gone).length};
+}
+
 // ---------- the ground ----------
 
 // What a biome may want different, each with the meadow's. A name is that of a sprite, and null leaves the thing out.
 export function streets({
   tiles = {},  // other names for road, zebra, pave, grass, dirt, water, bank
-  props = {},  // other names for what stands about: tree, bush, bench-r, pond, court, bays, low-…, and the metro's metro-…
+  props = {},  // other names for what stands about: tree, bush, bench-r, pond, court, bays, low-…, and the metro's metro-…. Or (x, y) => name, by where it is
   low,  // the small buildings on empty blocks and in parks of homes, instead of the meadow's
   outside = block,  // what's on a block that's neither a building's nor in a park
-  parks = {},  // {kinds, edge}: which kinds of park there are in the city and past its edge, see parks.js
-  beyond = null,  // (x, y, past, plan) => another tile for one that many tiles past the city's edge, '' to leave it bare, or nothing to keep it
+  parks = {},  // {kinds, edge, apart}: which kinds of park there are in the city and past its edge, and which blocks can't be joined, see parks.js
+  beyond = null,  // (x, y, past, plan) => another tile for one off the buildings' own, '' to leave it bare, or nothing to keep it. `past` is how many tiles it is past the city's edge, below 0 inside
   vehicles = {...LOOKS, parked: CARS},  // {car, moto, bus, parked}: what drives, and what stands in car parks
   walkers = 'walker',
   trees = 'tree-small',  // by every building
@@ -77,7 +94,7 @@ export function streets({
   signals = 'signal',
   metro: rail = 'metro',
 } = {}) {
-  const names = {...TILES, ...tiles}, prop = name => name in props ? props[name] : name, drives = vehicles ?? {}, cars = drives.parked ?? [];
+  const names = {...TILES, ...tiles}, prop = (name, x = 0, y = 0) => { const as = name in props ? props[name] : name; return typeof as === 'function' ? as(x, y) : as; }, drives = vehicles ?? {}, cars = drives.parked ?? [];
   const part = what => prop(`${rail}-${what}`);  // a sprite of the metro
   // A tile's own name, or the biome's for it. `road-x` and the like keep their ending where the biome's has one.
   const tile = name => {
@@ -88,16 +105,17 @@ export function streets({
 
   return (s, plan) => {
     const {n, dc, used, from, W, mid, to} = plan, stop = rail ? `${metro.station(n)}` : '';
-    const joined = join(n, from, (i, j) => used.has(`${i},${j}`) || `${i},${j}` === stop, parks), key = `${plan.biome} ${n} ${joined.key}`;
-    if (rail && (train?.n !== n || train.biome !== plan.biome)) train = Object.assign(new metro.Metro(n), {biome: plan.biome});
-    if (traffic?.key !== key) traffic = Object.assign(new Traffic(n, joined.shut, {looks: drives, walkers: !!walkers, stops: !!stops}), {key});
-    const sim = traffic;
     const sides = v => [Math.floor(v / PITCH), Math.floor((v + 2) / PITCH)], mine = (x, y) => sides(x).some(i => sides(y).some(j => used.has(`${i},${j}`)));  // a street belongs to the blocks on both sides
     // What's there instead, past the city's edge: a tile's name, '' for nothing at all, or null when it's as it would be anyway.
     const over = (x, y) => {
-      const past = Math.max(-x, -y, x - W + 1, y - W + 1), other = past > 0 && !mine(x, y) ? beyond?.(x, y, past, plan) : null;
+      const other = beyond && !mine(x, y) ? beyond(x, y, Math.max(-x, -y, x - W + 1, y - W + 1), plan) : null;
       return other || other === '' ? other : null;
     };
+    const gone = (x, y) => over(Math.floor(x), Math.floor(y)) !== null;  // nothing drives where the city has ended
+    const parted = join(n, from, (i, j) => used.has(`${i},${j}`) || `${i},${j}` === stop || gone(i * PITCH + 2, j * PITCH + 2), parks), joined = beyond ? through(n, parted, gone) : parted, key = `${plan.biome} ${n} ${joined.key} ${beyond ? [...used].join(' ') : ''}`;
+    if (rail && (train?.n !== n || train.biome !== plan.biome)) train = Object.assign(new metro.Metro(n), {biome: plan.biome});
+    if (traffic?.key !== key) traffic = Object.assign(new Traffic(n, joined.shut, {looks: drives, walkers: !!walkers, stops: !!stops}), {key});
+    const sim = traffic;
     const lay = (name, x, y) => { if (name) s.lay(name, x, y); };
     const stand = (name, x, y, z) => name && plan.stand(name, x, y, z);
     for (let x = -2; x < W + 2; x++) for (let y = -2; y < W + 2; y++) if (mine(x, y)) lay(tile(street(x, y, joined)), x, y);  // up to and with the streets around it
@@ -108,7 +126,7 @@ export function streets({
       const flat = [], put = [], seen = new Set(), get = (key, make) => {
         if (!made.has(key)) {
           const {put: all, ...rest} = make();
-          made.set(key, {...rest, put: all.flatMap(p => { const name = prop(p.name); return name && over(Math.floor(p.x + .5), Math.floor(p.y + .5)) === null ? [{...p, name}] : []; })});
+          made.set(key, {...rest, put: all.flatMap(p => { const name = prop(p.name, p.x, p.y); return name && over(Math.floor(p.x + .5), Math.floor(p.y + .5)) === null ? [{...p, name}] : []; })});
         }
         if (!seen.has(key)) seen.add(key), put.push(...made.get(key).put);
         return made.get(key);
@@ -119,6 +137,7 @@ export function streets({
         if (past !== null) return past;
         const park = joined.on(x, y), i = Math.floor(x / PITCH), j = Math.floor(y / PITCH);
         if (park) return get(park, () => furnish(park, joined.on, {cars, low})).ground(x, y);
+        if (beyond && (road(x) && road(y) ? !joined.arms(i, j) : road(x) ? joined.shut('y', i, j) : road(y) && joined.shut('x', j, i))) return 'grass';  // a street that led nowhere
         if (road(x) || road(y)) return street(x, y, joined);
         const {lake, ground} = get(`${i},${j}`, () => `${i},${j}` === stop ? SQUARE(i, j) : outside(i, j, from, Math.min(i, j) >= 0 && Math.max(i, j) < n, {low, cars}));
         return lake && inner(x) && inner(y) ? 'water' : ground;
@@ -162,7 +181,6 @@ export function streets({
     const moving = () => {
       for (const [j, way, t] of poles) t.name = `${signals}-${sim.shows(j, way)}`;
       const out = [], add = (name, x, y, z, mid, fade = 1) => out.push({name, x, y, z, order: mid, moves: true, fade});
-      const gone = (x, y) => over(Math.floor(x), Math.floor(y)) !== null;  // nothing drives where the city has ended
       for (const l of sim.lanes) for (const v of l.all) {
         const {x, y, dir} = sim.spot(l, v), past = Math.max(-x, -y, x - W, y - W);  // tiles past the chats' part of town, where traffic is dimmed like the rest
         const fade = clear(n, x + .5, y + .5) * (1 - .5 * Math.max(0, Math.min(1, (past - 1) / 4))) * (1 - .6 * far(x + .5, y + .5)), slack = v.kind === 'bus' ? 0 : .06;

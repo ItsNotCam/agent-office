@@ -54,6 +54,9 @@
 //            trains run, in tiles), `inside(d)` (how far into a tunnel that is, below 0 outside), `mouths` ([x, y, z, way out] of each end of
 //            one), `shady` (shadows, as [x, y, wide, high]) and `outcrops`: what paint.scatter yields with a `kind`, as [x, y, picture],
 //            which only this builds
+//   streets  null, or (c, land, usual) => …, which draws the paving and the streets as they lie, from right above: on a canvas `c` with a tile for
+//            its unit, see-through where there's only ground. usual() draws the meadow's, in the colours of `paint`. With paint.streets false
+//            there are none here either
 //   railway  null, or (tools, map) => …, which lays the line in place of the rails, banks, bridges and, for trains that hang, the beam and
 //            its pylons. It has the same `tools`, but `shady` and `outcrops` are still empty. tools.railway() lays the rails, banks and bridges,
 //            and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
@@ -208,6 +211,7 @@ export default {
     bush: {size: 1, what: 1, reach: [.56, .56], shadow: [.3, .3]},
   },
   stand: null,
+  streets: null,
   railway: null,
   platform: null,
   mouth: null,

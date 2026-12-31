@@ -2,12 +2,11 @@
 import {WHERE} from './atlas.js';
 import {biome, central} from './biomes.js';
 import {CELL, rgb, rng} from './ground.js';
-import {glowing} from './daylight.js';
+import {glowing, lamplit} from './daylight.js';
 import {DECK, HALF as PIER, STAGE_AT} from './isles.js';
 import {AIR, BEAM, CONCRETE, FORK, FRAME, KEEL, PROPS, SIDE, STEEL, TEAL, TOP as HELD, arm, behind, posts, stem} from './monorail.js';
 import {scatter} from './paint.js';
-import * as shapes from './shapes.js';
-import {faces} from './shapes.js';
+import {faces, grounded} from './shapes.js';
 import {dice} from './traffic.js';
 import {CAR, MOUTH, WARM, gate} from './voxel.js';
 
@@ -433,8 +432,8 @@ function ground(map, past) {
 }
 
 // The streets, squares and fields from right above, see-through where there's only grass. `of` is [left, top, wide, high] in tiles.
-function streets({biome: key, X, Y, yards, streets, fields}) {
-  const {paving: PAVING, dirt: DIRT, crops: CROPS} = biome(key).paint;
+function streets(land) {
+  const {biome: key, X, Y, yards, streets, fields} = land, {paint: {paving: PAVING, dirt: DIRT, crops: CROPS, streets: bare}, train: {streets: own}} = biome(key);
   const span = f => { let [lo, hi] = [Infinity, -Infinity]; for (const v of f) lo = Math.min(lo, v), hi = Math.max(hi, v); return [lo, hi]; }, [[l, r], [t, b]] = [span(X), span(Y)];
   const S = Math.min(10, 4096 / Math.max(r - l, b - t)), canvas = blank(Math.ceil((r - l) * S), Math.ceil((b - t) * S)), c = canvas.getContext('2d');
   c.setTransform(S, 0, 0, S, -l * S, -t * S);
@@ -454,21 +453,24 @@ function streets({biome: key, X, Y, yards, streets, fields}) {
     ink.setTransform(new DOMMatrix().scale(1 / S));
     return ink;
   });
-  for (const [x, y, r, awake] of yards) c.fillStyle = slabs[+!!awake], c.beginPath(), c.arc(x, y, r, 0, 7), c.fill();
-  const stroke = (s, paved, wide, ink, dash = []) => {
-    c.strokeStyle = ink, c.lineWidth = wide, c.setLineDash(dash), c.beginPath();
-    let on = false;
-    for (const [x, y] of s.points) {
-      const now = Math.hypot(x - s.mid[0], y - s.mid[1]) < s.until === paved;
-      if (now) on ? c.lineTo(x, y) : c.moveTo(x, y);
-      on = now;
-    }
-    c.stroke();
+  const usual = () => {  // the paving and the streets
+    for (const [x, y, r, awake] of yards) c.fillStyle = slabs[+!!awake], c.beginPath(), c.arc(x, y, r, 0, 7), c.fill();
+    const stroke = (s, paved, wide, ink, dash = []) => {
+      c.strokeStyle = ink, c.lineWidth = wide, c.setLineDash(dash), c.beginPath();
+      let on = false;
+      for (const [x, y] of s.points) {
+        const now = Math.hypot(x - s.mid[0], y - s.mid[1]) < s.until === paved;
+        if (now) on ? c.lineTo(x, y) : c.moveTo(x, y);
+        on = now;
+      }
+      c.stroke();
+    };
+    for (const s of streets) stroke(s, false, .6, css(DIRT)), stroke(s, true, 3, slabs[+!!s.awake]);
+    for (const [k, wide] of [[2, 1.44], [3, 1.2]]) for (const s of streets) stroke(s, true, wide, css(PAVING[+!!s.awake][k]));
+    c.lineCap = 'butt';
+    for (const s of streets) stroke(s, true, .07, css(PAVING[+!!s.awake][4]), [.5, .5]);
   };
-  for (const s of streets) stroke(s, false, .6, css(DIRT)), stroke(s, true, 3, slabs[+!!s.awake]);
-  for (const [k, wide] of [[2, 1.44], [3, 1.2]]) for (const s of streets) stroke(s, true, wide, css(PAVING[+!!s.awake][k]));
-  c.lineCap = 'butt';
-  for (const s of streets) stroke(s, true, .07, css(PAVING[+!!s.awake][4]), [.5, .5]);
+  own ? own(c, land, usual) : bare !== false && usual();
   return {canvas, of: [l, t, canvas.width / S, canvas.height / S]};
 }
 
@@ -548,7 +550,7 @@ export function build(map, names, things = [], up = 0) {
   poles.forEach((ends, n) => { const next = poles[n + 1]; if (ends && next) ends.forEach((a, k) => wire(small, a, next[k])); });
 
   // Lamps along the streets that are awake, by turns on either side, and the light under each.
-  for (const [n, s] of land.streets.entries()) {
+  for (const [n, s] of lamplit(land).entries()) {
     if (!s.awake) continue;
     const paved = s.points.filter(p => Math.hypot(p[0] - s.mid[0], p[1] - s.mid[1]) < s.until), first = dice(`${s.key} street ${n}`) * .7;
     const lit = [];
@@ -746,8 +748,8 @@ export function sorted(scene) {
   return sets;
 }
 // The houses among them. The map has them a pixel above the land, which would show from down here, so the walls of those that stand right on it go on
-// into the ground. Which those are is a fact about a sprite that shapes.js has from the biomes. The pattern stands in for it until it does.
-const grounded = shapes.grounded ?? (name => /^low-|-base$|^dc(-hot)?$/.test(name)), DEEP_IN = .15;
+// into the ground.
+const DEEP_IN = .15;
 export function houses(scene, all, far = false) {
   const mesh = new Mesh();
   mesh.plants = biome(scene.site.land.biome).train.plants;

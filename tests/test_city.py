@@ -73,6 +73,42 @@ for (const [k] of BIOMES) {
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 
+# The city on an island, of every size there may be: the buildings and what drives are on land or on the bridge, and the boats at sea.
+ISLAND = """
+import {biome} from '/biomes.js';
+import {build} from '/city.js';
+import {families} from '/families.js';
+import {spread} from '/plots.js';
+import {ready} from '/scene.js';
+await ready;
+const bad = new Set(), say = m => bad.add(m), kit = biome('archipelago').city, usual = kit.ground;
+const chats = [...Array(40).keys()].map(k => ({id: `c${k}`, title: `${k}`, state: 'working', from: null, agents: []}));
+for (const count of [0, 1, 2, 5, 12, 40]) {
+  const fams = families(chats.slice(0, count)), {n, dc, at, look} = spread(fams, false, null, 'archipelago');
+  const blocks = fams.map(([[c]]) => ({id: c.id, group: c.id, style: look[c.id], i: at[c.id][0], j: at[c.id][1], floors: ['on']}));
+  const s = build(document.createElement('canvas'), n, dc, blocks, [], null, 'archipelago'), c = s.backdrop.getContext('2d'), [l, t, r, b] = s.bounds;
+  const pixels = c.getImageData(0, 0, s.backdrop.width, s.backdrop.height).data, tiled = new Set([...s.floor, ...s.land(l, t, r, b)].filter(f => !f.z).map(f => `${Math.floor(f.x)} ${Math.floor(f.y)}`));
+  const wet = (x, y) => {  // how the picture of the sea is there: blue, or sand
+    const u = Math.floor((s.left + (x - y) * 16 - l) / (r - l) * s.backdrop.width), v = Math.floor((s.top + (x + y) * 8 - t) / (b - t) * s.backdrop.height), at = (v * s.backdrop.width + u) * 4;
+    return !tiled.has(`${Math.floor(x)} ${Math.floor(y)}`) && pixels[at + 2] > pixels[at];
+  };
+  for (const [i, j] of [dc, ...blocks.map(b => [b.i, b.j])]) for (const u of [-1, 6]) for (const v of [-1, 6]) if (wet(i * 7 + u, j * 7 + v)) say(`${count} chats: a building stands in the sea`);
+  const boats = new Set();
+  for (let k = 0; k < 1500; k++) {
+    s.step(.1);
+    for (const f of s.moving) {
+      const name = f.name ?? 'boat', x = f.x + (f.name ? .5 : 0), y = f.y + (f.name ? .5 : 0);
+      if (![x, y, f.fade ?? 1].every(Number.isFinite)) say(`${count} chats: ${name} is nowhere`);
+      else if (/^(car|bus|moto|walker)/.test(name) && ![0, .06].some(d => tiled.has(`${Math.floor(x + d)} ${Math.floor(y + d)}`))) say(`${count} chats: ${name} is in the sea`);
+      else if (!f.name && tiled.has(`${Math.floor(x)} ${Math.floor(y)}`)) say(`${count} chats: a boat is on land`);
+      if (!f.name) boats.add(f.img ?? f.key);
+    }
+  }
+  if (!boats.size) say(`${count} chats: there are no boats`);
+}
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 # Made-up cities, with buildings on random blocks: [how wide, its parks, what to call it, the blocks with buildings].
 CITIES = """
 import {join, furnish} from '/parks.js';
@@ -161,6 +197,7 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 HOOKS = """
 import {biome, looks, BIOMES} from '/biomes.js';
 import {build} from '/city.js';
+import {lamplit} from '/daylight.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
 import {floorsOver, streets} from '/streets.js';
@@ -200,6 +237,25 @@ for (const there of ['dirt', '']) {
   if (driving.length) say(`past the edge, with '${there}', there are still ${driving.map(f => f.name)}`);
 }
 
+// Or in the midst of the city, which can so have any shape: nothing stands or drives there, nor do streets lead there.
+for (const from of [0, 6, 13]) {
+  const blank = (x, y) => x - y > from || y - x > from + 4, grove = new Set();
+  kit.ground = streets({beyond: (x, y) => blank(x, y) ? '' : null, metro: null, props: {tree: (x, y) => { const name = (x + y) % 2 < 1 ? 'bush' : 'core'; grove.add(name); return name; }}});
+  const s = city('meadow', 0), near = (x, y) => blocks.some(b => x >= b.i * 7 - 2 && x < b.i * 7 + 7 && y >= b.j * 7 - 2 && y < b.j * 7 + 7) || x >= dc[0] * 7 - 2 && x < dc[0] * 7 + 7 && y >= dc[1] * 7 - 2 && y < dc[1] * 7 + 7;
+  const bad = f => blank(Math.floor(f.x + .5), Math.floor(f.y + .5)) && !near(Math.floor(f.x + .5), Math.floor(f.y + .5)), out = s.land(...s.bounds).filter(bad);
+  if (out.length) say(`ending at ${from}, there's still ${[...new Set(out.map(f => f.name))]}`);
+  if (grove.size !== 2 || out.some(f => f.name.startsWith('tree'))) say(`ending at ${from}, the trees are ${[...grove]}`);
+  let drives = 0;
+  for (let k = 0; k < 1200; k++) {
+    s.step(.1);
+    const now = s.moving.filter(f => /^(car|bus|moto|walker)/.test(f.name));
+    drives += now.length;
+    const lost = now.find(f => bad(f) && bad({x: f.x + .06, y: f.y + .06}));  // cars are drawn that much to the side
+    if (lost) say(`ending at ${from}, there's still ${lost.name} on the way`);
+  }
+  if (!drives) say(`ending at ${from}, nothing drives at all`);
+}
+
 // A biome's own small houses stand on the empty blocks and in the parks of homes, instead of the meadow's.
 kit.ground = streets({low: ['core'], metro: null});
 const houses = rest(city());
@@ -220,6 +276,15 @@ if (wide.w !== narrow.w + 400 || wide.h !== narrow.h + 250) say(`widened to ${[w
 if (!moved(narrow.bounds, wide.bounds)) say('the edge of the drawing stays behind');
 if (!moved([narrow.fade.x, narrow.fade.y], [wide.fade.x, wide.fade.y])) say('the dark stays behind');
 for (const id in narrow.tops) if (!moved(narrow.box(id), wide.box(id)) || !moved(narrow.spot(...narrow.tops[id].at), wide.spot(...wide.tops[id].at))) say(`the building of ${id}, or its sign, is left behind`);
+
+// Without streets there are no lamps along them either, on the map or from a train.
+const {paint} = biome('meadow'), street = [{x: 0, y: 0}], lit = () => lamplit({biome: 'meadow', streets: street}).length;
+if (!lit()) say('the meadow has no lamps along its streets');
+paint.streets = false;
+if (lit()) say('lamps without streets');
+paint.streets = null, paint.lamps = false;
+if (lit()) say('lamps that were left out');
+paint.lamps = true;
 
 // What moves carries on when a city is drawn again, but not into another biome, which has the same ground hook or one of its own.
 kit.ground = usual;
@@ -254,6 +319,9 @@ class CityTest(unittest.TestCase):
 
     def test_a_biome_can_change_all_of_it(self):
         result(self, HOOKS)
+
+    def test_a_city_on_an_island_keeps_to_the_land(self):
+        result(self, ISLAND)
 
 
 if __name__ == "__main__":
