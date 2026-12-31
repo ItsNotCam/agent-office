@@ -12,6 +12,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
                  train.js      how it looks from a train
                  city.js       the city you zoom into: its buildings, its plan, what joins them, and all that's round them
                  sprites.js, sprites.webp      its own sprites and where each is, both written by pixel/build.py
+                 sprites-….webp                more of them, only loaded once something draws one
                  looks.js      facts about its sprites: their shape in 3D, their lights, where snow lies
                  air.js        its light and its weather
                  plane.js      the plane that flies over it, and that you can ride in
@@ -73,6 +74,12 @@ biome on show. On the page the two are one canvas, `sheet` in `sheet.js`, with t
 - **At most 8192 rows for the train view**: what all share and a biome's own are one picture on the graphics card, and many take none higher. The build says how many you have and stops
   when it's too many. What all share takes about 3600, and the six with sprites of their own 500 to 1500 each. Large pictures that the train view builds as shapes don't count:
   name them in `SOLID` in `pixel/build.py`, and they go below the rest.
+- **Large pictures of which a map only needs some, and what only shows inside a place**, can wait in files of their own, `sprites-<part>.webp`: name them in `APART` in `pixel/build.py`, and in `SOLID` too,
+  as the train view never has them. Nothing else has to be done: drawing such a sprite asks for its part. A scene isn't drawn before all it shows is there, so nobody sees a gap, and a new map only takes
+  the place of the old one then. If a part can't be loaded, the rest is drawn without it, and it's asked for again after 5 seconds. Only what a scene gets later, such as someone who walks in, is left out for a moment.
+  How large one is `WHERE` says from the start, but it's only on the sheet once `here(name)` says so. The worker that paints the map never loads any, so none may be in `paint.grows`.
+  Whoever draws from the sheet without a scene asks `lacks(name)` first or waits for `need(names)`. Whatever has a copy of all of the sheet drops it in `grown(…)`, as the sheet is higher then, and a pattern that
+  goes by a sprite's row takes `rowOf(name)`, as parts lie on the sheet in the order they came. The wasteland's vaults and large places are such parts: its sheet has 257 KB from the start, and 479 KB wait.
 - `sheet.js` changes the biome: `change(key)` waits for the picture, and only then is anything different on the page. If it doesn't load, the old biome stays and the page says so. Whatever
   keeps a **copy of the sheet**, or of a part of it by its place, has to drop it in `renewed(…)`. `tests/test_sheet.py` goes from each biome to every other and finds those that don't.
 - Several can draw at the same time, each in their own biome: the build only writes the files of a biome whose sprites have changed. After a merge, build once more.

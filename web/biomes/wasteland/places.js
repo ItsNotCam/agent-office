@@ -30,14 +30,14 @@ const arc = (r, a, b, by, v = 0) => { const n = max(1, round(r * (b - a) * PI / 
 // ---------- a vault: a hill of boulders, and one door ----------
 
 const MOUNT = [1, 3, 6, 10, 16];
-const best = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off', hill = size => `hill${size}-off`;
+const best = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off', hill = size => `mound${size}`;
 const ramp = size => size ? [-wide(hill(size)) * .33, high(hill(size)) * .4] : [-wide(hill(0)) * .2, high(hill(0)) * .5];  // where one comes out of it
 const shelter = {
   often: 5,
   towns: {hut: false, grown: k => step(MOUNT, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(hill(size))) + .4, up: high(hill(size)) + 10})},
   map: {town(tools, c, {looks}) {
     const put = placer(tools, c), [u, v] = ramp(c.size);
-    put(`hill${c.size}-${best(looks)}`, 0, 0);
+    put(hill(c.size), 0, 0), put(`hill${c.size}-${best(looks)}`, 0, 0, .001);  // the boulders, and over them the door
     return {top: high(hill(c.size)) + 6, hut: spot(c, u, v + 20, tools.ground)};
   }},
 };
@@ -129,7 +129,7 @@ for (const [name, kind] of Object.entries({crater, fair, settlement, shanty})) k
 export const kinds = {shelter, crater, fair, settlement, shanty};
 // How far a place reaches, for whoever flies over it, as shapes.js builds it. All of it is told in small squares, each as high as what's there, as the ship goes round large ones and would leave the place out.
 export const over = c => {
-  const name = {shelter: `hill${c.size}-off`, crater: `bowl${c.size}`, fair: `park${c.size}`, settlement: walls(c.key, c.size)}[c.kind], W = name ? wide(name) / 16 : 0, R = W * .345, out = [];
+  const name = {shelter: `mound${c.size}`, crater: `bowl${c.size}`, fair: `park${c.size}`, settlement: walls(c.key, c.size)}[c.kind], W = name ? wide(name) / 16 : 0, R = W * .345, out = [];
   // How high it is at x, y from its middle.
   const hill = (x, y) => {
     const e = hypot((x - y) * Math.SQRT1_2 / .34, (x + y) * Math.SQRT1_2 / .2) / W - .5, door = W * (c.size ? .085 : .1), [u, v] = [x + W * .055, y - W * (c.size ? .14 : .17)];

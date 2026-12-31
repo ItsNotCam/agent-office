@@ -169,6 +169,6 @@ export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null, lights: [.86, .91, .96, 1, 1.03, 1.06, 1.08],
   paving: [[0x6f654c, 0x807558, 0x5d5440, 0x565b60, 0x8d8778], [0x6f654c, 0x807558, 0x5d5440, 0x6c7174, 0xb3a37c]], dirt: 0x5d5039,
   crops: [[0x546638, 0x697d44], [0x80774b, 0x958b5b], [0x40502d, 0x546638], [0x6d584c, 0x54423a]].map(hex), grass: hex([0x595233, 0x6c643e, 0x80774b, 0x958b5b]), water: hex([0x33668f, 0x5b93b6, 0x94c3d6]),
-  scatter, grows: Object.keys(WHERE).filter(name => name.startsWith('ws-m-') && !/-(on|calm|red|off)$/.test(name)),
+  scatter, grows: Object.keys(WHERE).filter(name => /^ws-m-(?!bowl|park|town|yard|mound)/.test(name) && !/-(on|calm|red|off)$/.test(name)),
   over: null, streets, lamps: false, railway,
 };

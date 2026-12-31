@@ -14,7 +14,7 @@ import {FALLS, plane, sized} from './plane.js';
 import {beat, planeOf} from './planes.js';
 import {STEP, timetable} from './railway.js';
 import {Scene} from './scene.js';
-import {loaded, ready as pictured, sheet, sheetFor} from './sheet.js';
+import {loaded, need, ready as pictured, sheet, sheetFor} from './sheet.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
 import {far, settle} from './towns.js';
@@ -88,7 +88,16 @@ function* make(map, awake) {
   yield LAID;
   map.works ??= yield* works(map);
   yield;
-  return Object.assign(yield* cover(painted(map, job, kept, key), map.land), {reach: map.area});
+  const picture = yield* cover(painted(map, job, kept, key), map.land), missing = need(standing(map));
+  if (missing) yield missing;  // the map there was stays until every place on this one is loaded
+  return Object.assign(picture, {reach: map.area});
+}
+// The names of all that stands in its cities, which are built once more for this, where nobody sees them.
+function standing(map) {
+  if (!biome(map.biome).sprites?.partOf.size) return [];
+  const s = new Scene({getContext() {}}, 1, 1);
+  for (const c of map.all) town(s, c, map.cities.find(q => q.key === c.key), map.land, []);
+  return s.things.map(t => t.name).filter(Boolean);
 }
 // The land of a map as a picture: the one that was kept, or a new one.
 function* painted(map, job, kept, key) {

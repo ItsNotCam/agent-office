@@ -2,11 +2,12 @@
 // Game rules only: tiles, things, people who walk, and light. What the agents are doing comes from outside.
 import {SIZE, WHERE} from './atlas.js';
 import {due} from './limits.js';
-import {loaded, renewed, sheet} from './sheet.js';
+import {grew, grown, lacks, loaded, renewed, sheet, waits} from './sheet.js';
 import {during} from './timing.js';
 
 export const TILE = 16, WALK = 2.1;  // tiles a second at an easy pace
 const STEP = 32;  // the canvas moves over the scene in steps of this many pixels, so it isn't moved for every one you scroll
+const gone = t => !t.img && !!t.name && lacks(t.name) || typeof t.dark === 'string' && lacks(t.dark);  // whether what it's drawn with isn't loaded yet, see `lacks` in sheet.js
 const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 
 let dots = null;  // how solid each pixel of the sheet is, to tell what's under the pointer
@@ -52,7 +53,7 @@ function dimmed(name, much) {
   }
   return dim;
 }
-renewed(() => { dots = grey = null, greys.clear(), dusks.clear(); });  // the sprites of another biome are where others were
+for (const when of [renewed, grown]) when(() => { dots = grey = null, greys.clear(), dusks.clear(); });  // the sprites of another biome are where others were, or the sheet is higher than these
 
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
@@ -150,6 +151,7 @@ export class Scene {
   sprite(name, x, y, z = 0, moving = false, from = sheet) {
     const s = WHERE[name];
     if (!s) return;
+    if (lacks(name)) return void this.short?.add(name);
     const [sx, sy, w, h, ax, ay] = s, [a, b] = px(x, y, z), [l, t, r, d] = this.part;
     const u = this.snap(this.left + a - ax, moving), v = this.snap(this.top + b - ay, moving);
     if (u < r && v < d && u + w > l && v + h > t) this.c.drawImage(from, sx, sy, w, h, u, v, w, h);
@@ -230,7 +232,7 @@ export class Scene {
 
   // The same around things that belong together, such as the floors of one building.
   edge(id, parts, glow) {
-    const {c} = this, edge = this.outline(`group ${id}`, this.w, this.h, 2, false, m => {
+    const {c} = this, edge = this.outline(`group ${id} ${grew}`, this.w, this.h, 2, false, m => {
       for (const t of parts) {
         const [a, b] = px(t.x, t.y, t.z);
         if (t.img) { m.drawImage(t.img, Math.round(this.left + a - t.ax), Math.round(this.top + b - t.ay)); continue; }
@@ -301,10 +303,11 @@ export class Scene {
   // The floor never changes, so it's painted once, at its own size: as much of it as can be seen from here, see `size`.
   paint() {
     const [l, t, r, b] = this.reach ?? this.bounds, had = this.ground?.reach;
-    if (had && had[0] <= l && had[1] <= t && had[2] >= r && had[3] >= b) return;
+    if (had && !(this.ground.short < grew) && had[0] <= l && had[1] <= t && had[2] >= r && had[3] >= b) return;
     if (this.backdrop?.reach) return this.light();
     const under = Object.assign(document.createElement('canvas'), {width: r - l, height: b - t, reach: [l, t, r, b]}), {c, part} = this, k = this.c = under.getContext('2d');
     this.part = under.reach;
+    this.short = new Set();  // what it lacks, by name
     k.translate(-l, -t);
     if (this.backdrop) {  // a coarse picture, spread over the whole scene
       const [left, top, right, bottom] = this.bounds;
@@ -331,6 +334,7 @@ export class Scene {
       k.fillRect(l, (t - y) * 2, r - l, (b - t) * 2);
     }
     Object.assign(this, {c, part});
+    if (this.short.size) under.short = grew;  // some of it isn't loaded, so it's painted again as soon as more is there
     if (loaded) this.ground = under;
   }
 
@@ -379,8 +383,20 @@ export class Scene {
     c.globalCompositeOperation = 'source-over';
   }
 
+  // Until all it shows is loaded nothing is drawn, so that nobody sees a gap. What was on the canvas stays, unless that was something else.
+  waiting() {
+    if (this.whole || !loaded) return false;
+    const names = [...this.floor, ...this.things, ...this.moving].flatMap(t => [t.img ? null : t.name, t.dark]).filter(n => typeof n === 'string');
+    if (![...names, ...this.people.map(p => p.look ?? this.look(p))].filter(waits).length && !(this.paint(), [...this.short ?? []].some(waits))) return !(this.whole = true);
+    const {canvas} = this;
+    if (canvas.shows !== this.under) canvas.getContext('2d').setTransform(1, 0, 0, 1, 0, 0), canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    return true;
+  }
+
   draw() {
     const {c} = this, [l, t, r, b] = this.part;
+    if (this.waiting()) return;
+    this.canvas.shows = this.under;
     this.sitters = [];
     this.crown = null;
     this.paint();
@@ -390,7 +406,7 @@ export class Scene {
     c.setTransform(this.times, 0, 0, this.times, -l * this.times, -t * this.times);
     c.imageSmoothingEnabled = false;
     const people = this.people.map(p => ({...p, name: p.look ?? this.look(p), order: p.x + p.y + 1 + (p.trip || p.stands ? .02 : 0)}));
-    const all = [...this.things, ...this.moving, ...people].sort((a, b) => a.order - b.order);
+    const all = [...this.things, ...this.moving, ...people].filter(t => !gone(t)).sort((a, b) => a.order - b.order);
     const edged = new Set(), hour = this.hour?.stamp ? this.hour : null;  // the light of the hour, when it isn't plain day
     hour?.beams(c, this);
     for (const t of all) {

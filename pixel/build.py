@@ -1,4 +1,5 @@
 """Draws the tileset into the page: python3 pixel/build.py [a bigger copy of what all share, to look at.png]"""
+import glob
 import hashlib
 import importlib
 import io
@@ -34,6 +35,9 @@ BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("de
 # The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all else in their biome's picture: what all share and what the
 # train view shows of a biome are one picture for the graphics card, and many take none higher than MOST.
 SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-")
+# Sprites that wait in files of their own until something draws one of them: pictures so large that a map only needs some of them, and what's only seen inside a place. The group that matches is the name of
+# the file. The train view has none of them, so they have to be SOLID too.
+APART = {"wasteland": re.compile("(wv)-|ws-m-((?:bowl|park|town|yard)[0-9])$")}
 MOST, WIDE = 8192, 1024
 WEB = os.path.join(os.path.dirname(HERE), "web")
 names = {s.name for s in ALL}
@@ -71,6 +75,19 @@ with open(WEB + "/index.html", encoding="utf-8") as f:
 write(WEB + "/index.html", re.sub(r"/img/atlas\.webp\?v=\w+", f"/img/atlas.webp?v={version}", page))
 print(f"what all share: {len(ALL)} sprites, {high} rows, {os.path.getsize(WEB + '/img/atlas.webp') // 1024} KB")
 
+def parted(key, mine):
+    """The sprites of a biome that are always there, and those of each part."""
+    here, parts = [], {}
+    for s in mine:
+        if found := key in APART and APART[key].match(s.name):
+            if not SOLID.match(s.name):
+                sys.exit(f"{s.name} is in a file of its own, where the train view never finds it. Name it in SOLID too.")
+            parts.setdefault(next(filter(None, found.groups())), []).append(s)
+        else:
+            here.append(s)
+    return here, parts
+
+
 for key, files in BIOMES.items():
     had = len(ALL)
     for name in files:
@@ -79,18 +96,27 @@ for key, files in BIOMES.items():
     if twice := sorted(names & {s.name for s in mine}):
         sys.exit(f"{key} has sprites that are called like others: {', '.join(twice)}")  # one would take the other's place
     names |= {s.name for s in mine}
+    all_, (mine, parts) = mine, parted(key, mine)
     own, where_own, (_, low, _) = pack([[s for s in mine if not SOLID.match(s.name)], [s for s in mine if SOLID.match(s.name)]], WIDE)
     if high + low > MOST:
         sys.exit(f"{key} has {low} rows of sprites for the train view, and with the {high} that all share that's more than the {MOST} many graphics cards take. "
                  "Draw fewer or smaller ones, or have the train view build the large ones as shapes and name those in SOLID.")
-    home = f"/biomes/{key}/sprites"
+    home, waiting = f"/biomes/{key}/sprites", []
+    for part, some in sorted(parts.items()):
+        im, places, _ = pack([some], WIDE, once=True)
+        im = im.crop((0, 0, max(x + w for x, _, w, *_ in places.values()) + 1, im.height))
+        waiting.append(f'"{part}": ["{home}-{part}.webp?v={picture(im, f"{WEB}{home}-{part}.webp")}", {lines(places)}]')
+    for old in glob.glob(f"{WEB}{home}-*.webp"):  # of parts that are no more
+        if old[len(f"{WEB}{home}-"):-5] not in parts:
+            os.remove(old)
     version = picture(own, f"{WEB}{home}.webp")
-    write(f"{WEB}{home}.js", f"""// Made by pixel/build.py. Where each of this biome's own sprites is in sprites.webp, as in atlas.js. The train view needs only the upper `high` rows.
+    write(f"{WEB}{home}.js", f"""// Made by pixel/build.py. Where each of this biome's own sprites is in sprites.webp, as in atlas.js. The train view needs only the upper `high` rows.{" Below them are the parts that wait in files of their own, each with where its sprites are in that." if parts else ""}
 import {{own}} from '../../own.js';
 
-export default own('{home}.webp?v={version}', {low}, {lines(where_own)});
+export default own('{home}.webp?v={version}', {low}, {lines(where_own)}{", {" + chr(10) + ("," + chr(10)).join(waiting) + chr(10) + "}" if parts else ""});
 """)
-    print(f"{key}: {len(mine)} sprites, {low} rows and {own.height - low} more that the train view needs none of, {os.path.getsize(f'{WEB}{home}.webp') // 1024} KB")
+    apart = sum(os.path.getsize(f"{WEB}{home}-{part}.webp") for part in parts) // 1024
+    print(f"{key}: {len(all_)} sprites, {low} rows and {own.height - low} more that the train view needs none of, {os.path.getsize(f'{WEB}{home}.webp') // 1024} KB{f", and {len(parts)} parts of {apart} KB that wait" if parts else ""}")
 x, y, w, h = where["icon"][:4]
 sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
 button.sheet().save(WEB + "/img/back.webp", "WEBP", lossless=True)

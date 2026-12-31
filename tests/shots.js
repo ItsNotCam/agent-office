@@ -11,7 +11,7 @@ const rest = ms => new Promise(go => setTimeout(go, ms));
 document.body.innerHTML = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html').body.innerHTML;
 document.body.append(document.getElementById('cab')), document.getElementById('cab').style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px';
 localStorage.clear(), localStorage.setItem('biome', BIOME);
-const {ready} = await import('/sheet.js');
+const {lacks, ready} = await import('/sheet.js');
 await ready;
 const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js', '/weather.js', '/biomes.js'].map(m => import(m)));
 const {tint, draw, glow} = biome(BIOME).air;
@@ -35,6 +35,7 @@ async function shot(name, s, part, times = 1) {
   if (!wanted(name)) return;  // only now, as the plane is as large as the last view's zoom has it
   if (tint && !s.site) s.hour = daylight.inCity();
   else if (tint) s.hour ??= daylight.hour;
+  for (let n = 0; n < 300 && [...s.floor, ...s.things, ...s.moving].some(t => t.name && !t.img && lacks?.(t.name)); n++) await rest(10);  // until all it shows is loaded
   s.draw(), await put(name, draw ? airy(s, [l, t], times) : s.canvas);
 }
 // Weather that was asked for has settled in.

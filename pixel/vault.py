@@ -387,7 +387,7 @@ FURNITURE = {"bunk": (27, 13), "locker": (13, 9), "desk": (22, 13), "trunk": (19
              "sickbed": (28, 14), "screen": (22, 5), "cabinet": (16, 9), "bench": (34, 13), "lathe": (28, 11), "hoist": (16, 26), "bank": (10, 39), "mic": (22, 12), "reels": (18, 10),
              "trough": (38, 11), "tube": (36, 4), "barrel": (11, 11), "tank": (27, 27), "valve": (14, 10), "pipe": (34, 6), "pupil": (14, 9), "board": (30, 5), "globe": (15, 10)}
 ROUND = ("table", "stool", "sprout", "plant", "barrel", "tank")
-TURNED = ("locker", "chair", "chairback", "sickbed", "lathe", "bank", "reels", "pipe", "globe")  # what stands along the other wall too
+ALONG = {**dict.fromkeys(("chair", "chairback", "pipe"), ("", "-l")), **dict.fromkeys(("locker", "lathe", "bank", "reels", "globe"), ("-l",))}  # what stands along the other wall too, and what only stands there
 
 
 def furniture(name, look, flip=False):
@@ -559,7 +559,7 @@ def make():
             add(f"way-{along}-{look}", wall("door", look, along, "hall"))  # the same door from the corridor
         add(f"say-{look}", sign(look))
         for name in FURNITURE:
-            for flip in ("", "-l") if name in TURNED else ("",):
+            for flip in ALONG.get(name, ("",)):
                 add(f"{name}{flip}-{look}", furniture(name, look, bool(flip)))
         for i, paint in enumerate(((70, 108, 104, 255), (138, 104, 52, 255), (122, 58, 44, 255))):
             add(f"gate{i}-{look}", gate(paint, look))
