@@ -3,6 +3,7 @@ Each returns lumps, lamps and how wide it is."""
 import numpy as np
 from waste import (WAYS, Lump, ball, bar, block, boiler, fence, floodlight, forecourt, greenwall, lamp_of, massif, noise, opening, pole, shack, shape, stall, stands, tiers, tower, vault, wheel)
 from waste import crater_town as bomb_town
+from wastelife import someone
 from wasteplaces import crops, houses, ringed
 
 PAINTS = ["wsred", "wsblue", "wsteal", "wscream", "wsmust"]
@@ -126,3 +127,8 @@ def station_town(states, seed=0):
     out, lamps = houses(ringed(n, r - 26, 128, 300), states, seed, (1, 2))
     out += fence(r, np.radians(64)) + [l.put((np.cos(np.radians(-28)) * (r - 4), np.sin(np.radians(-28)) * (r - 4), 0)) for l in tower(40)] + [l.put((-r * .42, r * .42, 0), "L") for l in crops(40, 4)]
     return out + [l.put((14, 4, 0)) for l in red_station(seed)], lamps + [(np.array((20, 30, 20.)), 70, .45)], r
+
+
+def dweller(hair="wswood", step=0, arms=(-.8, -.8)):
+    """Someone who lives in a vault: blue overalls with a yellow seam and belt."""
+    return someone("wsblue", "wsblue", step, None, hair, arms, belt="wsmust") + [pole(0, 0, 15.6, 2.8, 1.4, "wsmust", 8, lit=.6)]
