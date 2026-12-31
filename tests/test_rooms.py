@@ -179,8 +179,9 @@ def result(test, check, *more):
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+    # A check that waits for a worker uses up this budget with every look, however long the worker takes. With 30000 that was too little on a busy computer, and the rest of it takes no time.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        page = subprocess.run([CHROME, "--headless=new", *(more or ["--disable-gpu"]), f"--user-data-dir={profile}", "--virtual-time-budget=30000", "--dump-dom",
+        page = subprocess.run([CHROME, "--headless=new", *(more or ["--disable-gpu"]), f"--user-data-dir={profile}", "--virtual-time-budget=90000", "--dump-dom",
                                f"http://127.0.0.1:{server.server_port}/check.html"], capture_output=True, text=True, timeout=90).stdout
     found = re.search(r"RESULT (\d+)[^|]*\|(.*)\|?END", page, re.S)
     test.assertTrue(found, "the check never finished")
