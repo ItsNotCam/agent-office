@@ -453,7 +453,7 @@ them put together. A new building, small house, data center, plant or floor tile
 |---|---|
 | `styles: {name: …}` | the office buildings, see below. A name is one lower-case word without hyphens |
 | `low: {name: {solids, windows, snow}}` | the small buildings. `windows` is `[ink of the left wall or '', of the windows in it, of those in the right wall or '']` |
-| `centers: {name: {solids, lights, snow}}` | the data centers, by what their sprites begin with: `name`, `name-hot`, `name-up-…`, `name-roof-…`, `name-cpu-…` and so on. `solids` is `rest => solids or null`, for the sprite `name + rest`, and `lights` the inks that give light |
+| `centers: {name: {solids, lights, snow, above}}` | the data centers, by what their sprites begin with: `name`, `name-hot`, `name-up-…`, `name-roof-…`, `name-cpu-…` and so on. `solids` is `rest => solids or null`, for the sprite `name + rest`, and `lights` the inks that give light. `above` is how far its roof reaches over its top floor, in pixels: with it the plane keeps clear of all three storeys that a busy one gets, and without it only of 4.4 tiles, or 3.6 for a city's own |
 | `plants`, `others: {beginning: {snow, part, glow}}` | what grows, and the rest, for every sprite whose name begins so. `snow` is the inks that face up, or null when any may, `part` how far down from the top of the picture they do (snow lies there as early as on the ground), and `glow` the inks that give light |
 | `tiles: {name: …}` | what a city's floor is made of, for the snow on it: `'paved'`, `'land'`, `'clear'` (none lies, as on water), `'street'`, or `'bare'` for what lies on the floor and stays bare |
 | `shine` | inks that give light in pictures that aren't from the sheet: trains, cars and stations |
@@ -529,5 +529,8 @@ It goes round through all the cities, passes over the city you're in, and can be
 It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over
 what it can't avoid. What `map.tall` names is a square, or with `round: true` a mountain that gets lower towards its foot, or with `dome: true` half a ball. A dome over a city it always flies over, never round. Give it the `order` of the
 glass, so that the plane is drawn behind the glass where it's behind it. What `paint.scatter` yields counts by itself: a sprite by its height, and a picture by its `wide` and `high`, as a square unless it's `round` or has no `kind`.
+
+`test_it_flies_through_nothing` in `tests/test_plane.py` flies round every biome and holds the way against all that the ride shows there. So whatever your `train.stand` builds higher than a hut has to be in `map.tall`, as large as it is: the test says what
+it went through, where, and how deep.
 
 In the city you zoom into it passes above the highest roof. A `ground` that builds something higher than that, such as a dome, sets `s.lid` to how high that is, in pixels.

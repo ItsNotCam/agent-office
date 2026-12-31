@@ -210,6 +210,51 @@ try {
 """
 
 
+DRIFTS = {"atlantis": [3, 5]}  # the `what` of plants that swim by, fish and jellyfish: it's no fault to touch those
+
+# What flies goes through nothing that the ride shows, in any biome: every face of it is laid out in small squares by how high it reaches, and the whole way round is held against those.
+NOTHING = """
+import {biome} from '/biomes.js';
+import {FLOATS, KIND, build as ride, houses} from '/cabland.js';
+import {WING} from '/flight.js';
+const C = .2, DEEP = .19, DRIFTS = [], canvas = document.createElement('canvas'), key = (i, j) => i * 1e4 + j;  // DEEP is how far it reaches under its middle
+for (const n of [2, 6, 11]) try {
+  const list = repos(n, 'fly');
+  localStorage.removeItem(KEPT);
+  await painted(canvas, list, `the map of ${n}`);
+  const s = build(canvas, list, () => {}), {land, all} = s.site, made = ride(s.site, new Map(all.map(c => [c.key, c.key])), s.things, s.trains.up), tops = new Map();
+  const lay = (x, y, z, what) => { const q = key(Math.floor(x / C), Math.floor(y / C)); if (!(tops.get(q)?.[0] >= z)) tops.set(q, [z, what]); };
+  for (const [what, mesh] of Object.entries({land: made.mesh, small: made.small, detailed: made.detailed.mesh, glass: made.glass, ...Object.fromEntries(s.things.filter(t => t.name).map((t, k) => [`${t.name} ${k}`, houses(s, [t])]))})) for (let f = 0; f < (mesh?.n ?? 0); f += 4) {
+    const v = [0, 1, 2, 3].map(k => mesh.v.subarray((f + k) * FLOATS, (f + k + 1) * FLOATS)), kind = v[0][11], is = `${what} of kind ${kind}`;
+    if (kind === KIND.POOL || kind === KIND.PLANT && DRIFTS.includes(v[0][9])) continue;
+    if (v.some(c => c[3])) {  // a picture that faces you: there's something in the middle of it, but not in its corners
+      const wide = Math.max(...v.map(c => c[3])) * .5, high = Math.max(...v.map(c => c[4])) * .85;
+      for (let a = -wide; a <= wide; a += C) for (let b = -wide; b <= wide; b += C) if (Math.hypot(a, b) <= wide) lay(v[0][0] + a, v[0][1] + b, v[0][2] + high, is);
+      continue;
+    }
+    const [a, b, c, d] = v, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), N = Math.ceil(Math.max(far(a, b), far(d, c)) / C) + 1, M = Math.ceil(Math.max(far(a, d), far(b, c)) / C) + 1;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const u = i / N, w = j / M, [x, y, z] = [0, 1, 2].map(k => (a[k] * (1 - u) + b[k] * u) * (1 - w) + (d[k] * (1 - u) + c[k] * u) * w); lay(x, y, z, is); }
+  }
+  const from = s.plane.at(0), out = Math.ceil(WING / C), hit = new Map();
+  let d = 0;
+  for (; d < 3000; d += .2) {
+    const p = s.plane.at(d);
+    if (d > 5 && Math.hypot(p.x - from.x, p.y - from.y) < .15) break;
+    for (let i = -out; i <= out; i++) for (let j = -out; j <= out; j++) {
+      const had = Math.hypot(i, j) * C <= WING && tops.get(key(Math.floor(p.x / C) + i, Math.floor(p.y / C) + j));
+      if (had && had[0] > p.z - DEEP + .03) {
+        const what = [...s.things.filter(t => t.name).map(t => ({x: t.x + 1.5, y: t.y + 1.5, name: t.name})), ...land.wild ?? [], ...all].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0], deep = had[0] - p.z + DEEP, is = `${had[1]} near ${what?.name ?? what?.kind ?? what?.key}`;
+        if (!(hit.get(is)?.[0] >= deep)) hit.set(is, [deep, `${p.x.toFixed(1)}, ${p.y.toFixed(1)}`]);
+      }
+    }
+  }
+  if (d < 20 || d >= 3000) say(`with ${n} cities its way is ${d} long`);
+  if (tops.size < 1000) say(`with ${n} cities there's hardly anything to fly through`);
+  for (const [is, [deep, at]] of hit) say(`with ${n} cities it flies ${deep.toFixed(2)} tiles deep through ${is} at ${at}`);
+} catch (e) { say(`with ${n} cities: ${e.stack ?? e}`); }
+"""
+
+
 # The ride itself opens, from the plane and from a train, and shows more than one colour: whatever breaks as it's set up is only logged by the page, which then says that there's no WebGL.
 RIDDEN = """
 import * as cab from '/cab.js';
@@ -260,6 +305,9 @@ class PlaneTest(unittest.TestCase):
 
     def test_it_flies_over_domes(self):
         self.on(FLOWN + DOMES)
+
+    def test_it_flies_through_nothing(self):
+        self.on(NOTHING.replace("DRIFTS = []", f"DRIFTS = {DRIFTS.get(self.biome, [])}"))
 
     def test_the_ride_opens(self):
         self.on(RIDDEN, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")

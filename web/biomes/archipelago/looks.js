@@ -89,6 +89,7 @@ export default {
   // The data center: its gauges are where the meadow's are.
   centers: {
     isledc: {
+      above: 20,
       lights: '64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 68bde0 9fe0f3', snow: 'fffbf0 efe7d9 d9d0c6 d2a56b b3824d',
       solids(rest) {
         if (rest === '' || rest === '-hot') return [...[3, 16, 29, 42].flatMap(x => [3, 16, 29, 42].filter(y => x === 3 || x === 42 || y === 3 || y === 42).map(y => box(x, y, 0, 3, 3, 4))), box(1, 1, 4, 46, 46, 2.4), box(3, 3, 6.4, 42, 42, 23.6), tube(46.6, 19, 0, 1.5, 30), tube(46.6, 23, 0, 1.5, 30)];

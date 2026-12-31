@@ -24,7 +24,7 @@
 //   solids           what it's made of. Without them it's a flat picture from a train
 //   windows          [ink of the left wall or '', of the windows in it, of those in the right wall or '']
 //   snow
-// centers: {name: …} The data centers, by what their sprites begin with: name, name-hot, name-up-…, name-roof-…, name-cpu-… and so on.
+// centers: {name: …} The data centers, by what their sprites begin with: name, name-hot, name-up-…, name-roof-…, name-cpu-… and so on. `above` is how far the roof reaches over the top floor, in pixels, for the plane.
 //   solids: rest => solids or null    for the sprite name + rest
 //   lights           inks that give light
 //   snow             of name-roof…

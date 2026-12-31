@@ -115,6 +115,20 @@ for (const {key} of all) {
 }
 """
 
+# A tower whose storeys are solids of its own, but that has no `outline`, gets a square slab for a roof, 44 wide, however slim it is.
+SLABS = r"""
+const {solids} = await import('/shapes.js'), span = (all, k) => [Math.min(...all.flatMap(s => s.ball ? [s.ball[k] - s.ball[3]] : s.points.map(p => p[k]))), Math.max(...all.flatMap(s => s.ball ? [s.ball[k] + s.ball[3]] : s.points.map(p => p[k])))];
+let looked = 0;
+for (const name of Object.keys(WHERE)) {
+  const [, style, turn] = name.match(/^([a-z]+)-roof(-\d)?$/) ?? [], slab = style && solids(name)?.slice(0, 1), below = slab && (solids(`${style}-on${turn ?? ''}`) ?? solids(`${style}-on`));
+  if (!below) continue;
+  looked++;
+  const out = Math.max(...[0, 1].flatMap(k => { const [a, b] = span(slab, k), [c, d] = span(below, k); return [c - a, b - d]; }));
+  if (out > 4) say(`the roof of ${style} sticks out ${out.toFixed(1)} over its storeys: give it an outline that's as its sprite, see styles in looks.js of the meadow`);
+}
+if (looked < 40) say(`only ${looked} roofs were looked at`);
+"""
+
 # Many cards take no picture higher than 8192. Handing them one like that is an error even for a part of it, and then no biome has a sprite in the ride.
 SHEET = r"""
 import {SIZE} from '/atlas.js';
@@ -184,6 +198,9 @@ class BiomesTest(unittest.TestCase):
 
     def test_no_solid_has_nothing_drawn_on_it(self):
         result(self, START + DRAWN + END)
+
+    def test_a_roof_fits_its_storeys(self):
+        result(self, START + SLABS + END)
 
     def test_the_ride_gets_a_sheet_that_its_card_takes(self):
         result(self, START + SHEET + END)

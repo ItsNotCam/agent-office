@@ -113,7 +113,11 @@ export default {
     }
     return out;
   },
-  tall: null,  // nothing that swims by reaches higher than the towers
+  // The walkways, as nothing that swims by reaches higher than the towers.
+  tall: ({high}, cities) => cities.flatMap(c => walks(towersOf(c), c.hut ? [{x: c.x + c.hut[0], y: c.y + c.hut[1]}] : []).flatMap(({from, to, k}) => {
+    const many = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / .6), top = (high(c.x, c.y) + 1 + BASE + FLOOR * k + 7) / 16 + .3;
+    return Array.from({length: many + 1}, (_, n) => { const [x, y] = [0, 1].map(i => from[i] + (to[i] - from[i]) * n / many); return {x, y, r: .4, tall: top - high(x, y) / 16}; });
+  })),
   lights: land => vents(land).map(([x, y, z]) => ({x, y, z: z + 10, r: 24, ink: '255,110,80'})),
   moving(s, land, unseen, cities) {
     const bubble = bubbles(), shine = glowing(36, f => f.plane ? 26 : f.train !== undefined ? 13 : f.art === whale ? 30 : f.art === manta ? 17 : f.art === boat ? 12 : 0);
