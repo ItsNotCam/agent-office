@@ -70,6 +70,29 @@ localStorage.removeItem(KEPT);
 if (loose > 2.01 * size(settled(left))) say('the map stays far too roomy');
 """
 
+# Every city is level, with room round it, and the river finds its way between them.
+LEVEL = """
+import {lay} from '/chart.js';
+const done = job => { let step; while (!(step = job.next()).done); return step.value; };
+for (let seed = 0; seed < 3; seed++) for (const n of [1, 3, 5, 9, 16]) {
+  localStorage.removeItem(KEPT);
+  const name = `${n} repos, ${seed}`, {all, dc, edges} = settled(repos(n, `${name} level`)), [l, t, right, b] = edges;
+  const {rail, land} = done(lay({biome: BIOME, all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]}));
+  const off = (x, y, level) => Math.abs(land.high(x, y) - level), wet = (x, y) => land.field(land.pond, ...land.at(x, y)) > 0;
+  for (const c of [...all, dc]) for (const q of c.plots ?? [{x: 0, y: 0}]) for (const a of [-1.7, 0, 1.7]) for (const e of [-1.7, 0, 1.7]) {
+    const [x, y] = [c.x + q.x + a, c.y + q.y + e];
+    if (off(x, y, c.level) > .1) say(`${name}: a house of ${c.key} is ${off(x, y, c.level).toFixed(1)} off the ground`);
+    if (wet(x, y)) say(`${name}: a house of ${c.key} stands in the water`);
+  }
+  for (const s of land.streets) for (const [x, y] of s.points) if (Math.hypot(x - s.mid[0], y - s.mid[1]) < s.until) {
+    const {level} = all.find(c => c.key === s.key);
+    if (off(x, y, level) > .1 || wet(x, y)) say(`${name}: a street of ${s.key} is ${off(x, y, level).toFixed(1)} off its level`);
+  }
+  for (const t of rail.stops) { const {level} = all.find(c => c.key === t.key); if (Math.abs(land.track(t.at) - level) > 1.5) say(`${name}: the station of ${t.key} isn't level with it`); }
+  land.wet.forEach((d, k) => { if (d < -.5 && land.pond[k] <= 0) say(`${name}: the river runs dry`); });
+}
+"""
+
 SHOWN = """
 const canvas = document.createElement('canvas'), isTrain = t => t.img && t.moves === undefined;
 // The cities come first, then the land, and the painted map last.
@@ -265,10 +288,10 @@ try {
 PICKED = """
 document.body.insertAdjacentHTML('beforeend', '<button id="gear"></button><div id="settings" popover></div><ol id="overdraw"></ol><dl id="timing"></dl>');
 await import('/settings.js');
-const canvas = document.createElement('canvas'), list = repos(4, 'picked'), menu = document.querySelector('#biome'), folds = [...document.querySelectorAll('#settings details')], heard = [];
+const canvas = document.createElement('canvas'), list = repos(4, 'picked'), menu = document.querySelector('#biome'), trains = document.querySelector('#train-type'), folds = [...document.querySelectorAll('#settings details')], heard = [];
 document.addEventListener('biome', () => heard.push(localStorage.getItem('biome')));
 if (folds.length !== 2 || folds.some(d => d.open)) say('the settings are open from the start');
-if (!folds[0].contains(menu) || document.querySelectorAll('#settings .set').length !== folds[1].querySelectorAll('.set').length + 1) say('a setting is in the wrong part');
+if (!folds[0].contains(menu) || !folds[0].contains(trains) || document.querySelectorAll('#settings .set').length !== folds[1].querySelectorAll('.set').length + 2) say('a setting is in the wrong part');
 if (document.querySelectorAll('#settings summary svg').length !== 2 || menu.querySelectorAll('option svg').length !== menu.options.length) say('a picture is missing');
 if (menu.value !== 'meadow') say(`it starts with the ${menu.value}`);
 const pick = to => { menu.value = to, menu.dispatchEvent(new Event('change')); };
@@ -307,6 +330,9 @@ class MapTest(unittest.TestCase):
 
     def test_cities_stay_where_they_are(self):
         self.on(PLACES)
+
+    def test_cities_are_level(self):
+        self.on(LEVEL)
 
     def test_trains_wait_for_their_tracks(self):
         self.on(SHOWN)

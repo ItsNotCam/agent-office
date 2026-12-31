@@ -1,5 +1,7 @@
-// The city's metro: one raised track past the front of the city, a station on it, and a train that goes one way, then back.
+// The city's metro: one raised track past the front of the city, a station on it, and a train that goes one way, then back. A futuristic one hangs from a
+// beam instead.
 import {PITCH, clear, dice, reach} from './traffic.js';
+import {hung} from './trains.js';
 
 const TOP = 1.9, GAIN = .4, BRAKE = .5;        // tiles/s, tiles/s²
 const DWELL = 7, REST = [14, 22], CAR = 2.3;   // seconds at the station, and out of sight at most and least. Tiles from one car to the next
@@ -77,24 +79,24 @@ export class Metro {
 }
 
 // Everything of it goes over the streets it passes, and nothing in the city stands in front. So it's drawn after all that, in this order.
-const ORDER = {pier: 9000, track: 9100, train: 9200, station: 9300, people: 9400};
+const ORDER = {pier: 9000, track: 9100, train: 9200, beam: 9250, station: 9300, people: 9400};
 
 export function build(s, n) {
-  const y = line(n), {mid, to} = reach(n), [i] = station(n);
+  const y = line(n), {mid, to} = reach(n), [i] = station(n), [track, pier] = hung() ? ['beam', 'pylon'] : ['track', 'pier'];
   const stand = (name, x, v, order) => Object.assign(s.put(name, x, v, {solid: false}), {order: order + x * .01, moves: true, fade: clear(n, x + .5, y + .5)});
   for (let x = Math.floor(mid - to); x < mid + to; x++) if (clear(n, x + .5, y + .5) > .02) {
-    stand('metro-track', x, y, ORDER.track);
-    if ([0, 4].includes((x % PITCH + PITCH) % PITCH)) stand('metro-pier', x, y, ORDER.pier);
+    stand(`metro-${track}`, x, y, ORDER[track]);
+    if ([0, 4].includes((x % PITCH + PITCH) % PITCH)) stand(`metro-${pier}`, x, y, ORDER.pier);
   }
   stand('metro-station', i * PITCH + BACK, y + 1, ORDER.station);
 }
 
 // The train and the people on the platform, as sprites for this moment. `add` is (name, x, y, z, order, fade).
 export function show(m, clock, add) {
-  const y = line(m.n);
+  const y = line(m.n), end = m.dir > 0 ? 'front' : 'back', cars = hung() ? ['metro-tube-rear', `metro-tube-${end}`] : ['metro-car', `metro-${end}`];
   if (m.rest <= 0) [m.x, m.x + CAR].forEach((x, k) => {
     const fade = clear(m.n, x + 1, y + .5);
-    if (fade > .02) add(k ? `metro-${m.dir > 0 ? 'front' : 'back'}` : 'metro-car', x, y, 0, ORDER.train + k, fade);
+    if (fade > .02) add(cars[k], x, y, 0, ORDER.train + k, fade);
   });
   for (const p of m.people) {
     const {x, y: v, z, fade} = m.where(p);

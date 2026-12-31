@@ -72,7 +72,8 @@ const strait = (levels, x, y) => {
 // The mountains that the railway goes through, without those that would fill a strait.
 export const ashore = (bores, levels) => bores.filter(b => strait(levels, b.x, b.y) > b.r + 1.8);
 
-// Lays out the sea: how deep it is in `pond`, in tiles from the shore and below 0 on land, and how high the land is. It gives back what else is known of it.
+// Lays out the sea: how deep it is in `pond`, in tiles from the shore and below 0 on land, and how high the land is. Once the cities
+// are level, what it gives back tells what else is known of it.
 // `quick` has the loops in WebAssembly, or is null.
 const HIGH = {volcano: () => 11, rock: () => 3, atoll: () => 1.5, isle: r => 1 + r * 2};  // how high each kind of small island is
 export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quick) {
@@ -105,8 +106,10 @@ export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quic
     rise[k] = inland > 0 ? Math.min(1, inland / .8) * 2.4 + up * ease((inland - .5) / 1.9) + (bump(x, y) - .35) * 20 * ease((Math.min(inland, small ? 99 : clear[k]) - 1.4) / 2.6) : 0;
     green[k] = tone(x, y) * 4.4 - .2 - ease((inland - 1) / 4) * .9;
   }
-  const piers = jetties(g, pond, streets, line);
-  return {biome: 'archipelago', peaks, piers, ...lanes(g, pond, rail, piers, peaks), smoke: peaks.find(p => p.kind === 'volcano') ?? null, light: beacon(g, pond, clear, all)};
+  return () => {
+    const piers = jetties(g, pond, streets, line);
+    return {biome: 'archipelago', peaks, piers, ...lanes(g, pond, rail, piers, peaks), smoke: peaks.find(p => p.kind === 'volcano') ?? null, light: beacon(g, pond, clear, all)};
+  };
 }
 // The sea before anything is known but where its cities are.
 export const open = levels => (x, y) => Math.min(...levels.map(([a, b, r]) => Math.hypot(x - a, y - b) - r - 1));

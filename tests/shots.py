@@ -105,7 +105,7 @@ def same(a, b):
         diff = ImageChops.difference(p, q)
         if any(hi for _, hi in diff.getextrema()):
             bad += 1
-            many = sum(1 for v in diff.convert("RGB").convert("L").point(lambda v: 255 if v else 0).getdata() if v)
+            many = sum(1 for v in diff.convert("RGB").convert("L").point(lambda v: 255 if v else 0).tobytes() if v)
             print(f"DIFFERS {n}: {many} dots, most {max(hi for _, hi in diff.getextrema())}, within {diff.convert('RGB').getbbox()}")
     print(f"{len(names) - bad} of {len(names)} pictures the same")
     sys.exit(bad > 0)
