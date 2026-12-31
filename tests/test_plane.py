@@ -210,13 +210,41 @@ try {
 """
 
 
+# The ride itself opens, from the plane and from a train, and shows more than one colour: whatever breaks as it's set up is only logged by the page, which then says that there's no WebGL.
+RIDDEN = """
+import * as cab from '/cab.js';
+const words = [];
+console.error = (...all) => words.push(all.map(e => e?.stack ?? e).join(' '));
+document.body.innerHTML = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html').body.innerHTML;
+const box = document.getElementById('cab'), canvas = document.createElement('canvas'), list = repos(5, 'ride');
+document.body.append(box), box.style.cssText = 'position:absolute;left:0;top:0;width:480px;height:300px';
+try {
+  localStorage.removeItem(KEPT);
+  await painted(canvas, list, 'the map');
+  const s = build(canvas, list, () => {}), small = Object.assign(document.createElement('canvas'), {width: 96, height: 60}), c = small.getContext('2d', {willReadFrequently: true});
+  let queue = [], now = performance.now();
+  performance.now = () => now, window.requestAnimationFrame = f => queue.push(f), window.cancelAnimationFrame = () => { queue = []; };
+  const pass = () => { now += 100; const all = queue; queue = []; for (const f of all) f(now); };
+  for (const which of ['plane', 0]) {
+    if (!cab.board(which, () => s, new Map(list.map(c => [c.key, c.key.slice(5)])))) { say(`the ride from ${which || 'a train'} doesn't open`); continue; }
+    for (let k = 0; k < 4; k++) pass();
+    c.drawImage(box.querySelector('canvas'), 0, 0, 96, 60);
+    const seen = new Set(new Uint32Array(c.getImageData(0, 0, 96, 60).data.buffer)).size;
+    if (seen < 40) say(`the ride from ${which || 'a train'} shows ${seen} colours`);
+    cab.leave();
+  }
+} catch (e) { say(`${e.stack ?? e}`); }
+for (const w of words) say(w);
+"""
+
+
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class PlaneTest(unittest.TestCase):
     biome = "meadow"
 
-    def on(self, script):
+    def on(self, script, *more):
         """Runs it on this land. The tests below are for all of them."""
-        result(self, (START + script + END).replace("BIOME = 'meadow'", f"BIOME = '{self.biome}'", 1))
+        result(self, (START + script + END).replace("BIOME = 'meadow'", f"BIOME = '{self.biome}'", 1), *more)
 
     def test_its_way_through_the_cities(self):
         self.on(FLOWN + WAY)
@@ -232,6 +260,9 @@ class PlaneTest(unittest.TestCase):
 
     def test_it_flies_over_domes(self):
         self.on(FLOWN + DOMES)
+
+    def test_the_ride_opens(self):
+        self.on(RIDDEN, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")
 
     def test_it_is_on_the_map(self):
         self.on(SHOWN)

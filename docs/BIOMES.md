@@ -57,7 +57,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 - Every part is **whole** once `biomes.js` has it: a field you leave out is the meadow's. So say only what differs, and import the meadow's part only to build on one of its fields.
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
-  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
+  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`, `kit.js`, `skins.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
   `sheet.js`, `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
 - A function that's `null` means: do what the meadow does.
@@ -285,7 +285,8 @@ biome's map.
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
-| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. `null` is those in plain clothes |
+| `people: null` or `(seed, mesh, spot) => …` | who waits at a station, or null for those in plain clothes. It gives `(u, v, z) => colour or null`, which is carved from cubes in a box of 8 by 14 by 25, as `person` in cabland.js is. Or it gives nothing, and builds them into `mesh` itself, such as with `kit`: `spot([u, v, h])` takes 48ths of a tile, u to where they look, and they're about 25 high |
+| `faces: null` or GLSL | what the flat faces of your shapes are made of: `skins()` of `skins.js`, see below |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
@@ -295,7 +296,6 @@ biome's map.
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam. The ground stays under its bed then, also where the map has a bridge |
 | `platform: null` or `(tools, spot, map) => …` | a station |
-| `person: null` or `(mesh, spot, seed) => …` | someone who waits there, as seen from close by, if not in the clothes of a city: `spot([u, v, h])` takes 48ths of a tile, u to where they look, and they're about 25 high |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
 | `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
 | `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers, open, wear}` | the cab you sit in, `open` if its sides have no glass. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
@@ -305,6 +305,18 @@ whether the line is a beam overhead. `map.autos` and `map.afloat` are what drive
 and fields, and `air` tints the light, scales the haze and says whether there are clouds. `air.draw` isn't called from a train: what should be
 in the air or over the view there, such as bubbles or dust, is `falls`, `glass` or `over`. A coach whose art has an `end` is built as the smooth
 tube of today's hanging train, not from its cubes.
+
+### Shapes of flat faces (kit.js, skins.js)
+
+For what stands along the line there's a kit that all biomes share. `kit(mesh, wake, fine)` has `box`, `sheet`, `lathe`, `loft`, `bar`, `hoop`, `limb`, `hexa` and `face`, which build into any mesh that a hook is handed, and
+`here`, `by` and `turned` say where. A colour there is `[red, green, blue, material]`, with a material from `MADE`: `TIN`, `PLANK`, `STONE`, `BRICK`, `PAINT`, `PANES`, `ROCK`, `LAMP` (which gives light) and so on. Each is
+drawn dot by dot on the graphics card, so a wall of planks is one face, not forty.
+
+- Say `faces: skins()` in `train.js`. Without it such faces are of one plain colour each.
+- **Materials of your own** are GLSL by their number: `skins({[OWN]: '…'})`. They may change `ink`, say in `t` how many tones lighter or darker a dot is, or set `c` themselves, and `done` with it. The wasteland's `skins.js` has
+  its earth and the hide of its oxen that way.
+- In the mesh they're of `KIND.FACE`, with fields of their own: `data` is how wide and high a face is, how fine its dots are and a number for its dice, `ink` its colour and material as four bytes, `up` how much light falls on it.
+  Never pack several numbers into one: some graphics cards count in 16 bits, and the browser that runs the tests isn't one of them.
 
 ## `city`: the city you zoom into (city.js, plots.js, streets.js)
 

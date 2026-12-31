@@ -139,6 +139,7 @@ for (const f of FILES) try { await import(f); } catch (e) { if (e instanceof Syn
 SHADERS = r"""
 import * as shaders from '/cabshaders.js';
 import {shaders as cabin} from '/cabin.js';
+import {skins} from '/skins.js';
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) say('this browser has no WebGL 2');
 const compiled = (gl, texts, what) => texts.forEach((text, k) => {
@@ -149,8 +150,23 @@ const compiled = (gl, texts, what) => texts.forEach((text, k) => {
   say(`${what}: ${said} in ${line?.trim().slice(0, 160)}`);
 });
 for (const {key, train, plane, air} of gl ? all : []) {
-  for (const [what, texts] of Object.entries({ground: shaders.ground(train, plane), things: shaders.things(train), sky: shaders.sky(train, air.clouds), glass: train.pane ? shaders.glass(train) : [], cabin: cabin(train.cabin?.play)})) compiled(gl, texts, `${key}: ${what}`);
+  for (const [what, texts] of Object.entries({ground: shaders.ground(train, plane), things: shaders.things(train), faces: shaders.things({...train, faces: skins()}), sky: shaders.sky(train, air.clouds), glass: train.pane ? shaders.glass(train) : [], cabin: cabin(train.cabin?.play)})) compiled(gl, texts, `${key}: ${what}`);
 }
+"""
+
+# A face's colour and what it's made of are numbers of their own, and come through when the mesh has to grow.
+FACES = r"""
+const {FLOATS, KIND, Mesh} = await import('/cabland.js'), {here, kit} = await import('/kit.js'), {MADE, OWN} = await import('/skins.js');
+const mesh = new Mesh(), k = kit(mesh, .25), spot = here(0, 0, 0), INK = [201, 7, 300, MADE.CLOTH], MANY = 900;
+for (let n = 0; n < MANY; n++) k.box(spot, [n, n + 1], [0, 4], [0, 9], INK, [n % 256, 128, 255, OWN + 1]);
+if (mesh.n !== MANY * 5 * 4) say(`${mesh.n} corners`);
+for (let c = 0; c < mesh.n; c++) {
+  const box = Math.floor(c / 20), top = c % 20 >= 16, bytes = [...mesh.bytes.subarray((c * FLOATS + FLOATS - 1) * 4, (c + 1) * FLOATS * 4)], [, , fine, own, kind, wake, asleep] = mesh.v.subarray(c * FLOATS + 7);
+  if (bytes.join() !== (top ? [box % 256, 128, 255, OWN + 1] : [201, 7, 255, MADE.CLOTH]).join()) { say(`corner ${c} is ${bytes}`); break; }
+  if (kind !== KIND.FACE || wake !== .25 || asleep || fine !== 1 || own !== Math.floor(own) || own < 0 || own > 96) { say(`corner ${c} has ${[fine, own, kind, wake, asleep]}`); break; }
+}
+if (new Set(Object.values(MADE)).size !== Object.keys(MADE).length || Object.values(MADE).some(n => n >= OWN)) say('two materials have one number');
+if (Object.values(KIND).some((n, i, l) => l.indexOf(n) !== i)) say('two kinds have one number');
 """
 
 
@@ -162,6 +178,9 @@ class BiomesTest(unittest.TestCase):
 
     def test_the_shaders_of_each_compile(self):
         result(self, START + SHADERS + END, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")
+
+    def test_a_face_has_its_colour_and_material(self):
+        result(self, START + FACES + END)
 
     def test_no_solid_has_nothing_drawn_on_it(self):
         result(self, START + DRAWN + END)

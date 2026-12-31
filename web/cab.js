@@ -54,23 +54,23 @@ function program(gl, [vertex, fragment]) {
 const where = all => ({n: all.length, ...Object.fromEntries(['x', 'y', 'r'].map(k => [k, Float64Array.from(all, p => p[k])]))});
 // The same for parts, and room for which of them to draw.
 const listed = parts => parts && {where: where(parts), count: 0, many: new Int32Array(parts.length), from: new Int32Array(parts.length)};
-// Corners with these many numbers each, on the card.
+// Corners with these many numbers each, on the card. 'bytes' are four that take the room of one, and are from 0 to 1 there.
+const wide = n => n === 'bytes' ? 1 : n;
 function load(gl, v, i, sizes, often = false) {
-  const vao = gl.createVertexArray(), all = [gl.createBuffer(), i && gl.createBuffer()], stride = sizes.reduce((a, b) => a + b) * 4;
+  const vao = gl.createVertexArray(), all = [gl.createBuffer(), i && gl.createBuffer()], stride = sizes.reduce((a, b) => a + wide(b), 0) * 4;
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, all[0]), gl.bufferData(gl.ARRAY_BUFFER, v, often ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
   if (i) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, all[1]), gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, often ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-  sizes.reduce((from, n, k) => { gl.enableVertexAttribArray(k), gl.vertexAttribPointer(k, n, gl.FLOAT, false, stride, from * 4); return from + n; }, 0);
+  sizes.reduce((from, n, k) => { gl.enableVertexAttribArray(k), n === 'bytes' ? gl.vertexAttribPointer(k, 4, gl.UNSIGNED_BYTE, true, stride, from * 4) : gl.vertexAttribPointer(k, n, gl.FLOAT, false, stride, from * 4); return from + wide(n); }, 0);
   gl.bindVertexArray(null);
   return {vao, spots: all[0], many: i?.length ?? 0, free() { gl.deleteVertexArray(vao); for (const b of all) if (b) gl.deleteBuffer(b); }};
 }
-const solid = (gl, mesh) => load(gl, mesh.v.subarray(0, mesh.n * land.FLOATS), new Uint32Array(mesh.i), [3, 2, 2, 4, 4]);
+const solid = (gl, mesh) => load(gl, mesh.v.subarray(0, mesh.n * land.FLOATS), new Uint32Array(mesh.i), land.THING);
 // In parts too, or as one, with the nearest faces of each first from every side, see ordered(). `every` is how many corners one side takes.
-const THING = [3, 2, 2, 4, 4];
 function sided(gl, mesh, parts, i = mesh.i) {
   const v = mesh.v.subarray(0, mesh.n * land.FLOATS), every = i.length;
   if (!every) return Object.assign(solid(gl, mesh), {parts, every, ...listed(parts)});
-  return Object.assign(load(gl, v, land.ordered(v, i, parts ? parts.flatMap(p => p.levels.map(l => [l.from, l.many])) : [[0, every]]), THING), {parts, every, many: every, ...listed(parts)});
+  return Object.assign(load(gl, v, land.ordered(v, i, parts ? parts.flatMap(p => p.levels.map(l => [l.from, l.many])) : [[0, every]]), land.THING), {parts, every, many: every, ...listed(parts)});
 }
 function meshed(gl, mesh) {
   const {i, parts} = land.parted(mesh.v.subarray(0, mesh.n * land.FLOATS), land.FLOATS, mesh.i);
@@ -160,7 +160,7 @@ function settle(s) {
     for (const o of [on.ground, on.still, on.small, on.detailed, on.pools, on.glass?.o]) o?.free();
     for (const t of [on.streets, on.shade, on.album]) if (t) gl.deleteTexture(t);
     const made = land.build(map, on.names, s.things, s.trains.up);
-    Object.assign(on, {land: map.land, glass: made.glass && {o: load(gl, made.glass.v.subarray(0, made.glass.n * land.FLOATS), new Uint32Array(made.glass.i), THING, true), panes: land.panes(made.glass)}, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
+    Object.assign(on, {land: map.land, glass: made.glass && {o: load(gl, made.glass.v.subarray(0, made.glass.n * land.FLOATS), new Uint32Array(made.glass.i), land.THING, true), panes: land.panes(made.glass)}, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
       streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: air.arrive(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }

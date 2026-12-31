@@ -3,7 +3,7 @@
 import {rng} from '../../ground.js';
 import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
-import {by, here, kit, turned} from './kit.js';
+import {by, here, kit, turned} from '../../kit.js';
 import {GATE, kinds} from './places.js';
 import {DECK, HALF} from './reach.js';
 import {MADE} from './skins.js';

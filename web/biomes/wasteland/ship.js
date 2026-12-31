@@ -1,7 +1,7 @@
 // The warship as the ride shows it, close enough to count its rivets: the ship that plane.js has the parts of, plate by plate. All of it is told in quarters of those parts' units, u to the front, v to the right and h up.
 import {dice} from '../../dice.js';
 import {helm} from './helm.js';
-import {by, kit, turned} from './kit.js';
+import {by, kit, turned} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {PI, abs, max, min} = Math, {PLAIN, TIN, PLANK, PAINT, PANES, LAMP, IRON, FLAT, CLOTH} = MADE, FINE = 4;

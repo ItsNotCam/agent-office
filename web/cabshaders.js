@@ -109,6 +109,7 @@ layout(location = 1) in vec2 a_aside;
 layout(location = 2) in vec2 a_uv;
 layout(location = 3) in vec4 a_data;
 layout(location = 4) in vec4 a_kind;
+layout(location = 5) in vec4 a_ink;
 uniform mat4 u_view;
 uniform mat3 u_turn;  // for what moves: how it's turned, and where it is
 uniform vec3 u_place;
@@ -116,18 +117,18 @@ uniform vec3 u_right;
 out vec3 v_at;
 out vec2 v_uv, v_part;
 out vec4 v_data;
-flat out vec4 v_kind;
+flat out vec4 v_kind, v_ink;
 flat out vec3 v_foot;
 invariant gl_Position;
 void main() {
   v_at = u_turn * a_at + u_place + u_right * a_aside.x + vec3(0, 0, a_aside.y);
-  v_foot = a_at, v_uv = a_uv, v_part = a_aside, v_data = a_data, v_kind = a_kind;
+  v_foot = a_at, v_uv = a_uv, v_part = a_aside, v_data = a_data, v_kind = a_kind, v_ink = a_ink;
   gl_Position = u_view * vec4(v_at, 1);
 }`, `${HEAD}
 in vec3 v_at;
 in vec2 v_uv, v_part;
 in vec4 v_data;
-flat in vec4 v_kind;
+flat in vec4 v_kind, v_ink;
 flat in vec3 v_foot;
 uniform sampler2D u_sheet, u_lights, u_album;
 uniform vec4 u_mouths[8];
@@ -281,6 +282,10 @@ void main() {
       else if (p.y - .32 < .1 + .16 * noise(vec2(i.x * .5 + foot, 2.))) c *= .55;
     }
     if (v_kind.w > .5 && snowy(v_at.xy * 3., u_on.z * 1.4 - .3)) c = mix(c, SNOW, .85);
+  } else if (kind == 11) {
+    // What shapes of flat faces are made of, see skins.js. Snow lies on those that face up.
+    ${look.faces ?? 'c = v_ink.rgb * v_kind.w;'}
+    if (u_on.z > 0. && shine == 0. && noise3(floor(v_at * 18. + .001) / 9.) < (u_on.z * 1.5 - .15) * (v_kind.w > 1.03 ? .85 : .12)) c = vec3(.93, .95, .98);
   } else {
     float r = 1. - length(v_uv), b = dots(v_at.xy * 14.), v = min(3., floor(r * 3.4 + b * .9));
     if (v < 1.) discard;

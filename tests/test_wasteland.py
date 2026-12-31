@@ -7,7 +7,7 @@ from test_rooms import CHROME, result
 HERE = START.replace("const BIOME = 'meadow'", "const BIOME = 'wasteland'") + """
 import {biome} from '/biomes.js';
 import {bombs, falls} from '/biomes/wasteland/bombs.js';
-import {here, kit} from '/biomes/wasteland/kit.js';
+import {here, kit} from '/kit.js';
 import {SHAPES, shaped, sort} from '/biomes/wasteland/shapes.js';
 import * as weather from '/weather.js';
 import * as snow from '/snow.js';
