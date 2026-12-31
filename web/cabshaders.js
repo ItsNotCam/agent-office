@@ -20,6 +20,7 @@ const COMMON = `
 ${DITHER}
 ${HASH}
 uniform sampler2D u_noise;
+uniform vec2 u_weather;  // how thick the fog is, and how far on what the biome has of its own is, see \`own\`
 vec2 soft(vec2 p) { vec2 i = floor(p), f = p - i; return i + f * f * (3. - 2. * f) + .5; }
 float noise(vec2 p) { return textureLod(u_noise, soft(p) / ${LATTICE}., 0.).r; }
 const vec3 STAGE = ${vec(STAGE)};

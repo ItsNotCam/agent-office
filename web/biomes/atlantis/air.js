@@ -71,7 +71,7 @@ const kinds = {
 
 export default {
   tint: null, kinds, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 1.7,
-  hues: {
+  thunder: false, shelter: null, hues: {
     dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],
     dawn: [[.17, .36, .46], [.27, .50, .56], [.49, .73, .71], [.77, .92, .88], [1, 1, 1]],
   },

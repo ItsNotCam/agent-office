@@ -108,7 +108,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 |---|---|
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
 | `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
-| `still: null` or `(land, figure, cities, spot, dc, stops) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, `dc` is the data center, see below, and `stops` is where trains call: `{at, dir}`, how far along the line, and which way is out of the city |
+| `still: null` or `(land, figure, cities, spot, dc, stops) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, `dc` is the data center, see below, and `stops` is where trains call: `{at, dir}`, how far along the line, and which way is out of the city. It may be a generator that yields now and then and returns the list, if drawing it all takes long |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
 | `pools: null` or `land => [{x, y, r, much, at}]` | more light on the ground after sunset, besides that of windows and street lamps: how far it reaches in pixels, how strong it is and which share of all lamps is on when it comes on, both from 0 to 1 |
@@ -145,6 +145,10 @@ of the hour keeps, or by `moves: true` and `fade`, from 0 to 1. Its `img` has to
 It takes `town: 'town:' + c.key` to go dark with its city, and no `group`, which is for sprites. Pointing goes right through it. No dot of it should
 be exactly one of the lights of trains and cars (`SHINE` in daylight.js) unless that's what it is.
 
+**What paints itself** is any figure or mover with `draw(c, scene, hour)`, in place of a picture, on the map and in the city: light over all of it, or hundreds of dots. `hour` is null by day, and else `hour.light` is
+`[r, g, b, lamps]`, with which it tints itself, and `hour.stamp` changes whenever that does. Pictures made at run time are tinted dot by dot, on a canvas that has to be read back for it, so a few hundred of them take
+seconds at night. Give those a `draw` that tints them with `multiply` once for each stamp, as `shining` in `biomes/solarpunk/domes.js` does.
+
 ## `train`: how it looks from a train (cab.js, cabin.js, cabland.js, cabshaders.js)
 
 The view from a train is in 3D. A biome hands over snippets of GLSL, a few numbers, and functions that build what stands there. The head of
@@ -160,9 +164,11 @@ biome's map.
 | `sky: null` or GLSL | a sky of its own, all of it |
 | `over: null` or GLSL | the last word on every spot of ground and things, such as light that dances or a blue that grows with distance |
 | `glass: null` or `(tools, map) => …`, and `pane` | what's see-through, such as a tube or a dome over a city: `glass` builds it, `pane` is the GLSL that colours it |
-| `colours: {clear, grey, fog}` | the sky's colours, each `[low, high]` |
+| `colours: {clear, grey, fog}` | the sky's colours, each `[low, high]`. With `night`, what those two are multiplied by at night |
 | `haze: {still, rain, snow, fog}` | how thick the air is, before `air.haze` |
 | `falls: null` or `now => ({much, speed, long, ink, near})` | what's in the air in place of rain and snow, such as bubbles or dust |
+| `indoors: null` or `(eye, {land}) => 0..1` | how far you're under a roof, where the air is clear and nothing comes down |
+| `own: null` or `now => 0..1` | how far on something is that only this biome has, for its shaders |
 | `gale` | left out, or `now => 0…1`: how hard it blows. Every shader of the ride has it as `u_gale`, for what bends, breaks or churns, and the sky races with cloud. 0 with reduced motion. `falls` may then give a list, each with its own `blow` in tiles a second and `slant` for its streaks |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
@@ -173,7 +179,7 @@ biome's map.
 | `murk: null` or `now => ({thick, gloomy, more})` | how foggy and how gloomy it is, where `air.weather` makes something else of fog and clouds, and `u_more`, from -1 to 1, for its own GLSL |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
-| `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |
+| `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam. The ground stays under its bed then, also where the map has a bridge |
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
 | `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
@@ -265,6 +271,7 @@ What a ground may set on `s`:
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
+| `s.gloom` | how dark what's round the city is, from 0 to 1, .42 unless said. `dim` on something in `s.things` or from `stand` is the same for that alone |
 | `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
 | `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
 
@@ -352,6 +359,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `glow: null` or `(c, part, unit, clock, now, scene) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
+| `shelter: null` or `scene => [[[x, y], …], …]` | what's under a roof, such as a dome, as outlines in the drawing's own pixels: no rain, snow or fog of `weather.js` is drawn in those. `draw` has to leave them out by itself |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
 
 **Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another

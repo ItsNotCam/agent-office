@@ -43,6 +43,9 @@ function obstacles({all, dc, land, rail, biome: key}, wild, up) {
     if (what.width) add(x, y, what.wide / (what.kind ? 22.6 : 27) * 1.1 + .6, what.high / (what.kind ? 8.5 : 14 / 1.25) + .5, {round: what.round ?? !what.kind});
     else add(x, y, .5, grown(what));
   }
+  // What's under a dome isn't in the way, as it flies over the glass, and going round a tower in there could lead it past the city.
+  const roofs = out.filter(o => o.dome).map(d => ({...d, foot: high(d.x, d.y) / 16}));
+  if (roofs.length) return out.filter(o => o.dome || !roofs.some(d => { const f = (Math.hypot(o.x - d.x, o.y - d.y) + o.r) / d.r; return f < 1 && o.top < d.foot + (d.top - d.foot) * Math.sqrt(1 - f * f); }));
   return out;
 }
 // Which of them are within `most` tiles of a spot, asking only those in the squares around it.

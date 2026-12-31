@@ -389,8 +389,9 @@ function ground(map, past) {
   const {land, rail: {line}} = map, bed = bedded(map);
   const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at, sunk} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
   // Where the line runs, the ground keeps below it.
+  const own = !!biome(land.biome).train.railway;  // it may have no bridges where the usual one does
   line.forEach(([x, y], n) => {
-    if (bridge[n] || !bed(n)) return;
+    if (bridge[n] && !own || !bed(n)) return;
     const [u, w] = at(x, y).map(k => k / CELL), z = run[n] - (bored[n] ? 6 : 2.2);
     for (let r = Math.max(0, Math.floor(w - 3)); r <= Math.min(rows - 1, w + 3); r++) for (let c = Math.max(0, Math.floor(u - 5)); c <= Math.min(cols - 1, u + 5); c++) {
       const k = r * cols + c;

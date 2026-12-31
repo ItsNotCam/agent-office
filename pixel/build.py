@@ -30,6 +30,7 @@ import desert  # noqa: E402, F401, and what grows, walks and stands in the deser
 import medina  # noqa: E402, F401, and its town
 import luna  # noqa: E402, F401, and what stands on the moon
 import atlantis  # noqa: E402, F401, and the city under the sea
+import solar  # noqa: E402, F401, and the garden cities under their domes
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 

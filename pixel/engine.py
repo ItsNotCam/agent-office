@@ -6,6 +6,8 @@ everywhere, light always comes from the same side, and every colour is from one 
 Units: one floor tile is 16 by 16 and draws 32 by 16 pixels. One unit up is one pixel. x runs down to the right on
 screen, y down to the left, z up. So the faces we see are the top, the left one (towards y) and the right one (towards x).
 """
+import sys
+
 import numpy as np
 from PIL import Image
 
@@ -88,6 +90,17 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "ruin": "#0b2029 #102c36 #193b44 #254c54 #356066 #4b7779",
     "moor": "#0d1f1f #142f2c #1f443c #2f5c4c #48785e #6b9a76",
     "violet": "#261a48 #4a2f8c #7f55dc #b085ff #d6bfff #f6efff",
+    "marble": "#70748a #a6aabb #d2d5dd #ecedf0 #faf9f7 #ffffff",
+    "gold": "#6b4512 #a06f1c #cf9a2e #ecc04f #ffe08a #fff4c9",
+    "pane": "#1b3549 #2b5a77 #4a8dab #7fbdd2 #b7e2ec #f0fbfb",
+    "aqua": "#0e4650 #137078 #1f9c98 #4cc6b6 #90e4d1 #d9faf0",
+    "verd": "#12332a #1a5037 #2a7440 #4a9a48 #7fc04e #bfe06c",
+    "bloom": "#5c1d4a #932a69 #ca3f8b #ea6cab #f8a4ca #ffdbe9",
+    "flag": "#87775f #a8977b #c5b494 #dacbad #ebdec4 #f8f0dd",
+    "ash": "#2c282a #433d3c #5b534f #756b63 #918577 #ada08d",
+    "rust": "#331a1b #58291f #83412a #ad6139 #cc8853 #e5b382",
+    "solar": "#10223d #193860 #25558c #3c7db8 #74b0d9 #bde0f1",
+    "cast": "#3a393f #535258 #706e73 #8e8c8f #adaaaa #cdc9c4",
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
 TOP, LEFT, RIGHT = 0, 1, 2
@@ -150,8 +163,9 @@ class Sprite:
         self.parts.append(("tube", (x, y, z, r, h, top or r), ramp, tex, lit, {}, True))
         return self
 
-    def ball(self, x, y, z, r, ramp, lit=0, ry=None, rz=None, tex=plain, line=True):
-        self.parts.append(("ball", (x, y, z, r, ry or r, rz or r), ramp, tex, lit, {}, line))
+    def ball(self, x, y, z, r, ramp, lit=0, ry=None, rz=None, tex=plain, line=True, half=False, skin=None):
+        """`half` leaves only what's above its middle, a dome. `skin(x, y, z)` gives (where, which ramp, steps) for what's on it, such as glass between its ribs."""
+        self.parts.append(("dome" if half else "ball", (x, y, z, r, ry or r, rz or r), ramp, tex, lit, {"skin": skin} if skin else {}, line))
         return self
 
     def prism(self, points, z, h, ramp, lit=0, skin=None, smooth=False, line=True):
@@ -245,7 +259,7 @@ class Sprite:
                     A, B = 1 / rx ** 2 + 1 / ry ** 2 + 1 / rz ** 2, 2 * (a / rx ** 2 + b / ry ** 2 + c / rz ** 2)
                     C = a * a / rx ** 2 + b * b / ry ** 2 + c * c / rz ** 2 - 1
                     h = (-B + np.sqrt(B * B - 4 * A * C)) / (2 * A)
-                    hit = np.isfinite(h)
+                    hit = np.isfinite(h) & ((h - sy >= cz) | (kind == "ball"))
                     nx, ny, nz = (h + a) / rx, (h + b) / ry, (h + c) / rz
                     glow = nz * .75 + ny * .5 - nx * .15
                     f = np.where(nz > .5, TOP, LEFT)
@@ -268,6 +282,9 @@ class Sprite:
                         on, name2, more = faces["skin"](0 if faces["smooth"] else e, along + (so_far if faces["smooth"] else 0), sum(sides) if faces["smooth"] else far, z[m])
                         ramp[m], step[m] = np.where(on, name2, ramp[m]), np.where(on, shade[m] + more, step[m])
                     so_far += far
+            if kind in ("ball", "dome") and faces:
+                on, name2, more = faces["skin"](x[hit], y[hit], z[hit])
+                ramp[hit], step[hit] = np.where(on, name2, ramp[hit]), np.where(on, shade[hit] + more, step[hit])
             near[hit], part[hit], face[hit], lines[hit] = h[hit], i, f[hit], line
         full = part >= 0
         # A light edge where a top meets a side, and a dark line where one thing stands in front of another.
@@ -295,6 +312,11 @@ class Sprite:
 def pack(sprites, width=512):
     """One picture with every sprite in it, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]}"""
     drawn = sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height)
+    names = [s.name for s in sprites]
+    seen = set()
+    twice = sorted({n for n in names if n in seen or seen.add(n)})
+    if twice:
+        sys.exit(f"Two sprites each are called {', '.join(twice)}")  # such as those of two biomes: one would take the other's place
     where, x, y, row = {}, 1, 1, 0
     for s, im, _ in drawn:
         if x + im.width + 1 > width:

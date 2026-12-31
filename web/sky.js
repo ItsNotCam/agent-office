@@ -76,10 +76,16 @@ function draw(canvas, at) {
   const c = canvas.getContext('2d');
   if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, {width: w, height: h});
   else c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, w, h);
-  if (clouded && air.clouds) c.setTransform(k, 0, 0, k, -l * k, -t * k), clouds.draw(c, scene, k);
   const [x, y] = [Math.round(l * k), Math.round(t * k)], part = [x, y, x + w, y + h], unit = Math.max(DOT, scene.zoom) * sharp;
+  const over = () => { if (clouded && air.clouds) c.setTransform(k, 0, 0, k, -l * k, -t * k), clouds.draw(c, scene, k); };
+  if (!air.shelter) over();
   c.setTransform(1, 0, 0, 1, -x, -y);
   weather.draw(c, part, unit);
+  if (air.shelter) {  // what's under a roof is cut out of it again, and the clouds come after that
+    c.globalCompositeOperation = 'destination-out', c.fillStyle = '#000';
+    if (weather.now.rain || weather.now.snow || weather.now.fog) for (const line of air.shelter(scene)) c.beginPath(), line.forEach(([u, v], n) => c[n ? 'lineTo' : 'moveTo'](u * k, v * k)), c.fill();
+    c.globalCompositeOperation = 'source-over', over(), c.setTransform(1, 0, 0, 1, -x, -y);
+  }
   if (air.draw) c.save(), c.imageSmoothingEnabled = false, air.draw(c, part, unit, time, weather.now, scene), c.restore();  // at a standstill with reduced motion, as `time` stays 0
   if (veil && kind === 'meteorstorm') return tint(c, lit.tint), weather.glow(c, part, unit);  // its smoke is dark, and the veil is for what's pale
   copy.width &&= 0;  // only that needs it

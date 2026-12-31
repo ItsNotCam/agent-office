@@ -245,12 +245,12 @@ function draw(s, dt) {
   aim(dt);
   const inner = flying() ? fly(s, dt) : look(s, dt), eye = out && !flying() ? chase(s, dt, inner) : inner, view = matrix(eye, wide, high), cab = !out && !flying();
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((murky(on.land.biome).gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
-  const thick = on.thick = feel.murk ? on.thick + (murky(on.land.biome).thick - on.thick) * Math.min(1, dt / 2) : weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
-  const more = on.more += (murky(on.land.biome).more - on.more) * Math.min(1, dt / 2), haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, gale = calm() ? 0 : feel.gale?.(weather) ?? 0;
+  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog, night}, haze: murk} = feel, open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0);  // how much of the weather gets to you
+  const thick = on.thick = feel.murk ? on.thick + (murky(on.land.biome).thick - on.thick) * Math.min(1, dt / 2) : weather.fog, [sky, top] = [0, 1].map(n => shade(mixed(mixed(clear[n], dull[n], grey), fog[n], thick)).map((v, k) => v * (1 + ((night?.[n][k] ?? 1) - 1) * lamps)));
+  const more = on.more += (murky(on.land.biome).more - on.more) * Math.min(1, dt / 2), haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, gale = calm() ? 0 : feel.gale?.(weather) ?? 0, own = feel.own?.(weather) ?? 0;
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);
-    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
+    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform2f(at('u_weather'), thick, own), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
     gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_more'), more), gl.uniform1f(at('u_gale'), gale), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
@@ -369,13 +369,13 @@ function draw(s, dt) {
 
   // What comes down, or goes up: rain or snow as the weather says, unless the biome has something of its own in the air.
   const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
-  for (const one of [drop].flat()) if (one.much > .02 && eye.dug < 0) {
+  for (const one of [drop].flat()) if (one.much * open > .02 && eye.dug < 0) {
     const blown = s.clock * (one.blow ?? weather.wind[0] * .03);
     at = use(card.fall);
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
     gl.uniform3f(at('u_fall'), s.clock * one.speed, blown, blown * .3), gl.uniform1f(at('u_long'), one.long), gl.uniform1f(at('u_slant'), one.slant ?? 0), gl.uniform1f(at('u_near'), one.near ?? .5), gl.uniform4f(at('u_ink'), ...one.ink);
     gl.bindVertexArray(card.falls.vao);
-    const many = Math.floor(1800 * Math.min(1, one.much)) * 2;
+    const many = Math.floor(1800 * Math.min(1, one.much * open)) * 2;
     one.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
   if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
