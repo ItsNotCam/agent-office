@@ -72,8 +72,29 @@ const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Ma
 export function glass(dome, faint = false) {
   const made = pane(dome, false, faint);
   if (faint) return made;  // a city is always seen by day
-  made.img.lit = pane(dome, true).img;
-  return made;
+  return shining({...made, lit: pane(dome, true).img, whole: true});
+}
+// Makes a picture draw itself in the light of the hour, on the graphics card: `lit` is what its lights add to it, or all of it with its lights on if that's
+// `whole`. The framework tints such pictures dot by dot, and there are hundreds of these, some as large as a city.
+export function shining(art) {
+  let shade = null, stamp;
+  return {...art, draw(c, scene, hour) {
+    const {img, lit, whole, ax, ay} = art, [l, t, r, b] = scene.part, u = scene.snap(scene.left + (this.x - this.y) * 16 - ax, true), v = scene.snap(scene.top + (this.x + this.y) * 8 - (this.z ?? 0) - ay, true), w = (img ?? lit).width, h = (img ?? lit).height;
+    if (u > r || v > b || u + w < l || v + h < t) return;
+    const on = hour ? Math.max(0, Math.min(1, (hour.light[3] - .1) / .4)) : 0, had = c.globalAlpha;
+    if (img && !(whole && on === 1)) {
+      if (hour && stamp !== hour.stamp) {
+        const k = (shade ??= sheetOf(w, h)).getContext('2d'), put = how => { k.globalCompositeOperation = how, k.drawImage(img, 0, 0); };
+        k.clearRect(0, 0, w, h), put('source-over');
+        k.globalCompositeOperation = 'multiply', k.fillStyle = `rgb(${hour.light.slice(0, 3).map(n => Math.round(n * 255))})`, k.fillRect(0, 0, w, h);
+        k.globalCompositeOperation = 'lighter', k.fillStyle = `rgb(${hour.light.slice(0, 3).map((n, q) => Math.round([21, 17, 29][q] * (1 - n)))})`, k.fillRect(0, 0, w, h);  // nothing gets darker than the stage
+        put('destination-in'), k.globalCompositeOperation = 'source-over', stamp = hour.stamp;
+      }
+      c.globalAlpha = had * (whole ? 1 - on : 1), c.drawImage(hour ? shade : img, u, v);
+    }
+    if (on && lit) c.globalAlpha = had * on, c.drawImage(lit, u, v);
+    c.globalAlpha = had;
+  }};
 }
 const WARM = [255, 200, 116];
 function pane(dome, lit, faint) {
@@ -129,7 +150,7 @@ const LOW = 46, POST = .5;  // as far down as a wall can reach, and how wide the
 // The wall from one angle to another, as `{img, ax, ay, x, y, z, a}`, drawn from outside where that's the side we see, and else from inside. `foot(x, y)` is how high the land outside is.
 export function wall(dome, from, to, foot, inner = false) {
   const {x: cx, y: cy, R, level, gates, wall: tall = WALL} = dome, mid = (from + to) / 2, mx = cx + Math.cos(mid) * R, my = cy + Math.sin(mid) * R;
-  const half = Math.ceil((to - from) * R * OVER / 2) + 26, up = Math.ceil((to - from) * R * SLANT / 2) + tall + 46, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put: dot, done} = easel(2 * half, up + down);
+  const half = Math.ceil((to - from) * R * OVER / 2) + 26, up = Math.ceil((to - from) * R * SLANT / 2) + tall + 46, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put: dot, done} = easel(2 * half, up + down), lamps = easel(2 * half, up + down);
   const steps = Math.ceil((to - from) * R * 48), spot = (a, r) => { const x = cx + Math.cos(a) * r - mx, y = cy + Math.sin(a) * r - my; return [half + (x - y) * 16, up + (x + y) * 8]; };
   // The viaduct is painted into the land. Where it runs along before the wall, that has to stay clear of it.
   const free = new Uint8Array(2 * half * (up + down));
@@ -139,7 +160,7 @@ export function wall(dome, from, to, foot, inner = false) {
     const i = Math.round(half + (x - mx - y + my) * 16), j = Math.round(up + (x - mx + y - my) * 8 - z + level);
     for (let v = j; v < j + 7; v++) for (let u = i - 1; u < i + 2; u++) if (u >= 0 && v >= 0 && u < 2 * half && v < up + down) free[v * 2 * half + u] = 1;
   }
-  const put = (x, y, ink) => { x = Math.round(x), y = Math.round(y); if (!free[y * 2 * half + x]) dot(x, y, ink); };
+  const put = (x, y, ink) => { x = Math.round(x), y = Math.round(y); if (free[y * 2 * half + x]) return; dot(x, y, ink), lamps.put(x, y, ink, ink === STRIP ? 255 : 0); };  // what's drawn over a lamp puts it out
   const lit = a => { const turn = (Math.sin(a) - Math.cos(a)) / Math.SQRT2 * (inner ? -1 : 1); return turn > .55 ? 4 : turn > -.1 ? 3 : 2; };  // light comes from the left
   const base = a => inner ? 0 : Math.max(-LOW, foot(cx + Math.cos(a) * (R + .9), cy + Math.sin(a) * (R + .9)) - level - 1);
   const column = (a, r, top, low, shade, gold) => {
@@ -183,7 +204,7 @@ export function wall(dome, from, to, foot, inner = false) {
       for (let z = 0; z < 4; z++) put(x, y - top - 6 - z, z > 2 ? STRIP : GOLD);
     }
   }
-  return {img: done(), ax: half, ay: up, x: mx, y: my, z: level, a: mid};
+  return {img: done(), lit: lamps.done(), ax: half, ay: up, x: mx, y: my, z: level, a: mid};
 }
 // The far side of a dome, drawn straight onto the picture of the land: its wall from within, and the ribs that stand behind the buildings.
 export function behind(c, land) {

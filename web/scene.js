@@ -310,7 +310,7 @@ export class Scene {
     if (this.land) {  // what's around the scene, a bit darker than the scene itself
       for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = `rgba(21,17,29,${this.gloom ?? .42})`;
+      k.fillStyle = 'rgba(21,17,29,.42)';
       k.fillRect(l, t, r - l, b - t);
       k.globalCompositeOperation = 'source-over';
     }
@@ -393,7 +393,8 @@ export class Scene {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       if (this.glow.has(t.rim) && !edged.has(t.rim)) edged.add(t.rim), this.rim(all.filter(o => o.rim === t.rim), this.glow.get(t.rim));
       if (t.moves) c.globalAlpha = t.fade;
-      if (hour) this.lighted(hour, t);
+      if (t.draw) t.draw(c, this, hour);  // it paints itself, such as light over all of the picture, for which figures side by side would take far too long
+      else if (hour) this.lighted(hour, t);
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves, t.dim ? dimmed(t.name) : sheet) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;

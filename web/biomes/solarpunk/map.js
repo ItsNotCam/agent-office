@@ -2,13 +2,13 @@
 import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 import meadow from '../meadow/map.js';
 import {BOATS, DRONES, airship, bird, glider, trains} from './craft.js';
-import {WALL, domes, glass, wall} from './domes.js';
+import {WALL, domes, glass, shining, wall} from './domes.js';
 
 const AHEAD = Math.SQRT2;
 const named = (d, cities) => cities.find(c => Math.hypot(c.x - d.x, c.y - d.y) < .5)?.key ?? null;
-// The strips of light in the edges of the paths. By day the picture is empty, as they're painted into the ground.
+// The strips of light in the edges of the paths. By day there's nothing to draw, as they're painted into the ground.
 function strips(land, d, key) {
-  const out = d.R + 3.4, wide = Math.ceil(out * 23), high = Math.ceil(out * 11.5), img = sheetOf(2 * wide, 2 * high), lit = sheetOf(2 * wide, 2 * high), c = pen(lit);
+  const out = d.R + 3.4, wide = Math.ceil(out * 23), high = Math.ceil(out * 11.5), lit = sheetOf(2 * wide, 2 * high), c = pen(lit);
   // The whole garden glows, and some of that falls through the glass onto the waste round it.
   const glow = c.createImageData(2 * wide, 2 * high);
   for (let j = 0; j < 2 * high; j++) for (let i = 0; i < 2 * wide; i++) {
@@ -25,7 +25,7 @@ function strips(land, d, key) {
       c.fillStyle = 'rgba(255,206,122,.16)', c.fillRect(i - 6, j - 2, 14, 5), c.fillRect(i - 3, j - 1, 8, 3), c.fillStyle = '#ffe08a', c.fillRect(i, j, 2, 1);
     }
   });
-  return {img: Object.assign(img, {lit}), ax: wide, ay: high};
+  return shining({lit, ax: wide, ay: high});
 }
 // A dome is in pieces, as trains pass before its wall and behind it: stretches of the wall, each as near as it stands, and the glass over all that's inside.
 function still(land, figure, cities) {
@@ -34,7 +34,7 @@ function still(land, figure, cities) {
     const key = named(d, cities), town = d.center ? undefined : `town:${key}`, near = d.x + d.y;
     for (let k = 0; k < 32; k++) {
       const from = -Math.PI / 4 + k / 32 * Math.PI, w = wall(d, from, from + Math.PI / 32, land.high);
-      out.push({...figure(w, w.x, w.y, w.z, w.x + w.y), town});
+      out.push({...figure(shining(w), w.x, w.y, w.z, w.x + w.y), town});
     }
     if (!d.center) out.push({...figure(strips(land, d, key), d.x, d.y, d.level, -1e5), town});
     out.push({...figure(glass(d), d.x, d.y, d.level + WALL, near + d.R * AHEAD - .05), town});
