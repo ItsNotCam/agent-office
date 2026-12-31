@@ -64,6 +64,13 @@ def work():
         answers.flush()
 
 
+def aside():
+    """Waits between two tests while somebody holds the file that RUN_ASIDE names: a small job that would else have to wait for all of these."""
+    if path := os.environ.get("RUN_ASIDE"):
+        with open(path, "a") as f:
+            fcntl.flock(f, fcntl.LOCK_SH)
+
+
 def flat(suite):
     for test in suite:
         yield from flat(test) if isinstance(test, unittest.TestSuite) else [test]
@@ -102,6 +109,7 @@ def main():
         nonlocal done, skipped
         worker = errors = None
         while True:
+            aside()
             try:
                 name = todo.get_nowait()
             except queue.Empty:

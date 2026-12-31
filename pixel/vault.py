@@ -1,5 +1,5 @@
 """A vault close by, seen from above without its ceiling: steel walls a tile at a time, floors, doors, the great round door, signs, and who lives there. All of it is drawn here dot by dot on the 2:1
-grid, so that it joins up without a seam, but for the furniture, which vaultcut.py has cut out of drawn sheets.
+grid, so that it joins up without a seam, but for the furniture, which vaultcut.py has cut out of sheets that an image model made.
 
 A room is lit in four ways, one for each state of its chat, and every piece is there in all four: `on` lit, `red` amber, `calm` soft and greenish, `off` dark.
 """

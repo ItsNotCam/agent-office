@@ -1,6 +1,6 @@
-"""Cuts the vault's furniture out of large drawn sheets and brings it down to our pixels: python3 -B pixel/vaultcut.py SHEETS
+"""Cuts the vault's furniture out of large sheets, which an image model made, and brings it down to our pixels: python3 -B pixel/vaultcut.py SHEETS
 
-SHEETS is a folder with the large sheets, which aren't kept here. What comes out is in pixel/vault/, one small picture a piece, and that's all that pixel/build.py needs. Every dot takes the
+SHEETS is a folder with those sheets. They aren't in the repo, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/vault/, one small picture a piece, and that's all that pixel/build.py needs. Every dot takes the
 colour that most of its spot in the large picture has, out of the vault's own few colours, so edges stay hard. A dark line goes round the whole.
 """
 import os

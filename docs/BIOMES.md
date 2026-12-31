@@ -28,9 +28,31 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
    everything else, and give it as `sprites`. See *Sprites*.
 4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
-5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
-6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture and what no biome may do. All the tests come last.
+5. **Show somebody one picture early**: one tower before you draw seven, and one map and one city before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
+   Bring everything that's seen together to the same detail at once, or the rest looks unfinished beside it.
+6. **Run `tests/test_biomes.py` from the first day.** It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture, which roof doesn't fit its tower and what no biome may do. All the tests come last.
 7. **Go through what you have from the meadow without having said so**: `python3 -B tests/taken.py <key>` lists it, such as "meteors that hit the ground" or "iron lamp posts". That's how lamp posts came to the seabed.
+
+### Tools
+
+| | |
+|---|---|
+| `python3 -B pixel/build.py --only <key>` | draws the sprites of this biome alone, in 4 seconds instead of 35. Build once without `--only` before you commit |
+| `python3 -B tests/shots.py web OUT --biome <key> [--only close city]` | pictures of every view, always drawn alike. `--same OUT_A OUT_B` compares two sets dot for dot |
+| `… --weather storm --moment` | the same at the brightest moment within half a minute: a flash of lightning, a meteor that comes down. Take the whole map (`--only map`), as few strike in a close view |
+| `… --look plane coach:3 <name>:9:0.7:4` | one thing from close by in the ride, by day and by night: a sprite or a kind of city by how its name begins, how many tiles off, from which side in radians, how high the eye is, and which one of them. A wrong name lists those there are |
+| `python3 -B tests/speed.py /elsewhere/web web --biome <key>` | how fast it is on the real graphics card, beside another copy such as main. A frame has 16 ms by day and by night |
+| `python3 -B tests/taken.py <key>` | what it has from the meadow |
+
+### Cut art
+
+Most sprites are drawn by code. What stands on the wasteland's map, and the furniture of its vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
+
+- The small pieces are in the repo, `pixel/wasteart/` and `pixel/vault/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py` and `pixel/vaultcut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
+  measured by hand for exactly those sheets.
+- The large sheets aren't in the repo, as they're many MB. Whoever makes some keeps them somewhere that isn't cleared, and says where. **They can't be made again**: a model gives another picture each time, and without them no piece can be cut
+  at another size.
+- For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, and a line at the top that says a model made the sheets.
 
 ### Looks: what the first six taught
 

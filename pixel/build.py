@@ -1,4 +1,8 @@
-"""Draws the tileset into the page: python3 pixel/build.py [a bigger copy of what all share, to look at.png]"""
+"""Draws the tileset into the page: python3 pixel/build.py [a bigger copy of what all share, to look at.png] [--only BIOME …]
+
+With --only it draws the sprites of those biomes and leaves the rest as it is, which is much quicker while you work on one. Build once without it before you commit: only that finds a name that two have.
+"""
+import argparse
 import glob
 import hashlib
 import importlib
@@ -39,6 +43,10 @@ SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-")
 # the file. The train view has none of them, so they have to be SOLID too.
 APART = {"wasteland": re.compile("(wv)-|ws-m-((?:bowl|park|town|yard)[0-9])$")}
 MOST, WIDE = 8192, 1024
+asked = argparse.ArgumentParser(description="Draw the tileset into the page.")
+asked.add_argument("copy", nargs="?", help="where to put a bigger copy of what all share, to look at")
+asked.add_argument("--only", nargs="+", choices=BIOMES, metavar="BIOME", help="only what these have of their own")
+asked = asked.parse_args()
 WEB = os.path.join(os.path.dirname(HERE), "web")
 names = {s.name for s in ALL}
 
@@ -89,6 +97,8 @@ def parted(key, mine):
 
 
 for key, files in BIOMES.items():
+    if asked.only and key not in asked.only:
+        continue
     had = len(ALL)
     for name in files:
         importlib.import_module(name)
@@ -117,13 +127,15 @@ export default own('{home}.webp?v={version}', {low}, {lines(where_own)}{", {" + 
 """)
     apart = sum(os.path.getsize(f"{WEB}{home}-{part}.webp") for part in parts) // 1024
     print(f"{key}: {len(all_)} sprites, {low} rows and {own.height - low} more that the train view needs none of, {os.path.getsize(f'{WEB}{home}.webp') // 1024} KB{f", and {len(parts)} parts of {apart} KB that wait" if parts else ""}")
+if asked.only:
+    sys.exit()
 x, y, w, h = where["icon"][:4]
 sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
 button.sheet().save(WEB + "/img/back.webp", "WEBP", lossless=True)
 ring.mask().save(WEB + "/img/ring.webp", "WEBP", lossless=True)
 letters.write(WEB + "/img")
 icons.strip().save(WEB + "/img/stats.webp", "WEBP", lossless=True)
-if len(sys.argv) > 1:  # a bigger copy to look at
+if asked.copy:  # a bigger copy to look at
     big = Image.new("RGBA", sheet.size, "#4a4658")
     big.alpha_composite(sheet)
-    big.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(sys.argv[1])
+    big.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(asked.copy)

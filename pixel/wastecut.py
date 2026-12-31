@@ -1,6 +1,6 @@
-"""Cuts what stands on the wasteland's map out of large drawn sheets and brings it down to our pixels: python3 -B pixel/wastecut.py SHEETS
+"""Cuts what stands on the wasteland's map out of large sheets, which an image model made, and brings it down to our pixels: python3 -B pixel/wastecut.py SHEETS
 
-SHEETS is a folder with the large sheets, which aren't kept here. What comes out is in pixel/wasteart/, one small picture a piece, and that's all that pixel/build.py needs, see wastemap.py.
+SHEETS is a folder with those sheets. They aren't in the repo, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/wasteart/, one small picture a piece, and that's all that pixel/build.py needs, see wastemap.py.
 Every dot takes the colour that most of its spot in the large picture has, out of the few below, so edges stay hard and nothing is blurred. A dark line goes round the whole.
 """
 import os
