@@ -34,6 +34,12 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "sand": "#6b5a3c #8f7a50 #b59a66 #d8bd84 #e9d6a2 #f6ebc8",
     "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
     "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
+    "shell": "#363a4e #5f657c #9197a9 #c3c6cf #e8e7e4 #ffffff",
+    "flame": "#401a1c #76301f #ab4a21 #d96f2c #f29a4d #fccb8c",
+    "foil": "#37210f #684315 #9c6a1d #cc9833 #eec45d #fff0ae",
+    "solar": "#0b1030 #141d52 #1f2f7d #2f4aa8 #5577cf #9cb9f0",
+    "dust": "#1a1826 #383548 #57546a #7a788b #a5a3b2 #d6d4dc",
+    "frost": "#17324a #265676 #3f8bad #76c2d8 #b4e6ef #f2ffff",
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
 TOP, LEFT, RIGHT = 0, 1, 2

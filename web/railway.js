@@ -5,6 +5,7 @@ import {rng} from './ground.js';
 
 export const STEP = .12;  // tiles from one point of the line to the next
 const END = 2.6;  // tiles that are straight, each way from the middle of a station
+const BY = 1.3, STOP = 2.4;  // tiles between what a biome keeps the line out of and the line, and a station
 
 // The shortest round trip, found by untangling it until that doesn't help any more.
 function trip(points) {
@@ -116,7 +117,7 @@ export function even(points, step, closed) {
 
 // Each station goes on the side of its city, and faces the way, where the line has to turn the least. Rather in front of the city than behind it,
 // and clear of the data center and the other cities. `dir` points away from the city, and `along` the way the trains go.
-function stations(all, dc, way) {
+function stations(all, dc, way, keep) {
   const mids = all.map(c => [c.x, c.y]), n = way.length, centre = [0, 1].map(k => mids.reduce((s, p) => s + p[k], 0) / n);
   const area = way.reduce((s, i, k) => { const a = mids[i], b = mids[way[(k + 1) % n]]; return s + a[0] * b[1] - a[1] * b[0]; }, 0), hand = area < 0 ? -1 : 1;
   const turn = (a, b) => Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
@@ -124,8 +125,8 @@ function stations(all, dc, way) {
     const c = all[i], p = mids[way[(k + n - 1) % n]], q = mids[way[(k + 1) % n]], round = Math.hypot(c.x - centre[0], c.y - centre[1]) || 1;
     let best = null;
     for (let s = 0; s < 32; s++) {
-      const a = s / 32 * 2 * Math.PI, dir = [Math.cos(a), Math.sin(a)], out = Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9, x = c.x + dir[0] * out, y = c.y + dir[1] * out;
-      const tight = far([x, y], [dc.x, dc.y]) < 11 || all.some(o => o !== c && o.plots.some(b => far([x, y], [o.x + b.x, o.y + b.y]) < 6.5));
+      const a = s / 32 * 2 * Math.PI, dir = [Math.cos(a), Math.sin(a)], out = Math.max(Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9, keep ? keep(c) + STOP : 0), x = c.x + dir[0] * out, y = c.y + dir[1] * out;
+      const tight = far([x, y], [dc.x, dc.y]) < 11 || all.some(o => o !== c && o.plots.some(b => far([x, y], [o.x + b.x, o.y + b.y]) < 6.5)) || !!keep && [...all, dc].some(o => o !== c && far([x, y], [o.x, o.y]) < keep(o) + 3);
       for (const sign of [1, -1]) {
         const along = [-dir[1] * sign, dir[0] * sign], bends = n > 1 ? turn([x - p[0], y - p[1]], along) ** 2 + turn(along, [q[0] - x, q[1] - y]) ** 2 : 0;
         const cost = bends - (dir[0] + dir[1]) * .45 + (tight ? 9 : 0) - (along[1] * (c.x - centre[0]) - along[0] * (c.y - centre[1])) / round * hand * .25;
@@ -161,7 +162,7 @@ function tunnels(line, all, stops, dc) {
 // Which way the line goes by the cities, taking them in the order of `way`. Round the back of some: it comes to the city, goes round the side
 // that faces away from the others, as far as `extra` on top of what it has to turn anyway, and leaves to go on. The others it just passes,
 // on the side that faces them: the ones in `passed`. The station is where it goes by.
-function around(all, way, extra, passed) {
+function around(all, way, extra, passed, keep) {
   const n = way.length, mids = way.map(i => [all[i].x, all[i].y]), unit = (p, q) => { const d = far(p, q) || 1; return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; };
   const hand = mids.reduce((sum, a, k) => { const b = mids[(k + 1) % n]; return sum + a[0] * b[1] - a[1] * b[0]; }, 0) < 0 ? -1 : 1;
   return way.map((i, k) => {
@@ -170,7 +171,7 @@ function around(all, way, extra, passed) {
     // Halfway between the two ways out of the city that the line takes, on the other side.
     const back = n > 2 ? Math.atan2(into[1], into[0]) + hand * (turn / 2 - Math.PI / 2) : Math.atan2(mids[k][1] - mids[1 - k][1], mids[k][0] - mids[1 - k][0]);
     const by = passed.has(i), out = [Math.cos(back), Math.sin(back)], dir = by ? [-out[0], -out[1]] : out;
-    const rad = Math.max(c.ext + 2.5, Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9) + r() * 1.5;
+    const rad = keep ? keep(c) + STOP + r() * .6 : Math.max(c.ext + 2.5, Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9) + r() * 1.5;
     const half = by ? 0 : Math.max(.5, Math.min(2.6, turn / 2 + extra[i] * (.35 + r() * .65)));
     return {key: c.key, x: c.x + dir[0] * rad, y: c.y + dir[1] * rad, dir, along: [-out[1] * hand, out[0] * hand], city: c, at0: i, rad, hand, from: back, half};
   });
@@ -184,7 +185,7 @@ function curve(points, a, u, b, v) {
   }
 }
 // The line through these stations, in their order.
-function* lay(all, dc, stops) {
+function* lay(all, dc, stops, keep) {
   const points = [], straight = s => { for (let u = -END; u <= END + .01; u += END / 3) points.push(Object.assign([s.x + s.along[0] * u, s.y + s.along[1] * u], {fixed: true})); };
   // Part of the way round a city, from one angle to another: the points of it, and the ways it starts and ends.
   const arc = ({city, rad}, from, to) => {
@@ -216,8 +217,9 @@ function* lay(all, dc, stops) {
       if (next.half) arc(next, next.from - next.hand * next.half, next.from - off(next));
     }
   });
-  yield* bend(points, [...all.map(c => [c.x, c.y, c.ext + 2]), [dc.x, dc.y, 6]], 160);
-  yield* bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
+  const whole = keep && [...all, dc].map(c => [c.x, c.y, keep(c) + BY]);
+  yield* bend(points, whole ?? [...all.map(c => [c.x, c.y, c.ext + 2]), [dc.x, dc.y, 6]], 160);
+  yield* bend(points, whole ?? [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
   let line = even(points, STEP, true);
   for (let k = 0; k < 2; k++) {  // every point becomes the mean of those around it
     const N = line.length;
@@ -239,13 +241,14 @@ export function railway(all, dc) {
 }
 // The same in slices, so that the page can go on meanwhile.
 const TRIES = 12;  // a line that still runs across itself after so many hardly ever comes right
-export function* plan(all, dc) {
+// `keep` is null, or how far from its middle a city, or the data center, has something round it that the line may not cut into, in tiles: see `towns` in docs/BIOMES.md.
+export function* plan(all, dc, keep = null) {
   const way = all.length > 2 ? trip(all.map(c => [c.x, c.y])) : all.map((_, k) => k), extra = all.map(() => 1.6);
   const passed = new Set([...way].sort((i, j) => rng(`${all[i].key} by`)() - rng(`${all[j].key} by`)()).slice(0, Math.max(1, Math.round(all.length * .4))));
   let stops, line = null;
   // It winds round the cities it goes round as far as it can: where it runs across itself, the city next to that gets less of it.
   for (let tries = 0; all.length > 1 && !line && tries <= Math.min(TRIES, all.length * 2); tries++) {
-    stops = around(all, way, extra, passed), line = yield* lay(all, dc, stops);
+    stops = around(all, way, extra, passed, keep), line = yield* lay(all, dc, stops, keep);
     const at = crosses(line);
     if (!at) break;
     const near = all.map((c, i) => i).filter(i => passed.has(i) || extra[i] > 0).sort((i, j) => far([all[i].x, all[i].y], at) - far([all[j].x, all[j].y], at))[0];
@@ -253,8 +256,8 @@ export function* plan(all, dc) {
     line = null;
   }
   if (!line) {  // only one city, or no way to wind round them: the shortest way past
-    stops = stations(all, dc, way);
-    line = yield* lay(all, dc, stops);
+    stops = stations(all, dc, way, keep);
+    line = yield* lay(all, dc, stops, keep);
   }
   for (const s of stops) {
     let best = 0, least = Infinity;

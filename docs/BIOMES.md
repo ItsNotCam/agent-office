@@ -34,6 +34,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 | `across`, `down`, `gap` | how much room there is between two cities, on the page and on the ground |
 | `level: [least, span]` | how high a city lies, in pixels |
 | `plan: null` or `(key, r, LOTS) => ({streets, lots})` | its streets, `[main, main, ring]` as lines of tiles from its middle, and up to LOTS building plots from the middle out. `key` is the repo, and `r` its dice |
+| `keep: null` or `city => tiles` | how far from its middle a city has something round it that the railway may not cut into, such as a dome. It's asked of the data center too, whose `key` is null. The line stays 1.3 tiles further out, and a station 2.4. With null the line only keeps clear of the buildings |
 
 The buildings themselves come from `city.one`, and the small ones between them from `city.low`.
 
