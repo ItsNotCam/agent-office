@@ -2,7 +2,6 @@
 // bombs fall. shapes.js has what stands there, and seat.js where you sit. See ../meadow/train.js for what each of these is.
 import {WHERE} from '../../atlas.js';
 import meadow, {list, water} from '../meadow/train.js';
-import {falls as bombing} from './bombs.js';
 import {KITS} from './caravan.js';
 import {DRY, GROUND, SAND} from './land.js';
 import seat from './seat.js';
@@ -43,7 +42,7 @@ function streets(c, {tracks = []}) {
   for (const [wide, ink] of [[.7, '#8c7f5e'], [.52, '#a3936c']]) for (const {line} of tracks) { c.strokeStyle = ink, c.lineWidth = wide, c.beginPath(), line.forEach(([x, y], n) => c[n ? 'lineTo' : 'moveTo'](x, y)), c.stroke(); }
 }
 
-const stormy = now => now.asked === 'storm' && now.kind !== 'off', ashen = now => now.asked === 'snow' && now.kind !== 'off';
+const stormy = now => now.kind === 'storm', ashen = now => now.kind === 'snow';
 export default {
   ...meadow,
   consts: {
@@ -66,26 +65,26 @@ export default {
   rock: '',
   // Bare peaks and broken towers far off, and when bombs fall, one cloud after another that rises between them.
   horizon: `float ridge = .02 + noise(vec2(round * 6. + 20., 1.)) * .085 + abs(fract(round * 4.1) - .5) * .035;
-  if (u_weather.y > .02) for (int k = 0; k < 3; k++) {
+  if (u_own.y > .02) for (int k = 0; k < 3; k++) {
     float T = u_on.w / 17. + float(k) * .37, n = floor(T), s = (T - n) * 17., way = 6.28318 * hash(vec2(n, float(k) * 7.3 + 1.)), up = 1. - exp(-s * .34), off = round - way;
     vec2 q = vec2((off - 6.28318 * floor(off / 6.28318 + .5)), w.z);
     q = floor(q * 300. + .5) / 300.;
     if (abs(q.x) > .16) continue;
-    float high = .03 + .085 * up, cap = .018 + .036 * up, lump = noise(q * 90. + n) * .014, gone = smoothstep(17., 11., s) * smoothstep(.2, 1.2, s) * u_weather.y;
+    float high = .03 + .085 * up, cap = .018 + .036 * up, lump = noise(q * 90. + n) * .014, gone = smoothstep(17., 11., s) * smoothstep(.2, 1.2, s) * u_own.y;
     float head = length((q - vec2(0, high)) * vec2(1., 1.55)) - cap - lump, stem = abs(q.x) - (.007 + .012 * up * pow(clamp(1. - q.y / high, 0., 1.), 3.)) - lump * .4;
     if (head < 0. || stem < 0. && q.y < high) c = mix(c, (q.y < high - cap * .25 && head < 0. || head > 0. && q.y > high * .5 ? vec3(.98, .62, .28) : q.x < -cap * .2 ? vec3(.95, .84, .7) : vec3(.74, .62, .54)) * mix(u_tint, vec3(1), .4), gone);
-    if (s < 1.6) c += vec3(1., .86, .55) * .32 * sin(s / 1.6 * 3.14159) * u_weather.y * max(0., 1. - length(q) / .16);  // one soft light that comes up and goes
+    if (s < 1.6) c += vec3(1., .86, .55) * .32 * sin(s / 1.6 * 3.14159) * u_own.y * max(0., 1. - length(q) / .16);  // one soft light that comes up and goes
   }
   if (w.z < ridge) c = mix(mix(vec3(.36, .36, .37), vec3(.5, .49, .46), step(.5, fract(round * 4.1))) * u_tint + STAGE * (1. - u_tint), u_sky, .55 + .4 * smoothstep(.03, -.01, w.z));
   float n = floor(round * 40.), f = fract(round * 40.), town = smoothstep(.56, .7, noise(vec2(round * 1.9 + 7., 3.))), tall = town * (.012 + .05 * hash(vec2(n, 5.))) * (hash(vec2(n, floor(f * 4.))) > .4 ? 1. : .74);
   if (w.z < tall && f > .12 && f < .8) c = mix(vec3(.3, .29, .32) * u_tint + STAGE * (1. - u_tint), u_sky, .5 + .4 * smoothstep(.03, -.01, w.z));`,
   // A storm glows: all of it leans to green, and more of it the further off it is.
-  over: `vec3 over(vec3 c, vec3 p, float open) { return u_more > 0. ? c * mix(vec3(1), vec3(.86, 1.04, .62), u_more * open * .8) : c; }`,
+  over: `vec3 over(vec3 c, vec3 p, float open) { return u_own.x > 0. ? c * mix(vec3(1), vec3(.86, 1.04, .62), u_own.x * open * .8) : c; }`,
   // Grey skies are a storm's here, see murk.
   colours: {clear: [[.86, .81, .66], [.47, .58, .62]], grey: [[.62, .72, .32], [.3, .4, .22]], fog: [[.76, .66, .47], [.66, .57, .41]]},
   haze: {still: .0105, rain: .012, snow: .02, fog: .055},
-  murk: now => stormy(now) ? {thick: now.fog * .35, gloomy: true, more: now.fog} : {gloomy: false, thick: max(now.fog, ashen(now) ? .3 : 0)},
-  own: now => bombing(now) ? 1 : 0,
+  murk: now => stormy(now) ? {thick: now.fog * .35, gloomy: true} : {gloomy: false, thick: max(now.fog, ashen(now) ? .3 : 0)},
+  tell: ({rads, bombs}) => [rads, bombs],
   falls: now => now.kind === 'off' ? {much: 0, speed: 0, long: 0, ink: [0, 0, 0, 0]}
     : stormy(now) ? {much: now.fog * .8, speed: 3.2, long: .2, slant: .5, blow: 2.4, ink: [.76, .95, .38, .6]}
     : ashen(now) ? [{much: 1, speed: .55, long: 0, blow: .3, ink: [.36, .34, .35, .95]}, {much: 1, speed: .4, long: 0, blow: .4, ink: [.66, .64, .62, .95]}]

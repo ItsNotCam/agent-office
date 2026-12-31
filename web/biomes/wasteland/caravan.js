@@ -65,5 +65,5 @@ const HALT = [46, 13, 20], halt = side => (u, v, z) => {
   return null;
 };
 const kept = new Map(), once = (turn, side) => { const k = `${Math.round(turn * 100)} ${side}`; return kept.get(k) ?? kept.set(k, carve(turn, HALT, halt(side))).get(k); };
-const kit = train => ({train, station: once, mouth: () => null, up: 0, hung: false});
+const kit = train => ({train, station: once, mouth: () => null, up: 0, hung: false, called: 'caravan'});
 export const KITS = {default: kit(covered), futuristic: kit(modern), halt: side => ({size: HALT, paint: halt(side)})};

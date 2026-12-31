@@ -54,15 +54,15 @@ if (slices < all.length * 5 || a.length !== b.length || a.some((t, k) => t.draw 
 
 // Dust blows over the land and stays out of the domes.
 const inside = (line, x, y) => { let odd = false; line.forEach(([a, b], k) => { const [c, d] = line[(k + 1) % line.length]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) odd = !odd; }); return odd; };
-const roofs = air.shelter(s), blown = [], fake = {set fillStyle(v) {}, set globalCompositeOperation(v) {}, createLinearGradient: () => ({addColorStop() {}}), fillRect: (x, y, w, h) => blown.push([x, y, w])};
+const roofs = air.shelter(s), blown = [], fake = {save() {}, restore() {}, set fillStyle(v) {}, set globalCompositeOperation(v) {}, createLinearGradient: () => ({addColorStop() {}}), fillRect: (x, y, w, h) => blown.push([x, y, w])};
 s.part = [...s.bounds];
 if (roofs.length !== all.length || roofs.some(line => line.length < 20 || !line.flat().every(Number.isFinite))) say('a dome has no outline');
-for (const clock of [0, 1.3, 7, 60]) air.draw(fake, s.part, 1, clock, {fog: 1, asked: 'storm'}, s);
+for (const clock of [0, 1.3, 7, 60]) air.draw(fake, s.part, 1, clock, {fog: 1, kind: 'storm'}, s);
 const dust = blown.filter(([, , w]) => w < 90);
 if (dust.length < 300) say(`only ${dust.length} streaks of dust`);
 const within = dust.filter(([x, y]) => roofs.some(line => [[-14, 0], [14, 0], [0, -14], [0, 14]].every(([i, j]) => inside(line, x + i, y + j))));
 if (within.length) say(`${within.length} streaks of dust in the domes`);
-blown.length = 0, air.draw(fake, s.part, 1, 3, {fog: 0, asked: 'clear'}, s);
+blown.length = 0, air.draw(fake, s.part, 1, 3, {fog: 0, kind: 'clear'}, s);
 if (blown.length) say('there is dust under clear skies');
 """
 
@@ -73,11 +73,11 @@ localStorage.removeItem(KEPT);
 await painted(canvas, LIST, 'the map');
 const s = build(canvas, LIST, () => {}), land = s.site.land, all = domes(land), wet = (x, y) => land.field(land.pond, ...land.at(x, y)) > 0;
 performance.now = () => time;
-const go = (asked, seconds) => { told({asked}), bloom(); for (let k = 0; k < seconds; k++) time += 1000, bloom(); return bloom(); };
+const go = (asked, seconds) => { told({kind: asked}), bloom(); for (let k = 0; k < seconds; k++) time += 1000, bloom(); return bloom(); };
 weather.pick('storm');
-if (weather.now.kind !== 'fog' || weather.now.asked !== 'storm') say(`a dust storm is ${weather.now.kind}`);
+if (weather.now.kind !== 'storm' || weather.sort('storm').rain || !weather.sort('storm').fog) say(`a dust storm is ${JSON.stringify(weather.sort('storm'))}`);
 weather.pick(BLOOM);
-if (weather.now.kind !== 'clear' || weather.now.rain || weather.now.fog) say(`a seed storm is ${weather.now.kind}`);
+if (weather.now.kind !== BLOOM || weather.now.meteors || weather.sort(BLOOM).rain || weather.sort(BLOOM).fog) say(`a seed storm is ${JSON.stringify(weather.now)}`);
 if (go('clear', 90).grown || go('clear', 1).flying) say('it blooms under clear skies');
 // How much of it is drawn: what lies on the ground, the tall flowers, and what's in the air.
 const count = which => { let n = 0; for (const t of figures(s)) if (t.draw && which(t)) t.draw({drawImage: () => n++, fillRect: () => n++, globalAlpha: 1}, Object.assign(s, {part: [...s.bounds]}), null); return n; };

@@ -172,15 +172,15 @@ class Pages(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(page[1].encode())
 
 
-def result(test, check):
-    """What a check, run as a script in the page, wrote after RESULT: how many things were wrong, and which."""
+def result(test, check, *more):
+    """What a check, run as a script in the page, wrote after RESULT: how many things were wrong, and which. `more` is for the browser."""
     pages = type("Checked", (Pages,), {"check": check})
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(pages, directory=WEB))
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        page = subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}", "--virtual-time-budget=30000", "--dump-dom",
+        page = subprocess.run([CHROME, "--headless=new", *(more or ["--disable-gpu"]), f"--user-data-dir={profile}", "--virtual-time-budget=30000", "--dump-dom",
                                f"http://127.0.0.1:{server.server_port}/check.html"], capture_output=True, text=True, timeout=90).stdout
     found = re.search(r"RESULT (\d+)[^|]*\|(.*)\|?END", page, re.S)
     test.assertTrue(found, "the check never finished")

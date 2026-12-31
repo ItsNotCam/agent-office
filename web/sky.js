@@ -69,7 +69,7 @@ function draw(canvas, at) {
   clouds.step(still ? 9 : dt, {cloud: kind === 'off' || !air.clouds ? null : cloud, wind: still ? [0, 0] : wind, gloomy});  // with nothing moving, they're all there at once
   clouds.aim(scene);
   const {style} = scene.canvas, sharp = Math.min(1.5, window.devicePixelRatio || 1), k = scene.zoom * sharp, [l, t, r, b] = scene.part, [w, h] = [r - l, b - t].map(v => Math.round(v * k));
-  const box = [style.left, style.top, style.width, style.height], time = still ? 0 : weather.time(), key = [...box, w, h, clouded && air.clouds && clouds.mark(k), weather.look(), veil, air.draw && [picked(), air.look ? air.look(time, weather.now, scene) : [time, weather.now.asked]]].join();
+  const box = [style.left, style.top, style.width, style.height], time = still ? 0 : weather.time(), key = [...box, w, h, clouded && air.clouds && clouds.mark(k), weather.look(), veil, air.draw && [picked(), air.look ? air.look(time, weather.now, scene) : [time, weather.now.kind]]].join();
   if (key === drawn) return;  // nothing has moved by enough to see
   drawn = key;
   [canvas.style.left, canvas.style.top, canvas.style.width, canvas.style.height] = box;
@@ -87,7 +87,7 @@ function draw(canvas, at) {
     c.globalCompositeOperation = 'source-over', over(), c.setTransform(1, 0, 0, 1, -x, -y);
   }
   if (air.draw) c.save(), c.imageSmoothingEnabled = false, air.draw(c, part, unit, time, weather.now, scene), c.restore();  // at a standstill with reduced motion, as `time` stays 0
-  if (veil && kind === 'meteorstorm') return tint(c, lit.tint), weather.glow(c, part, unit);  // its smoke is dark, and the veil is for what's pale
+  if (veil && weather.now.meteors > 1) return tint(c, lit.tint), weather.glow(c, part, unit);  // its smoke is dark, and the veil is for what's pale
   copy.width &&= 0;  // only that needs it
   if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
   weather.glow(c, part, unit);

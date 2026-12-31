@@ -14,7 +14,7 @@ const KIND = {PLAIN: 0, DESK: 1, GLASS: 2};
 // The openings that light comes in by: the windscreen, and at each side from FRONT to BACK, with a post between two windows.
 const SILL = -.3, TOP = .46, WALL = .95, FRONT = .93, BACK = -1.3, POST = [-.2, -.08], NOSE = 1.16;
 
-const shaders = play => [`#version 300 es
+export const shaders = play => [`#version 300 es
 precision highp float;
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec3 a_out;

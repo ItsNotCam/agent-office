@@ -1,4 +1,5 @@
 """Every biome has every part there is, names only sprites that exist, and loads in a worker. And nothing outside web/biomes/ knows one by name."""
+import json
 import os
 import re
 import unittest
@@ -35,15 +36,15 @@ for (const b of all) {
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
   }
   if (own.kinds && !Object.values(own.kinds).some(({once, least, most}) => !once && !least && !most)) say(`${b.key}: no kind of city that every repo can be`);
-  // Its weather: only kinds that there are, with clear skies among them, and nothing shown instead that it doesn't have.
-  const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);  // but for the first two, random and real
+  // Its weather: kinds that there are, or of its own if it says what they're made of, with clear skies among them. And nothing is made of what isn't there, or for a kind it doesn't have.
+  const {kinds, sorts: made} = b.air, sorts = KINDS.map(([k]) => k).slice(2);  // but for the first two, random and real
   for (const [k, own] of Object.entries(kinds ?? {})) {
     const [name, picture] = [own].flat();
-    if (k !== 'real' && !sorts.includes(k) || !name) say(`${b.key}: ${k} is no kind of weather, or has no name`);
+    if (k !== 'real' && !sorts.includes(k) && !made[k] || !name) say(`${b.key}: ${k} is no kind of weather, or has no name`);
     if (picture && (picture.length !== 9 || picture.some(row => row.length !== 9))) say(`${b.key}: the picture of its ${name} isn't nine by nine`);
   }
   if (kinds && !kinds.clear) say(`${b.key}: its skies are never clear`);
-  for (const [k, to] of Object.entries(weather)) if (!sorts.includes(k) || !sorts.includes(to) || kinds && !kinds[to]) say(`${b.key}: ${to} instead of ${k}`);
+  for (const [k, {as}] of Object.entries(made)) if (as && !sorts.includes(as) || !(kinds ? kinds[k] : sorts.includes(k))) say(`${b.key}: ${k} is made of ${as}, or isn't in its kinds`);
   // Its picture for the menu, nine squares by nine, in inks that it has.
   if (b.picture.length !== 9 || b.picture.some(row => row.length !== 9)) say(`${b.key}: its picture isn't nine by nine`);
   for (const c of new Set(b.picture.join(''))) if (c !== ' ' && !b.ink[c]) say(`${b.key}: no ink ${c}`);
@@ -96,7 +97,9 @@ await sheet.decode?.();
 const c = Object.assign(document.createElement('canvas'), {width: sheet.width, height: sheet.height}).getContext('2d', {willReadFrequently: true});
 c.drawImage(sheet, 0, 0);
 const dots = c.getImageData(0, 0, sheet.width, sheet.height).data;
-for (const name of Object.keys(WHERE).filter(n => /^(dz|wastepower)/.test(n) && !/-(cpu|gpu|ram|disk)-/.test(n))) {
+// These had such faces before all biomes were looked at. They hardly show, so they wait for whoever draws these sprites next.
+const KNOWN = /^(isleterrace-roof|luna-low-(lab|power|vault)|petal-roof-0|terrace-(calm|off|on\d?|red)-\d|waste(coach|crate)-roof-\d)$/;
+for (const name of Object.keys(WHERE).filter(n => (faces(n, false) ?? []).length && !KNOWN.test(n) && !/-(cpu|gpu|ram|disk)-/.test(n))) {
   const bare = (faces(name, false) ?? []).filter(({uv}) => { const [u, v] = [0, 1].map(k => Math.floor(uv.reduce((sum, p) => sum + p[k], 0) / uv.length)); return !dots[(v * sheet.width + u) * 4 + 3]; });
   if (bare.length) say(`${name}: ${bare.length} faces of its solids have no picture`);
 }
@@ -115,10 +118,40 @@ for (const most of [8192, 16384]) for (const key of BIOMES.map(b => b[0])) {
 }
 """
 
+# A slip in a file that only the ride or a room loads would show up late: every file has to load. Those that make the page find none of it here, which is fine.
+LOADS = r"""
+for (const f of FILES) try { await import(f); } catch (e) { if (e instanceof SyntaxError || e instanceof ReferenceError) say(`${f}: ${e.message}`); }
+"""
+
+# And every biome's shaders have to compile, as the graphics card would tell only once somebody rides there.
+SHADERS = r"""
+import * as shaders from '/cabshaders.js';
+import {shaders as cabin} from '/cabin.js';
+const gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) say('this browser has no WebGL 2');
+const compiled = (gl, texts, what) => texts.forEach((text, k) => {
+  const s = gl.createShader([gl.VERTEX_SHADER, gl.FRAGMENT_SHADER][k]);
+  gl.shaderSource(s, text), gl.compileShader(s);
+  if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return;
+  const said = gl.getShaderInfoLog(s).split('\n')[0], line = text.split('\n')[said.match(/ERROR: \d+:(\d+)/)?.[1] - 1];
+  say(`${what}: ${said} in ${line?.trim().slice(0, 160)}`);
+});
+for (const {key, train, plane, air} of gl ? all : []) {
+  for (const [what, texts] of Object.entries({ground: shaders.ground(train, plane), things: shaders.things(train), sky: shaders.sky(train, air.clouds), glass: train.pane ? shaders.glass(train) : [], cabin: cabin(train.cabin?.play)})) compiled(gl, texts, `${key}: ${what}`);
+}
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class BiomesTest(unittest.TestCase):
-    def test_the_desert_has_no_solid_that_nothing_is_drawn_on(self):
+    def test_every_file_loads(self):
+        files = sorted(os.path.relpath(os.path.join(at, f), WEB) for at, _, all in os.walk(WEB) for f in all if f.endswith(".js"))
+        result(self, START + f"const FILES = {json.dumps([f'/{f}' for f in files if f != 'office.js'])};" + LOADS + END)
+
+    def test_the_shaders_of_each_compile(self):
+        result(self, START + SHADERS + END, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")
+
+    def test_no_solid_has_nothing_drawn_on_it(self):
         result(self, START + DRAWN + END)
 
     def test_the_ride_gets_a_sheet_that_its_card_takes(self):

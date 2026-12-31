@@ -39,7 +39,7 @@ export class Meteors {
   // Moves it all on, and writes every dot: where, how large, and its colour. `eye` is where you are, and `way` the way you look.
   step(dt, kind, eye, way) {
     this.clock += dt, this.flash *= Math.exp(-dt * 5);
-    const storm = kind === 'meteorstorm', on = !calm() && (storm || kind === 'meteors');
+    const storm = kind > 1, on = !calm() && kind > 0;
     if (on && (this.wait -= dt) <= 0) {
       if (storm && Math.random() < .72) this.rock(eye, way);
       else this.star(way, storm || Math.random() < .2);

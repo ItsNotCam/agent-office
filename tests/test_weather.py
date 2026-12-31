@@ -122,15 +122,15 @@ AIR = """
 const {biome, pick: land} = await import('/biomes.js'), {pick, play, drift: move, now} = await import('/weather.js'), snow = await import('/snow.js'), daylight = await import('/daylight.js');
 const say = m => bad.add(m), go = () => { for (let n = 0; n < 10; n++) move(1, {bounds: [0, 0, 900, 600], part: [0, 0, 900, 600]}); };
 localStorage.clear(), sessionStorage.clear();
-biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], weather: {rain: 'clear', snow: 'clear'}, clouds: false};
+biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], sorts: {rain: {as: 'clear'}, snow: {as: 'clear'}}, clouds: false};
 daylight.pick('day'), daylight.step(9);
 pick('rain'), go();
 if (now.kind !== 'rain' || daylight.now.veil || daylight.inCity()) say(`the meadow has ${now.kind} in a light of ${daylight.now.veil}`);
 land('archipelago');
-if (now.kind !== 'clear' || now.asked !== 'rain' || now.rain || now.cloud) say(`where rain makes no sense there's ${JSON.stringify(now)}`);
+if (now.kind !== 'rain' || now.gloomy || now.rain || now.cloud) say(`where rain makes no sense there's ${JSON.stringify(now)}`);
 if (daylight.now.light.slice(0, 3).map(v => v.toFixed(2)).join() !== '0.50,0.70,1.00' || !daylight.now.veil) say(`by day the light is ${daylight.now.light}`);
 play(false), play(true);
-if (now.kind !== 'clear' || now.asked !== 'rain') say(`turned off and on it was ${now.kind}, asked ${now.asked}`);
+if (now.kind !== 'rain' || now.rain) say(`turned off and on it was ${JSON.stringify(now)}`);
 land('meadow');
 if (now.kind !== 'rain' || now.rain !== .7 || now.cloud !== .85 || daylight.now.veil || daylight.inCity()) say(`back in the meadow there's ${JSON.stringify(now)} in a light of ${daylight.now.veil}`);
 pick('snow'), go(), snow.fall(75);
@@ -139,18 +139,32 @@ land('archipelago'), snow.fall(1);
 if (!lying || snow.depth()) say(`where it never snows, ${snow.depth()} is left of ${lying}`);
 // A biome that names its kinds of weather has no others: not in the menu, not by chance, and not when they were picked elsewhere.
 land('meadow'), pick('snow');
-const {kinds, icon, local} = await import('/weather.js');
-if (kinds().length !== 10 || local('snow') !== 'snow') say(`the meadow has ${kinds()}`);
+const {kinds, icon, sort} = await import('/weather.js');
+if (kinds().length !== 10 || !sort('snow').snow) say(`the meadow has ${kinds()}`);
 biome('archipelago').air = {...biome('meadow').air, kinds: {real: 'Real time', clear: 'Clear skies', storm: 'Sandstorm', fog: ['Haze', Array(9).fill('y'.repeat(9))]}};
 land('archipelago');
 if (kinds().join() !== 'random,Random,real,Real time,clear,Clear skies,fog,Haze,storm,Sandstorm') say(`the menu has ${kinds()}`);
-if (now.kind !== 'clear' || local('snow') !== 'clear' || local('storm') !== 'storm' || local('off') !== 'off') say(`snow that it doesn't have is ${now.kind}`);
+if (now.kind !== 'clear' || sort('snow').snow || !sort('storm').rain || sort('off').cloud) say(`snow that it doesn't have is ${now.kind}`);
 if (icon('fog') === icon('storm') || !icon('fog').includes('#f2b63c')) say('its haze has the wrong picture');
 land('meadow'), pick('random');
 for (let n = 0; n < 60; n++) { land('meadow'), pick('random'), land('archipelago'); if (!['clear', 'storm', 'fog'].includes(now.kind)) say(`by chance it has ${now.kind}`); pick('random'); if (!['clear', 'storm', 'fog'].includes(now.kind)) say(`and ${now.kind}`); }
 biome('archipelago').air = {...biome('meadow').air, kinds: {clear: 'Clear skies', meteors: 'Meteor shower'}}, land('archipelago');
 if (kinds().join() !== 'random,Random,clear,Clear skies,meteors,Meteor shower') say(`without the real weather the menu has ${kinds()}`);
-biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], weather: {rain: 'clear', snow: 'clear'}, clouds: false}, land('archipelago'), pick('snow');
+// A kind that only this biome has, with a number of its own, which comes and goes as the rest does. It's clear skies in another biome, and back when this one is.
+biome('archipelago').air = {...biome('meadow').air, kinds: {clear: 'Clear skies', ash: 'Falling ash'}, sorts: {ash: {cloud: .5, gloomy: true, glow: -1}}}, land('archipelago'), pick('clear'), go(), pick('ash');
+if (kinds().at(-1).join() !== 'ash,Falling ash' || !icon('ash') || now.kind !== 'ash' || !now.gloomy || now.glow) say(`its own weather begins as ${JSON.stringify(now)}`);
+move(1, {bounds: [0, 0, 900, 600], part: [0, 0, 900, 600]});
+if (now.glow !== -.5) say(`halfway it glows ${now.glow}`);
+go();
+if (now.glow !== -1 || now.cloud !== .5 || sort('ash').rain) say(`its own weather is ${JSON.stringify(now)}`);
+land('meadow');
+if (now.kind !== 'clear' || now.glow || now.gloomy) say(`in the meadow it's ${JSON.stringify(now)}`);
+land('archipelago');
+if (now.kind !== 'ash' || now.glow !== -1) say(`back again it's ${JSON.stringify(now)}`);
+play(false), go();
+if (now.glow || now.cloud) say(`turned off it's ${JSON.stringify(now)}`);
+play(true);
+biome('archipelago').air = {...biome('meadow').air, tint: [.5, .7, 1], sorts: {rain: {as: 'clear'}, snow: {as: 'clear'}}, clouds: false}, land('archipelago'), pick('snow');
 // A city's floor gets the tint, and stays as see-through as it was.
 const blank = () => Object.assign(document.createElement('canvas'), {width: 8, height: 8}), ground = Object.assign(blank(), {reach: [0, 0, 8, 8]}), g = ground.getContext('2d');
 g.fillStyle = 'rgba(200,200,200,.5)', g.fillRect(0, 0, 4, 8);
@@ -169,9 +183,9 @@ document.body.append(f);
 await new Promise(r => f.addEventListener('load', r));
 const $ = id => f.contentDocument.getElementById(id), until = async (what, test) => { for (let n = 0; n < 400; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
 await until('the map', () => $('tags').querySelector('.plate') && !$('sky').hidden);
-f.contentWindow.eval("import('/biomes.js').then(b => { const drawn = window.drawn = []; b.biome('archipelago').air = {...b.biome('archipelago').air, weather: {rain: 'clear'}, draw: (c, part, unit, clock, now) => drawn.push(`${now.kind} ${now.asked} ${clock}`), look: clock => Math.floor(clock * 10)}; window.land = b.pick; });");
+f.contentWindow.eval("import('/biomes.js').then(b => { const drawn = window.drawn = []; b.biome('archipelago').air = {...b.biome('archipelago').air, sorts: {rain: {as: 'clear'}}, draw: (c, part, unit, clock, now) => drawn.push(`${now.kind} ${now.rain} ${clock}`), look: clock => Math.floor(clock * 10)}; window.land = b.pick; });");
 await until('the biomes', () => f.contentWindow.land);
-const {drawn, land} = f.contentWindow, moving = () => new Set(drawn).size > 2 && drawn.at(-1).startsWith('clear rain ');
+const {drawn, land} = f.contentWindow, moving = () => new Set(drawn).size > 2 && drawn.at(-1).startsWith('rain 0 ');
 land('archipelago');
 await until('the sky over the map drawn by the biome', moving);
 $('tags').querySelector('.plate .tag').click();
@@ -204,7 +218,7 @@ for (const [kind, name] of kinds().filter(([k]) => k !== 'random')) {
 // On the map its sand ends where the land does, and in a city, where there's no such edge, it covers the view.
 for (const [site, outside] of [[{}, false], [undefined, true]]) {
   const c = Object.assign(document.createElement('canvas'), {width: 1200, height: 900}).getContext('2d', {willReadFrequently: true});
-  biome('desert').air.draw(c, [0, 0, 1200, 900], 2, 1, {fog: 1, asked: 'storm'}, {site, part: [0, 0, 1200, 900], bounds: [100, 100, 1100, 800]});
+  biome('desert').air.draw(c, [0, 0, 1200, 900], 2, 1, {fog: 1, kind: 'storm'}, {site, part: [0, 0, 1200, 900], bounds: [100, 100, 1100, 800]});
   const solid = (x, y) => c.getImageData(x, y, 1, 1).data[3] > 60;
   if ([[10, 10], [1190, 450], [600, 890]].some(([x, y]) => solid(x, y) !== outside)) say(`past the land's edge the storm is ${outside ? 'missing from a city' : 'still there'}`);
   if (!solid(600, 450)) say('there is no storm in the middle');

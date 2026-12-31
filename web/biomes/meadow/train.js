@@ -18,7 +18,8 @@
 //   plant    what's round, see `plants`: discards, or sets `c` and `at`, the spot that's seen. At hand are `v_data` (size, its dice, which plant),
 //            `v_foot`, `v_kind`, `v_at`, `far`, and SNOW
 //   horizon  what's far off all round, under .17 of the way up: may change `c`. At hand are `w` (the way you look), `round` (which way round) and `b`
-//   sky      null, or all of the sky's fragment shader after what every shader has, in place of the built-in one, and then `horizon` isn't used.
+//   storm    '', or what its weather does to the built-in sky, over the clouds and behind what's far off: may change `c`. At hand are `w`, `b` and puffs()
+//   sky      null, or all of the sky's fragment shader after what every shader has, in place of the built-in one, and then `storm` and `horizon` aren't used.
 //            It gets `in vec3 v_way` and `uniform vec4 u_air` (how much cloud, none without air.clouds, how grey, and how far it has blown),
 //            and writes `out vec4 o`, through behind()
 //   over     null, or `vec3 over(vec3 c, vec3 p, float open) {…}`: the last word on the finished colour `c` of ground and things at `p`, to which
@@ -43,20 +44,20 @@
 //   board    the colours of a station's sign: its edge, the line in that, the ground, and the name
 //   shadow   what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun
 //   indoors  null, or `([x, y, z], {land}) => 0..1`: how far your eyes are under a roof, such as a dome, where the air is clear and nothing comes down
-//   own      null, or `weather.now => 0..1`: how far on something is that only this biome has. The shaders have it as `u_weather.y`, and how thick the
-//            fog is as `u_weather.x`, which `pane` can use, as the haze isn't on the glass itself
+//   tell     null, or `(now, still) => [number, …]`: up to four numbers about the weather that only this biome knows, from `weather.now`, see `sorts` in
+//            air.js. All its shaders have them as `u_own`, and how thick the fog is as `u_thick`, which `pane` can use, as the haze isn't on the
+//            glass itself. `still` is true with reduced motion
 //   falls    null: rain and snow come down as the weather says. Or `({rain, snow, …weather.now}) => ({much, speed, long, ink, near})` for
 //            what's in the air instead, at any weather: how much of it from 0 to 1, how fast it comes down in tiles a second (below 0 it
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
-//            (.5 unless said; further, to leave the inside of a tube dry)
-//   gale     null, or `now => 0…1`: how hard it blows. The shaders get it as `u_gale`, and `falls` may then give a list, each with a `blow` and `slant`
+//            (.5 unless said; further, to leave the inside of a tube dry). It can say how fast the wind `blow`s it, in tiles a second, and how much it's
+//            to `slant`, and it can be a list of several of these
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
 //   bore     null: tunnels are lined with brick. Or GLSL that sets `c` for the lining: at hand are `s` (how far in and how far round, in sixteenths of a
 //            tile), `v_uv` (the same in tiles), `v_data.y` (how high up it is), `v_at`, `open` (1 at the mouth, 0 deep inside) and noise3(). The lamps
 //            along it are put on after it
-//   murk     null: it's as foggy and as gloomy as the weather says. Or `({asked, …weather.now}) => ({thick, gloomy, more})`, from 0 to 1 and whether, for
-//            a biome whose air.weather makes something else of fog and clouds. `more` is from -1 to 1, and only for its own snippets, as `u_more`: how
-//            much there is of something else, such as jellyfish. All of it comes and goes slowly
+//   murk     null: it's as foggy and as gloomy as the weather says. Or `now => ({thick, gloomy, dull})`, any of them, for a ride where that's another
+//            matter: from 0 to 1, whether, and what `colours.grey` is in this weather. All of it comes and goes slowly
 //   plants   sprite name → {size, what, reach: [aside, up], shadow: [wide, high]}: that sprite isn't drawn flat but as something round, `what`
 //            telling `plant` which. `size` is how large it is, `reach` how far it gets for that size, and `shadow` what it throws. The name
 //            needn't be a sprite of the sheet
@@ -210,6 +211,7 @@ export default {
   // Mountains far away, all the way round.
   horizon: `float ridge = .035 + noise(vec2(round * 7. + 20., 1.)) * .1 + noise(vec2(round * 23. + 50., 5.)) * .03;
   if (w.z < ridge) { vec3 rock = mix(vec3(.36, .42, .54), vec3(.85, .89, .95), step(ridge - .022 + b * .01, w.z) * step(.095, ridge)); c = mix(rock * u_tint + STAGE * (1. - u_tint), u_sky, .62 + .38 * smoothstep(.03, -.01, w.z)); }`,
+  storm: '',
   sky: null,
   over: null,
   glass: null,
@@ -224,8 +226,7 @@ export default {
   poles: true,
   board: ['#0c1f17', '#5d9a63', '#25503a', '#f3f8e6'],
   shadow: 'vec3(.52, .58, .74)',
-  falls: null, indoors: null, own: null,
-  gale: null,
+  falls: null, indoors: null, tell: null,
   tunnel: 0,
   bore: null,
   murk: null,

@@ -81,7 +81,7 @@ export default {
       else if (l < r && (l > r * .62 || d.x < 0. && d.y > 0.)) c = vec3(.7, .95, .92);
       else discard;
     } else if (what == 5) {  // a jellyfish: a bell one can see through, that beats, and under it arms with frills and long threads
-      if (u_more < .01 || fract(seed * 91.) > u_more) discard;
+      if (u_own.x < .01 || fract(seed * 91.) > u_own.x) discard;
       float beat = fract(t * (.28 + .1 * fract(seed * 5.)) + seed * 7.), in_ = beat < .32 ? smoothstep(0., .32, beat) : 1. - smoothstep(.32, 1., beat), lean = (fract(seed * 23.) - .5) * .7, C = cos(lean), S = sin(lean);
       vec2 o = q - vec2(.35 * sin(t * .17 + seed * 40.), 3.4 + .5 * sin(t * .13 + seed * 20.) + .1 * in_), e = vec2(o.x * C - o.y * S, o.x * S + o.y * C);
       float w = 1. - .2 * in_, h = .78 + .2 * in_, x = e.x / w, y = e.y / h, across = sqrt(max(0., 1. - x * x)), rim = (.22 + .05 * abs(sin(asin(clamp(x, -1., 1.)) * 6.))) * across, r = length(vec2(x, max(0., y))), light = -1., seen = 0.;
@@ -147,7 +147,7 @@ export default {
       if (lit > 0. && fract(spot * (k == 0 ? 8. : 11.)) < .6) c = mix(c, vec3(1., .78, .42), fade * (.45 + .35 * u_on.x));
     }
     // The glowing tide hangs in the water too, as curtains of light that fold and drift, in blocks like all the rest of it.
-    if (u_more < -.01 && w.z > -.08) {
+    if (u_own.x < -.01 && w.z > -.08) {
       float turn = (floor((round / 6.28319 + .5) * 540.) + .5) / 540. * 6.28319 - 3.14159, high = floor(w.z * 86.) / 86., light = 0.;
       vec2 dir = vec2(cos(turn), sin(turn));
       for (int k = 0; k < 2; k++) {
@@ -156,7 +156,7 @@ export default {
         light += sheet * smoothstep(-.09, .0, up_) * pow(max(0., 1. - up_), 1.8) * (k == 0 ? 1. : .6);
       }
       float cell = hash(vec2(turn * 97., high * 311.)), step_ = min(1., floor(light * 5. + cell * .9) / 5.);
-      c = mix(c, mix(vec3(.05, .24, .52), vec3(.2, .62, .92), step_), -u_more * min(1., step_ * 1.1) * .72);
+      c = mix(c, mix(vec3(.05, .24, .52), vec3(.2, .62, .92), step_), -u_own.x * min(1., step_ * 1.1) * .72);
     }
     // A whale, far off, that takes minutes to go by.
     vec2 q = vec2(mod(round - u_on.w * .011 + 1.1, 6.28319) - 3.14159, w.z - .3 - .02 * sin(u_on.w * .2)) * vec2(5.2, 7.);
@@ -168,14 +168,14 @@ export default {
     }
     o = vec4(behind(c), 1);
   }`,
-  // `u_more` is above 0 for jellyfish, see `plant`, and below for the glowing tide: waves of blue light that roll over all that's down here, and a glow round the train where it stirs the water.
+  // `u_own.x` is above 0 for jellyfish, see `plant`, and below for the glowing tide: waves of blue light that roll over all that's down here, and a glow round the train where it stirs the water.
   over: `vec3 over(vec3 c, vec3 p, float open) {
     float far = distance(p, u_eye), much = open * sunlit() * (1. - smoothstep(9., 22., far));
-    if (u_more < -.01 && open > .5) {
+    if (u_own.x < -.01 && open > .5) {
       vec3 g = blocks(p, far);
       float cell = hash(g.xy * 7.3 + g.z * 41.7), back = fract(u_on.w * .11 - dot(g.xy, vec2(.8, .6)) * .075 - noise(g.xy * .23) * .55), rough = noise(g.xy * 1.7 + g.z);
       float light = back < .006 + .022 * rough ? 1. : .8 * pow(max(0., 1. - back / .6), 2.) * (.3 + .9 * rough), stir = .5 * smoothstep(1.4, 2.2, far) * smoothstep(4.6, 2.6, far) * noise(g.xy * 3. + u_on.w * .6);
-      float step_ = min(1., floor((light + stir) * 5. + cell * .9) / 5.), near = -u_more * smoothstep(1., 1.7, far);  // not on what's right in front of your eyes
+      float step_ = min(1., floor((light + stir) * 5. + cell * .9) / 5.), near = -u_own.x * smoothstep(1., 1.7, far);  // not on what's right in front of your eyes
       c = mix(c, mix(vec3(.05, .24, .55), vec3(.36, .78, .96), step_ * step_), near * min(1., step_ * 1.15) * .76);
       if (fract(cell * 57. + .13 * floor(u_on.w * 3. + cell * 9.)) < .004 + .018 * light) c = mix(c, vec3(.75, .95, 1.), near * .85);  // what glitters
     }
@@ -193,16 +193,17 @@ export default {
   glass() {},  // railway.js puts the panes in as it lays the line
   colours: {clear: [[.055, .255, .275], [.17, .56, .52]], grey: [[.05, .19, .215], [.055, .21, .23]], fog: [[.17, .29, .26], [.19, .33, .29]]},
   haze: {still: .026, rain: 0, snow: 0, fog: .055},
-  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .8, meteorstorm: -1}[asked] ?? 0}),
+  murk: ({kind}) => ({thick: kind === 'fog' ? 1 : 0}),
+  tell: ({glow}) => [glow],
   edge: (pond, low) => [low / 16, -9],
   tufts: {greens: [['#12332f', '#1c4a41', '#2f6b55'], ['#15302f', '#1f4644', '#336560'], ['#2b2c3a', '#473d4b', '#6d5560']], tips: [null, null, null, null, null, null, '#8fb7a4', null]},
   stone: null,  // sunken.js puts some further off, clear of the tube
   poles: false,
   // What's in the water, see air.js: specks that hardly move, bubbles that rise, flakes that sink, a current, and what glows by itself.
-  falls({kind, asked}) {
+  falls({kind}) {
     const specks = {much: .16, speed: .05, long: 0, ink: [.62, .84, .78, .55], near: 2};
     if (kind === 'off') return {...specks, much: 0};
-    return {rain: {much: .7, speed: -1.5, long: 0, ink: [.72, .97, .92, .8], near: 1.3}, storm: {much: .8, speed: -.5, long: .12, ink: [.66, .9, .86, .5], near: 1.3}, snow: {much: 1, speed: .32, long: 0, ink: [.86, .97, .93, .9], near: 1.2}, meteors: {much: .1, speed: -.12, long: 0, ink: [.84, .66, 1, .95], near: 1.6}, meteorstorm: {much: .9, speed: -.04, long: 0, ink: [.45, .86, 1, 1], near: 1.2}}[asked] ?? specks;
+    return {rain: {much: .7, speed: -1.5, long: 0, ink: [.72, .97, .92, .8], near: 1.3}, storm: {much: .8, speed: -.5, long: .12, ink: [.66, .9, .86, .5], near: 1.3}, snow: {much: 1, speed: .32, long: 0, ink: [.86, .97, .93, .9], near: 1.2}, meteors: {much: .1, speed: -.12, long: 0, ink: [.84, .66, 1, .95], near: 1.6}, meteorstorm: {much: .9, speed: -.04, long: 0, ink: [.45, .86, 1, 1], near: 1.2}}[kind] ?? specks;
   },
   plants: {
     ...Object.fromEntries([.62, .85, 1.1, 1.4].map((size, n) => [`atl-kelp-${n}`, {size, what: 0, reach: [.62, 2.3], shadow: [.25, .3]}])),

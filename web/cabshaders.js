@@ -8,8 +8,8 @@ const HEAD = `#version 300 es
 precision highp float;
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
-uniform float u_fog, u_more;  // how thick the haze is, and how much there is of what only this biome knows, see murk in meadow/train.js
-uniform float u_gale;  // how hard a gale blows, from 0 to 1, in a biome that has them: see gale in its train.js
+uniform float u_fog, u_thick;  // how thick the haze is, and how thick the fog alone is, from 0 to 1
+uniform vec4 u_own;  // what only this biome knows about its weather, see tell in meadow/train.js
 uniform vec4 u_glass;  // how the window you look through colours all behind it, see Cabin.glass()
 `;
 // What the noise is made of: a number for each whole spot, looked up from a picture of them that repeats every so many, see NOISE.
@@ -20,7 +20,6 @@ const COMMON = `
 ${DITHER}
 ${HASH}
 uniform sampler2D u_noise;
-uniform vec2 u_weather;  // how thick the fog is, and how far on what the biome has of its own is, see \`own\`
 vec2 soft(vec2 p) { vec2 i = floor(p), f = p - i; return i + f * f * (3. - 2. * f) + .5; }
 float noise(vec2 p) { return textureLod(u_noise, soft(p) / ${LATTICE}., 0.).r; }
 const vec3 STAGE = ${vec(STAGE)};
@@ -328,14 +327,7 @@ void main() {
       c = mix(c, white * u_tint + STAGE * (1. - u_tint), .82 * smoothstep(.02, .2, w.z));
     }
   }
-  // In a gale the whole sky is low cloud that races by, torn and dark, with lightning in it now and then.
-  if (u_gale > 0. && w.z > -.02) {
-    vec2 q = w.xy / (w.z + .16) * 1.6 + u_on.w * vec2(.9, .28);
-    float churn = puffs(floor((q + puffs(q * .7 - u_on.w * .35) * 1.4) * 22.) / 22.), torn = floor(churn * 9. + b) / 9.;
-    vec3 murk = mix(vec3(.17, .2, .27), vec3(.58, .63, .7), smoothstep(.28, .76, torn));
-    float tick = floor(u_on.w * 9.), flash = step(.975, hash(vec2(tick, 7.))) * smoothstep(.35, .7, churn);
-    c = mix(c, murk * u_tint + STAGE * (1. - u_tint) + flash * .5, .9 * u_gale * smoothstep(-.02, .06, w.z));
-  }
+  ${look.storm}
   // Mountains far away, all the way round.
   if (w.z > .17) { o = vec4(behind(c), 1); return; }
   ${look.horizon}

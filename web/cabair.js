@@ -10,27 +10,25 @@ import {now as weather} from './weather.js';
 const mixed = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), dark = [21, 17, 29].map(v => v / 255);
 const EASE = 2;  // seconds in which what a biome makes of the weather comes and goes
 
-// How foggy it is, from 0 to 1, and whether that's gloomy: what the weather says, unless the biome knows better. And `more`, for its own shaders.
-const murky = key => ({thick: weather.fog, gloomy: weather.gloomy, more: 0, ...biome(key).train.murk?.(weather)});
+// How foggy it is, from 0 to 1, whether that's gloomy, and in which colours: what the weather says, unless the biome knows better.
+const murky = key => { const {murk, colours} = biome(key).train; return {thick: weather.fog, gloomy: weather.gloomy, dull: colours.grey, ...murk?.(weather)}; };
 // How it is when you get on.
-export const begin = key => { const {thick, gloomy, more} = murky(key); return {thick, grey: +gloomy, more}; };
+export const begin = key => { const {thick, gloomy, dull} = murky(key); return {thick, grey: +gloomy, dull}; };
 // Another map is on show.
 export const arrive = map => new Meteors(map);
-// The eyes, moved by whatever shakes them.
-export const shaken = (on, s, eye) => eye;
 
 // All of it for one picture, moved on by `dt`: `tint` is the light, `lamps` how many of them are on, `shade` a colour in that light, `sky` and `top` the sky's colours low and high, `haze` how thick
 // the air is, `open` how much of the weather gets to you, `deep` how far you are inside a tunnel, and `tell` gives the shaders theirs.
 export function around(on, s, eye, dt) {
-  const {biome: key} = on.land, {air, train: feel} = biome(key), {colours: {clear, grey: dull, fog, night}, haze: murk} = feel, to = murky(key), had = on.air, ease = Math.min(1, dt / EASE);
+  const {biome: key} = on.land, {air, train: feel} = biome(key), {colours: {clear, fog, night}, haze: murk} = feel, to = murky(key), had = on.air, ease = Math.min(1, dt / EASE);
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const grey = had.grey += ((to.gloomy ? 1 : 0) - had.grey) * ease, thick = had.thick = feel.murk ? had.thick + (to.thick - had.thick) * ease : weather.fog, more = had.more += (to.more - had.more) * ease;
+  const grey = had.grey += ((to.gloomy ? 1 : 0) - had.grey) * ease, thick = had.thick = feel.murk ? had.thick + (to.thick - had.thick) * ease : weather.fog, dull = had.dull = had.dull.map((c, n) => mixed(c, to.dull[n], ease));
   const open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0), [sky, top] = [0, 1].map(n => shade(mixed(mixed(clear[n], dull[n], grey), fog[n], thick)).map((v, k) => v * (1 + ((night?.[n][k] ?? 1) - 1) * lamps)));
   const haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
-  const gale = calm() ? 0 : feel.gale?.(weather) ?? 0, own = feel.own?.(weather) ?? 0;
+  const mine = feel.tell?.(weather, calm()), own = [0, 1, 2, 3].map(n => mine?.[n] ?? 0);
   const tell = (gl, at) => {
-    gl.uniform2f(at('u_weather'), thick, own), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_more'), more), gl.uniform1f(at('u_gale'), gale);
+    gl.uniform1f(at('u_thick'), thick), gl.uniform4f(at('u_own'), ...own), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
+    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze);
   };
   return {tint, shade, lamps, sky, top, haze, thick, grey, open, deep, tell};
 }
@@ -53,7 +51,7 @@ export function falls(on, s, eye, dt, {haze, shade, sky, open}, use, scale) {
     const many = Math.floor(1800 * Math.min(1, one.much * open)) * 2;
     one.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
-  if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
+  if (on.meteors.step(dt, weather.meteors, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
     const {dots, many} = on.meteors, at = use(card.dots);
     gl.disable(gl.BLEND), gl.depthMask(true), gl.uniform1f(at('u_scale'), scale);
     gl.bindVertexArray(card.sparks.vao), gl.bindBuffer(gl.ARRAY_BUFFER, card.sparks.spots), gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots, 0, many * 8), gl.drawArrays(gl.POINTS, 0, many);

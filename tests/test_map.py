@@ -328,8 +328,8 @@ try {
   }
   if (alone > towers * .04) say(`no tunnel leads to ${alone} of ${towers} towers`);
   // Its weather: nothing falls from the sky or lies on the ground, and it's all something else.
-  const {air, train} = biome(BIOME), seen = Object.keys(air.kinds).map(asked => JSON.stringify([train.falls({kind: 'clear', asked}), train.murk({kind: 'clear', asked})]));
-  if (Object.values(air.weather).some(k => k !== 'clear') || air.clouds || !('snow' in air.weather)) say('it rains or snows on the sea floor');
+  const {air, train} = biome(BIOME), seen = Object.keys(air.kinds).map(kind => JSON.stringify([train.falls({kind}), train.murk({kind}), air.sorts[kind]?.glow]));
+  if (['fog', 'rain', 'storm', 'snow', 'meteors', 'meteorstorm'].some(k => air.sorts[k]?.as !== 'clear') || air.clouds) say('it rains or snows on the sea floor');
   if (new Set(seen).size !== seen.length) say('two kinds of weather look the same from a train');
 } catch (e) { say(e.stack); }
 """

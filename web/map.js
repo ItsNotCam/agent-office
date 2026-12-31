@@ -304,7 +304,7 @@ export function running(rail, track, platforms, holes) {
 
 // Returns what gives everything on the tracks and the streets as it is right now.
 function moving(s, map, drives) {
-  const {rail, hung, type, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train, up} = kit(map.biome, type), own = biome(map.biome).map;
+  const {rail, hung, type, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train, up, called = 'train'} = kit(map.biome, type), own = biome(map.biome).map, coaches = Array.isArray(train) ? train : [train.front, train.middle, train.middle, train.back];
   for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26, ink: own.glow});
 
   // A coach at `d` along the line, as part of train `n`. One that hangs has a shadow on the ground, and that's where its light falls too.
@@ -313,7 +313,7 @@ function moving(s, map, drives) {
     const p = spot(d, CAR / 32);
     if (!p) return [];
     const {x, y, z, climb, way, lo, hi, order} = p, floor = hung ? high(x, y) - (wet(land, x, y) ? land.sunk : 0) : undefined;
-    const one = figure({...unseen ? null : art(way, lo, hi, climb), art, way, floor, beam: art === train.front && hi === 99 ? 1.5 : 0, train: n, rim: `train:${n}`}, x, y, z + (up || 1), order);
+    const one = figure({...unseen ? null : art(way, lo, hi, climb), art, way, floor, beam: art === coaches[0] && hi === 99 ? 1.5 : 0, train: n, rim: `train:${n}`}, x, y, z + (up || 1), order);
     const [c, w] = [Math.cos(way) * .7, Math.sin(way) * .7], falls = hung && !unseen ? (high(x + c, y + w) - high(x - c, y - w)) / 1.4 / 16 : 0;
     return hung && !unseen ? [figure({...monorail.shadow(way, lo, hi, falls), moves: true, fade: .34}, x + .5, y - .15, floor, -1e6), one] : [one];
   };
@@ -326,9 +326,9 @@ function moving(s, map, drives) {
   };
   for (const lamp of own.lights?.(map.land) ?? []) s.lights.push({kind: 'lamp', where: 'floor', flat: true, ...lamp});
   const others = own.moving?.(s, map.land, () => unseen, map.all) ?? (() => []);  // it's told the weather each time
-  const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
-  const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
-  s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
+  const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52)));
+  const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + (coaches.length - 1) / 2 * COACH;
+  s.trains = {many: trains, called, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
   // The plane, and its shadow on the ground.
   const {flight} = map.works, flier = plane(planeOf(map.biome)), ground = (x, y) => (high(x, y) - (wet(land, x, y) ? land.sunk : 0)) / 16;
   s.plane = {at: flight.at, over: flight.over, now: () => flight.where(s.clock), ground};

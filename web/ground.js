@@ -13,6 +13,24 @@ export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(
 export const sheetOf = (width, height) => typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), {width, height});
 // To draw on it. In a worker it's all done by the processor, or the pixels would have to be fetched back from the graphics card.
 export const pen = canvas => canvas.getContext('2d', {willReadFrequently: typeof document === 'undefined'});
+// Takes away what has been drawn over the map, on a canvas that shows `view` of it, where the land ends: it thins out over the last of it, as past that there's
+// only black. In a city, where there's no such end, all of it stays.
+const RIM = 260;  // pixels of the drawing
+export function ashore(c, [l, t, r, b], {site, part, bounds}) {
+  if (!site || !bounds) return;
+  const k = (r - l) / (part[2] - part[0]), [x, y, x2, y2] = bounds.map(v => v * k), rim = RIM * k;
+  c.save(), c.globalCompositeOperation = 'destination-out', c.globalAlpha = 1;
+  // For each side of the land: the line past which all of it goes, the line within which it's whole, and what of the view that's about
+  for (const [from, to, left, top, right, bottom] of [
+    [[x, 0], [x + rim, 0], l, t, x + rim, b], [[x2, 0], [x2 - rim, 0], x2 - rim, t, r, b],
+    [[0, y], [0, y + rim], l, t, r, y + rim], [[0, y2], [0, y2 - rim], l, y2 - rim, r, b],
+  ]) {
+    if (right <= left || bottom <= top) continue;
+    const fade = c.createLinearGradient(...from, ...to);
+    fade.addColorStop(0, '#000'), fade.addColorStop(1, 'rgba(0,0,0,0)'), c.fillStyle = fade, c.fillRect(left, top, right - left, bottom - top);
+  }
+  c.restore();
+}
 export const thin = (line, n) => line.filter((_, k) => k % n === 0);
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 
