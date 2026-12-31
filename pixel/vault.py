@@ -489,7 +489,7 @@ def shaded(ramp, lo=0):
     return lambda a, z: RAMPS[ramp][lo + (3 if -.75 < a < -.3 else 2 if a < .2 else 1 if a < .7 else 0)]
 
 
-def core(part, busy=0, failed=False):
+def core(part, busy=0, failed=False, hot=False):
     st = lambda n: RAMPS["steel"][n]
     light = [(24, 62, 112), (38, 104, 168), (72, 168, 226), (168, 232, 255)] if not failed else [RAMPS["red"][0], RAMPS["red"][1], RAMPS["red"][2], RAMPS["red"][3]]
 
@@ -500,7 +500,7 @@ def core(part, busy=0, failed=False):
         ring = int(z) // 3
         return light[min(3, n + (int(z) % 3 == 1 and ring < busy))] if abs(a) < .94 else light[0]
     if part == "base":
-        im, at = drum(20, 0, 7, lambda a, z: RAMPS["must"][2] if 3 <= z < 5 and int((a + 1) * 9) % 2 else shaded("steel", 1)(a, z), lambda f: st(1) if f > .93 else st(4) if f > .84 else st(2) if int(f * 9) % 2 else st(3))
+        im, at = drum(20, 0, 7, lambda a, z: RAMPS["red" if hot else "must"][2] if 3 <= z < 5 and int((a + 1) * 9) % 2 else shaded("steel", 1)(a, z), lambda f: st(1) if f > .93 else st(4) if f > .84 else st(2) if int(f * 9) % 2 else st(3))
         for r, z0, z1, side in ((13, 7, 13, shaded("steel", 1)), (9, 13, 30, glass)):
             up, _ = drum(r, z0, z1, side, lambda f: st(4) if f > .8 else light[1])
             im.alpha_composite(up)
@@ -508,6 +508,17 @@ def core(part, busy=0, failed=False):
     if part == "up":
         return drum(9, 0, 14, glass, lambda f: light[1])
     return drum(12, 0, 8, lambda a, z: RAMPS["must"][2] if 2 <= z < 4 and int((a + 1) * 6) % 2 else shaded("steel", 1)(a, z), lambda f: st(5) if f > .88 else st(2) if .4 < f < .5 or f < .16 + part * .12 else st(4))
+
+
+def gauge(i, ramp, level, hot):
+    """One of four columns of lights round the middle of the reactor's foot, for how busy a part of this computer is: up to six lights, red when it's too much."""
+    im, u, v = Image.new("RGBA", (64, 64), (0, 0, 0, 0)), (12, 23, 35, 46)[i], (4, 7, 7, 4)[i]
+    for y in range(20):
+        for x in range(6):
+            row = 5 - (y - 1) // 3
+            on = 0 < y < 19 and 0 < x < 5 and (y - 1) % 3 < 2
+            im.putpixel((u + x, 32 + v + y), (*(RAMPS["ink"][0] if not on else RAMPS["red" if hot else ramp][3] if row < level else RAMPS["steel"][0]), 255))
+    return im, (32, 60)
 
 
 # ---------- the rock ----------
@@ -573,7 +584,11 @@ def make():
                     im, at = someone(pose, who, bool(flip))
                     add(f"folk{who}-{pose}{flip}-{look}", (lit(im, look), at))
     mid = lambda made: (made[0], (made[1][0], made[1][1] - 24))  # its spot is the back corner of its three by three tiles
-    add("core", mid(core("base")), (3, 3))
+    for hot in ("", "-hot"):
+        add(f"core{hot}", mid(core("base", hot=bool(hot))), (3, 3))
+        for i, (part, ramp) in enumerate((("cpu", "green"), ("gpu", "amber"), ("ram", "blue"), ("disk", "must"))):
+            for level in range(7):
+                add(f"core-{part}{hot}-{level}", mid(gauge(i, ramp, level, bool(hot))), (3, 3))
     for n in range(5):
         for f in (0, 1):
             add(f"core-up-{n}-{f}", mid(core("up", n, bool(f))), (3, 3))

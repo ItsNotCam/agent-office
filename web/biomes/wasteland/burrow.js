@@ -92,7 +92,7 @@ export function ground(s, plan) {
   // A door is in the wall between a room and its corridor, which is always the room's back or front one.
   const way = r => r.w > 7 ? 5 : r.w - 1;
   doors.set(`${CORE.x + 5},0,y`, 'door');
-  for (const r of rooms) doors.set(`${r.x + (r.p[1] % 2 ? way(r) : r.w - 2)},${r.p[1] % 2 ? r.y : r.y + r.h},y`, 'door');
+  for (const r of rooms) doors.set(`${r.x + (r.p[1] % 2 ? way(r) : r.w - 1)},${r.p[1] % 2 ? r.y : r.y + r.h},y`, 'door');
   // Two rooms of one chat have an open way between them, through the rock if there's any.
   for (const {group, a, b} of plan.spans) {
     const [p, q] = [a, b].map(v => rooms.find(r => r.id === `${number(plan, ...v)}`)).sort((p, q) => p.x + p.y - q.x - q.y);
