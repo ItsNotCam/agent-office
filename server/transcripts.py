@@ -413,6 +413,7 @@ class Office:
         self.kin = kin.Kin(home, proc)
         self.waits = dict  # gives chat id -> (what it said it's waiting for, when)
         self.rests = dict  # gives chat id -> when it was told to go dormant
+        self.released = set  # gives the chats the office stopped itself once they had finished (wake.py)
         self.dismissed = dict  # gives failed helper's id -> when it last did something, once the user has dismissed it
         self.places = {}  # agent id -> (its repo, branch and worktree or None, when that was so)
         self.moved = set()  # agents whose place is worth saving again
@@ -429,6 +430,14 @@ class Office:
             if sid and (s.get("updatedAt") or 0) >= (found.get(sid, {}).get("updatedAt") or 0):
                 found[sid] = s
         return found
+
+    def running(self):
+        """The sessions of the chats that have a program."""
+        return {sid: s for sid, s in self.sessions().items() if alive(s, self.proc)}
+
+    def job(self, sid):
+        """What Claude Code's background service keeps about a chat it ran, or None."""
+        return read_json(os.path.join(self.claude, "jobs", sid[:8], "state.json"))
 
     def find(self, sessions, now):
         """Covered chat id -> transcript path. A chat that belongs under another one is in or out with it, unless it was set itself."""
@@ -503,10 +512,10 @@ class Office:
         paths = self.staying(paths)  # again, as a chat's repo may have been unknown until now
         paths = {sid: path for sid, path in paths.items() if not self.gone(sid, sessions)}
         self.chats = {sid: chat for sid, chat in self.chats.items() if sid in paths}
-        out, waits, rests, dismissed = [], self.waits(), self.rests(), self.dismissed()
+        out, waits, rests, dismissed, released = [], self.waits(), self.rests(), self.dismissed(), self.released()
         for sid, chat in self.chats.items():
             if chat.log.first:
-                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed))
+                out.append(self.view(chat, sessions.get(sid) or {}, now, waits.get(sid), rests.get(sid), dismissed, sid in released))
         titles = {c["id"]: c["title"] for c in out}
         for up in (c["from"] for c in out if c["from"]):
             up["title"] = up["title"] or titles.get(up["id"]) or "another chat"
@@ -515,8 +524,9 @@ class Office:
         return sorted(out, key=lambda c: c["since"])
 
     def gone(self, sid, sessions):
-        """Whether a chat has stopped and the app it was last used from has archived or deleted it. That's known once it has been read."""
-        return self.entries.get(sid) == "claude-desktop" and self.kin.gone(sid) and not alive(sessions.get(sid) or {}, self.proc)
+        """Whether a chat has stopped and the app it was last used from has archived or deleted it. That's known once it has been read.
+        One the office stopped was last used from here, but goes too if the app has archived it."""
+        return (self.entries.get(sid) == "claude-desktop" or sid in self.kin.app and sid in self.released()) and self.kin.gone(sid) and not alive(sessions.get(sid) or {}, self.proc)
 
     def home_of(self, sid):
         return next((self.homes[x] for x in self.kin.ids(sid) if x in self.homes), None)
@@ -646,7 +656,8 @@ class Office:
         self.places[aid] = spot, now
         return spot
 
-    def view(self, chat, session, now, wait=None, rest=None, dismissed={}):
+    def view(self, chat, session, now, wait=None, rest=None, dismissed={}, off=False):
+        """`off`: the office has stopped its program, or is about to, as it had finished. It goes on showing the state it ended in."""
         live = alive(session, self.proc)
         needs = self.waiting(chat, session, now)
         subs = [self.sub_view(aid, s, session, live, needs.get(aid), now, dismissed.get(aid, 0)) for aid, s in chat.subs.items() if s["log"].first]
@@ -659,9 +670,9 @@ class Office:
         log = chat.log
         ask = next((a for a in log.open.values() if a["n"] in ASKS), None)
         busy = session.get("status") == "busy" and log.phase in ("working", "thinking", "failed")
-        asked = self.asked(chat.sid, log, now) if live and log.phase == "ended" else None
+        asked = self.asked(chat.sid, log, now) if (live or off) and log.phase == "ended" else None
         offer = None
-        if not live:
+        if not live and not off:
             state, act = "closed", "This chat is closed"
         elif ask:
             state, act = "needs", ask["t"]
@@ -688,7 +699,7 @@ class Office:
         lead["since"] = wait[1] if act.startswith("Waiting: ") else log.turn or log.first
         lead["where"] = self.where(chat.sid, log, live, now)
         lead["offer"] = offer
-        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and bool(reports.address(session)), "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
+        return {"id": chat.sid, "title": title, "from": self.kin.parent(chat.sid), "reach": live and not off and bool(reports.address(session)), "off": off, "app": self.kin.app.get(chat.sid), "state": state, "since": log.first, "last": last,
                 "agents": [lead] + subs}
 
     def asked(self, sid, log, now):

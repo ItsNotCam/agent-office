@@ -36,6 +36,11 @@ def now_ms():
     return int(time.time() * 1000)
 
 
+def shut(chat):
+    """Whether a chat has no program. One the office stopped still shows the state it ended in."""
+    return chat.get("state") == "closed" or bool(chat.get("off"))
+
+
 def digest(secret):
     return hashlib.sha256(secret.encode()).hexdigest()
 
@@ -125,6 +130,24 @@ class Controls:
         rows = self.rows("select n, body, at, sent from notes where agent = ? order by n desc limit ?", agent, few)
         return [{"n": n, "text": body, "at": at or sent, "sent": sent} for n, body, at, sent in reversed(rows)]
 
+    def unsent(self, agent):
+        """The number of the latest note the agent hasn't got yet, or None."""
+        return self.rows("select max(n) from notes where agent = ? and sent is null", agent)[0][0]
+
+    def take(self, agent):
+        """The notes the agent hasn't got yet, as [(number, text)]. They count as sent from now on, so that no hook hands them over as well."""
+        with self.lock:
+            notes = self.rows("select n, body from notes where agent = ? and sent is null order by n", agent)
+            self.write("update notes set sent = ? where agent = ? and sent is null", now_ms(), agent)
+            self.mark(agent)
+        return notes
+
+    def give_back(self, agent, notes):
+        """These didn't arrive after all."""
+        with self.lock:
+            self.write(f"update notes set sent = null where n in ({', '.join('?' * len(notes))})", *(n for n, _ in notes))
+            self.mark(agent)
+
     def stop(self, agent, lead):
         with self.lock:
             self.write("insert or ignore into stops values (?, ?, 0)", agent, int(lead))
@@ -178,7 +201,7 @@ class Controls:
             stops = dict(self.rows("select agent, refused from stops"))
             for c in chats:
                 for i, a in enumerate(c["agents"]):
-                    closed = c.get("state") == "closed"
+                    closed = shut(c)
                     if i and (closed or a["state"] in GONE) and stops.pop(a["id"], None) is not None:
                         self.clear(a["id"])
                     ended = closed or a["state"] in GONE or (i > 0 and a["state"] == "failed")
@@ -203,7 +226,7 @@ class Controls:
         """Say how a message would reach each agent, and wake the chats that are between turns with one waiting."""
         for c in chats:
             for i, a in enumerate(c["agents"]):
-                if not i and c.get("state") == "closed" and self.wakes and ID.fullmatch(a["id"]):
+                if not i and shut(c) and self.wakes and ID.fullmatch(a["id"]):
                     a["way"] = "start"  # its program has stopped, and a message starts it again (wake.py)
                 elif not a["can"]:
                     a["way"] = None
@@ -211,7 +234,7 @@ class Controls:
                     a["way"] = "step"
                 else:
                     last, tries, at = self.nudged.get(a["id"], (0, 0, 0))
-                    waiting = self.rows("select max(n) from notes where agent = ? and sent is null", a["id"])[0][0]
+                    waiting = self.unsent(a["id"])
                     if waiting and waiting == last and (tries >= NUDGES or now - at < AGAIN):
                         a["way"] = "turn" if tries >= NUDGES and now - at >= AGAIN else "wake"
                         continue
