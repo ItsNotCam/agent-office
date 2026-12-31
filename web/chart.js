@@ -1,8 +1,8 @@
 // Charts the land of a map, whose cities are already in their places: the railway through them, the streets, the trees and how the land lies. It needs
 // nothing of the page, as a worker does this.
-import {far, toTile} from './dice.js';
-import {rng, survey} from './ground.js';
-import {band, even, plan} from './railway.js';
+import {far, toPx, toTile} from './dice.js';
+import {hills, rng, survey} from './ground.js';
+import {even, plan} from './railway.js';
 
 export const PAD = [420, 300];  // pixels of land around it all
 export const HALL = 1.38;  // how far each of the data center's halls is from its middle
@@ -35,25 +35,71 @@ function trees(c, rail, dc, tracks) {
   }
   return out;
 }
+// A city's streets, before the railway cuts any off, from its own middle. The third is a ring road, which only a larger city has.
+export const roads = ({streets, used, ext}) => streets.slice(0, used.length < 12 ? 2 : 3).map((line, n) => line.filter(p => Math.hypot(...p) < ext + (n === 2 ? 1.6 : 3.4)));
+export const YARD = 2.75, SQUARE = 4.7;  // how far the paving reaches round a building, and round the data center
+export const paving = (x, y, mid, until) => [x, y, Math.hypot(x - mid[0], y - mid[1]) < until ? 1.5 : .3];  // and round a spot on a street, which is only a track further out
+export const until = c => c.ext + 1.9;
 export const levels = ({all, dc}) => [...all.map(c => [c.x, c.y, c.ext + 3, c.level]), [dc.x, dc.y, 6, dc.level]];
+// The river, from the left edge of the map to the right, as [x, y, how wide to either side]. It takes the easiest way: across the middle, through the gaps
+// between the cities that are wide enough, round the mountains, and with little of it along the railway. `from` and `to` are how far down it comes in and goes out, and `spots` what's paved.
+const ROOM = 5.5, STRAY = 130;  // tiles from the middle of the river to the nearest paving, where there's that much, and pixels up or down that it would rather not go to get by
+function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores}) {
+  const U = 24, V = 12, cols = Math.ceil((right - left) / U) + 1, rows = Math.ceil((bottom - top) / V) + 1, cells = cols * rows, rough = hills('river', 5), at = k => toTile(left + k % cols * U, top + Math.floor(k / cols) * V);
+  const free = new Float32Array(cells).fill(ROOM), cost = new Float32Array(cells);
+  const round = (x, y, r, tell) => {  // every spot less than `r` tiles away
+    const [u, v] = toPx(x, y), i0 = Math.max(0, Math.ceil((u - r * 22.7 - left) / U)), i1 = Math.min(cols - 1, Math.floor((u + r * 22.7 - left) / U)), j0 = Math.max(0, Math.ceil((v - r * 11.4 - top) / V)), j1 = Math.min(rows - 1, Math.floor((v + r * 11.4 - top) / V));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * cols + i, d = far(at(k), [x, y]); if (d < r) tell(k, d); }
+  };
+  for (const [x, y, r] of spots) round(x, y, r + ROOM, (k, d) => { free[k] = Math.min(free[k], d - r); });
+  for (let k = 0; k < cells; k++) {
+    const aside = (Math.floor(k / cols) * V + top - from - (to - from) * (k % cols) / cols) / STRAY;
+    cost[k] = 1 + rough(...at(k)) * 1.5 + aside * aside + (ROOM - free[k]) * .3 + Math.max(0, 3.2 - free[k]) * 40;
+  }
+  for (const [n, [x, y]] of line.entries()) if (n % 6 === 0) round(x, y, 2, k => { cost[k] = Math.max(cost[k], 6); });
+  const shut = [...bores.map(b => [b.x, b.y, b.r + 3]), ...stops.map(s => [s.x, s.y, 5])];  // by a platform there can't be a bridge
+  for (const [x, y, r] of shut) round(x, y, r, k => { cost[k] += 200; });
+  for (const s of stops) round(s.x, s.y, 7, k => { cost[k] += 4; });
+
+  // Dijkstra's shortest way, with those still to go through in buckets of about the same length.
+  const row = v => Math.max(0, Math.min(rows - 1, Math.round((v - top) / V))), start = row(from) * cols, end = row(to) * cols + cols - 1;
+  const long = new Float32Array(cells).fill(Infinity), back = new Int32Array(cells).fill(-1), todo = [[start]];
+  long[start] = 0;
+  for (let n = 0; n < todo.length && back[end] < 0; n++) for (const k of todo[n] ?? []) {
+    if (Math.floor(long[k]) < n) continue;  // there was a shorter way to it
+    const i = k % cols, j = Math.floor(k / cols);
+    for (const [a, b, d] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]]) {
+      const u = i + a, v = j + b, q = v * cols + u, now = long[k] + d * (cost[k] + cost[q]) / 2;
+      if (u >= 0 && v >= 0 && u < cols && v < rows && now < long[q]) long[q] = now, back[q] = k, (todo[Math.floor(now)] ??= []).push(q);
+    }
+  }
+  const way = [];
+  for (let k = end; k >= 0; k = back[k]) way.push(at(k));
+  // Its corners are rounded off, but never into where it can't be.
+  const close = near(way, 9), by = spots.filter(([x, y]) => close(x, y)), room = (x, y) => by.reduce((d, [u, v, r]) => Math.min(d, Math.hypot(x - u, y - v) - r), ROOM);
+  const fits = ([x, y]) => room(x, y) > 3 && !shut.some(([u, v, r]) => far([u, v], [x, y]) < r);
+  for (let n = 0; n < 16; n++) for (let k = 1; k < way.length - 1; k++) {
+    const to = [0, 1].map(i => way[k][i] * .4 + (way[k - 1][i] + way[k + 1][i]) * .3);
+    if (fits(to) || !fits(way[k])) way[k] = to;
+  }
+  return even(way.reverse(), .3, false).map(([x, y], k) => [x, y, Math.max(.5, Math.min(1 + Math.sin(k * .07) * .3, room(x, y) - 2.3))]);
+}
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
   const {all, dc, edges: [l, t, r, b], origin, area} = map, rail = yield* plan(all, dc), {line, stops, bores} = rail;
   yield;
-  const course = [...Array(91)].map((_, k) => toTile(l - PAD[0] + (r - l + 2 * PAD[0]) * k / 90, t + (b - t) * (.86 - k / 90 * .62) + Math.sin(k / 90 * 11 + 1) * 60));
-  const banks = [...all.map(c => [c.x, c.y, c.ext + 5.5]), [dc.x, dc.y, 8], ...stops.map(s => [s.x, s.y, 7]), ...bores.map(b => [b.x, b.y, b.r + 3])];
-  const river = even(band(course, banks, 120), .3, false).map(([x, y], k) => [x, y, 1 + Math.sin(k * .07) * .3]);
   const close = (p, x, y, r) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r, track = near(line.filter((_, n) => n % 6 === 0), 1.5);
   const free = p => !track(p[0], p[1]) && !bores.some(b => close(p, b.x, b.y, b.r + .6));
-  const streets = all.flatMap(c => c.streets.slice(0, c.used.length < 12 ? 2 : 3).map((line, n) => {
-    const ring = n === 2, near = line.filter(p => Math.hypot(...p) < c.ext + (ring ? 1.6 : 3.4)).map(([x, y]) => [c.x + x, c.y + y]);
-    return {key: c.key, mid: [c.x, c.y], until: c.ext + 1.9, points: untilTrack(near, free, ring)};
-  }));
+  const streets = all.flatMap(c => roads(c).map((line, n) => ({key: c.key, mid: [c.x, c.y], until: until(c), points: untilTrack(line.map(([x, y]) => [c.x + x, c.y + y]), free, n === 2)})));
   const yard = (key, x, y, r) => Object.assign([x, y, r], {key});
-  const yards = [...all.flatMap(c => c.plots.map(q => yard(c.key, c.x + q.x, c.y + q.y, 2.75))), yard(null, dc.x, dc.y, 4.7), ...stops.map(s => yard(s.key, s.x - s.dir[0], s.y - s.dir[1], 1.7))];
+  const yards = [...all.flatMap(c => c.plots.map(q => yard(c.key, c.x + q.x, c.y + q.y, YARD))), yard(null, dc.x, dc.y, SQUARE), ...stops.map(s => yard(s.key, s.x - s.dir[0], s.y - s.dir[1], 1.7))];
+  // What has to be level for each city: its yards, and its streets with the paving along them.
+  const pads = [...all, {...dc, key: null}].map(({key, level}) => ({level, spots: [...yards.filter(y => y.key === key), ...streets.filter(s => s.key === key).flatMap(s => s.points.filter((_, n) => n % 6 === 0 || n === s.points.length - 1).map(p => paving(...p, s.mid, s.until)))]}));
   yield;
-  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map)});
+  const river = flow([l - PAD[0], t - PAD[1], r + PAD[0], b + PAD[1]], [t + (b - t) * .86, t + (b - t) * .24], pads.flatMap(p => p.spots), rail);
+  yield;
+  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), pads});
   land.lots = lots(map);
   yield;
   const wild = [], tracks = near(line.filter((_, n) => n % 3 === 0), 1.9);

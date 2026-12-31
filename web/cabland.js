@@ -540,14 +540,15 @@ export function sorted(scene) {
   for (const t of scene.things) { const key = `${t.group} ${t.name.startsWith('dc') ? 'dc' : ''}`; sets.has(key) ? sets.get(key).push(t) : sets.set(key, [t]); }
   return sets;
 }
-// The houses among them.
+// The houses among them. The map has them a pixel above the land, which would show from down here, so their walls go on into the ground.
+const LOWEST = /^low-|-base$|^dc(-hot)?$/, DEEP_IN = .15;
 export function houses(scene, all, far = false) {
   const mesh = new Mesh();
   for (const t of all) {
     const asleep = +(scene.dusk.get(t.group) > .5), name = asleep && t.dark || t.name, all = faces(name, far), z = (t.z ?? 0) / 16;
     if (!all) { if (WHERE[name][6] === 1) sprite(mesh, name, t.x + .5, t.y + .5, t.z ?? 0, {asleep}); continue; }
-    const wake = dice(`${t.x} ${t.y}`);
-    for (const f of all) mesh.quad(SHEET, f.at.map(p => [t.x + p[0], t.y + p[1], z + p[2]]), {uv: f.uv, wake, asleep, up: +f.up, data: f.slope === undefined ? NONE : f.high.map(h => [0, f.slope, h, 1])});
+    const wake = dice(`${t.x} ${t.y}`), sunk = LOWEST.test(name) ? DEEP_IN : 0;
+    for (const f of all) mesh.quad(SHEET, f.at.map(p => [t.x + p[0], t.y + p[1], z + (p[2] || -sunk)]), {uv: f.uv, wake, asleep, up: +f.up, data: f.slope === undefined ? NONE : f.high.map(h => [0, f.slope, h, 1])});
   }
   return mesh;
 }

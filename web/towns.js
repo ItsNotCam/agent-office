@@ -1,4 +1,5 @@
 // The cities on the map: what each one looks like for the chats it has, and where it is.
+import {SQUARE, YARD, paving, roads, until} from './chart.js';
 import {ONE, top} from './city.js';
 import {rng} from './ground.js';
 import {dice, far, toPx, toTile} from './dice.js';
@@ -127,6 +128,28 @@ function carryOn(cities, had) {
   return all;
 }
 
+// Cities next to each other can't lie at very different heights, or there would be a cliff between them: they come together until the land from the paving
+// of one to that of the other is no steeper than `STEEP`, in pixels per tile. Where hardly any is left between them they're level.
+const STEEP = 8, NEXT = 9;  // further apart than `NEXT` tiles, any two heights will do
+function even(all) {
+  const spots = all.map(c => c.plots ? [...c.plots.map(q => [c.x + q.x, c.y + q.y, YARD]), ...roads(c).flatMap(line => line.filter((_, n) => n % 6 === 0).map(([x, y]) => paving(c.x + x, c.y + y, [c.x, c.y], until(c))))] : [[c.x, c.y, SQUARE]]);
+  const pairs = all.flatMap((p, i) => all.slice(0, i).flatMap((q, j) => {
+    if (far([p.x, p.y], [q.x, q.y]) - p.ext - q.ext > NEXT + 8) return [];
+    const facing = (all, c) => all.filter(([x, y]) => (x - c.x) ** 2 + (y - c.y) ** 2 < (c.ext + NEXT + 9) ** 2), theirs = facing(spots[j], p);
+    let gap = NEXT;
+    for (const [x, y, r] of facing(spots[i], q)) for (const [u, v, w] of theirs) gap = Math.min(gap, Math.sqrt((x - u) ** 2 + (y - v) ** 2) - r - w);
+    return gap < NEXT ? [[p, q, STEEP * Math.max(0, gap - 1)]] : [];
+  }));
+  for (let n = 0, moved = true; moved && n < 300; n++) {
+    moved = false;
+    for (const [p, q, most] of pairs) {
+      const over = Math.abs(p.level - q.level) - most, way = Math.sign(p.level - q.level) / 2;
+      if (over > .2) p.level -= over * way, q.level += over * way, moved = true;
+    }
+  }
+  for (const c of all) c.level = Math.round(c.level);
+}
+
 // Where the cities are, kept between visits by their middles: {at: {key: [x, y]}, center: [x, y]}, in the drawing's pixels.
 function saved() {
   try { return {at: {}, ...JSON.parse(localStorage.getItem('map'))}; } catch { return {at: {}}; }
@@ -144,8 +167,10 @@ export function settle(cities) {
   for (const c of all) [c.x, c.y] = toTile(...mid(c));
   // The data center is level with the city next to it.
   const next = c => Math.hypot(c.sx - dc.sx, c.sy - dc.sy) - c.wide;
+  even(all);
   dc.level = all.reduce((p, q) => next(q) < next(p) ? q : p).level;
   const [mx, my] = mid(dc);
   [dc.x, dc.y] = toTile(mx, my + dc.level);
+  even([...all, dc]);
   return {all, dc, edges: edges(placed)};
 }
