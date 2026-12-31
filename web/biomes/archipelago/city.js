@@ -15,6 +15,8 @@ const TREES = ['palm-0', 'palm-1', 'palm-2', 'palm-0', 'palm-1', 'tree'];
 // The islands' own small houses, see isles.py. The map takes six of them, from the middle of a city out, and a city you zoom into has all eight.
 const LOW = ['shops', 'market', 'veranda', 'chapel', 'bungalows', 'boats'].map(k => `low-isle-${k}`);
 const HOMES = [...LOW, 'low-isle-bar', 'low-isle-cottages', 'low-isle-veranda', 'low-isle-cottages'];
+// Its office buildings, see pixel/islecity.py. The five that are square can be joined, by footbridges of wood.
+const MANY = ['islecolonial', 'isleterrace', 'islestilts', 'islehall', 'isledome'], ONE = ['islerondo', 'islebeacon', 'islesail', 'islewave', ...MANY];
 const tree = (x, y) => TREES[Math.floor(dice(`${x} ${y}`) * TREES.length)];
 
 // ---------- where the land ends ----------
@@ -127,4 +129,4 @@ function ground(s, plan) {
   return {step(dt) { all.step(dt), step(dt); }, moving: () => [...moving(), ...all.moving()]};
 }
 
-export default {...meadow, low: LOW, ground};
+export default {...meadow, many: MANY, one: ONE, low: LOW, ground};

@@ -1,5 +1,5 @@
 // The sprites that only the archipelago has.
-import {box, tube} from '../../solids.js';
+import {ball, box, ring, rounded, tube} from '../../solids.js';
 
 // The islands' small houses, as pixel/isles.py draws them, in sixteenths of a tile. Windows that are lit at night are navy in all of them.
 const WINDOWS = ['', '26344e', '192134'];
@@ -36,7 +36,55 @@ const low = {
   'low-isle-cottages': {snow: `${CORAL} ${TEAL}`, solids: COTTAGES.flatMap(([x, y]) => [box(x + 1, y + 1, 0, 14, 14, 9), ...hip(x, y, 9, 16, 16, 5, 1.6, 1.6, 1.6)])},
 };
 
+// ---------- the buildings, as pixel/islecity.py draws them ----------
+
+const same = () => '', still = () => '-0';
+const LOBBY = 'd8f6fb cbe4e9 a9cbd8 83aabf 5f86a0 fbd07d eba349';
+// From `lo` to `hi` both ways, from height z up by h.
+const block = (lo, z, h, out = 0) => box(lo - out, lo - out, z, 48 - 2 * lo + 2 * out, 48 - 2 * lo + 2 * out, h);
+const prism = (points, z, h) => ({points, z, h});
+const eaves = lo => [0, 1].map(k => block(lo, k * 1.1, 1.1, 3 - k * 1.5));
+const round = o => ring(16, 18.5 + o), slim = o => ring(12, 14.5 + o), wave = o => rounded(8 - o, 40 + o, 13);
+const sail = o => [[6 - o, 6 - o], [34 + o, 6 - o], ...Array.from({length: 9}, (_, k) => { const a = .12 + k * (Math.PI / 2 - .24) / 8; return [6 - o + (34 + 2 * o) * Math.cos(a) ** .62 * 1.04, 6 - o + (34 + 2 * o) * Math.sin(a) ** .62 * 1.04]; }), [6 - o, 34 + o]];
+const porch = (y, w) => box(24 - w / 2, y - 5, 0, w, 6, 11);
+
+const styles = {
+  islecolonial: {above: 30, turn: same, inset: 1, ledge: .8, lobby: LOBBY, snow: 'f3a88a e0735a c24a3b 953030', bridge: 'f3a88a e0735a c24a3b 953030',
+    base: () => [block(4, 0, 14)],
+    roof: () => [...hip(3.5, 3.5, 2, 41, 41, 7, 1.7, 2.5, 2.5), box(20, 20, 13.9, 8, 8, 6), ...hip(19, 19, 19.9, 10, 10, 3, 1.6, 1.7, 1.7), box(23.5, 23.5, 24.7, 1, 1, 4)]},
+  isleterrace: {above: 19, turn: same, inset: 4, ledge: 3.4, lobby: LOBBY, snow: 'ecca94 d2a56b b3824d f6ebc8', bridge: 'f6ebc8 e9d6a2 d8bd84 b59a66',
+    base: () => [block(4, 0, 3), block(7, 3, 11), box(16, 41, 11.6, 16, 6, 1.4)],
+    roof: () => [box(24, 11, 2, 14, 17, 1.8), box(12, 12, 2, 1.4, 1.4, 13), ball(12.7, 12.7, 16, 6, 3), ball(9, 24, 4.4, 3), ball(32, 7, 4.4, 2.6), ball(9, 32, 4.4, 2.6),
+      ...[18, 34].flatMap(x => [box(x - .3, 33.7, 2.4, .7, .7, 6), tube(x, 34, 8.4, 4, 2.3)])]},
+  islestilts: {above: 30, turn: same, inset: 6, ledge: 2.4, lobby: LOBBY, snow: 'f6ebc8 e9d6a2 d8bd84 b59a66', bridge: 'f6ebc8 e9d6a2 d8bd84 b59a66',
+    base: () => [...[0, 1, 2, 3].flatMap(i => [0, 1, 2, 3].filter(j => !i || !j || i === 3 || j === 3).map(j => box(9 + i * 9.2, 9 + j * 9.2, 0, 2.4, 2.4, 9))), block(6, 9, 2), block(11, 11, 3), box(20, 36, 0, 8, 8, 6)],
+    roof: () => [...eaves(9), ...hip(9, 9, 3.3, 30, 30, 8, 2.1, 2, 2), box(23, 23, 20, 2, 2, 5), box(25, 23.5, 23, 6, .6, 2.6)]},
+  islehall: {above: 24, turn: same, ledge: .6, lobby: LOBBY, snow: 'ecca94 d2a56b b3824d a3dcc4 64b5a4 3b8d86', bridge: 'ecca94 d2a56b b3824d',
+    base: () => [block(3, 0, 14)],
+    roof: () => [...Array.from({length: 6}, (_, k) => ({...box(2, 2 + k * 3, 2 + k * 1.6, 44, 44 - k * 6, 1.6), layer: k})), box(10, 17, 11.6, 28, 14, 5), ...Array.from({length: 4}, (_, k) => box(8, 15 + k * 2.4, 16.6 + k * 1.4, 32, 18 - k * 4.8, 1.4))]},
+  isledome: {above: 32, turn: same, inset: 3, ledge: .8, lobby: LOBBY, snow: 'a3dcc4 64b5a4 3b8d86 d8f6fb', bridge: 'a3dcc4 64b5a4 3b8d86',
+    base: () => [block(4, 0, 3), block(6, 3, 11)],
+    roof: () => [...[[6, 36], [36, 6], [36, 36], [6, 6]].flatMap(([x, y]) => [box(x, y, 2, 6, 6, 4), ball(x + 3, y + 3, 6, 3.4, 4, 0)]), tube(24, 24, 2, 13, 5), ball(24, 24, 7, 13.5, 13, 0), box(23.4, 23.4, 19.6, 1.2, 1.2, 7), box(24.6, 24, 25, 5, .6, 2.4)]},
+  islerondo: {above: 24, turn: still, lobby: LOBBY, lamps: 'fbd07d eba349 fff1c4', snow: 'f6ebc8 e9d6a2 d8bd84 b59a66', outline: (k, o) => round(o), ledge: 3,
+    base: () => [prism(round(2.4), 0, 3), prism(round(0), 3, 11), porch(43.6, 12), prism(round(3), 12.4, 1.6)],
+    floor: () => [prism(round(0), 0, 11), prism(round(3), 0, 1.8)],
+    roof: () => [prism(round(3), 0, 1.6), ...[23, 19.5, 16, 12.5, 9, 5.5].map((r, k) => ({...tube(24, 24, 1.6 + k * 2.4, r, 2.4), layer: k})), tube(24, 24, 16, 3, 3), tube(24, 24, 19, 4.6, 1.4)]},
+  islebeacon: {above: 30, turn: still, lobby: LOBBY, lamps: 'fbd07d eba349 fff1c4 c5742e', snow: 'f3a88a e0735a c24a3b d8f6fb 9fe0f3', outline: (k, o) => slim(o), ledge: 1.6,
+    base: () => [prism(ring(8, 23, 22.5), 0, 4), prism(ring(8, 19, 22.5), 4, 10), porch(41.4, 11)],
+    floor: () => [prism(slim(0), 0, 11), prism(slim(1.6), 0, 3.2)],
+    roof: () => [prism(slim(4), 0, 2.4), tube(24, 24, 2.4, 11, 2), tube(24, 24, 4.4, 9, 9), ...[11.5, 8.5, 5.5, 2.8].map((r, k) => tube(24, 24, 13.4 + k * 2.2, r, 2.2)), box(23.5, 23.5, 22.2, 1, 1, 6)]},
+  islesail: {above: 40, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6', outline: (k, o) => sail(o), ledge: 1.2,
+    base: () => [prism(sail(2.5), 0, 4), prism(sail(0), 4, 10), porch(37, 11)],
+    floor: () => [prism(sail(0), 0, 11), prism(sail(1.2), 0, 1.4)],
+    roof: () => [...Array.from({length: 14}, (_, k) => { const w = 2 + 25 * (1 - k / 14) ** .8; return [box(9, 9, 2.4 + k * 2.1, w, 2, 2.1), box(9, 9, 2.4 + k * 2.1, 2, w, 2.1)]; }).flat(),
+      box(8.6, 8.6, 2.4, 1.4, 1.4, 34), box(26.7, 26.7, 2.4, .7, .7, 6), tube(27, 27, 8.4, 4, 2.3)]},
+  islewave: {above: 18, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6 f6ebc8 e9d6a2 f3a88a e0735a fff1c4 fbd07d', outline: (k, o) => wave(o), ledge: 3.2,
+    base: () => [prism(wave(3), 0, 3), prism(wave(0), 3, 11), porch(40, 12), box(15, 37, 12, 18, 8, 1.4)],
+    floor: () => [prism(wave(0), 0, 11), prism(wave(3.2), 0, 1.8)],
+    roof: () => [prism(wave(3.4), 0, 2), tube(21, 27, 2.4, 10, 1.4), ...[[12, 10], [27, 9]].flatMap(([x, y]) => [...[0, 8].flatMap(u => [box(x + u, y, 2, 1, 1, 7), box(x + u, y + 8, 2, 1, 1, 7)]), ...hip(x - 1, y - 1, 9, 11, 11, 3, 1.6, 1.7, 1.7)]), box(37, 32, 2.4, 1.4, 1.4, 11), ball(37.7, 32.7, 14, 5, 2.6)]},
+};
+
 export default {
-  styles: {}, centers: {}, plants: {}, tiles: {sand: 'land', lawn: 'land', cobble: 'paved'}, others: {parasol: {snow: null, part: .3}, hut: {snow: null, part: .4}, 'span-': {snow: 'b9ac98 d4c9b4'}}, shine: '',
+  styles, centers: {}, plants: {}, tiles: {sand: 'land', lawn: 'land', cobble: 'paved'}, others: {parasol: {snow: null, part: .3}, hut: {snow: null, part: .4}, 'span-': {snow: 'b9ac98 d4c9b4'}}, shine: '',
   low: Object.fromEntries(Object.entries(low).map(([name, v]) => [name, {windows: WINDOWS, ...v}])),
 };
