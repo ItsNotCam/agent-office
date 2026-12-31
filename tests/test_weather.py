@@ -195,7 +195,8 @@ const flashes = kind => {
 land('meadow');
 if (!flashes('storm') || flashes('fog')) say("the meadow's lightning has changed");
 land('desert');
-for (const [kind, name] of kinds().slice(2)) {
+if (kinds().some(([k]) => k === 'real')) say('the desert offers the real weather');
+for (const [kind, name] of kinds().filter(([k]) => k !== 'random')) {
   const lit = flashes(kind);
   if (now.rain || now.snow || now.cloud) say(`${name} brings ${JSON.stringify(now)} over the desert`);
   if (!!lit !== (kind === 'storm')) say(`${name} has ${lit} flashes`);
