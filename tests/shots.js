@@ -17,22 +17,22 @@ const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = 
 const {tint, draw, glow} = biome(BIOME).air;
 const tidy = async () => { await rest(0), window.gc?.(); };  // drops old pictures at once, which else pile up
 const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}), await tidy(); };
-const wanted = name => !ONLY || ONLY.some(o => name.includes(o));
+const wanted = name => !ONLY || ONLY.some(o => name.includes(o) || o.startsWith(name));
 // What the biome has in the air, over the picture and in its light, as sky.js does it.
 function airy(s, part, times) {
   const {canvas} = s, over = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), c = over.getContext('2d'), [x, y] = part.map(v => v * times), veil = s.hour && (s.site ? daylight.now : s.hour).veil;
-  c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now), c.restore();
+  c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s), c.restore();
   if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, canvas.width, canvas.height), c.globalCompositeOperation = 'source-over';
-  glow?.(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now);
+  glow?.(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s);
   const both = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), k = both.getContext('2d');
   k.drawImage(canvas, 0, 0), k.drawImage(over, 0, 0);
   return both;
 }
 // A part of a scene, [left, top, right, bottom], `times` as large. Where the biome has a light of its own, that's on it by day too.
 async function shot(name, s, part, times = 1) {
-  if (!wanted(name)) return;
   const [l, t, r, b] = part.map(Math.round);
   Object.assign(s, {part: [l, t, r, b], reach: s.site ? undefined : [l, t, r, b], times, zoom: times}), Object.assign(s.canvas, {width: (r - l) * times, height: (b - t) * times});
+  if (!wanted(name)) return;  // only now, as the plane is as large as the last view's zoom has it
   if (tint && !s.site) s.hour = daylight.inCity();
   else if (tint) s.hour ??= daylight.hour;
   s.draw(), await put(name, draw ? airy(s, [l, t], times) : s.canvas);

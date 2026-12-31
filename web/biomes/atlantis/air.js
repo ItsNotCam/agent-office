@@ -6,6 +6,7 @@
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
 import {SIDE, jellies} from './jelly.js';
 import {tide, turn} from './tide.js';
+import {end} from './water.js';
 
 const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift');
 // What drifts is in tiles that come again and again, each moved as a whole, so a picture takes as many fills as there are tiles and not one for every speck.
@@ -74,7 +75,7 @@ export default {
     dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],
     dawn: [[.17, .36, .46], [.27, .50, .56], [.49, .73, .71], [.77, .92, .88], [1, 1, 1]],
   },
-  draw(c, part, unit, clock, {kind, asked}) {
+  draw(c, part, unit, clock, {kind, asked}, scene) {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
     turn(asked === 'meteorstorm', clock);
@@ -113,11 +114,15 @@ export default {
       });
       over(c, part, u, fill, Math.sin(clock * (.9 + k * .2) + k) * (3 + k) + (current ? clock * (62 + 6 * k) : 0), -clock * (40 + 12 * k));
     }
+    if (scene?.site) { const k = (part[2] - part[0]) / (scene.part[2] - scene.part[0]); end(c, scene, scene.part[0] - part[0] / k, scene.part[1] - part[1] / k, k); }  // there's no water over the black beyond
   },
-  glow(c, part, unit, clock, {kind, asked}) {
+  glow(c, part, unit, clock, {kind, asked}, scene) {
     if (kind === 'off' || asked !== 'meteors') return;
-    const u = Math.max(1, Math.round(unit));
-    jellies(clock, ({img, W, H, x0, y0}, x, y) => everywhere(part, x, y, u, SIDE, (h, v) => c.drawImage(img, h - Math.round(x0) * u, v - Math.round(y0) * u, W * u, H * u)));
+    const u = Math.max(1, Math.round(unit)), {part: [l, t, r], bounds: [L, T, R, B], site} = scene, k = (part[2] - part[0]) / (r - l);
+    jellies(clock, ({img, W, H, x0, y0}, x, y) => everywhere(part, x, y, u, SIDE, (h, v) => {
+      const a = (h - part[0]) / k + l, b = (v - part[1]) / k + t, near = site ? Math.min(a - L, R - a, b - T, B - b) / 260 : 1;  // none swim beyond where the land ends
+      if (near > 0) c.globalAlpha = Math.min(1, near), c.drawImage(img, h - Math.round(x0) * u, v - Math.round(y0) * u, W * u, H * u);
+    }));
   },
   look: null,
 };

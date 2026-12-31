@@ -89,7 +89,7 @@ export default {
         float edge = pow(y > 0. ? r : abs(x), 4.), rib = max(0., cos(asin(clamp(x / sqrt(max(.05, 1. - max(0., y) * max(0., y))), -1., 1.)) * 10.) - .72) * step(y, .86), heart = 0.;
         for (int k = 0; k < 4; k++) { float a = k < 2 ? .3 : .13; heart = max(heart, (k < 2 ? .8 : .5) * max(0., 1. - abs(length(vec2(x - (k % 2 == 0 ? a : -a), (y - (k < 2 ? .36 : .56)) * 1.5)) / (k < 2 ? .2 : .15) - .75) * 2.6)); }
         light = .24 + .14 * max(0., y) + .5 * edge + rib * .45 + heart * .5 + .9 * max(0., 1. - length(vec2(x + .42, (y - .66) * 1.3)) / .2) + .45 * step(y, .07 - rim);
-        seen = .62 + .5 * edge + rib + heart;
+        seen = .7 + .5 * edge + rib + heart;
       } else if (e.y < .1) {
         float d = -e.y;
         for (int k = 0; k < 4; k++) {  // the arms
@@ -101,6 +101,7 @@ export default {
           if (d < end && abs(e.x - m) < max(.013, length(v_at - u_eye) * .0014 / size)) light = .5 - .3 * d / end, seen = 1.1 * (1. - d / end);
         }
       }
+      b = dots(gl_FragCoord.xy / 2.);
       if (light < 0. || seen < b) discard;
       vec3 hue = fract(seed * 77.) < .4 ? vec3(.56, .46, 1.) : fract(seed * 77.) < .75 ? vec3(.26, .82, .88) : vec3(1., .5, .76);
       float step_ = floor(light * 5. + b * .75) / 5.;
@@ -173,7 +174,7 @@ export default {
     if (u_more < -.01 && open > .5) {
       vec3 g = blocks(p, far);
       float cell = hash(g.xy * 7.3 + g.z * 41.7), back = fract(u_on.w * .11 - dot(g.xy, vec2(.8, .6)) * .075 - noise(g.xy * .23) * .55), rough = noise(g.xy * 1.7 + g.z);
-      float light = back < .02 + .05 * rough ? 1. : pow(max(0., 1. - back / .6), 2.4) * (.3 + .9 * rough), stir = .6 * smoothstep(3.4, .8, abs(far - 1.6)) * noise(g.xy * 3. + u_on.w * .6);
+      float light = back < .006 + .022 * rough ? 1. : pow(max(0., 1. - back / .6), 2.4) * (.3 + .9 * rough), stir = .6 * smoothstep(3.4, .8, abs(far - 1.6)) * noise(g.xy * 3. + u_on.w * .6);
       float step_ = floor((light + stir) * 4. + cell * .9) / 4.;
       c = c * mix(1., .6, -u_more) - u_more * (vec3(.04, .28, .74) * min(step_, 1.) + vec3(.2, .4, .25) * step(1., step_));
       if (fract(cell * 57. + .13 * floor(u_on.w * 3. + cell * 9.)) < .012 + .03 * light && far > 1.5) c = mix(c, vec3(.75, .97, 1.), -u_more);  // what glitters

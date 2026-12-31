@@ -210,9 +210,9 @@ function ground(s, plan) {
   rails(s, n);
 
   if (life?.n !== n) life = {n, clock: 3, train: new metro.Metro(n)};
-  const mine = life, shine = glowing(f => f.rim === 'train:plane' ? 26 : f.art === whale ? 30 : f.art === manta ? 18 : f.art === boat ? 13 : cars.some(one => one(0).img === f.img) ? 20 : 0), {train} = mine, bubble = bubbles(), docks = nodes.filter(o => o.kind === 'atl-dock'), big = nodes.filter(o => !o.low), reach = Math.max(12, ...nodes.map(o => far([o.x, o.y], [mid, mid]))) + 5;
+  const mine = life, shine = glowing(34, f => f.rim === 'train:plane' ? 26 : f.art === whale ? 30 : f.art === manta ? 18 : f.art === boat ? 13 : cars.some(one => one(0).img === f.img) ? 20 : 0), {train} = mine, bubble = bubbles(), docks = nodes.filter(o => o.kind === 'atl-dock'), big = nodes.filter(o => !o.low), reach = Math.max(12, ...nodes.map(o => far([o.x, o.y], [mid, mid]))) + 5;
   const moving = () => {
-    const t = mine.clock, out = [rippling(t, 1 - tide.much), shine(t)], add = (name, x, y, z, order, fade = 1) => out.push({name, x: x - .5, y: y - .5, z, order, moves: true, fade});
+    const t = mine.clock, out = [rippling(t, .5 * (1 - tide.much)), ...shine(t)], add = (name, x, y, z, order, fade = 1) => out.push({name, x: x - .5, y: y - .5, z, order, moves: true, fade});
     for (const [k, h] of halls.entries()) for (let m = 0; m < Math.min(3, Math.ceil(h.long / 4)); m++) {  // people in the tunnels, some each way
       const pace = .55 + dice(`pace ${k} ${m}`) * .3, d = (t * pace + dice(`start ${k} ${m}`) * 40) % (2 * h.long + 6), u = d < h.long ? d : d < h.long + 3 ? -1 : d < 2 * h.long + 3 ? 2 * h.long + 3 - d : -1;
       if (u < 0) continue;

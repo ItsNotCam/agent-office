@@ -1,6 +1,9 @@
 // The glowing tide, a weather that there's only down here. The light from above goes out, and what drifts in the water shines blue wherever it's stirred: long
 // waves of light roll over the sea floor, and trains, the submarine and all that swims draw a wake that glows for a while.
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
+import {WHERE} from '../../atlas.js';
+import {beams} from './life.js';
+import {empty, end} from './water.js';
 
 // How strong it is, from 0 to 1. air.js is told of the weather, so it says when it comes and goes, and it takes a few seconds for that.
 export const tide = {much: 0};
@@ -60,32 +63,95 @@ function puff(R, old) {
   kept.set(id, img);
   return img;
 }
+// ---------- what it covers ----------
+
+const feet = new Map(), flooded = new WeakMap(), pictures = new Map();
+// The picture of something in a scene, and the spot in it that stands on the floor. The scene draws those of its own itself, as only it has them all.
+function picture(scene, {img, ax, ay, name}) {
+  if (img) return {img, ax, ay};
+  if (!pictures.has(name)) {
+    const [, , w, h, ax, ay] = WHERE[name], own = sheetOf(w, h), alone = Object.assign(Object.create(scene), {c: pen(own), part: [0, 0, w, h], left: ax, top: ay});
+    alone.sprite(name, 0, 0), pictures.set(name, {img: own, ax, ay});
+  }
+  return pictures.get(name);
+}
+// The lower part of a picture of something that stands on the floor, up to `high` dots over where its walls meet it, as white: what's under the tide of it.
+function foot(id, from, high) {
+  if (feet.has(id)) return feet.get(id);
+  const {width: w, height: h} = from, img = sheetOf(w, h), c = pen(img);
+  c.drawImage(from, 0, 0);
+  const image = c.getImageData(0, 0, w, h), d = image.data, low = Array.from({length: w}, (_, x) => { for (let y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 90) return y; return -1; }), base = Math.max(...low), mid = low.reduce(([sum, n], y, x) => y > base - 3 ? [sum + x, n + 1] : [sum, n], [0, 0]).reduce((a, b) => a / b);
+  for (let x = 0; x < w; x++) {
+    const wall = base - Math.abs(x - mid) / 2, edge = h > 2 * high && low[x] < wall - 14 ? wall : low[x];  // where a roof reaches out over the walls, it isn't its edge that counts
+    for (let y = 0; y < h; y++) { const n = (y * w + x) * 4, seen = d[n + 3] > 90 && y > edge - high; d[n] = d[n + 1] = d[n + 2] = 255, d[n + 3] = seen ? 255 : 0; }
+  }
+  c.putImageData(image, 0, 0), feet.set(id, img);
+  return img;
+}
+// All that stands in a scene and is under the tide where it shows, as one picture in large dots of `u`. What's further in front hides it, so they're put in one by one.
+function under(scene, u, high) {
+  const {left, top, bounds: [l, t, r, b], things} = scene, had = flooded.get(scene);
+  if (had?.u === u && had.many === things.length) return had;
+  const x0 = Math.floor((l - left) / u), y0 = Math.floor((t - top) / u), img = sheetOf(Math.ceil((r - l) / u) + 2, Math.ceil((b - t) / u) + 2), c = pen(img), clear = new Set(beams().map(o => o.img));
+  c.imageSmoothingEnabled = false;
+  for (const o of [...things].sort((p, q) => p.order - q.order)) {
+    if (clear.has(o.img) || !o.img && !WHERE[o.name]) continue;
+    const {img: from, ax, ay} = picture(scene, o), at = [((o.x - o.y) * 16 - ax) / u - x0, ((o.x + o.y) * 8 - (o.z ?? 0) - ay) / u - y0, from.width / u, from.height / u], up = high - (o.z ?? 0);
+    c.globalCompositeOperation = 'destination-out', c.drawImage(from, ...at);
+    if (up > 0) c.globalCompositeOperation = 'source-over', c.drawImage(foot(o.img ?? `${o.name} ${up}`, from, up), ...at);
+  }
+  const made = {u, many: things.length, img, x0, y0};
+  flooded.set(scene, made);
+  return made;
+}
+
 const LASTS = 3, OFTEN = .16;  // seconds that a wake shines, and from one spot of it to the next
-// All of it for one scene, as a function of its clock that gives a mover, which paints itself in one go under everything that stands on the floor. `stirs` says for one of
-// the scene's figures how wide a wake it draws, or nothing.
-export function glowing(stirs) {
-  let wake = [], last = -9;
-  return clock => ({
-    x: 0, y: 0, z: 0, order: -1.9e6, moves: true, fade: 1,
-    draw(c, {part: [l, t, r, b], left, top, moving, zoom}, hour) {
+// All of it for one scene, as a function of its clock that gives two movers, each of which paints itself in one go. The first lies on the floor, and the second over
+// what stands there, up to `high` dots, so that the tide goes round the towers and they stand out of it. `stirs` says for one of the scene's figures how wide a wake
+// it draws, or nothing.
+export function glowing(high, stirs) {
+  let wake = [], last = -9, now = null;
+  const rows = clock => ({x: 0, y: 0, z: 0, moves: true, fade: 1, clock});
+  // What shines there now, in large dots, for a part of the scene: `x0`, `y0` is its first dot from the middle of the scene.
+  function shining(scene, clock) {
+    const {part: [l, t, r, b], left, top, zoom} = scene, u = large(zoom), x0 = Math.floor((l - left) / u), y0 = Math.floor((t - top) / u), w = Math.ceil((r - l) / u) + 1, h = Math.ceil((b - t) / u) + 1, {img, c} = empty('tide', w, h);
+    const gone = clock * PACE / u, i = Math.floor(gone * .75) % W - x0, j = Math.floor(gone * .65) % H - y0;
+    c.translate(i, j), c.fillStyle = waves(c, u > 3 ? 2 : 1, Math.floor(clock * 3) % 4), c.fillRect(-i, -j, w, h), c.setTransform(1, 0, 0, 1, 0, 0);
+    end(c, scene, x0 * u + left, y0 * u + top, 1 / u);
+    return {img, u, x0, y0, w, h};
+  }
+  const drawn = (c, {u, x0, y0, w, h}, up, clock) => {
+    for (const s of wake) if (s.up === up) {
+      const old = (clock - s.at) / LASTS;
+      if (old >= 1) continue;
+      const R = Math.max(3, Math.round(s.wide * (.6 + Math.floor(old * 4) / 4) / u)), i = Math.round((s.x / u - R) / 2) * 2 - x0, j = Math.round((s.y / u - R / 2) / 2) * 2 - y0;  // on every other dot, so that one's pattern falls in with the next one's
+      if (i < w && i + 2 * R > 0 && j < h && j + R > 0) c.drawImage(puff(R, Math.floor(old * 4)), i, j);
+    }
+  };
+  const onto = (c, scene, img) => { const {u, x0, y0, w, h} = now; c.save(), c.imageSmoothingEnabled = false, c.globalCompositeOperation = 'source-atop', c.globalAlpha = Math.ceil(tide.much * 6) * SOFT, c.drawImage(img, 0, 0, w, h, x0 * u + scene.left, y0 * u + scene.top, w * u, h * u), c.restore(); };
+  return clock => [{
+    ...rows(clock), order: -1.9e6,
+    draw(c, scene, hour) {
+      now = null;
       if (tide.much < .01) return void (wake = []);
       if (clock < last || clock > last + 9) wake = [], last = -9;
       if (clock - last >= OFTEN) {
         last = clock, wake = wake.filter(s => clock - s.at < LASTS);
-        for (const f of moving) { const wide = stirs(f); if (wide) wake.push({x: (f.x - f.y) * 16, y: (f.x + f.y) * 8 - (f.z ?? 0), wide, at: clock}); }
+        for (const f of scene.moving) { const wide = stirs(f), z = f.z ?? 0; if (wide) wake.push({x: (f.x - f.y) * 16, y: (f.x + f.y) * 8 - z, wide, at: clock, up: z > high}); }
       }
-      const much = Math.ceil(tide.much * 6) * SOFT, [red, green] = hour?.light ?? [1, 1], day = (red + green) / 2, u = large(zoom), [x0, y0, x1, y1] = [l - left, t - top, r - left, b - top].map(v => v / u);
-      c.save(), c.translate(left, top), c.scale(u, u), c.imageSmoothingEnabled = false, c.globalCompositeOperation = 'source-atop';
-      c.globalAlpha = much * (.14 + .46 * day), c.fillStyle = '#030c26', c.fillRect(x0, y0, x1 - x0, y1 - y0);  // the floor goes dark, and the towers stand out from it
-      const gone = clock * PACE / u, i = Math.floor(gone * .75) % W, j = Math.floor(gone * .65) % H;
-      c.globalAlpha = much, c.translate(i, j), c.fillStyle = waves(c, u > 3 ? 2 : 1, Math.floor(clock * 3) % 4), c.fillRect(x0 - i, y0 - j, x1 - x0, y1 - y0), c.translate(-i, -j);
-      for (const {x, y, wide, at} of wake) {
-        const old = (clock - at) / LASTS;
-        if (old >= 1) continue;
-        const R = Math.max(3, Math.round(wide * (.6 + Math.floor(old * 4) / 4) / u)), i = Math.round((x / u - R) / 2) * 2, j = Math.round((y / u - R / 2) / 2) * 2;  // on every other dot, so that one's pattern falls in with the next one's
-        if (i < x1 && i + 2 * R > x0 && j < y1 && j + R > y0) c.drawImage(puff(R, Math.floor(old * 4)), i, j);
-      }
-      c.restore();
+      const [l, t, r, b] = scene.part, [red, green] = hour?.light ?? [1, 1];
+      c.save(), c.globalCompositeOperation = 'source-atop', c.globalAlpha = tide.much * (.14 + .23 * (red + green)), c.fillStyle = '#030c26', c.fillRect(l, t, r - l, b - t), c.restore();  // the floor goes dark, and the towers stand out from it
+      now = shining(scene, clock), onto(c, scene, now.img);
+      const {img, c: k} = empty('low', now.w, now.h);
+      drawn(k, now, false, clock), onto(c, scene, img);
     },
-  });
+  }, {
+    ...rows(clock), order: 9e3,
+    draw(c, scene) {
+      if (!now) return;
+      const {u, x0, y0, w, h} = now, all = under(scene, u, high), {img, c: k} = empty('over', w, h);
+      k.drawImage(all.img, all.x0 - x0, all.y0 - y0), k.globalCompositeOperation = 'source-in', k.drawImage(now.img, 0, 0), k.globalCompositeOperation = 'source-over';
+      drawn(k, now, true, clock), onto(c, scene, img);
+    },
+  }];
 }

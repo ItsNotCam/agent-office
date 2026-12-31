@@ -72,7 +72,7 @@ export function stand(tools, map) {
     if (off(x, y) > 1.8 && land.field(land.clear, ...land.at(x, y)) > .35) plant(small, .5 + dice(`size ${n}`), {what: 2, reach: [.6, .56]}, x, y, high(x, y) / 16);
   }
   // Jellyfish, which only show in their own weather: near the line on either side, and higher up over all of it.
-  for (let d = 2, n = 0; d < rail.long; d += 2.6 + dice(`jelly ${n}`) * 2.4, n++) {
+  for (let d = 2, n = 0; d < rail.long; d += 1.5 + dice(`jelly ${n}`) * 1.5, n++) {
     const [x, y] = across(at(d), (n % 2 ? 1 : -1) * (2.6 + dice(`aside ${n}`) ** 2 * 15)), size = .3 + dice(`bell ${n}`) ** 2 * .75;
     if (off(x, y) > 1.3 + size * 1.5) plant(mesh, size, {what: 5, reach: [2.1, 5.2]}, x, y, Math.max(high(x, y) / 16, 0) + dice(`depth ${n}`) * 4.5 - size);
   }
