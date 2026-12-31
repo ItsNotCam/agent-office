@@ -1,5 +1,6 @@
 // What the graphics card does for the view from the cab, see cab.js. Colours are the map's own, mixed in dots like everything else that's drawn.
 import {STAGE} from './ground.js';
+import {HUES, PEAKS} from './isles.js';
 import {GRASS, WATER} from './paint.js';
 
 const vec = c => `vec3(${c.map(v => (v / 255).toFixed(4))})`, list = all => all.map(vec).join(',');
@@ -7,7 +8,7 @@ const HEAD = `#version 300 es
 precision highp float;
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
-uniform float u_fog;
+uniform float u_fog, u_isles;  // how thick the haze is, and whether it's the archipelago
 uniform vec4 u_glass;  // how the window you look through colours all behind it, see Cabin.glass()
 `;
 // What the noise is made of: a number for each whole spot, looked up from a picture of them that repeats every so many, see NOISE.
@@ -33,6 +34,9 @@ vec3 behind(vec3 c) { return mix(c, u_glass.rgb, u_glass.a); }
 vec3 hazy(vec3 c, vec3 p, float most) { float d = distance(p, u_eye) * u_fog; return mix(c, u_sky, min(most, 1. - exp(-d * d))); }
 `;
 
+// The greens of the archipelago, from the darkest.
+const LUSH = `LUSH[7] = vec3[7](${vec(PEAKS.JUNGLE.at(-1))}, ${list(HUES.LEAVES)}, vec3(.576, .741, .361))`;
+
 // All of the picture in one colour, for where the stencil lets it through.
 export const FLAT = [`#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0, 1); }`, `#version 300 es
@@ -54,6 +58,7 @@ uniform vec4 u_of;
 out vec4 o;
 ${COMMON}
 const vec3 GRASS[7] = vec3[7](vec3(.106, .227, .165), ${list(GRASS)}, vec3(.361, .573, .278), vec3(.494, .667, .325)), DRY[4] = vec3[4](vec3(.286, .345, .188), vec3(.38, .427, .216), vec3(.494, .518, .259), vec3(.62, .604, .325)), EARTH[4] = vec3[4](vec3(.235, .18, .165), vec3(.325, .251, .204), vec3(.427, .333, .251), vec3(.529, .427, .318)), WATER[3] = vec3[3](${list(WATER)});
+const vec3 SEA[7] = vec3[7](${list(HUES.SEA)}), REEF[2] = vec3[2](${list(HUES.REEF)}), SAND[3] = vec3[3](${list(HUES.SAND)}), ${LUSH};
 void main() {
   float far = distance(v_at, u_eye), fine = 1. - smoothstep(6., 20., far), deep = v_is.x;
   vec2 spot = floor(v_at.xy * 20. + .001), p = spot / 20., in_map = (v_at.xy - u_of.xy) / u_of.zw;
@@ -62,7 +67,13 @@ void main() {
   if (deep > 0.) {
     vec2 q = p * vec2(3., 5.) + u_on.w * vec2(.5, .3);
     float wave = noise(q) - .5, small = noise(q * 2.7 + 9.) - .5, flat_on = 1. - abs(normalize(u_eye - v_at).z);
-    c = WATER[clamp(int(floor(2.4 - deep * 2.2 + b * .8 + wave * 1.4 + small * .6)), 0, 2)];
+    if (u_isles > .5) {  // from turquoise to deep blue, with reefs, as on the map
+      float slow = noise(p * .45 + 3.), tone = deep < 1.2 ? deep * 1.7 : deep < 3. ? 2.04 + (deep - 1.2) * .75 : 3.4 + (deep - 3.) * .36;
+      c = SEA[clamp(int(floor(tone + (slow - .5) * .9 + wave * 1.1 + (b - .5) * .8 + .25)), 0, 6)];
+      if (deep > .7 && deep < 3. && slow > .42 && noise(p * 1.4 + 60.) > .72 - .1 * b) c = REEF[int(b + small > .5)];
+      if (abs(deep - .42 - slow * .3 - .07 * sin(u_on.w * .5 + noise(p) * 6.)) < .05 && small > -.08) c = mix(c, vec3(.78, .87, .88), .5);  // a wave that breaks before the shore
+      flat_on *= smoothstep(-1., 2.4, deep);
+    } else c = WATER[clamp(int(floor(2.4 - deep * 2.2 + b * .8 + wave * 1.4 + small * .6)), 0, 2)];
     c = mix(c, mix(u_sky, u_high, .5), floor(clamp(flat_on * flat_on * .6 + small * .3, 0., .7) * 6. + b * .8) / 6.);  // it shows the sky, more so further off
     if (wave + small * .7 > .42) c = mix(c, vec3(.9, .96, 1.), .6);
     if (deep < .1 + .06 * sin(u_on.w * .9 + noise(p * 2.) * 9.) + small * .08) c = mix(c, vec3(.78, .87, .88), .65);  // foam along the shore
@@ -72,12 +83,16 @@ void main() {
     float meadow = noise(p * .23 + 40.), clump = noise(p * 1.7), tuft = noise(p * vec2(5.2, 4.6) + 7.), blade = mix(.5, noise(p * vec2(17., 9.)), fine), steep = 1. - abs(n.z);
     float bump = (noise(p * 1.7 + vec2(.22, -.22)) - clump) * 1.5 + (noise(p * vec2(5.2, 4.6) + 7. + vec2(.5, -.5)) - tuft) * .8 * (.4 + .6 * fine);
     float tone = v_is.y * .62 + .8 + (meadow - .5) * 1.5 + (tuft - .5) * 1.5 + (blade - .5) * 1.5 + (b - .5) * .7 - bump * 1.6 + clamp(v_is.z, -.4, .4) * 3.;
-    c = GRASS[clamp(int(floor(tone + .6)), 0, 6)];
-    float dry = noise(p * .41 + 90.) * .75 + clump * .25;
+    bool isles = u_isles > .5;
+    float strand = isles ? .75 + noise(p * .45 + 3.) * .85 + (tuft - .5) * .3 : 0.;
+    if (isles) tone += deep > -strand - .5 ? .9 : 0.;
+    c = isles ? LUSH[clamp(int(floor(tone + .6)), 0, 6)] : GRASS[clamp(int(floor(tone + .6)), 0, 6)];
+    float dry = isles ? .4 : noise(p * .41 + 90.) * .75 + clump * .25;
     if (dry > .66 + (b - .5) * .06) c = DRY[clamp(int(floor(tone * .75)), 0, 3)];
-    if (steep + (clump - .5) * .22 + (speck - .5) * .06 > .2 || dry < .2 && tuft > .5) c = EARTH[clamp(int(floor(tone * .7 + (tuft - .5) * 1.5)), 0, 3)];
-    if (deep > -.28 + (tuft - .5) * .16) c = mix(vec3(.541, .478, .298), vec3(.69, .616, .404), step(.5, tuft * .6 + speck * .4)) * (deep > -.1 ? .78 : 1.);  // sand, wet at the water
-    if (speck > .985 && dry < .6 && steep < .15) c = hash(spot + 5.) > .5 ? vec3(.91, .9, .95) : vec3(.91, .76, .4);
+    if (steep + (clump - .5) * .22 + (speck - .5) * .06 > (isles ? .32 : .2) || dry < .2 && tuft > .5) c = EARTH[clamp(int(floor(tone * .7 + (tuft - .5) * 1.5)), 0, 3)];
+    if (isles) { if (deep > -strand) c = SAND[deep > -.2 - b * .08 ? 0 : tuft * .6 + speck * .4 - bump > .56 ? 2 : 1]; }  // the beach
+    else if (deep > -.28 + (tuft - .5) * .16) c = mix(vec3(.541, .478, .298), vec3(.69, .616, .404), step(.5, tuft * .6 + speck * .4)) * (deep > -.1 ? .78 : 1.);  // sand, wet at the water
+    if (speck > .985 && dry < .6 && steep < .15 && deep < -strand) c = hash(spot + 5.) > .5 ? vec3(.91, .9, .95) : vec3(.91, .76, .4);
     vec4 s = texture(u_streets, in_map);
     if (s.a > .01) {
       vec2 slab = p * 2.5; vec3 paved = s.rgb / s.a;
@@ -127,6 +142,7 @@ uniform int u_many;
 out vec4 o;
 ${COMMON}
 const vec3 ROCKS[6] = vec3[6](vec3(.169, .173, .22), vec3(.227, .231, .282), vec3(.298, .302, .353), vec3(.376, .384, .431), vec3(.455, .463, .506), vec3(.545, .553, .584)), GRASS[4] = vec3[4](${list(GRASS)});
+const vec3 ASH[5] = vec3[5](${list(PEAKS.ASH)}), STONE[5] = vec3[5](${list(PEAKS.STONE)}), LAVA[4] = vec3[4](${list(PEAKS.LAVA)}), ${LUSH};
 float noise3(vec3 p) { float z = floor(p.z), f = p.z - z; vec2 two = textureLod(u_noise, (soft(p.xy) + z * vec2(37, 17)) / ${LATTICE}., 0.).rg; return mix(two.x, two.y, f * f * (3. - 2. * f)); }  // the layer over it is in the same spot of the picture
 bool snowy(vec2 p, float much) { return much > 0. && noise(p) < much; }
 const vec3 SNOW = vec3(.953, .969, .992);
@@ -162,12 +178,13 @@ void main() {
     c = t.rgb, glow = c, shine = v_data.z * u_on.x;
     most = v_data.y > .5 ? .84 : 1.;
   } else if (kind == 3) {
-    float t = fract(v_uv.x), y = v_uv.y;
-    bool pier = t < .09 || t > .91;
-    float a = (t - .5) / .41, under = 4. + 10. * (1. - sqrt(max(0., 1. - a * a)));
-    if (!pier && y > under) discard;
-    bool joint = mod(floor(y), 4.) == 0. || mod(floor(y / 4.) * 3. + floor(v_uv.x * 20.), 6.) == 0.;
-    c = y < 2. ? vec3(.667, .639, .588) : !pier && y > under - 1.3 ? vec3(.553, .522, .467) : joint ? vec3(.412, .388, .353) : vec3(.482, .455, .408) * (.86 + .26 * hash(vec2(floor(y / 4.), floor((floor(y / 4.) * 3. + floor(v_uv.x * 20.)) / 6.))));
+    // A bridge's stones, in courses, and those round its arches, which stand on end.
+    vec2 q = floor(v_uv + .001);
+    bool ring = v_data.w > .5;
+    float row = ring ? 0. : floor(q.y / 4.), at = q.x + mod(row, 2.) * 5., every = ring ? 4. : 10., fine = 1. - smoothstep(9., 32., far);
+    bool joint = !ring && mod(q.y, 4.) < 1. || mod(at, every) < 1.;
+    c = v_data.rgb * mix(1., (joint ? .84 : .95 + .15 * hash(vec2(floor(at / every), row))) + (hash(q) - .5) * .05, fine);
+    if (v_kind.w > .5 && snowy(v_at.xy * 3., u_on.z * 1.4 - .3)) c = mix(c, SNOW, .85);
   } else if (kind == 4) {
     vec2 q = floor(v_uv * 40.);
     float v = abs(v_uv.x), along = mod(v_uv.y, .36), b = mix(dots(q), .5, smoothstep(3., 12., far)), grit = hash(q);
@@ -192,7 +209,7 @@ void main() {
   } else if (kind == 6) {
     vec3 q = floor(v_at * 20.) / 20.;
     float clump = noise3(q * 4.), blade = noise3(q * vec3(13., 13., 5.));
-    c = clump + blade * .5 > 1.02 ? mix(vec3(.325, .251, .204), vec3(.427, .333, .251), step(.5, blade)) : GRASS[clamp(int(floor(clump * 2.6 + blade * 2.4 - .8)), 0, 3)];
+    c = clump + blade * .5 > 1.02 ? mix(vec3(.325, .251, .204), vec3(.427, .333, .251), step(.5, blade)) : u_isles > .5 ? LUSH[clamp(int(floor(clump * 2.8 + blade * 2.6)), 0, 5)] : GRASS[clamp(int(floor(clump * 2.6 + blade * 2.4 - .8)), 0, 3)];
     if (snowy(v_at.xy * .9, u_on.z * 1.5 - .2)) c = mix(c, SNOW, .8);
   } else if (kind == 7) {
     for (int k = 0; k < u_many; k++) {
@@ -212,14 +229,36 @@ void main() {
     c = ROCKS[clamp(int(floor(light * 6.)), 0, 5)];
     c = mix(c, c * vec3(1.07, .98, .88), step(.56, big));
     float high = v_data.x + (big - .5) * .3 + (small - .5) * .14, flatness = v_data.w + (small - .5) * .35 + (b - .5) * .12;
-    if (high > .62 - u_on.z * .45 && flatness > .34 || noise3(p * 2.) < (u_on.z * 1.5 - .15) * flatness) c = mix(vec3(.529, .592, .714), vec3(.93, .95, .98), clamp(floor(light * 4. + .4) / 3., 0., 1.));
-    else if (high < .34 && flatness > .4 + high * .9) c = GRASS[clamp(int(floor(light * 3.4 + (b - .5) * .7)), 0, 3)];
+    int sort = int(v_kind.y + .5), leaf = clamp(int(floor(light * 5.4 + (b - .5) * .7)), 0, 6);  // which of the mountains of cabland.js it is
+    if (sort == 0) {
+      if (high > .62 - u_on.z * .45 && flatness > .34) c = vec3(-1);
+      else if (high < .34 && flatness > .4 + high * .9) c = GRASS[clamp(int(floor(light * 3.4 + (b - .5) * .7)), 0, 3)];
+    } else if (sort == 1) {
+      // The volcano: ash with gullies in it, woods up to halfway, and lava in the crater and down its sides.
+      float out_ = length(v_uv), down = 1. - v_data.x;
+      vec2 dir = v_uv / max(out_, .001);
+      light += (noise(dir * 3.4 + 20.) - .5) * .4 * smoothstep(.02, .3, down);
+      c = down > .52 + (big - .5) * .3 + (small - .5) * .12 ? LUSH[leaf] : ASH[clamp(int(floor((1. - light) * 5.)), 0, 4)];
+      float hot = out_ < .13 ? 1. : 0.;
+      for (int k = 0; k < 3; k++) {
+        float a = 1.4 + float(k) * 2.3, far_ = .62 - .12 * float(k), aside = abs(v_uv.x * sin(a) - v_uv.y * cos(a) + sin(out_ * 13. + a) * .018);
+        if (dot(dir, vec2(cos(a), sin(a))) > 0. && down < far_) hot = max(hot, 1.4 - aside / (.038 - .026 * down / far_));
+      }
+      if (hot > .4) c = LAVA[hot > 1.2 ? 1 : hot > .7 ? 2 : 3] * (.9 + .25 * noise(vec2(out_ * 40. - u_on.w * .4, 3.))), glow = c, shine = .35 + .65 * u_on.x;
+    } else if (sort == 2) {
+      // A rock in the sea, with streaks down its walls and green that hangs over its edge.
+      vec2 dir = v_uv / max(length(v_uv), .001);
+      float streak = noise(dir * 5. + vec2(p.z * .3, 40.));
+      c = STONE[clamp(int(floor((1. - light) * 5. + (streak - .5) * 2.2 - .3)), 0, 4)] * (v_at.z < .22 + small * .1 ? .68 : 1.);
+      if (high > .5 + streak * .4 || flatness > .62) c = LUSH[leaf];
+    } else if (flatness > .3 + (big - .5) * .2) c = LUSH[leaf];
+    if (c.r < 0. || shine == 0. && noise3(p * 2.) < (u_on.z * 1.5 - .15) * flatness) c = mix(vec3(.529, .592, .714), vec3(.93, .95, .98), clamp(floor(light * 4. + .4) / 3., 0., 1.));
   } else if (kind == 9) {
     // A tree, a bush or a stone: balls that the view of this spot runs into, with a ragged edge.
     float size = v_data.x, seed = v_data.y, best = 1e9;
-    bool tree = v_data.z < .5, stone = v_data.z > 1.5, trunk = false;
-    vec3 way = normalize(v_at - u_eye), n = vec3(0, 0, 1), sway = vec3(sin(u_on.w * 1.1 + seed * 40.), cos(u_on.w * .9 + seed * 30.), 0) * (tree ? .012 : 0.);
-    int many = far > 20. ? 2 : stone ? 2 : tree ? 5 : 3;
+    bool tree = v_data.z < .5, palm = v_data.z > 2.5, stone = v_data.z > 1.5 && !palm, trunk = false;
+    vec3 way = normalize(v_at - u_eye), n = vec3(0, 0, 1), sway = vec3(sin(u_on.w * 1.1 + seed * 40.), cos(u_on.w * .9 + seed * 30.), 0) * (tree || palm ? .012 : 0.);
+    int many = palm ? 0 : far > 20. ? 2 : stone ? 2 : tree ? 5 : 3;
     for (int k = 0; k < many; k++) {
       float a = seed * 40. + float(k) * 2.2, lift = fract(seed * 7.3 + float(k) * .37), r = tree ? k == 0 ? .44 : .29 : stone ? k == 0 ? .2 : .13 : k == 0 ? .27 : .2;
       vec3 m = tree ? k == 0 ? vec3(0, 0, .86) : vec3(cos(a) * .3, sin(a) * .3, .66 + .42 * lift) : k == 0 ? vec3(0, 0, stone ? .03 : .16) : vec3(cos(a), sin(a), stone ? .05 : .5) * .2;
@@ -237,15 +276,42 @@ void main() {
       float r = .075 * size, A = dot(d, d), B = dot(to, d), h = B * B - A * (dot(to, to) - r * r), t = (-B - sqrt(max(h, 0.))) / A, z = u_eye.z + way.z * t - v_foot.z;
       if (h > 0. && t < best && z < .7 * size && z > -.1) best = t, trunk = true, n = vec3((to + d * t) / r, 0);
     }
+    if (palm) {
+      // Long leaves that bow down all round, each of two balls drawn out, on a trunk that leans over more and more.
+      float tall = 1.12 * size;
+      vec2 lean = vec2(cos(seed * 40.), sin(seed * 40.)) * (.12 + .24 * fract(seed * 17.)) * size + sway.xy * 2.;
+      vec3 top = u_eye - v_foot - vec3(lean, tall);
+      float past = dot(top, way);
+      int leaves = dot(top, top) - past * past > .62 * size * size ? 0 : far > 20. ? 7 : 14;
+      for (int k = 0; k < leaves; k++) {
+        bool one = leaves == 7, tip = k > 6;
+        float a = seed * 40. + float(k % 7) * .8976 + .3 * sin(float(k % 7) * 5. + seed * 20.), luck = fract(seed * 7.3 + float(k % 7) * .37), slope = one ? -.45 : tip ? -.75 - luck * .7 : .35;
+        vec2 out_ = vec2(cos(a), sin(a));
+        vec3 e = normalize(vec3(out_, slope)), f = vec3(-out_.y, out_.x, 0), g = cross(e, f), R = (one ? vec3(.36, .12, .07) : tip ? vec3(.27, .1, .05) : vec3(.23, .11, .055)) * size;
+        vec3 to = top - vec3(out_ * (one ? .33 : tip ? .46 : .19), one ? .0 : tip ? -.03 - luck * .06 : .07) * size;
+        vec3 O = vec3(dot(to, e), dot(to, f), dot(to, g)) / R, D = vec3(dot(way, e), dot(way, f), dot(way, g)) / R;
+        float A = dot(D, D), B = dot(O, D), rag = 1.;
+        if (!one) { vec3 near = O - D * B / A; rag = (fract(near.x * 2.6 + abs(near.y) * .7) < .3 ? .74 : 1.) * (.88 + .24 * noise3(floor((v_foot + to - way * dot(to, way)) * 15.) / 15. * 7.)); }
+        float h = B * B - A * (dot(O, O) - rag * rag), t = (-B - sqrt(max(h, 0.))) / A;
+        if (h > 0. && t < best) { vec3 m = (O + D * t) / R; best = t, n = normalize(e * m.x + f * m.y + g * m.z); }
+      }
+      for (int k = 0; k < 3; k++) {
+        float low = float(k) / 3., high = low + 1. / 3., r = (.07 - .012 * float(k)) * size;
+        vec2 bend = lean * (high * high - low * low) / (tall / 3.), to = u_eye.xy - v_foot.xy - lean * low * low - bend * (u_eye.z - v_foot.z - low * tall), d = way.xy - bend * way.z;
+        float A = dot(d, d), B = dot(to, d), h = B * B - A * (dot(to, to) - r * r), t = (-B - sqrt(max(h, 0.))) / A, z = (u_eye.z + way.z * t - v_foot.z) / tall;
+        if (h > 0. && t < best && z < high && z > low - .08) best = t, trunk = true, n = vec3((to + d * t) / r, 0);
+      }
+    }
     if (best > 1e8) discard;
     vec3 at = u_eye + way * best, q = floor(at * 18. + .001) / 18.;
     float clump = noise3(q * 5.5 + seed * 9.), b = mix(.5, hash(q.xy * 18. + q.z * 311.), smoothstep(24., 5., far)), high = (at.z - v_foot.z) / size;
     n = normalize(n + (vec3(clump, noise3(q * 5.5 + 31.), noise3(q * 5.5 + 57.)) - .5) * (trunk ? .3 : .9));
     float light = dot(n, normalize(vec3(-.55, .62, .6))) * .5 + .5, rim = dot(n, -way);
-    if (trunk) c = mix(vec3(.2, .125, .11), vec3(.545, .345, .243), floor(light * 3. + b * .8) / 3.) * (high > .42 ? .6 : 1.);
+    if (trunk && palm) c = mix(vec3(.24, .16, .13), vec3(.64, .46, .32), floor(light * 3. + b * .8) / 3.) * (high > .98 ? .6 : mod(floor(at.z * 18. + .001), 3.) < 1. ? .78 : 1.);  // in rings
+    else if (trunk) c = mix(vec3(.2, .125, .11), vec3(.545, .345, .243), floor(light * 3. + b * .8) / 3.) * (high > .42 ? .6 : 1.);
     else if (stone) c = ROCKS[clamp(int(floor(light * 5. + (b - .5) * .7 + .4)), 0, 5)];
     else {
-      light = light * .82 + (clump - .5) * .5 + (tree ? smoothstep(.45, 1.15, high) : smoothstep(0., .4, high)) * .24 - .05;
+      light = light * .82 + (clump - .5) * .5 + (palm ? smoothstep(.75, 1.25, high) : tree ? smoothstep(.45, 1.15, high) : smoothstep(0., .4, high)) * .24 - .05;
       c = LEAF[clamp(int(floor(light * 5.6 + (b - .5) * .9)), 0, 5)] * mix(vec3(.9, .98, 1.02), vec3(1.2, 1.04, .82), fract(seed * 13.7));
       if (rim < .12) c *= .62;
     }
@@ -352,6 +418,12 @@ void main() {
   }
   // Mountains far away, all the way round.
   if (w.z > .17) { o = vec4(behind(c), 1); return; }
+  if (u_isles > .5) {  // or open sea, with an island here and there
+    float isle = (noise(vec2(round * 5. + 20., 1.)) - .56) * .13 + (noise(vec2(round * 26. + 50., 5.)) - .5) * .012;
+    if (w.z < isle) c = mix(vec3(.3, .47, .47) * u_tint + STAGE * (1. - u_tint), u_sky, .66 + .34 * smoothstep(.012, -.004, w.z));
+    o = vec4(behind(c), 1);
+    return;
+  }
   float ridge = .035 + noise(vec2(round * 7. + 20., 1.)) * .1 + noise(vec2(round * 23. + 50., 5.)) * .03;
   if (w.z < ridge) { vec3 rock = mix(vec3(.36, .42, .54), vec3(.85, .89, .95), step(ridge - .022 + b * .01, w.z) * step(.095, ridge)); c = mix(rock * u_tint + STAGE * (1. - u_tint), u_sky, .62 + .38 * smoothstep(.03, -.01, w.z)); }
   o = vec4(behind(c), 1);

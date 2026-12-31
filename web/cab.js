@@ -1,6 +1,7 @@
 // The view from a train's cab: click a train on the map and you're at the front of it. It's the same map, seen from the tracks, so the
 // same trains are on it at the same time, with the same houses, weather and light.
 import {SIZE} from './atlas.js';
+import {BOATS} from './boats.js';
 import {Cabin} from './cabin.js';
 import * as land from './cabland.js';
 import {MOST as DOTTED, Meteors} from './cabmeteors.js';
@@ -17,7 +18,7 @@ import {drift, now as weather} from './weather.js';
 import {CAR, autos, train as coaches} from './voxel.js';
 
 const VIEW = 1.02, EYE = .5, SEAT = .5;   // how high the view reaches, in radians, how far the eyes are above the track, and in front of the middle of the coach
-const NEAR = .06, FAR = 420, SEEN = 60;   // tiles. What moves isn't drawn past SEEN
+const NEAR = .06, FAR = 420, SEEN = 60, SAILS = 110;  // tiles. What moves isn't drawn past SEEN, and boats, with nothing before them, past SAILS
 const PLAIN = 45, SMALL = 45;             // tiles. Further off, houses are simpler ones, and grass and wires aren't drawn
 const TURN = 1.35, NOD = .32;             // how far you can look aside, and up or down
 
@@ -91,11 +92,11 @@ function setUp(canvas) {
   if (!gl) return null;
   const r = rng('falling'), seeds = new Float32Array(1800 * 8);
   for (let k = 0; k < 1800; k++) { const at = [r(), r(), r()]; seeds.set([...at, 0, ...at, 1], k * 8); }
-  const model = art => { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); };
+  const model = art => { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); }, afloat = new Set(BOATS);
   const none = gl.createVertexArray();
   grain(gl, none);
   return {gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), deepGround: program(gl, DEEP_GROUND), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none,
-    models: new Map([...Object.values(coaches), ...Object.values(hanging), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
+    models: new Map([...Object.values(coaches), ...Object.values(hanging), ...autos, ...BOATS].map(art => [art, model(art)])), afloat, wake: solid(gl, land.wake()), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
     order: new Float64Array(2048)};  // of what's drawn next, see draw()
 }
 
@@ -116,7 +117,7 @@ function settle(s) {
     for (const o of [on.ground, on.still, on.small, on.detailed, on.pools]) o?.free();
     for (const t of [on.streets, on.shade, on.album]) if (t) gl.deleteTexture(t);
     const made = land.build(map, on.names, s.things);
-    Object.assign(on, {land: map.land, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
+    Object.assign(on, {land: map.land, isles: +(map.land.biome === 'archipelago'), at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
       streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: new Meteors(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }
@@ -178,7 +179,7 @@ function draw(s, dt) {
   const glass = card.cabin.glass(tint, deep), use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
+    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_isles'), on.isles), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
   const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
@@ -256,7 +257,12 @@ function draw(s, dt) {
       if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + s.trains.up, p.way, s.trains.climb(front - k * gap)), show(card.models.get(art));
     });
   }
-  on.traffic.each(s, (x, y) => Math.hypot(x - ex, y - ey) < SEEN && inView(x, y, 1), (art, x, y, z, way) => { place(x, y, z / 16, way), show(card.models.get(art)); });
+  on.traffic.each(s, (x, y, art) => Math.hypot(x - ex, y - ey) < (card.afloat.has(art) ? SAILS : SEEN) && inView(x, y, 1.2), (art, x, y, z, way, ahead) => {
+    if (!card.afloat.has(art)) return place(x, y, z / 16, way), show(card.models.get(art));
+    const swell = calm() ? 0 : s.clock * 1.4 + x * 3;
+    place(x, y, Math.sin(swell) * .02 - .06, way, Math.sin(swell * .7) * .03), show(card.models.get(art));
+    if (ahead) place(x, y, .02, ahead < 0 ? way + Math.PI : way), show(card.wake);
+  });
   place(0, 0, 0, 0);
 
   at = use(card.ground);
@@ -288,7 +294,7 @@ function draw(s, dt) {
     const many = Math.floor(1800 * falls) * 2;
     wet ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
-  if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) && eye.dug < 0) {
+  if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
     const {dots, many} = on.meteors;
     at = use(card.dots);
     gl.disable(gl.BLEND), gl.depthMask(true), gl.uniform1f(at('u_scale'), H / high);

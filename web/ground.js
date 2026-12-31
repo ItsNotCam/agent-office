@@ -118,7 +118,8 @@ const beside = (line, at) => (n, w) => {
   return at(x - (b - d) / l * w, y + (a - c) / l * w);
 };
 // How high the railway runs. It climbs gently: where the land drops away or there's water it's on a bridge, and where the land is in the way it's in a cutting.
-function grade({at, field}, {line, step, stops, bores}, rise, pond) {
+// A bridge is straight from end to end, whatever the land under it does.
+function grade({at, field}, {line, step, stops, bores}, rise, pond, lift = 5) {
   const N = line.length, near = (n, m) => { const d = Math.abs(n - m) % N; return Math.min(d, N - d); }, over = beside(line, at);
   const mean = (f, n, r) => { let t = 0; for (let k = -r; k <= r; k++) t += f[(n + k + N) % N]; return t / (2 * r + 1); };
   const natural = Float32Array.from(line, (_, n) => field(rise, ...over(n, 0)));
@@ -131,7 +132,7 @@ function grade({at, field}, {line, step, stops, bores}, rise, pond) {
   for (let n = 0; n < N; n++) if (sea[n] && !sea[(n + N - 1) % N]) {  // well above the water, from bank to bank
     let m = n;
     while (sea[m % N] && m - n < N) m++;
-    const z = Math.max(natural[(n + N - 6) % N], natural[(m + 6) % N]) + 5;
+    const z = Math.max(natural[(n + N - 6) % N], natural[(m + 6) % N]) + lift;
     for (let k = n; k <= m; k += 8) pins.set(k % N, z);
   }
   for (const b of bores) {
@@ -140,26 +141,53 @@ function grade({at, field}, {line, step, stops, bores}, rise, pond) {
   }
   for (const n of [...pins.keys()]) if (stop.some(t => near(n, t) < 44)) pins.delete(n);
   for (const t of stop) for (let k = -24; k <= 24; k += 12) pins.set((t + k + N) % N, natural[t]);
-  const list = [...pins].sort((a, b) => a[0] - b[0]), rough = new Float32Array(N);
-  list.forEach(([n, z], k) => {
-    const [m, y] = list[(k + 1) % list.length], d = (m - n + N) % N || N;
-    for (let i = 0; i < d; i++) rough[(n + i) % N] = z + (y - z) * i / d;
-  });
-  const run = Float32Array.from(rough, (_, n) => mean(rough, n, 12));
-
-  const high = Uint8Array.from(line, (_, n) => +(!bored[n] && !stop.some(t => near(n, t) < 26) && (sea[n] || run[n] - natural[n] > 7)));
-  const spans = [], bridge = new Uint8Array(N);  // bridges, as [from, to]. A short dip between two of them is one bridge
-  for (let n = 0; n < N; n++) if (high[n] && !high[(n + N - 1) % N]) {
-    let m = n;
-    while (m - n < N && [0, 1, 2, 3, 4, 5, 6, 7, 8].some(g => high[(m + g) % N])) m++;
-    if (m - n > 9) spans.push([n - 5, m + 5]);
-  }
+  const evenly = () => {
+    const list = [...pins].sort((a, b) => a[0] - b[0]), rough = new Float32Array(N);
+    list.forEach(([n, z], k) => {
+      const [m, y] = list[(k + 1) % list.length], d = (m - n + N) % N || N;
+      for (let i = 0; i < d; i++) rough[(n + i) % N] = z + (y - z) * i / d;
+    });
+    return Float32Array.from(rough, (_, n) => mean(rough, n, 12));
+  };
+  // Where it's on bridges, as [from, to]. A short dip between two of them is one bridge.
+  const bridges = run => {
+    const high = Uint8Array.from(line, (_, n) => +(!bored[n] && !stop.some(t => near(n, t) < 26) && (sea[n] || run[n] - natural[n] > 7))), spans = [];
+    for (let n = 0; n < N; n++) if (high[n] && !high[(n + N - 1) % N]) {
+      if (spans.length && n < spans.at(-1)[1]) continue;  // after a dip in the one before
+      let m = n;
+      while (m - n < N && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].some(g => high[(m + g) % N])) m++;
+      if (m - n > 9) spans.push([n - 5, m + 5]);
+    }
+    while (spans.length > 1 && spans[0][0] < spans.at(-1)[1] - N) spans.shift();  // the last one goes on past the start of the line
+    return spans;
+  };
+  // First as the land has it, which tells where the bridges are. Then with nothing in between that holds a bridge down or up. Two with only a little
+  // land between them are as straight as one, unless there's a station or a tunnel there. A bridge that goes up can become longer, so it's done again.
+  const straighten = rough => {
+    const decks = [];
+    for (const [a, b] of bridges(rough)) {
+      const last = decks.at(-1), gap = last ? a - last[1] : Infinity, blocked = () => { for (let k = last[1]; k <= a; k++) if (bored[(k + N) % N] || stop.some(t => near((k + N) % N, t) < 44)) return true; };
+      gap < 30 && !blocked() ? last[1] = b : decks.push([a, b]);
+    }
+    for (let [a, b] of decks) {
+      const at = k => (k + N) % N, close = k => stop.some(t => near(at(k), t) < 44);
+      while (a < b && close(a)) a++;
+      while (b > a && close(b)) b--;
+      if (b - a < 12) continue;
+      const y = rough[at(a)], z = rough[at(b)];
+      let up = 0;  // it still has to clear the water, and the land
+      for (let k = a; k <= b; k++) pins.delete(at(k)), up = Math.max(up, natural[at(k)] + (sea[at(k)] ? lift : 3) - y - (z - y) * (k - a) / (b - a));
+      pins.set(at(a), y + up), pins.set(at(b), z + up);
+    }
+  };
+  for (let pass = 0; pass < 2; pass++) straighten(evenly());
+  const run = evenly(), spans = bridges(run), bridge = new Uint8Array(N);
   for (const [a, b] of spans) for (let n = a; n <= b; n++) bridge[(n + N) % N] = 1;
   return {natural, run, bored, spans, bridge};
 }
 
 // Cuts the water into the land. It lies all but level, at the height of the lowest ground along it, the land right round it comes down to that, and further
-// out the sides of the valley rise from there. Under buildings and streets the land stays as it was. Whoever draws it puts the water `BANK` lower still.
+// out the sides of the valley rise from there. Under buildings and streets the land stays as it was. Whoever draws it puts the water `sunk` lower still, which is `BANK` but for the sea.
 function cut({cols, rows, cells}, rise, pond, clear) {
   const FALL = .12, SIDE = 3;  // pixels per cell: how steeply water may run, and how steeply a valley's side climbs
   const around = [[-1, 0, 1], [0, -1, 1], [-1, -1, Math.SQRT2], [1, -1, Math.SQRT2]];  // the neighbours that are done already, going down the map
@@ -215,16 +243,17 @@ function plough({W, H, cols, rows, X, Y, tile, at, edge, field}, rise, pond, cle
 }
 
 // The land of a map before anything is known but where its cities are: grass, with every city at its height. It looks like land to whoever draws it.
-export function bare(area, origin, levels) {
+export function bare(area, origin, levels, sea) {
   const g = grid(area, origin), {cells, X, Y} = g, tone = hills('meadow', 7), none = () => new Float32Array(cells);
-  return {...g, rise: none(), clear: none(), pond: none().fill(-9), green: none().map((_, k) => tone(X[k], Y[k]) * 4.6 - .9), yards: [], streets: [], fields: [], spans: [], awake: new Set(),
+  return {...g, rise: none(), clear: none(), biome: sea ? 'archipelago' : undefined, pond: sea ? none().map((_, k) => sea(X[k], Y[k])) : none().fill(-9), green: none().map((_, k) => tone(X[k], Y[k]) * 4.6 - .9), yards: [], streets: [], fields: [], spans: [], awake: new Set(),
     high: (x, y) => levels.reduce((p, q) => Math.hypot(x - q[0], y - q[1]) - q[2] < Math.hypot(x - p[0], y - p[1]) - p[2] ? q : p)[3], track: () => 0};
 }
 
 // Everything there is to know about the land of a map, in slices. `area` is [left, top, right, bottom] in the drawing's pixels, and `origin` where tile 0, 0 is.
 // `yards` are the places built on, as [x, y, how far around], and `streets` are {points, mid: the city's middle, until: how far from it they're paved}.
+// `sea`, for an archipelago, lays out the water and the islands instead, and `lift` is how high the railway crosses it.
 // `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, and `levels` the cities' heights as [x, y, how far around, height].
-export function* survey(area, origin, {yards, streets, rail, river, levels}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels, sea, lift}) {
   const g = grid(area, origin), {cells, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const built = [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])];
   const quick = fast(cells * 4 * 11 + (built.length + river.length + N) * 24 + (1 << 20)), take = quick?.take ?? plain;
@@ -247,7 +276,9 @@ export function* survey(area, origin, {yards, streets, rail, river, levels}) {
     }
     return sum / all;
   };
-  if (quick) {
+  const more = sea?.(g, {clear, rise, pond, green}, {levels, streets, rail}, quick) ?? {};
+  if (sea) yield;
+  else if (quick) {
     const all = [...quick.at(X, Y, clear, wet, take(Float64Array, flat)), many, ...quick.at(take(Float64Array, stops.flatMap(t => [t.x, t.y]))), stops.length * 2, ...quick.at(take(Float32Array, bump.at), take(Float32Array, lake.at), take(Float32Array, tone.at), rise, pond, green)];
     for (let k = 0; k < cells; k += 20000) quick.lie(k, Math.min(cells, k + 20000), ...all);
   } else for (let k = 0; k < cells; k++) {
@@ -265,10 +296,10 @@ export function* survey(area, origin, {yards, streets, rail, river, levels}) {
   }
 
   yield;
-  cut(g, rise, pond, clear);
+  if (!sea) cut(g, rise, pond, clear);  // islands slope down to the sea by themselves
   yield;
   // Next to the line the land is as high as the line, less and less so towards a bridge.
-  const way = grade(g, rail, rise, pond), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]), quick);
+  const way = grade(g, rail, rise, pond, lift), {run, bored, bridge} = way, track = nearest(g, line.map(([x, y]) => [x, y, 0]), quick);
   const hold = Float32Array.from(bridge, (_, n) => {
     let d = 0;
     while (d < 14 && !bridge[(n + d) % N] && !bridge[(n - d + N) % N]) d++;
@@ -281,9 +312,9 @@ export function* survey(area, origin, {yards, streets, rail, river, levels}) {
   }
 
   yield;
-  const fields = plough(g, rise, pond, clear, wet);
+  const fields = sea ? [] : plough(g, rise, pond, clear, wet);
   const own = f => quick ? f.slice() : f;
-  return alive({area, origin, ...way, rise: own(rise), pond: own(pond), green: own(green), clear: own(clear), wet: own(wet), fields, yards, streets, line, step});
+  return alive({area, origin, sunk: sea ? 0 : BANK, ...more, ...way, rise: own(rise), pond: own(pond), green: own(green), clear: own(clear), wet: own(wet), fields, yards, streets, line, step});
 }
 // Land can be handed from a worker to the page, but not what it can be asked. So `still` leaves that out, and `alive` puts it back.
 export const still = land => Object.fromEntries(Object.entries(land).filter(([k, v]) => typeof v !== 'function' && k !== 'X' && k !== 'Y'));

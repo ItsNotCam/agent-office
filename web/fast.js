@@ -9,7 +9,7 @@ export async function load() {
 export function fast(room) {
   if (!made) return null;
   const STACK = 65536, memory = new WebAssembly.Memory({initial: Math.ceil((room + STACK) / 65536) + 1});
-  const env = {__linear_memory: memory, __stack_pointer: new WebAssembly.Global({value: 'i32', mutable: true}, STACK), __indirect_function_table: new WebAssembly.Table({initial: 0, element: 'anyfunc'}), exp: Math.exp};
+  const env = {__linear_memory: memory, __stack_pointer: new WebAssembly.Global({value: 'i32', mutable: true}, STACK), __indirect_function_table: new WebAssembly.Table({initial: 0, element: 'anyfunc'}), exp: Math.exp, sin: Math.sin, atan2: Math.atan2};
   let end = STACK;
   const take = (Kind, what) => {
     const many = what.length ?? what, out = new Kind(memory.buffer, end, many);

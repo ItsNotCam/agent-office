@@ -46,7 +46,7 @@ function plan(key) {
 
 // The city for `k` chats: `used` is its buildings, `hut` the plot of its own data center, `ext` how far out it reaches and `level` how high it lies.
 // `box` is the room it takes on the page, from its middle. Subagents make no difference.
-function raise({key, k}) {
+function raise({key, k}, wet) {
   const {streets, lots} = plan(key), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
   const hut = lots.slice(0, 5).reduce((p, q) => q[0] + q[1] > p[0] + p[1] ? q : p);  // rather at the front, with nothing tall before it
   const hides = ([x, y]) => { const u = x - hut[0], v = y - hut[1]; return Math.abs(u - v) < 5.6 && u + v > 0 && u + v < 14; };
@@ -56,7 +56,8 @@ function raise({key, k}) {
     if (m >= towers) return {x, y, tall: 0, name: LOW[Math.min(LOW.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
     return {x, y, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: ONE[Math.floor(dice(`${key} style ${m}`) * ONE.length)]};
   });
-  const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = 8 + Math.round(dice(`${key} level`) * 60), box = [1e9, 1e9, -1e9, -1e9];
+  const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = wet ? 9 + Math.round(dice(`${key} level`) * 11) : 8 + Math.round(dice(`${key} level`) * 60),  // an island is low
+     box = [1e9, 1e9, -1e9, -1e9];
   for (const q of plots) {
     const [sx, sy] = toPx(q.x, q.y), up = q.up ?? (q.tall ? 30 + q.tall * 11 + top(q.style) : 34);
     [sx - 50, sy - up - level].forEach((v, i) => { box[i] = Math.min(box[i], v); });
@@ -73,7 +74,7 @@ const mid = c => [c.sx - c.off[0], c.sy - c.off[1]];
 // How near two of them are to each other, on the page or on the ground, whichever is less: at 1 they touch.
 function near(p, q) {
   const seen = (Math.abs((p.sx - q.sx) / (p.wide + q.wide)) ** 2.6 + Math.abs((p.sy - q.sy) / (p.high + q.high)) ** 2.6) ** (1 / 2.6);
-  return Math.min(seen, far(toTile(...mid(p)), toTile(...mid(q))) / (p.ext + q.ext + 5)) || .01;
+  return Math.min(seen, far(toTile(...mid(p)), toTile(...mid(q))) / (p.ext + q.ext + 5 + (p.gap ?? 0) / 2 + (q.gap ?? 0) / 2)) || .01;
 }
 // Pushes apart whatever is nearer than `least`. True if anything was.
 function part(all, least = 1) {
@@ -128,19 +129,21 @@ function carryOn(cities, had) {
 }
 
 // Where the cities are, kept between visits by their middles: {at: {key: [x, y]}, center: [x, y]}, in the drawing's pixels.
-function saved() {
-  try { return {at: {}, ...JSON.parse(localStorage.getItem('map'))}; } catch { return {at: {}}; }
+function saved(name) {
+  try { return {at: {}, ...JSON.parse(localStorage.getItem(name))}; } catch { return {at: {}}; }
 }
 // Every city, `cities` being [{key, k: how many chats}], and the data center: where its middle is as a tile, `x` and `y`, and the room it takes on the page.
 // They stay where they were, until the map has become twice as roomy as it has to be.
-export function settle(cities) {
+// In an archipelago they're further apart, with the sea between them.
+export function settle(cities, biome) {
+  const wet = biome === 'archipelago', name = wet ? 'map archipelago' : 'map', [across, down, gap] = wet ? [124, 74, 9] : [34, 26, 0];
   const sized = cities.map(c => {
-    const made = raise(c), [l, t, r, b] = made.box;
-    return {key: c.key, k: c.k, ...made, wide: Math.max((r - l) / 2, 150) + 34, high: (b - t + SIGN) / 2 + 26, off: [(l + r) / 2, (t - SIGN + b) / 2]};
+    const made = raise(c, wet), [l, t, r, b] = made.box;
+    return {key: c.key, k: c.k, ...made, gap, wide: Math.max((r - l) / 2, 150) + across, high: (b - t + SIGN) / 2 + down, off: [(l + r) / 2, (t - SIGN + b) / 2]};
   });
-  const had = saved(), start = fresh(sized), old = had.center && sized.some(c => had.at[c.key]) ? carryOn(sized, had) : null, placed = old && area(old) <= 2 * area(start) ? old : start;
+  const had = saved(name), start = fresh(sized), old = had.center && sized.some(c => had.at[c.key]) ? carryOn(sized, had) : null, placed = old && area(old) <= 2 * area(start) ? old : start;
   const all = placed.filter(c => c.key !== null), dc = placed.find(c => c.key === null);
-  localStorage.setItem('map', JSON.stringify({at: Object.fromEntries(all.map(c => [c.key, mid(c)])), center: mid(dc)}));
+  localStorage.setItem(name, JSON.stringify({at: Object.fromEntries(all.map(c => [c.key, mid(c)])), center: mid(dc)}));
   for (const c of all) [c.x, c.y] = toTile(...mid(c));
   // The data center is level with the city next to it.
   const next = c => Math.hypot(c.sx - dc.sx, c.sy - dc.sy) - c.wide;

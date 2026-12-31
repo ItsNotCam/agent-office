@@ -144,6 +144,6 @@ main{flex:1;min-height:0;display:flex}
 button,select,.open{transition:background .16s,color .16s}
 .bar i{transition:width .5s cubic-bezier(.2,.8,.3,1)}
 :root{interpolate-size:allow-keywords}
-:is(.story details,.changed)::details-content{height:0;overflow:clip;transition:height .22s cubic-bezier(.2,.8,.3,1),content-visibility .22s allow-discrete}
-:is(.story details,.changed)[open]::details-content{height:auto}
+:is(.story details,.changed,#settings details)::details-content{height:0;overflow:clip;transition:height .22s cubic-bezier(.2,.8,.3,1),content-visibility .22s allow-discrete}
+:is(.story details,.changed,#settings details)[open]::details-content{height:auto}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::details-content{transition:none!important}}

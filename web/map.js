@@ -1,11 +1,14 @@
 // The map: one city per repo, as big as it has chats, and a railway that runs through all of them. Which chats they are is inside.
+import {picked} from './biomes.js';
+import {lighthouse, sailors} from './boats.js';
 import {HALL, PAD, lay, levels, wake} from './chart.js';
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
-import {BANK, alive, bare, rng, still} from './ground.js';
+import {alive, bare, rng, still} from './ground.js';
 import {save, saved} from './mapcache.js';
+import {open, volcano} from './isles.js';
 import * as monorail from './monorail.js';
-import {mountain} from './mountain.js';
+import {GREEN, mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
 import {STEP, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
@@ -20,9 +23,9 @@ const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 
 const LIFT = 1;  // pixels that houses stand above the land
 
 // Where these cities are and how large the map is, which is known at once.
-function place(cities) {
-  const {all, dc, edges} = settle(cities), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
-  return {all, dc, edges, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
+function place(cities, biome) {
+  const {all, dc, edges} = settle(cities, biome), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
+  return {all, dc, edges, biome, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
 }
 let kept = null, next = null;  // the map on show, and the one that's being painted to take its place
 let show = null;  // draws the map afresh
@@ -54,8 +57,8 @@ function hire(map, awake, key) {
     if (worker.broken) throw worker;
     worker.onmessage = ({data: [what, found]}) => answers[what](found);
     worker.onerror = e => { e.preventDefault(); stop(); for (const done of Object.values(answers)) done(null); };
-    const {dc, edges, origin, area, land} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));
-    worker.postMessage({map: {all, dc, edges, origin, area}, land: land && still(land), awake, hung: map.hung, key});
+    const {dc, edges, origin, area, land, biome} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));
+    worker.postMessage({map: {all, dc, edges, origin, area, biome}, land: land && still(land), awake, hung: map.hung, key});
   } catch { for (const done of Object.values(answers)) done(null); }
   return {...promised, stop};
 }
@@ -66,7 +69,7 @@ function* make(map, awake) {
   if (!map.land) {
     const found = yield job.laid, {rail, land, wild} = found ?? (yield* lay(map));
     map.all.forEach((c, n) => Object.assign(c, wild[n]));
-    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))});
+    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1, map.biome === 'archipelago' ? GREEN : undefined))});
   }
   map.land = wake(map.land, awake, map.hung);
   yield LAID;
@@ -113,18 +116,18 @@ function work(map, job) {
 function current(cities) {
   const beam = hung();
   if (unseen && kept?.picture && kept.hung === beam) return kept;
-  const id = JSON.stringify(cities.map(c => [c.key, c.k])), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
+  const biome = picked(), id = JSON.stringify([...biome === 'meadow' ? [] : [biome], ...cities.map(c => [c.key, c.k])]), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
   const same = map => map?.id === id && map.look === look && map.hung === beam;
   if (same(kept)) next = null;
   else if (!same(next)) {
     const had = [next, kept].find(map => map?.id === id) ?? {};
     next = {...had, id, look, hung: beam, cities, picture: null, works: had.hung === beam ? had.works : null};
-    if (!next.all) Object.assign(next, place(cities));
+    if (!next.all) Object.assign(next, place(cities, biome));
     const job = make(next, awake);
-    if (!kept?.picture) {  // nothing to look at yet, so the cities stand on plain grass for now, and the rest comes as it's ready
+    if (!kept?.picture || kept.biome !== biome) {  // nothing to look at yet, or it's of other land, so the cities stand on plain grass for now, and the rest comes as it's ready
       kept = next;
       for (const c of kept.all) c.trees ??= [], c.drives ??= [];
-      const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept)), awake});
+      const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept), biome === 'archipelago' ? open(levels(kept)) : null), awake});
       kept.rough = dust(sketch(land), land);
     }
     work(next, job);
@@ -205,7 +208,7 @@ const along = ({line, long}, d) => {
 };
 // What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
 function* works({rail, hung, land, hills}) {
-  const still = [], platforms = [], holes = [], {high, track} = land, {station, mouth} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
+  const still = [], platforms = [], holes = [], {high, track, light, smoke} = land, {station, mouth} = hung ? monorail : rails, up = hung ? monorail.AIR : 0;
   for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
@@ -229,7 +232,12 @@ function* works({rail, hung, land, hills}) {
     yield;
   }
   if (hung) yield* overhead(rail, land, still, running(rail, track, platforms, holes));
+  if (light) {
+    const x = light.x, y = light.y;
+    still.push(figure(lighthouse(), x, y, high(x, y), x + y));
+  }
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
+  if (smoke) { const img = volcano(rng(smoke.seed), smoke.wide, smoke.high, 1, true); still.push(figure({img, ax: img.width / 2, ay: img.height - 16}, smoke.x, smoke.y, 0, smoke.x + smoke.y)); }
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
@@ -243,7 +251,7 @@ function* overhead(rail, land, still, spot) {
   }
   for (const d of posts(rail)) {
     const p = spot(d, .53), way = behind(p.way), x = p.x - Math.sin(way) * SIDE / 16, y = p.y + Math.cos(way) * SIDE / 16;
-    const deep = Math.max(0, Math.round(track(d) - high(x, y) + (wet(land, x, y) ? BANK : 0)));
+    const deep = Math.max(0, Math.round(track(d) - high(x, y) + (wet(land, x, y) ? land.sunk : 0)));
     still.push(Object.assign(figure(pylon(way, deep), p.x, p.y, p.z - deep, p.order - (p.over < .1 ? .07 : .6)), {bare: true}));
     yield;
   }
@@ -278,7 +286,7 @@ function moving(s, map, drives) {
   const coach = (art, d, n) => {
     const p = spot(d, CAR / 32);
     if (!p) return [];
-    const {x, y, z, climb, way, lo, hi, order} = p, floor = hung ? high(x, y) - (wet(land, x, y) ? BANK : 0) : undefined;
+    const {x, y, z, climb, way, lo, hi, order} = p, floor = hung ? high(x, y) - (wet(land, x, y) ? land.sunk : 0) : undefined;
     const one = figure({...unseen ? null : art(way, lo, hi, climb), art, way, floor, beam: art === train.front && hi === 99 ? 1.5 : 0, train: n, rim: `train:${n}`}, x, y, z + (up || 1), order);
     const [c, w] = [Math.cos(way) * .7, Math.sin(way) * .7], falls = hung && !unseen ? (high(x + c, y + w) - high(x - c, y - w)) / 1.4 / 16 : 0;
     return hung && !unseen ? [figure({...monorail.shadow(way, lo, hi, falls), moves: true, fade: .34}, x + .5, y - .15, floor, -1e6), one] : [one];
@@ -290,6 +298,9 @@ function moving(s, map, drives) {
     const x = p[0] + (q[0] - p[0]) * f - Math.sin(way) * .26, y = p[1] + (q[1] - p[1]) * f + Math.cos(way) * .26;
     return figure({...unseen ? null : art(way), art, way, beam: .75}, x, y, high(x, y) + 1, x + y);
   };
+  if (map.land.light) { const {x, y} = map.land.light; s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z: high(x, y), r: 40}); }
+  if (map.land.smoke) { const {x, y, high: tall} = map.land.smoke; s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z: tall * 2 + 6, r: 26}); }
+  const afloat = map.land.ferries ? sailors(s, map.land, () => unseen) : () => [];
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
   s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
@@ -301,6 +312,6 @@ function moving(s, map, drives) {
   };
   return () => {
     const all = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH, n)));
-    return [...still, ...all, ...drives.map(car)];
+    return [...still, ...all, ...drives.map(car), ...afloat()];
   };
 }
