@@ -4,7 +4,7 @@ import numpy as np
 from waste import Lump, ball, bar, block, noise, pole, wheel
 from wastelife import someone
 
-WIDE, DEEP, TALL, WALK = 62, 34, 38, 16  # a room, and the walkway before it
+WIDE, DEEP, TALL, WALK = 74, 36, 40, 16  # a room, and the walkway before it
 LIGHT = {"open": .7, "ajar": -.2, "shut": -.9, "asleep": -2.1}
 
 
@@ -147,7 +147,7 @@ def dweller(hair="wswood", step=0, arms=(-.8, -.8)):
 
 def lift(tall, at, wide=20, deep=20):
     """The shaft that joins the floors: a cage on a rope with its counterweight, and the wheel at the top."""
-    rails = lambda u, w, z, side: [(side >= 100, "wscog", .4), ((side == 101) & (np.abs(np.abs(u - wide / 2) - 6) < .8), "wsteel", 1), ((side >= 100) & (np.mod(z, 12) < 1.2), "wsteel", 0)]
+    rails = lambda u, w, z, side: [(side >= 100, "wscream", -1.2), ((side >= 100) & (np.mod(z, 24) < 12), "wsmust", 0), ((side == 101) & (np.abs(np.abs(u - wide / 2) - 6) < .8), "wsteel", 1), ((side >= 100) & (np.mod(z, 12) < 1.2), "wsteel", 0)]
     out = [barrel_of(-3, -4, wide + 6, tall + 8, -deep - 3, 2.4, "wsteel", bend=9, skin=rails, indoors=True, shadow=False).cut(barrel_of(0, 0, wide, tall, -deep, 60, "wscog", bend=8))]
     mid = wide / 2
     cage = [block(3, -15, at, wide - 6, 13, 1.6, "wsmust", lit=.6), block(3, -15, at + 24, wide - 6, 13, 2, "wsmust", lit=.6), *[bar((a, b, at), (a, b, at + 25), .8, "wsmust") for a in (3.6, wide - 3.6) for b in (-14, -3)], ball(mid, -8, at + 21.6, 1.8, "wslight", glow=True, lit=1)]
