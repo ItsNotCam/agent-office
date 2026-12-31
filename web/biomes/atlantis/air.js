@@ -5,7 +5,7 @@
 //   meteors      a swarm of jellyfish that glow                            meteorstorm   the glowing tide, see tide.js
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
 import {SIDE, jellies} from './jelly.js';
-import {tide, turn} from './tide.js';
+import {turn} from './tide.js';
 import {end} from './water.js';
 
 const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift');
@@ -79,7 +79,6 @@ export default {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
     turn(asked === 'meteorstorm', clock);
-    if (tide.much > .01) c.fillStyle = `rgba(4,12,40,${.16 * tide.much})`, c.fillRect(l, t, w, h);
     if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
     if (asked === 'clear' || asked === 'meteors') {  // they come and go
       c.imageSmoothingEnabled = true;

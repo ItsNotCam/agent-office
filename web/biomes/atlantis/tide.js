@@ -1,5 +1,6 @@
-// The glowing tide, a weather that there's only down here. The light from above goes out, and what drifts in the water shines blue wherever it's stirred: long
-// waves of light roll over the sea floor, and trains, the submarine and all that swims draw a wake that glows for a while.
+// The glowing tide, a weather that there's only down here. What drifts in the water shines blue wherever it's stirred: long waves of light roll
+// over the sea floor, and trains, the submarine and all that swims draw a wake that glows for a while. It's mixed into the picture
+// by how strong it is at each dot, and neither darkens nor brightens the rest, so all that's in it stays easy to read.
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
 import {WHERE} from '../../atlas.js';
 import {beams} from './life.js';
@@ -19,7 +20,7 @@ const large = zoom => Math.max(2, Math.min(6, Math.round(3.4 / (zoom || 1))));
 // ---------- the waves ----------
 
 const [W, H] = [512, 448], PACE = 54, TAIL = .44, TAU = 2 * Math.PI;  // the size of a picture that fits against itself, how fast it rolls in dots a second, and how much of the way to the next wave each goes on shining
-const INKS = [0, 0x46c05018, 0x78e06c20, 0xa4ff9230, 0xc8ffc458, 0xe8fff0a8, 0xfffffff0], kept = new Map(), SOFT = 1 / 6;
+const INKS = [0, 0x4c964816, 0x6bc4601c, 0x8ae0822c, 0xa3f4b454, 0xccffe4a0, 0xe6fffce0], kept = new Map(), SOFT = 1 / 6;
 // How far behind the crest of a wave each large dot is, from 0 to 1, with `many` waves to a picture, and how brightly what's there shines.
 function rolling(many) {
   const back = new Float32Array(W * H), much = new Float32Array(W * H), p = patches(), wave = (v, by, n) => Math.sin(TAU * v * by + n);
@@ -57,7 +58,7 @@ function puff(R, old) {
   if (kept.has(id)) return kept.get(id);
   const img = sheetOf(2 * R, R), c = pen(img), r = rng(id);
   for (let y = 0; y < R; y++) for (let x = 0; x < 2 * R; x++) {
-    const v = (1 - Math.hypot((x + .5 - R) / R, (y + .5 - R / 2) / R * 2)) * (1 - old * .2), step = Math.min(3, Math.floor(v * 3.4 + (BAYER[(y & 3) * 4 + (x & 3)] - .5) * .9 - old * .25)), spark = v > .1 && r() < .05;
+    const v = (1 - Math.hypot((x + .5 - R) / R, (y + .5 - R / 2) / R * 2)) * (1 - old * .2), step = Math.min(3, Math.floor(v * 3.4 + (BAYER[(y & 3) * 4 + (x & 3)] - .5) * .9 - old * .25)), spark = v > .1 && r() < .05 - old * .014;
     if (step > 0 || spark) c.fillStyle = spark ? '#d8fcff' : ['', 'rgba(24,84,200,.3)', 'rgba(36,124,240,.42)', 'rgba(90,190,255,.55)'][step], c.fillRect(x, y, 1, 1);
   }
   kept.set(id, img);
@@ -128,10 +129,10 @@ export function glowing(high, stirs) {
       if (i < w && i + 2 * R > 0 && j < h && j + R > 0) c.drawImage(puff(R, Math.floor(old * 4)), i, j);
     }
   };
-  const onto = (c, scene, img) => { const {u, x0, y0, w, h} = now; c.save(), c.imageSmoothingEnabled = false, c.globalCompositeOperation = 'source-atop', c.globalAlpha = Math.ceil(tide.much * 6) * SOFT, c.drawImage(img, 0, 0, w, h, x0 * u + scene.left, y0 * u + scene.top, w * u, h * u), c.restore(); };
+  const onto = (c, scene, img, much = 1) => { const {u, x0, y0, w, h} = now; c.save(), c.imageSmoothingEnabled = false, c.globalAlpha = Math.ceil(tide.much * 6) * SOFT * much, c.drawImage(img, 0, 0, w, h, x0 * u + scene.left, y0 * u + scene.top, w * u, h * u), c.restore(); };
   return clock => [{
     ...rows(clock), order: -1.9e6,
-    draw(c, scene, hour) {
+    draw(c, scene) {
       now = null;
       if (tide.much < .01) return void (wake = []);
       if (clock < last || clock > last + 9) wake = [], last = -9;
@@ -139,8 +140,6 @@ export function glowing(high, stirs) {
         last = clock, wake = wake.filter(s => clock - s.at < LASTS);
         for (const f of scene.moving) { const wide = stirs(f), z = f.z ?? 0; if (wide) wake.push({x: (f.x - f.y) * 16, y: (f.x + f.y) * 8 - z, wide, at: clock, up: z > high}); }
       }
-      const [l, t, r, b] = scene.part, [red, green] = hour?.light ?? [1, 1];
-      c.save(), c.globalCompositeOperation = 'source-atop', c.globalAlpha = tide.much * (.14 + .23 * (red + green)), c.fillStyle = '#030c26', c.fillRect(l, t, r - l, b - t), c.restore();  // the floor goes dark, and the towers stand out from it
       now = shining(scene, clock), onto(c, scene, now.img);
       const {img, c: k} = empty('low', now.w, now.h);
       drawn(k, now, false, clock), onto(c, scene, img);
@@ -151,7 +150,7 @@ export function glowing(high, stirs) {
       if (!now) return;
       const {u, x0, y0, w, h} = now, all = under(scene, u, high), {img, c: k} = empty('over', w, h);
       k.drawImage(all.img, all.x0 - x0, all.y0 - y0), k.globalCompositeOperation = 'source-in', k.drawImage(now.img, 0, 0), k.globalCompositeOperation = 'source-over';
-      drawn(k, now, true, clock), onto(c, scene, img);
+      drawn(k, now, true, clock), onto(c, scene, img, .7);  // less of it, so that walls and windows stay easy to read
     },
   }];
 }

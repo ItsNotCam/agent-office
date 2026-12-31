@@ -155,8 +155,8 @@ export default {
         float sheet = smoothstep(.34, .0, abs(fold - .5)) * (.45 + .75 * noise(dir * 46. + vec2(0., u_on.w * .25)));
         light += sheet * smoothstep(-.09, .0, up_) * pow(max(0., 1. - up_), 1.8) * (k == 0 ? 1. : .6);
       }
-      float cell = hash(vec2(turn * 97., high * 311.)), step_ = floor(light * 5. + cell * .9) / 5.;
-      c = c * mix(1., .55, -u_more) - u_more * (vec3(.03, .22, .62) * step_ + vec3(.12, .3, .2) * step(.75, step_));
+      float cell = hash(vec2(turn * 97., high * 311.)), step_ = min(1., floor(light * 5. + cell * .9) / 5.);
+      c = mix(c, mix(vec3(.05, .24, .52), vec3(.2, .62, .92), step_), -u_more * min(1., step_ * 1.1) * .72);
     }
     // A whale, far off, that takes minutes to go by.
     vec2 q = vec2(mod(round - u_on.w * .011 + 1.1, 6.28319) - 3.14159, w.z - .3 - .02 * sin(u_on.w * .2)) * vec2(5.2, 7.);
@@ -174,10 +174,10 @@ export default {
     if (u_more < -.01 && open > .5) {
       vec3 g = blocks(p, far);
       float cell = hash(g.xy * 7.3 + g.z * 41.7), back = fract(u_on.w * .11 - dot(g.xy, vec2(.8, .6)) * .075 - noise(g.xy * .23) * .55), rough = noise(g.xy * 1.7 + g.z);
-      float light = back < .006 + .022 * rough ? 1. : pow(max(0., 1. - back / .6), 2.4) * (.3 + .9 * rough), stir = .6 * smoothstep(3.4, .8, abs(far - 1.6)) * noise(g.xy * 3. + u_on.w * .6);
-      float step_ = floor((light + stir) * 4. + cell * .9) / 4.;
-      c = c * mix(1., .6, -u_more) - u_more * (vec3(.04, .28, .74) * min(step_, 1.) + vec3(.2, .4, .25) * step(1., step_));
-      if (fract(cell * 57. + .13 * floor(u_on.w * 3. + cell * 9.)) < .012 + .03 * light && far > 1.5) c = mix(c, vec3(.75, .97, 1.), -u_more);  // what glitters
+      float light = back < .006 + .022 * rough ? 1. : .8 * pow(max(0., 1. - back / .6), 2.) * (.3 + .9 * rough), stir = .5 * smoothstep(1.4, 2.2, far) * smoothstep(4.6, 2.6, far) * noise(g.xy * 3. + u_on.w * .6);
+      float step_ = min(1., floor((light + stir) * 5. + cell * .9) / 5.), near = -u_more * smoothstep(1., 1.7, far);  // not on what's right in front of your eyes
+      c = mix(c, mix(vec3(.05, .24, .55), vec3(.36, .78, .96), step_ * step_), near * min(1., step_ * 1.15) * .76);
+      if (fract(cell * 57. + .13 * floor(u_on.w * 3. + cell * 9.)) < .004 + .018 * light) c = mix(c, vec3(.75, .95, 1.), near * .85);  // what glitters
     }
     if (much < .01) return c;
     vec3 g = blocks(p, far);
@@ -193,7 +193,7 @@ export default {
   glass() {},  // railway.js puts the panes in as it lays the line
   colours: {clear: [[.055, .255, .275], [.17, .56, .52]], grey: [[.05, .19, .215], [.055, .21, .23]], fog: [[.17, .29, .26], [.19, .33, .29]]},
   haze: {still: .026, rain: 0, snow: 0, fog: .055},
-  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm', 'meteorstorm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .8, meteorstorm: -1}[asked] ?? 0}),
+  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .8, meteorstorm: -1}[asked] ?? 0}),
   edge: (pond, low) => [low / 16, -9],
   tufts: {greens: [['#12332f', '#1c4a41', '#2f6b55'], ['#15302f', '#1f4644', '#336560'], ['#2b2c3a', '#473d4b', '#6d5560']], tips: [null, null, null, null, null, null, '#8fb7a4', null]},
   stone: null,  // sunken.js puts some further off, clear of the tube

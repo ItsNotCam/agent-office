@@ -161,7 +161,7 @@ biome's map.
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `tunnel` | which sort of mountain is over the tunnels |
 | `bore: null` or GLSL | how a tunnel looks inside, in place of brick |
-| `murk: null` or `now => ({thick, gloomy, more})` | how foggy and how gloomy it is, where `air.weather` makes something else of fog and clouds, and `u_more` for its own GLSL |
+| `murk: null` or `now => ({thick, gloomy, more})` | how foggy and how gloomy it is, where `air.weather` makes something else of fog and clouds, and `u_more`, from -1 to 1, for its own GLSL |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |

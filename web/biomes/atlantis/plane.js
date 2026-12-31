@@ -7,6 +7,7 @@ export default {
   called: 'submarine',
   ink: {
     brass: [222, 158, 72], copper: [186, 104, 62], iron: [54, 76, 84], rivet: [246, 206, 128], glass: [168, 246, 232, 1], lamp: [255, 240, 196, 1], port: [255, 214, 132, 1],
+    steel: [178, 124, 54],  // the frame of its window, and round the dials
     skin: [214, 150, 70], cap: [240, 184, 92], scarf: [70, 100, 108], pane: [150, 226, 220], wood: [48, 68, 74],  // the helmet, its hose, and the panel
   },
   parts: [

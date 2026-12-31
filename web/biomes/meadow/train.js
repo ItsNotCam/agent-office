@@ -48,7 +48,7 @@
 //            tile), `v_uv` (the same in tiles), `v_data.y` (how high up it is), `v_at`, `open` (1 at the mouth, 0 deep inside) and noise3(). The lamps
 //            along it are put on after it
 //   murk     null: it's as foggy and as gloomy as the weather says. Or `({asked, …weather.now}) => ({thick, gloomy, more})`, from 0 to 1 and whether, for
-//            a biome whose air.weather makes something else of fog and clouds. `more` is from 0 to 1 too, and only for its own snippets, as `u_more`: how
+//            a biome whose air.weather makes something else of fog and clouds. `more` is from -1 to 1, and only for its own snippets, as `u_more`: how
 //            much there is of something else, such as jellyfish. All of it comes and goes slowly
 //   plants   sprite name → {size, what, reach: [aside, up], shadow: [wide, high]}: that sprite isn't drawn flat but as something round, `what`
 //            telling `plant` which. `size` is how large it is, `reach` how far it gets for that size, and `shadow` what it throws. The name

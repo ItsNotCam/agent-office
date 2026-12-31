@@ -30,22 +30,22 @@ export function web(n) {
   return kept[at];
 }
 // How much of what lies over the whole map is seen at each spot, as a picture to draw over that with 'destination-in': all of it, and less and less towards
-// where the land ends, or it would stop at a straight line there. `null` in a city, which goes into the dark by itself.
+// where the land ends, or it would stop at a straight line there. A city goes into the dark all round.
 const EDGE = 260, FINE = 16, ends = new Map();
-export function ending({site, bounds: [l, t, r, b]}) {
-  if (!site) return null;
-  const id = [r - l, b - t].join();
+export function ending({site, bounds: [l, t, r, b], fade}) {
+  const id = [r - l, b - t, !!site].join();
   if (ends.has(id)) return ends.get(id);
   if (ends.size > 4) ends.clear();
   const w = Math.ceil((r - l) / FINE), h = Math.ceil((b - t) / FINE), img = sheetOf(w, h), c = pen(img), image = c.createImageData(w, h), soft = v => { const f = Math.max(0, Math.min(1, v * FINE / EDGE)); return f * f * (3 - 2 * f); };
-  for (let y = 0, n = 3; y < h; y++) for (let x = 0; x < w; x++, n += 4) image.data[n] = 255 * soft(Math.min(x, w - 1 - x)) * soft(Math.min(y, h - 1 - y));
+  for (let y = 0, n = 3; y < h; y++) for (let x = 0; x < w; x++, n += 4) image.data[n] = 255 * soft(Math.min(x, w - 1 - x)) * soft(Math.min(y, h - 1 - y));  // or as scene.js has it for a city
+  if (!site) for (let y = 0, n = 3; y < h; y++) for (let x = 0; x < w; x++, n += 4) image.data[n] = 255 * fade.at(Math.min(1, Math.hypot(l + (x + .5) * FINE - fade.x, 2 * (t + (y + .5) * FINE - fade.y)) / fade.r));
   c.putImageData(image, 0, 0), ends.set(id, img);
   return img;
 }
 // Takes away what's out there from the canvas of `c`, on which a dot of the scene is `k` wide and the scene's `x`, `y` is at the left and the top.
 export function end(c, scene, x = 0, y = 0, k = 1) {
   const img = ending(scene), [l, t, r, b] = scene.bounds;
-  if (img) c.save(), c.globalAlpha = 1, c.globalCompositeOperation = 'destination-in', c.imageSmoothingEnabled = true, c.drawImage(img, (l - x) * k, (t - y) * k, (r - l) * k, (b - t) * k), c.restore();
+  c.save(), c.globalAlpha = 1, c.globalCompositeOperation = 'destination-in', c.imageSmoothingEnabled = true, c.drawImage(img, (l - x) * k, (t - y) * k, (r - l) * k, (b - t) * k), c.restore();
 }
 // A canvas to put something together on, `w` by `h` and empty.
 const spare = new Map();
