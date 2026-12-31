@@ -1,0 +1,2 @@
+// Some fields of a part of another biome, by their names with spaces between: `{...some(meadow, 'streets board'), land: mine}`. So a biome says what it has from another. What it forgets shows as pink checkered cubes, see biomes/debug/.
+export const some = (part, names) => Object.fromEntries(names.split(' ').map(k => { if (!(k in part)) throw new Error(`There's no ${k} to take`); return [k, part[k]]; }));

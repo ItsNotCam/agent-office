@@ -251,9 +251,9 @@ class Sprite:
         return Image.fromarray(rgb[t:ys.max() + 1, l:xs.max() + 1]), (int(W - l), int(up - t))
 
 
-def pack(groups, width=512, y=0, once=False):
+def pack(groups, width=512, y=0, once=lambda s: False):
     """One picture with every sprite in it, one group below the other, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]},
-    and where each group begins, with the end of the last. The first begins at row `y`. With `once`, sprites that look the same share one place."""
+    and where each group begins, with the end of the last. The first begins at row `y`. Those that `once` picks share one place when they look the same."""
     seen = set()
     twice = sorted({s.name for sprites in groups for s in sprites if s.name in seen or seen.add(s.name)})
     if twice:
@@ -263,7 +263,7 @@ def pack(groups, width=512, y=0, once=False):
         tops.append(y)
         x, row = 1, 0
         for s, im, foot in sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height):
-            if once and (same := had.setdefault((im.size, im.tobytes()), s.name)) != s.name:
+            if once(s) and (same := had.setdefault((im.size, im.tobytes()), s.name)) != s.name:
                 where[s.name] = where[same][:2]
                 drawn.append((s, im, foot))
                 continue

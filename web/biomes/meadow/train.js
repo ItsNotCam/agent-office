@@ -1,5 +1,5 @@
-// How the meadow looks from a train. cab.js, cabin.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome starts from it:
-// `export default {...meadow, poles: false}`. The trains themselves come from map.js: `trains` there, carved with voxel.js, is what's seen from
+// How the meadow looks from a train. cab.js, cabin.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome takes what it
+// likes from it by name: `export default {...some(meadow, 'board shadow'), poles: false}`, see some.js. The trains themselves come from map.js: `trains` there, carved with voxel.js, is what's seen from
 // outside, and `up` and `hung` how they run.
 //
 // GLSL, put into the shaders of cabshaders.js. All of them have `u_eye`, `u_ahead`, `u_tint`, `u_sky` and `u_high` (the light and the colours of

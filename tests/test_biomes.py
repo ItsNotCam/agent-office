@@ -12,15 +12,15 @@ WEB = os.path.join(os.path.dirname(HERE), "web")
 KEYS = sorted(os.listdir(WEB + "/biomes"))
 
 # Words for something else that a biome has for a name too: the moon that shows on the clock at night, and the moon base, a theme for a chat's room.
-# And the stations of the railway.
-ELSEWHERE = {"moon": {"clock.js", "private.js", "rack.js", "room.js"}, "station": {"map.js", "metro.js", "monorail.js", "streets.js", "voxel.js"}}
+# And the stations of the railway, and the debug mode of the train view.
+ELSEWHERE = {"debug": {"cab.js", "limits.js", "settings.js"}, "moon": {"clock.js", "private.js", "rack.js", "room.js"}, "station": {"map.js", "metro.js", "monorail.js", "streets.js", "voxel.js"}}
 
 START = """
 import {WHERE} from '/atlas.js';
 import {BIOMES, biome, looks, named} from '/biomes.js';
 import {top, storeys} from '/city.js';
 import {KINDS} from '/weather.js';
-const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = BIOMES.map(([key]) => biome(key));
+const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = [...BIOMES.map(([key]) => biome(key)), biome('debug')];  // the last isn't in the menu
 """
 END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
 
@@ -31,7 +31,7 @@ for (const b of all) {
   const {default: own} = await import(`/biomes/${b.key}/index.js`);
   const known = (own, parts, who) => { for (const part of parts) for (const k of Object.keys(own[part] ?? {})) if (first[part][k] === undefined) say(`${who}: ${part}.${k} is nothing that a biome has`); };
   known(own, PARTS, b.key);
-  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'ground', 'kinds', 'sprites', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
+  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'ground', 'kinds', 'sprites', 'hidden', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
   for (const [kind, it] of Object.entries(own.kinds ?? {})) {
     known(it, OF_CITIES, `${b.key}, ${kind}`);
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
@@ -58,6 +58,10 @@ for (const [part, fields] of Object.entries(nothing)) for (const [k, v] of Objec
   if (first[part][k] === undefined) say(`nothing.js: ${part}.${k} is nothing that a biome has`);
   for (const b of all) if (!b.ground && b[part][k] !== v && b[part][k] === first[part][k]) say(`${b.key} has no ground, but the meadow's ${part}.${k}`);
 }
+// The debug world has every field there is, or one that a biome leaves out would be missing. It's nowhere to be picked.
+const debug = biome('debug');
+for (const part of PARTS) for (const k of Object.keys(first[part])) if (!(k in debug[part])) say(`debug: no ${part}.${k}`);
+if (debug.key !== 'debug' || BIOMES.some(([key]) => key === 'debug')) say('the debug world is gone, or in the menu');
 if (new Set(all.map(b => b.key)).size !== all.length) say('two have the same name');
 if (biome('the moon') !== first || biome(undefined) !== first) say('land that nobody knows');
 if (named('map', 'meadow') !== 'map') say('the meadow has lost its cities');
@@ -208,6 +212,12 @@ class BiomesTest(unittest.TestCase):
     def test_each_is_whole(self):
         result(self, START + WHOLE + END)
 
+    def test_none_shows_pink_cubes(self):
+        """Whatever a biome leaves out is one, see web/biomes/debug/. What it wants from the meadow it takes by name."""
+        from taken import taken  # which has the names of the biomes from here
+        for key, fields in taken().items():
+            self.assertEqual(fields, [], f"{key} has left these out, see tests/taken.py")
+
     def test_each_names_sprites_that_exist(self):
         result(self, START + SPRITES + END)
 
@@ -228,7 +238,7 @@ class NamesTest(unittest.TestCase):
                 continue
             code = re.sub(r"//.*", "", read(f"{WEB}/{f}"))
             if f == "biomes.js":
-                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("over(meadow, ", "")
+                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M)
             for key in KEYS:
                 if f not in ELSEWHERE.get(key, ()):
                     self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")

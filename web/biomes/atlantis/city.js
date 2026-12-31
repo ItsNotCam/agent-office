@@ -5,7 +5,6 @@ import {BAYER, hills, pen, rgb, sheetOf} from '../../ground.js';
 import * as metro from '../../metro.js';
 import {PITCH, clear} from '../../traffic.js';
 import {facing} from '../../voxel.js';
-import meadow from '../meadow/city.js';
 import {dome, duct, over, pipe, vault, walkway} from './glass.js';
 import {walks} from './walks.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
@@ -320,4 +319,4 @@ function ground(s, plan) {
   return {step(dt) { mine.clock += dt, train.step(dt); }, moving};
 }
 
-export default {...meadow, many: TOWERS, one: TOWERS, low: ['atl-pump', 'atl-dock', 'atl-garden', 'atl-farm', 'atl-boiler', 'atl-shrine'], center: 'atl-power', plots, ground, link};
+export default {many: TOWERS, one: TOWERS, low: ['atl-pump', 'atl-dock', 'atl-garden', 'atl-farm', 'atl-boiler', 'atl-shrine'], center: 'atl-power', plots, ground, link};

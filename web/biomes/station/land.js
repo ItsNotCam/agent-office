@@ -1,4 +1,6 @@
 // Where the station's wheels float, and how the nebula, the wheels and the cable between them are painted. There's no land: everything lies at height 0, with only sky under it.
+import * as meadow from '../meadow/land.js';
+import {some} from '../../some.js';
 import {BAYER, STAGE, rgb, rng} from '../../ground.js';
 import {INKS, cloud, coarse, pick} from './nebula.js';
 import {below, drawn, grown, plain, plan, radius, reach} from './wheel.js';
@@ -75,6 +77,7 @@ export function stars(c, {W, H, tile, edge, wheels = []}) {
 }
 
 export const paint = {
+  ...some(meadow.paint, 'bridge crops grass rails water'),
   inks: INKS, pick, coarse, quick: null, paving: PAVING, dirt: HUBS,
   over, streets, railway: function* () {},
 };

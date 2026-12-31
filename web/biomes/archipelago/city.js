@@ -7,6 +7,7 @@ import {CARS} from '../../parks.js';
 import {streets} from '../../streets.js';
 import {PITCH, clear, dice} from '../../traffic.js';
 import meadow from '../meadow/city.js';
+import {some} from '../../some.js';
 
 const ROUND = 11.4, BEACH = 2.7;  // tiles: how far the land reaches from the middle of a building's block, and how wide the beach is
 const WET = 11;  // so many of the sea's inks are water. What's round the city is drawn darker, so those start out brighter
@@ -130,4 +131,4 @@ function ground(s, plan) {
   return {step(dt) { all.step(dt), step(dt); }, moving: () => [...moving(), ...all.moving()]};
 }
 
-export default {...meadow, many: MANY, one: ONE, low: LOW, center: 'isledc', ground};
+export default {...some(meadow, 'link plots'), many: MANY, one: ONE, low: LOW, center: 'isledc', ground};

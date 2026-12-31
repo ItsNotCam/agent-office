@@ -3,6 +3,7 @@ import {BEACON} from '../../boats.js';
 import {raging} from './storm.js';
 import {HUES, PEAKS} from '../../isles.js';
 import meadow, {PLAIN_ROCK, banks, list, meadowland, vec, water} from '../meadow/train.js';
+import {some} from '../../some.js';
 
 // From turquoise to deep blue, with reefs, as on the map.
 const SEA_WATER = `float slow = noise(p * .45 + 3.), tone = deep < 1.2 ? deep * 1.7 : deep < 3. ? 2.04 + (deep - 1.2) * .75 : 3.4 + (deep - 3.) * .36;
@@ -74,13 +75,13 @@ const falls = (now, much = gale(now)) => !much ? null : [
 ];
 
 export default {
-  ...meadow,
+  ...some(meadow, 'board bore cabin colours haze lamps mouth people platform poles railway shadow stone tufts'),
   tell: (now, still) => [still ? 0 : gale(now)],
   storm: STORM,
   falls,
   plant: THRASH,
   consts: {
-    ...meadow.consts,
+    ...some(meadow.consts, 'DRY EARTH TURF ROCKS LEAF'),
     SEA: `const vec3 SEA[7] = vec3[7](${list(HUES.SEA)});`,
     REEF: `const vec3 REEF[2] = vec3[2](${list(HUES.REEF)});`,
     SAND: `const vec3 SAND[3] = vec3[3](${list(HUES.SAND)});`,
@@ -102,7 +103,7 @@ export default {
   dry: -1.6,  // not on the beach
   tunnel: 3,  // green up to the top
   plants: {
-    ...meadow.plants,
+    ...some(meadow.plants, 'tree tree-small bush'),
     'palm-0': {size: 1.15, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},
     'palm-1': {size: 1.05, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},
     'palm-2': {size: .85, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},

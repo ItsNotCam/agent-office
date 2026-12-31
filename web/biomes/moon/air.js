@@ -2,6 +2,7 @@
 // shines, faint and cool. Nor are there clouds, fog, rain or snow. There are meteors, like everywhere, and now and then a storm from the sun.
 import {BAYER, ashore, rng, sheetOf, pen} from '../../ground.js';
 import meadow from '../meadow/air.js';
+import {some} from '../../some.js';
 
 const {floor, max, min, round, sin, PI} = Math;
 const NIGHT = [.17, .19, .27], hues = [NIGHT, [.36, .35, .43], [.72, .69, .72], [.93, .9, .88], [1, 1, 1]];
@@ -50,7 +51,7 @@ function solar(c, part, unit, u, clock) {
 const stormy = ({kind}) => kind === 'storm';
 const FLARE = ['    y    ', '  y y  y ', '   yyy  o', ' yyyyyoor', '  yyyoor ', ' yyyyyoor', '   yyy  o', '  y y  y ', '    y    '];
 export default {
-  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, sorts: {storm: {as: 'clear'}},
+  ...some(meadow, 'hits'), hues: {dusk: hues, dawn: hues}, clouds: false, sorts: {storm: {as: 'clear'}},
   kinds: {clear: 'Clear skies', storm: ['Solar storm', FLARE], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
   draw(c, part, unit, clock, now, scene) {
     ease(clock, stormy(now));

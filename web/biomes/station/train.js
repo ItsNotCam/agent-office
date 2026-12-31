@@ -1,5 +1,6 @@
 // The station from a train: a capsule under a cable, from wheel to wheel, with the nebula all round, above you and below. What stands there is in outside.js, and the cab in cockpit.js.
 import {rgb} from '../../ground.js';
+import {some} from '../../some.js';
 import meadow, {list} from '../meadow/train.js';
 import cockpit from './cockpit.js';
 import {HUES} from './nebula.js';
@@ -7,8 +8,9 @@ import {people, platform, railway, stand, streets} from './outside.js';
 
 const dim = [[.62, .6, .78], [.62, .6, .78]];
 export default {
+  ...some(meadow, 'bank bore lamps mouth plant rock'),  // it has none of these, and the ride wants to know all the same
   consts: {
-    ...meadow.consts,
+    ...some(meadow.consts, 'TURF EARTH ROCKS LEAF'),
     // Its colours are the map's, and two brighter ones for its heart, which is only this large from here.
     CLOUD: `const vec3 CLOUD[11] = vec3[11](${list([...HUES, 0xcd6c52, 0xe48c5e].map(rgb))});`,
     AXIS: 'const vec3 AXIS = vec3(.42, .36, .83);',  // its bands go round this, so they lean

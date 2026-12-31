@@ -3,9 +3,10 @@ import {BAYER, hills, patches, rgb, rng, tiled} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
 import {behind, domes, round, within} from './domes.js';
 import {far, growing, plan, water} from './plan.js';
+import {some} from '../../some.js';
 
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); }, cap = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-export const towns = {...meadow.towns, across: 132, down: 96, gap: 14, level: [32, 6], plan};
+export const towns = {across: 132, down: 96, gap: 14, level: [32, 6], plan};
 
 // ---------- how it lies ----------
 
@@ -216,9 +217,9 @@ export function* wilds(land, hidden, plain) {
   return all.filter(([u, v, , z]) => !hidden(u, v, Math.round(v - z) - 2));
 }
 
-export const land = {...meadow.land, shape, shore: false, lift: 5, sunk: 3, cut: false, river: false, fields: false, bores: () => [], bare: waste, tree: () => null};
+export const land = {shape, shore: false, lift: 5, sunk: 3, cut: false, river: false, fields: false, bores: () => [], bare: waste, tree: () => null};
 export const paint = {
-  ...meadow.paint, inks: FAR, pick, coarse, quick: null, scatter: wilds, grows: GROWS, over: behind, streets: paths, lamps: false,
+  ...some(meadow.paint, 'crops grass water'), inks: FAR, pick, coarse, quick: null, scatter: wilds, grows: GROWS, over: behind, streets: paths, lamps: false,
   paving: [[0x6f695e, 0x756e63, 0x7f786c, 0x68625a, 0x857a60], [0x898172, 0x908878, 0x9f9786, 0x7e7668, 0xb3a279]], dirt: 0x6a5a48,
   rails: {sleeper: 0x7d6448, rail: 0x70757f, cope: 0xc9c7c0, ballast: [0x8f8c87, 0x85827e]},
   bridge: {stone: [0xc9c7c0, 0xb9b7b1, 0x98979a], dim: [0x75767f, 0x696a73]},

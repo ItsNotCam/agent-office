@@ -8,6 +8,7 @@ import {peak, vents} from './land.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {glowing, tide} from './tide.js';
 import {rippling} from './water.js';
+import {some} from '../../some.js';
 
 const rgb = h => [h >> 16, h >> 8 & 255, h & 255], lamp = h => [...rgb(h), 1];
 const IRON = [0x0f2027, 0x1d3a42, 0x2f5a62].map(rgb), BRASS = [0x7f5421, 0xb57f2f, 0xe2b04e].map(rgb), MARBLE = [0x3a5759, 0x5b7f7a, 0x88a99d].map(rgb), HEAD = lamp(0xfff0be), TAIL = lamp(0xff5442), CYAN = lamp(0x5fe9e0), PALE = lamp(0x97ead2);
@@ -88,7 +89,7 @@ export const towersOf = c => c.used.filter(q => q.tall).map(q => ({x: c.x + q.x,
 const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - (z > 7 ? 1 : 0) || Math.abs(v) > 1.6 ? null : z === 6 ? WARM : z > 6 ? roof : IRON[1], false);
 
 export default {
-  ...meadow, peak,
+  ...some(meadow, 'walkers'), peak,
   // A city's towers as they are anywhere, and the walkways between them.
   town({houses, center, show, ground}, c) {
     houses(), c.hut && center();

@@ -3,6 +3,7 @@
 import {hills, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
 import {places, wilds} from './wild.js';
+import {some} from '../../some.js';
 
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); }, mix = (a, b, t) => a + (b - a) * t;
 
@@ -160,13 +161,13 @@ export function coarse(deep, tint) {
 }
 
 
-export const towns = {...meadow.towns, across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
+export const towns = {across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
 export const land = {
-  ...meadow.land, shape: lie, lift: 9, sunk: 22, cut: false, river: true, fields: false,
+  ...some(meadow.land, 'bores'), shape: lie, lift: 9, sunk: 22, cut: false, river: true, fields: false,
   tree: r => { const k = r(); return k < .3 ? `dz-palm-${Math.floor(k * 10)}` : k < .38 ? 'dz-acacia-1' : null; },  // a few, and often none
 };
 export const paint = {
-  ...meadow.paint, inks: INKS, pick, coarse, quick: null,
+  inks: INKS, pick, coarse, quick: null,
   lights: [.9, .93, .96, 1, 1.025, 1.045, 1.06],  // a slope in the sun stays within a step of the sand round it
   grass: GRASS, water: BLUES, crops: CROPS,
   // Paving a little darker than the sand, and lanes of one red-brown earth with no line down them: in a city that's asleep, and in one that's awake.

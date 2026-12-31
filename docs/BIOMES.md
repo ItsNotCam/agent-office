@@ -22,7 +22,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 1. **Decide what it's about, and its colours, before drawing anything.** Write the table of roles below for it, with numbers.
 2. **Make `web/biomes/<key>/index.js`** with `{key, name, picture, ink}` and nothing else, and add it to `ALL` in `web/biomes.js`. That's a whole biome already: every
-   part and every field you leave out is the meadow's. Give a file per part when you change that part, and say only what differs. There's nothing to copy from the meadow.
+   part and every field you leave out shows as pink checkered cubes on flat grey land, so you see what's still to do. Give a file per part as you get to it. What's to be as on the meadow you take from there by name: `...some(meadow, 'board shadow')`, with `some.js`.
 3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`. Build with
    `python3 -B pixel/build.py`, which writes `sprites.js` and `sprites.webp` into the biome's folder and touches no other biome's files. Import the first in `index.js`, before
    everything else, and give it as `sprites`. See *Sprites*.
@@ -31,7 +31,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 5. **Show somebody one picture early**: one tower before you draw seven, and one map and one city before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
    Bring everything that's seen together to the same detail at once, or the rest looks unfinished beside it.
 6. **Run `tests/test_biomes.py` from the first day.** It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture, which roof doesn't fit its tower and what no biome may do. All the tests come last.
-7. **Go through what you have from the meadow without having said so**: `python3 -B tests/taken.py <key>` lists it, such as "meteors that hit the ground" or "iron lamp posts". That's how lamp posts came to the seabed.
+7. **Go through what you have left out**: `python3 -B tests/taken.py <key>` lists it, also what a picture doesn't show, such as "meteors that hit the ground". `tests/test_biomes.py` only passes when there's nothing left on it. Never take a whole part with `...meadow`: that's how lamp posts came to the seabed.
 
 ### Tools
 
@@ -42,7 +42,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 | `… --weather storm --moment` | the same at the brightest moment within half a minute: a flash of lightning, a meteor that comes down. Take the whole map (`--only map`), as few strike in a close view |
 | `… --look plane coach:3 <name>:9:0.7:4` | one thing from close by in the ride, by day and by night: a sprite or a kind of city by how its name begins, how many tiles off, from which side in radians, how high the eye is, and which one of them. A wrong name lists those there are |
 | `python3 -B tests/speed.py /elsewhere/web web --biome <key>` | how fast it is on the real graphics card, beside another copy such as main. A frame has 16 ms by day and by night |
-| `python3 -B tests/taken.py <key>` | what it has from the meadow |
+| `python3 -B tests/taken.py <key>` | what it has left out, which shows in pink. `--biome debug` with `tests/shots.py` shows a world of nothing else |
 
 ### Cut art
 
@@ -77,13 +77,14 @@ Most sprites are drawn by code. What stands on the wasteland's map, and the furn
 
 ## Rules
 
-- Every part is **whole** once `biomes.js` has it: a field you leave out is the meadow's. So say only what differs, and import the meadow's part only to build on one of its fields.
+- Every part is **whole** once `biomes.js` has it: a field you leave out is that of `web/biomes/debug/`, the flat world with pink checkered cubes. It isn't in the menu (`hidden: true`), but `localStorage.biome = 'debug'` on the page shows it.
+- What's to be as on another biome is taken by name, `...some(meadow, 'horizon poles')`, which stops at a name that isn't there.
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
   `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`, `kit.js`, `skins.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
   `sheet.js`, `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
-- A function that's `null` means: do what the meadow does.
+- A function that's `null` means: do the usual, which is what the meadow does. Say so if you want that, as a `null` that you leave out may be a pink cube.
 
 ## Sprites
 
@@ -111,8 +112,8 @@ biome on show. On the page the two are one canvas, `sheet` in `sheet.js`, with t
 
 A biome whose cities float, with only sky under them, has `ground: false` beside its parts. Then everything lies at height 0, and all that the meadow would put on its land is gone at once: hills, lakes, the
 river, fields, tunnels, trees and bushes, lamps and what they throw on the ground, the pools of light at stops, clouds and their shadows, the poles and plants along the line, and meteors that come down. From a
-train there's only something underfoot where `train.streets` paints it, and past that you look down into the sky. `web/nothing.js` has the list. What the biome says itself still counts, field by field. So
-don't begin a part with `...meadow`, as that brings all of it back, which `tests/test_biomes.py` finds.
+train there's only something underfoot where `train.streets` paints it, and past that you look down into the sky. `web/nothing.js` has the list. What the biome says itself still counts, field by field. Taking
+one of these from the meadow brings it back, which `tests/test_biomes.py` finds.
 
 It's still up to you what the map shows where nothing is (`paint.pick`, whose `deep` is always -9, and whose `tint` is the `green` that your `land.shape` fills in), what a city stands on (`paint.streets` and
 `paint.over`), and what carries the railway (`paint.railway`, `train.railway`). The space station is built this way.

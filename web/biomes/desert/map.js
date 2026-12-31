@@ -5,6 +5,7 @@ import meadow from '../meadow/map.js';
 import {mesa} from './wild.js';
 import {walls} from './walls.js';
 import {AIR, high, mouth, station, tall, trains} from './coaches.js';
+import {some} from '../../some.js';
 
 // ---------- cars ----------
 
@@ -174,7 +175,7 @@ const KITS = {
 };
 
 export default {
-  ...meadow,
+  ...some(meadow, 'peak'),
   autos,
   trains: type => KITS[type],
   walkers: 'dz-walker',

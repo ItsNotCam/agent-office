@@ -71,7 +71,7 @@ const kinds = {
 
 const WATER = {as: 'clear'};
 export default {
-  tint: null, kinds, clouds: false, haze: 1.7,
+  tint: null, kinds, clouds: false, hits: true, haze: 1.7,
   // None of it falls from a sky: `draw` and train.js show what each is. `glow` is what shines by itself, jellyfish above 0 and the tide below
   sorts: {cloudy: {gloomy: true}, fog: WATER, rain: WATER, storm: {...WATER, gloomy: true}, snow: WATER, meteors: {...WATER, glow: .8}, meteorstorm: {...WATER, glow: -1}}, shelter: null, hues: {
     dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],

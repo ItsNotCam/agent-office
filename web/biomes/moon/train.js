@@ -7,13 +7,14 @@ import cockpit from './cockpit.js';
 import {HUES} from './dust.js';
 import {HIDDEN, glass, platform, railway, stand, streets} from './outside.js';
 import {paint} from './land.js';
+import {some} from '../../some.js';
 
 const none = {size: 0, what: 2, reach: [0, 0], shadow: [0, 0]}, ORB = 'normalize(vec3(-.55, .62, .42))';
 const stone = (size, wide, high) => ({size, what: 2, reach: [.75, .9], shadow: [wide, high]}), tree = what => ({size: .8, what, reach: [.62, 1.5], shadow: [.3, .7]});
 
 const PAST = 4e6;  // how deep the far end of the ground is said to be, 160 tiles past the edge of the map. That's how the shader knows how far out it is
 export default {
-  ...meadow,
+  ...some(meadow, 'bore lamps people'),
   consts: {
     DUST: `const vec3 DUST[7] = vec3[7](${list(HUES.DUST)});`,
     SHADE: `const vec3 SHADE[2] = vec3[2](${list(HUES.SHADE)});`,

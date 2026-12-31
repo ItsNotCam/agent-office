@@ -6,6 +6,7 @@ import {KITS} from './caravan.js';
 import {walker} from './dust.js';
 import {over} from './places.js';
 import {reach} from './reach.js';
+import {some} from '../../some.js';
 
 const {PI, atan2, floor, hypot, max, min, round} = Math, FOLK = ['folk0', 'wanderer', 'folk1', 'folk3', 'folk2'];
 // Someone who walks along a track and back, and stands still a while at each end.
@@ -19,7 +20,7 @@ function stroll(line, step, who, r) {
 }
 
 export default {
-  ...meadow, autos: [], afloat: [], carved: [], walkers: 'ws-folk', glow: '255,196,110', trains: type => KITS[type] ?? KITS.default,
+  ...some(meadow, 'peak'), autos: [], afloat: [], carved: [], walkers: 'ws-folk', glow: '255,196,110', trains: type => KITS[type] ?? KITS.default,
   tall: ({wild = []}, cities) => [...cities.flatMap(over), ...wild.flatMap(({name, x, y}) => reach(name, x, y))],
   // Light on the ground round what glows out there, and before the door of a shelter.
   pools: ({pits = []}) => pits.map(p => ({x: p.x, y: p.y, r: p.name === 'ws-pit2' ? 90 : 56, much: .34, at: .2})),

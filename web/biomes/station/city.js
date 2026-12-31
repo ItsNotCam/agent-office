@@ -5,7 +5,6 @@ import {BAYER, pen, rgb, rng, sheetOf} from '../../ground.js';
 import * as metro from '../../metro.js';
 import {PITCH, clear} from '../../traffic.js';
 import {facing} from '../../voxel.js';
-import meadow from '../meadow/city.js';
 import {CARTS, CREAM, EMBER, LINE, ORANGE, SATELLITE, SHUTTLE, STAND, coach, stand as pier} from './cars.js';
 import {CABLE, HUBS, PAVING, stars} from './land.js';
 import {INKS, cloud, pick} from './nebula.js';
@@ -201,4 +200,4 @@ function ground(s, plan) {
   return {step(dt) { mine.clock += dt, train.step(dt); }, moving};
 }
 
-export default {...meadow, many: TOWERS, one: TOWERS, low: ['stn-low-green', 'stn-low-crates', 'stn-low-vents', 'stn-low-cafe', 'stn-low-tanks', 'stn-low-pad'], center: 'stnhub', plots, ground, link};
+export default {many: TOWERS, one: TOWERS, low: ['stn-low-green', 'stn-low-crates', 'stn-low-vents', 'stn-low-cafe', 'stn-low-tanks', 'stn-low-pad'], center: 'stnhub', plots, ground, link};

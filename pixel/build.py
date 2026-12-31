@@ -30,6 +30,7 @@ import private  # noqa: E402, F401, and what makes one somebody's own
 import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 import isles  # noqa: E402, F401, and the palms of the archipelago
+import debug  # noqa: E402, F401, and what shows where a biome has left something out
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 
@@ -68,7 +69,8 @@ def lines(where):
     return json.dumps(where, separators=(",", ":"))
 
 
-sheet, where, (*_, high) = pack([ALL], WIDE, 1)
+pink = lambda s: s.name.startswith("debug")
+sheet, where, (*_, high) = pack([[s for s in ALL if not pink(s)], [s for s in ALL if pink(s)]], WIDE, 1, once=pink)  # the pink cubes come last, so that they move no others
 version = picture(sheet, WEB + "/img/atlas.webp")
 with open(os.path.join(os.path.dirname(HERE), "cast/cast.json"), encoding="utf-8") as f:
     cast = [m["art"] for m in json.load(f)]
@@ -113,7 +115,7 @@ for key, files in BIOMES.items():
                  "Draw fewer or smaller ones, or have the train view build the large ones as shapes and name those in SOLID.")
     home, waiting = f"/biomes/{key}/sprites", []
     for part, some in sorted(parts.items()):
-        im, places, _ = pack([some], WIDE, once=True)
+        im, places, _ = pack([some], WIDE, once=lambda s: True)
         im = im.crop((0, 0, max(x + w for x, _, w, *_ in places.values()) + 1, im.height))
         waiting.append(f'"{part}": ["{home}-{part}.webp?v={picture(im, f"{WEB}{home}-{part}.webp")}", {lines(places)}]')
     for old in glob.glob(f"{WEB}{home}-*.webp"):  # of parts that are no more

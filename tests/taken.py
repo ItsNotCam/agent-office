@@ -1,6 +1,6 @@
-"""What a biome takes over from the meadow without saying so. Go through it before a biome is finished: that's how lamp posts came to the seabed and meteors to a place without ground.
+"""What a biome has left out, and what of it is pink checkered cubes for now, see web/biomes/debug/. A finished one has none.
 
-  python3 -B tests/taken.py station            what this one has from the meadow
+  python3 -B tests/taken.py station            what this one still lacks
   python3 -B tests/taken.py                    the same for all of them
 """
 import functools
@@ -15,7 +15,7 @@ import threading
 from test_biomes import KEYS, WEB
 from test_rooms import CHROME, Pages
 
-# What there is to see, hear or meet because of a field. Whatever has no line here is named as it is. Numbers and what only says how something is counted are left out below.
+# What there is to see, hear or meet because of a field, as the meadow has it. Whatever has no line here is named as it is.
 SEEN = {
     "towns.hut": "where a city's own data center stands", "paint.grass": "the colours of parks", "paint.water": "the colours of ponds", "paint.rails": "the colours of rails", "paint.bridge": "bridges of stone", "train.plant": "how trees and bushes are drawn",
     "land.shape": "hills and lakes", "land.shore": None, "land.river": "a river", "land.fields": "fields", "land.bores": "tunnels through mountains", "land.tree": "trees between a city's houses",
@@ -29,27 +29,26 @@ SEEN = {
     "city.low": "small houses", "city.center": "the data center", "city.link": "bridges between the towers of a chat", "city.building": None, "air.kinds": "every kind of weather, by its name", "air.sorts": "rain, snow, storms and fog as they are",
     "air.hits": "meteors that hit the ground", "air.clouds": "clouds and their shadows", "air.hues": "the colours of dusk and dawn", "plane": "the plane", "plane.parts": "the shape of the plane", "plane.ink": "the colours of the plane",
 }
-# What only shows where there's land, so a biome without has nothing of it.
-LAND = ["paint.grass", "paint.water", "paint.crops", "paint.bridge", "map.peak", "train.bank", "train.rock", "train.plant", "train.bore", "train.mouth", "train.lamps"]
 LIST = r"""
-const {BIOMES, biome} = await import('/biomes.js'), {default: nothing} = await import('/nothing.js'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'air', 'plane'], first = biome(BIOMES[0][0]), out = {};
+const {BIOMES, biome} = await import('/biomes.js'), {default: nothing} = await import('/nothing.js'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'air', 'plane'], out = {};
+const {default: gaps} = await import('/biomes/debug/index.js'), {default: meadow} = await import('/biomes/meadow/index.js');
 for (const [key] of BIOMES) {
-  const b = biome(key);
-  // A null of the meadow's does what the meadow does. What's false, 0 or empty there isn't anything that could be taken over.
-  out[key] = b === first ? [] : PARTS.flatMap(p => Object.keys(first[p]).filter(k => b[p][k] === first[p][k] && !(p in nothing && k in nothing[p] && !b.ground) && (b.ground || !LAND.includes(`${p}.${k}`)) && (SEEN[`${p}.${k}`] || ![false, 0, ''].includes(first[p][k]) && first[p][k] !== null && typeof first[p][k] !== 'number' && !(first[p][k].length === 0))).map(k => `${p}.${k}`));
+  const {default: own} = await import(`/biomes/${key}/index.js`), b = biome(key);
+  // What's the same in the debug world as on the meadow, such as a null, doesn't stand in for anything.
+  out[key] = PARTS.flatMap(p => Object.keys(gaps[p]).filter(k => !(k in (own[p] ?? {})) && !(!b.ground && k in (nothing[p] ?? {})) && JSON.stringify(gaps[p][k]) !== JSON.stringify(meadow[p][k])).map(k => `${p}.${k}`));
 }
 document.body.textContent = `TAKEN ${JSON.stringify(out)} END`;
 """
 
 
 def taken():
-    pages = type("Asked", (Pages,), {"check": f"const SEEN = {json.dumps(SEEN)}, LAND = {json.dumps(LAND)};" + LIST})
+    pages = type("Asked", (Pages,), {"check": LIST})
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(pages, directory=WEB))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         page = subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}", "--virtual-time-budget=20000", "--dump-dom", f"http://127.0.0.1:{server.server_port}/check.html"],
                               capture_output=True, text=True, timeout=60).stdout
-    server.shutdown()
+    server.shutdown(), server.server_close()
     found = re.search(r"TAKEN (\{.*\}) END", page, re.S)
     if not found:
         sys.exit("The page never answered.")
@@ -63,7 +62,6 @@ if __name__ == "__main__":
     for key, fields in taken().items():
         if asked and key not in asked or not fields:
             continue
-        print(f"{key} has from the meadow:")
+        print(f"{key} has left out:")
         for field in fields:
-            if (seen := SEEN.get(field, "")) is not None:
-                print(f"  {field:<16} {seen}".rstrip())
+            print(f"  {field:<16} {SEEN.get(field) or ''}".rstrip())

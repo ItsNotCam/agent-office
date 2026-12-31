@@ -8,6 +8,7 @@ import seat from './seat.js';
 import {shaped, sort, stand} from './shapes.js';
 import {faces} from './skins.js';
 import {BED, LEVELS, RIVER, SOIL} from './soil.js';
+import {some} from '../../some.js';
 
 const {max, min} = Math;
 const FLAT = Object.keys(WHERE).filter(name => name.startsWith('ws-') && shaped(name));
@@ -35,7 +36,7 @@ function streets(c, {tracks = []}) {
 
 const stormy = now => now.kind === 'storm', ashen = now => now.kind === 'snow';
 export default {
-  ...meadow,
+  ...some(meadow, 'bore lamps mouth plant'),
   consts: {
     RIVER: `const vec3 RIVER[3] = vec3[3](${list(RIVER)});`,
     WATER: `const vec3 WATER[3] = vec3[3](${list([[46, 58, 30], [66, 80, 42], [104, 118, 62]])});`,
