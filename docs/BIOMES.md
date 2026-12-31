@@ -328,12 +328,12 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
-| `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
-| `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
+| `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
+| `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
 
 **Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
-biome, this one has random weather, and that one has its snow again later. `Real time` is only offered where it can be more than one kind. What's in `kinds` can still be something else than its name says, with
+biome, this one has random weather, and that one has its snow again later. `Real time`, the weather outside, is only offered where `kinds` has `real: 'Real time'`: it's for land like that at home, as the meadow and the archipelago are, and not for the moon. What's in `kinds` can still be something else than its name says, with
 `weather` and `draw`: under water `{rain: 'clear'}` keeps the drops away and `draw` makes bubbles for `now.asked === 'rain'`, and `kinds` calls it Bubbles.
 
 **Replaced weather** holds whether it's picked in the menu, random or real, and at once when the biome is picked. The menu keeps what was chosen.
@@ -344,6 +344,9 @@ lies. Random weather chooses by what's asked for, so the same may show twice in 
 `part` is what's in view as `[left, top, right, bottom]` in the canvas's pixels, `unit` how large a dot of what falls is in those (a pixel of the
 drawing, or more when that's tiny), `clock` the seconds things have moved on, and `now` is `weather.now`. With reduced motion `clock` stays 0. It's called when the weather is
 turned off too, with `now.kind` as `'off'`.
+
+`scene.part` is what's in view in the drawing's own pixels, so `k = (part[2] - part[0]) / (scene.part[2] - scene.part[0])` turns those into the canvas's. On the map, which alone has a `scene.site`, `scene.bounds` is where the land ends. Whatever is
+more than a few drops, such as the arms of a storm, has to fade out towards there, over some 260 pixels like the clouds, or it hangs over the black beyond.
 
 ## `plane`: what flies over it (planes.js, plane.js, cockpit.js, flight.js)
 
