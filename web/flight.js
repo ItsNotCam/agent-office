@@ -30,7 +30,7 @@ function obstacles({all, dc, land, rail, biome: key}, wild, up) {
   const {high, track} = land, out = [], add = (x, y, r, tall, more) => out.push({x, y, r, top: high(x, y) / 16 + tall, order: x + y, ...more});
   for (const c of all) {
     for (const q of c.used) add(c.x + q.x, c.y + q.y, WALL, q.tall ? (16 + q.tall * 11 + top(q.style)) / 16 : 1.75, {house: true});
-    add(c.x + c.hut[0], c.y + c.hut[1], WALL, 3.6, {house: true});
+    if (c.hut) add(c.x + c.hut[0], c.y + c.hut[1], WALL, 3.6, {house: true});
     for (const [name, x, y] of c.trees) add(x, y, .5, grown(name));
   }
   for (const a of [-HALL, HALL]) for (const b of [-HALL, HALL]) add(dc.x + a, dc.y + b, WALL, 4.4, {house: true});

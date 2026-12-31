@@ -104,9 +104,10 @@ export function* lay(map) {
   // What has to be level for each city: its yards, the track along its platforms, and its streets with the paving along them.
   const along = s => [-24, -18, -12, -6, 0, 6, 12, 18, 24].map(k => [...line[(Math.round(s.at / rail.step) + k + line.length) % line.length], .6]);
   // What lies higher or lower than its city, as in a crater, is level by itself.
-  const pads = [...all, {...dc, key: null}].flatMap(({key, level}) => {
+  const pads = [...all, {...dc, key: null}].flatMap(({key, x, y, level, plots}) => {
     const levels = new Map([[0, []]]), lay = (spot, rise = 0) => { levels.has(rise) ? levels.get(rise).push(spot) : levels.set(rise, [spot]); };
     for (const y of yards) if (y.key === key) lay(y, y.rise);
+    if (plots && !plots.length) lay([x, y, YARD]);  // it's level in the middle, whatever a biome has there
     for (const s of stops) if (s.key === key) for (const spot of along(s)) lay(spot);
     for (const s of streets) if (s.key === key) s.points.forEach(([x, y, rise], n) => { if (n % 6 === 0 || n === s.points.length - 1) lay(paving(x, y, s.mid, s.until), rise); });
     return [...levels].map(([rise, spots]) => ({level: level + rise, spots}));
@@ -125,10 +126,10 @@ export function* lay(map) {
   return {rail, land, wild};
 }
 // Where every building stands, to pave and shade the ground around it: {key, x, y, name, up}, with x, y the tile its sprite stands on.
-function lots({all, dc, biome: kind}) {
-  const {center} = biome(kind).city, hall = (key, x, y) => ({key, x: x - 1.5, y: y - 1.5, name: center, up: 42});
+function lots({all, dc, biome: land}) {
+  const hall = (key, x, y, kind) => ({key, x: x - 1.5, y: y - 1.5, name: biome(land, kind).city.center, up: 42});
   return [...all.flatMap(c => [
-    ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), hall(c.key, c.x + c.hut[0], c.y + c.hut[1]),
+    ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), ...c.hut ? [hall(c.key, c.x + c.hut[0], c.y + c.hut[1], c.kind)] : [],
   ]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => hall(null, dc.x + a * HALL, dc.y + b * HALL))];
 }
 // The same land with the streets of the cities in `awake` brighter, and with a beam for trains that are `hung` from one in place of the track.

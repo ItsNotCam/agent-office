@@ -34,6 +34,7 @@ for (const b of all) {
     known(it, OF_CITIES, `${b.key}, ${kind}`);
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
   }
+  if (own.kinds && !Object.values(own.kinds).some(({once, least, most}) => !once && !least && !most)) say(`${b.key}: no kind of city that every repo can be`);
   // Its weather: only kinds that there are, with clear skies among them, and nothing shown instead that it doesn't have.
   const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);  // but for the first two, random and real
   for (const [k, own] of Object.entries(kinds ?? {})) {

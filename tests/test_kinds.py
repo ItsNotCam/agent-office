@@ -20,6 +20,7 @@ const pit = {often: 1, once: true, least: 6, towns: {plan: () => ({streets: [[],
 const post = {often: 3, most: 9, city: {one: ['sand'], many: ['sand'], plots: {...meadow.city.plots, near: (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 4}}}, town = {often: 2};
 const given = kinds => Object.assign(meadow, {kinds, each: Object.fromEntries(Object.entries(kinds ?? {}).map(([k, it]) => [k, {...meadow, ...it, each: {}, ...Object.fromEntries(['towns', 'land', 'map', 'city'].map(p => [p, {...meadow[p], ...it[p]}]))}]))});
 const repos = (n, name = 'repo') => Array.from({length: n}, (_, i) => ({key: `/src/${name}-${i}`, k: 1 + i * 5 % 14})), same = (a, b) => [...a].every(([k, v]) => b.get(k) === v), done = job => { let r; while (!(r = job.next()).done); return r.value; };
+const charted = ({all, dc, edges: [l, t, r, b]}) => done(lay({all, dc, edges: [l, t, r, b], origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(r - l) + 420, Math.ceil(b - t) + 300], biome: 'meadow'})).rail;
 """
 END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
 
@@ -82,7 +83,6 @@ if (told !== 'post') say(`the ground is laid for ${told}`);
 SIZES = """
 // A stadium grows at 6, 14 and 24 chats, and a mountain with every one. The line and the neighbours keep off either.
 const steps = k => [6, 14, 24].filter(n => k >= n).length, seats = {towns: {grown: steps, plan: (key, r, most, size) => ({streets: [[], [], []], lots: [[0, 0], ...RING(45, 5 + size * 2, -12)], ext: 9 + size * 3, up: 90})}}, rocks = {towns: {grown: k => k, plan: (key, r, most, k) => ({streets: [[], [], []], lots: [[0, 0]], ext: 5 + Math.sqrt(k), up: 90 + k * 4})}};
-const charted = ({all, dc, edges: [l, t, r, b]}) => done(lay({all, dc, edges: [l, t, r, b], origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(r - l) + 420, Math.ceil(b - t) + 300], biome: 'meadow'})).rail;
 const places = map => JSON.stringify([...map.all, map.dc].map(c => [c.key, c.x, c.y, c.level]));
 for (const [name, kind, keeps, grows] of [['stadium', seats, [[6, 7], [7, 13], [14, 23], [24, 60]], [[5, 6], [13, 14], [23, 24]]], ['mountain', rocks, [], [[3, 4], [20, 21]]]]) {
   given({[name]: kind});
@@ -104,7 +104,7 @@ VAULT = """
 const canvas = (w, h, ink) => { const c = Object.assign(document.createElement('canvas'), {width: w, height: h}), k = c.getContext('2d'); k.fillStyle = ink, k.fillRect(0, 0, w, h); return c; };
 const rock = {img: canvas(60, 50, '#765'), ax: 30, ay: 50, dark: canvas(60, 50, '#222')}, pane = {img: canvas(4, 4, '#fd8'), ax: 2, ay: 4};
 let asked = null;
-const vault = {towns: {plan: (key, r) => ({streets: [[], [], []], lots: [[0, 0]], ext: 7, up: 180})},
+const vault = {towns: {hut: false, plan: () => ({streets: [[], [], []], lots: [], ext: 7, up: 180})},
   map: {town: ({show}, c, {looks}) => { asked = looks; show(rock, c.x, c.y, 90, c.x + c.y); looks.forEach((_, n) => show(pane, c.x + n, c.y - n, 60, c.x + c.y + 1)); return {top: 150}; }},
   city: {building: (s, plan, b) => { const [x, y] = plan.plot(b.i, b.j); s.things.push({...pane, x, y, z: 0, order: x + y, group: b.group}); return {roof: 20, sign: [x, y, 33]}; }}};
 given({vault});
@@ -123,6 +123,8 @@ if (r - l < 59 * s.zoom || b - t < 49 * s.zoom) say(`its box is ${[l, t, r, b]}`
 s.lit = 'town:/src/hole', s.dim = new Set(['town:/src/hole']), s.ease(.1), s.size(1, [0, 0, 300, 300], [0, 0, 300, 300]), s.draw();
 if (sorted(s).has('town:/src/hole ')) say('the ride was given pictures to build');
 const inside = build(document.createElement('canvas'), 2, [0, 0], [{id: 'a', group: 'a', style: 'sand', i: 1, j: 1, floors: ['on']}], [], {group: 'town:a', busy: 0, failed: 0}, 'meadow', 'vault');
+const rail = charted(settle([one, ...repos(3)], 'meadow'));
+if (!rail.line.flat().every(Number.isFinite)) say('no railway goes by a vault');
 if (inside.tops.a?.at[2] !== 33 || inside.things.filter(t => t.group === 'a').length !== 1) say('the chat in the city is not as the vault draws it');
 """
 

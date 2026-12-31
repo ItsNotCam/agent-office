@@ -9,7 +9,7 @@ const INKS = [...WATER, SHORE, ...GRASS, ...CROPS.flat(), ...EARTH], WET = 0, SA
 // The same as `meadowly` in wasm/land.c.
 const pick = (deep, tint, i, v, b, crop, face) => face ? BARE + +(face > 1 + b) : deep > 0 ? WET + Math.min(2, Math.max(0, Math.floor(2.4 - deep * 2.2 + b))) : deep > -.28 ? SAND : crop ? CROP + crop - 1 : GREEN + Math.max(0, Math.min(3, Math.floor(tint + b * .5 + .25)));
 
-export const towns = {across: 34, down: 26, gap: 0, level: [8, 60], plan: null, grown: null, keep: null};
+export const towns = {across: 34, down: 26, gap: 0, level: [8, 60], plan: null, grown: null, keep: null, hut: true};
 export const land = {
   shape: null, bare: null, bores: null,
   shore: false, sunk: 8, cut: true, river: true, fields: true,

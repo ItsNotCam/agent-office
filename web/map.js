@@ -210,8 +210,9 @@ function town(s, c, {key, states, run}, {high, biome: land}, drives) {
   if (own) {
     const looks = states.map(q => LOOK[q] ?? 'on'), show = (art, x, y, z, order, more) => { s.things.push({...art, x, y, z, order, group, ...more}); }, {top: up, hut: at} = own({stand, show, houses, center, group, ground, high}, c, {looks, awake, run}) ?? {};
     if (up !== undefined) peak = Math.min(peak, (c.x + c.y) * 8 - ground - up);
-    hut ??= {spin() {}, foot: at ?? [c.x, c.y, ground]};
-  } else houses(), center();
+    if (at) hut = {spin: hut?.spin ?? (() => {}), foot: at};
+  } else houses(), c.hut && center();
+  hut ??= {spin() {}, foot: [c.x, c.y, ground]};
 
   for (const [name, x, y] of c.trees) stand(name, x - .5, y - .5, high(x, y));
   if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10, ink: glow});

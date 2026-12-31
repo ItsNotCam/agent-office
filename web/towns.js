@@ -53,16 +53,16 @@ function plan(key, land, kind, size) {
 // The city for `k` chats: `used` is its buildings, `hut` the plot of its own data center, `ext` how far out it reaches and `level` how high it lies.
 // `box` is the room it takes on the page, from its middle. Subagents make no difference. A plot is `rise` pixels above the city's level, or below it.
 function raise({key, k}, land, kind) {
-  const {towns: {level: [least, span], grown}, city: {one, low}} = biome(land, kind), size = grown?.(k), {streets, lots, ext, up: high = 60} = plan(key, land, kind, size), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
-  const hut = lots.slice(0, 5).reduce((p, q) => q[0] + q[1] > p[0] + p[1] ? q : p);  // rather at the front, with nothing tall before it
-  const hides = ([x, y]) => { const u = x - hut[0], v = y - hut[1]; return Math.abs(u - v) < 5.6 && u + v > 0 && u + v < 14; };
+  const {towns: {level: [least, span], grown, hut: own}, city: {one, low}} = biome(land, kind), size = grown?.(k), {streets, lots, ext, up: high = 60} = plan(key, land, kind, size), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
+  const hut = !own ? null : lots.slice(0, 5).reduce((p, q) => q[0] + q[1] > p[0] + p[1] ? q : p);  // rather at the front, with nothing tall before it
+  const hides = ([x, y]) => { if (!hut) return false; const u = x - hut[0], v = y - hut[1]; return Math.abs(u - v) < 5.6 && u + v > 0 && u + v < 14; };
   let built = 0;
   const used = lots.filter(q => q !== hut).slice(0, n).map(([x, y, rise = 0], i) => {
     const u = dice(`${key} plot ${i}`), m = hides([x, y]) || built === towers ? Math.max(i, towers) : built++;
     if (m >= towers) return {x, y, rise, tall: 0, name: low[Math.min(low.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
     return {x, y, rise, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: one[Math.floor(dice(`${key} style ${m}`) * one.length)]};
   });
-  const plots = [...used, {x: hut[0], y: hut[1], rise: hut[2] ?? 0, up: 96}], level = least + Math.round(dice(`${key} level`) * span),
+  const plots = [...used, ...hut ? [{x: hut[0], y: hut[1], rise: hut[2] ?? 0, up: 96}] : []], level = least + Math.round(dice(`${key} level`) * span),
      box = [1e9, 1e9, -1e9, -1e9];
   for (const q of plots) {
     const [sx, sy] = toPx(q.x, q.y), up = q.up ??= q.tall ? 30 + q.tall * 11 + top(q.style) : 34;  // kept, for what a biome puts over them
@@ -140,7 +140,7 @@ function carryOn(cities, had) {
 // of one to that of the other is no steeper than `STEEP`, in pixels per tile. Where hardly any is left between them they're level.
 const STEEP = 8, NEXT = 9;  // further apart than `NEXT` tiles, any two heights will do
 function even(all) {
-  const spots = all.map(c => c.plots ? [...c.plots.map(q => [c.x + q.x, c.y + q.y, YARD]), ...roads(c).flatMap(line => line.filter((_, n) => n % 6 === 0).map(([x, y]) => paving(c.x + x, c.y + y, [c.x, c.y], until(c))))] : [[c.x, c.y, SQUARE]]);
+  const spots = all.map(c => c.set ? [[c.x, c.y, c.ext]] : c.plots ? [...c.plots.map(q => [c.x + q.x, c.y + q.y, YARD]), ...roads(c).flatMap(line => line.filter((_, n) => n % 6 === 0).map(([x, y]) => paving(c.x + x, c.y + y, [c.x, c.y], until(c))))] : [[c.x, c.y, SQUARE]]);
   const pairs = all.flatMap((p, i) => all.slice(0, i).flatMap((q, j) => {
     if (far([p.x, p.y], [q.x, q.y]) - p.ext - q.ext > NEXT + 8) return [];
     const facing = (all, c) => all.filter(([x, y]) => (x - c.x) ** 2 + (y - c.y) ** 2 < (c.ext + NEXT + 9) ** 2), theirs = facing(spots[j], p);

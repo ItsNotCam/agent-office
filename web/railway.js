@@ -126,7 +126,7 @@ function stations(all, dc, way, keep) {
     let best = null;
     for (let s = 0; s < 32; s++) {
       const a = s / 32 * 2 * Math.PI, dir = [Math.cos(a), Math.sin(a)], out = Math.max(c.set ? 0 : Math.max(...c.plots.map(b => b.x * dir[0] + b.y * dir[1])) + 3.9, (keep?.(c) ?? -STOP) + STOP), x = c.x + dir[0] * out, y = c.y + dir[1] * out;
-      const tight = far([x, y], [dc.x, dc.y]) < 11 || all.some(o => o !== c && o.plots.some(b => far([x, y], [o.x + b.x, o.y + b.y]) < 6.5)) || !!keep && [...all, dc].some(o => o !== c && far([x, y], [o.x, o.y]) < (keep(o) ?? -9) + 3);
+      const tight = far([x, y], [dc.x, dc.y]) < 11 || all.some(o => o !== c && !o.set && o.plots.some(b => far([x, y], [o.x + b.x, o.y + b.y]) < 6.5)) || !!keep && [...all, dc].some(o => o !== c && far([x, y], [o.x, o.y]) < (keep(o) ?? -9) + 3);
       for (const sign of [1, -1]) {
         const along = [-dir[1] * sign, dir[0] * sign], bends = n > 1 ? turn([x - p[0], y - p[1]], along) ** 2 + turn(along, [q[0] - x, q[1] - y]) ** 2 : 0;
         const cost = bends - (dir[0] + dir[1]) * .45 + (tight ? 9 : 0) - (along[1] * (c.x - centre[0]) - along[0] * (c.y - centre[1])) / round * hand * .25;
@@ -140,7 +140,7 @@ function stations(all, dc, way, keep) {
 // Mountains right on the line, for the train to go through: up to four, wherever there's room for one between the cities.
 // `from` and `to` are the points of the line inside it.
 function tunnels(line, all, stops, dc) {
-  const N = line.length, out = [], homes = [...all.flatMap(c => c.plots.map(q => toPx(c.x + q.x, c.y + q.y))), toPx(dc.x, dc.y), toPx(dc.x, dc.y + 2)], [du, dv] = toPx(dc.x, dc.y), r = rng('tunnels');
+  const N = line.length, out = [], rim = c => [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({x: Math.cos(k * Math.PI / 4) * c.ext, y: Math.sin(k * Math.PI / 4) * c.ext})), homes = [...all.flatMap(c => (c.set ? rim(c) : c.plots).map(q => toPx(c.x + q.x, c.y + q.y))), toPx(dc.x, dc.y), toPx(dc.x, dc.y + 2)], [du, dv] = toPx(dc.x, dc.y), r = rng('tunnels');
   for (const wide of [78, 68, 58, 50, 43, 37]) {
     const high = Math.round(wide * (.56 + r() * .1)), near = wide * .8 / 22.6 + .3;
     for (let n = 0; n < N && out.length < 4; n += 9) {
