@@ -368,4 +368,4 @@ It's carved for the map and built in 3D for the ride from the same parts, and it
 what it can't avoid. What `map.tall` names is a square, or with `round: true` a mountain that gets lower towards its foot, or with `dome: true` half a ball. A dome over a city it always flies over, never round. Give it the `order` of the
 glass, so that the plane is drawn behind the glass where it's behind it. What `paint.scatter` yields counts by itself: a sprite by its height, and a picture by its `wide` and `high`, as a square unless it's `round` or has no `kind`.
 
-In the city you zoom into it passes above the highest roof. A `ground` that builds something higher than that, such as a dome, sets `s.over` to how high that is, in pixels.
+In the city you zoom into it passes above the highest roof. A `ground` that builds something higher than that, such as a dome, sets `s.lid` to how high that is, in pixels.
