@@ -28,7 +28,12 @@ export function domes(land) {
     for (let n = 0; n < N; n++) {
       const [x, y] = line[n], [u, v] = line[(n + 1) % N], a = Math.hypot(x - d.x, y - d.y) - d.R, b = Math.hypot(u - d.x, v - d.y) - d.R;
       if (a * b > 0 || a === b) continue;
-      gates.push({a: Math.atan2(y - d.y, x - d.x), x, y, z: run[n], way: Math.atan2(v - y, u - x), n});
+      const f = a / (a - b), way = Math.atan2(v - y, u - x), near = [];
+      for (let k = -110; k <= 110; k++) {  // the deck close to it, from side to side
+        const p = line[(n + k + N) % N], q = line[(n + k + 1 + N) % N], z = run[(n + k + N) % N], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        for (let e = 0; e < 1; e += .25) for (let w = -.6; w <= .6; w += .05) near.push([p[0] + (q[0] - p[0]) * e - (q[1] - p[1]) / l * w, p[1] + (q[1] - p[1]) * e + (q[0] - p[0]) / l * w, z]);
+      }
+      gates.push({a: Math.atan2(y + (v - y) * f - d.y, x + (u - x) * f - d.x), x: x + (u - x) * f, y: y + (v - y) * f, z: run[n], way, n, near});
     }
     return {...d, high: Math.round(high), gates};
   });
@@ -116,52 +121,65 @@ function pane(dome, lit) {
   return {img: done(), ax: wide, ay: up};
 }
 
-// How wide the way through the wall is at a gate, to either side, as an angle. The line may run through it aslant.
-const opening = ({R}, {a, way}) => Math.min(.5, .74 / Math.max(.34, Math.abs(Math.cos(way - a)))) / R;
+// How far the way through the wall reaches to either side at a gate, as an angle. The line may run through it aslant.
+const opening = ({R}, {a, way}) => Math.min(2.6, .72 / Math.max(.28, Math.abs(Math.cos(way - a)))) / R;
 const apart = (a, b) => Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+const LOW = 46, POST = .5;  // as far down as a wall can reach, and how wide the towers beside a gate are, in tiles
 // The wall from one angle to another, as `{img, ax, ay, x, y, z, a}`, drawn from outside where that's the side we see, and else from inside. `foot(x, y)` is how high the land outside is.
-const LOW = 46;  // as far down as a wall can reach
 export function wall(dome, from, to, foot, inner = false) {
-  const {x: cx, y: cy, R, level, gates} = dome, mid = (from + to) / 2, mx = cx + Math.cos(mid) * R, my = cy + Math.sin(mid) * R;
-  const half = Math.ceil((to - from) * R * OVER / 2) + 8, up = Math.ceil((to - from) * R * SLANT / 2) + WALL + 26, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put, done} = easel(2 * half, up + down);
+  const {x: cx, y: cy, R, level, gates, wall: tall = WALL} = dome, mid = (from + to) / 2, mx = cx + Math.cos(mid) * R, my = cy + Math.sin(mid) * R;
+  const half = Math.ceil((to - from) * R * OVER / 2) + 26, up = Math.ceil((to - from) * R * SLANT / 2) + tall + 46, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put: dot, done} = easel(2 * half, up + down);
   const steps = Math.ceil((to - from) * R * 48), spot = (a, r) => { const x = cx + Math.cos(a) * r - mx, y = cy + Math.sin(a) * r - my; return [half + (x - y) * 16, up + (x + y) * 8]; };
+  // The viaduct is painted into the land. Where it runs along before the wall, that has to stay clear of it.
+  const free = new Uint8Array(2 * half * (up + down));
+  for (const g of gates) if (g.near) for (const [x, y, z] of g.near) {
+    const out = Math.hypot(x - cx, y - cy) - R;
+    if (inner ? out > -.12 : out < .12) continue;
+    const i = Math.round(half + (x - mx - y + my) * 16), j = Math.round(up + (x - mx + y - my) * 8 - z + level);
+    for (let v = j; v < j + 7; v++) for (let u = i - 1; u < i + 2; u++) if (u >= 0 && v >= 0 && u < 2 * half && v < up + down) free[v * 2 * half + u] = 1;
+  }
+  const put = (x, y, ink) => { x = Math.round(x), y = Math.round(y); if (!free[y * 2 * half + x]) dot(x, y, ink); };
   const lit = a => { const turn = (Math.sin(a) - Math.cos(a)) / Math.SQRT2 * (inner ? -1 : 1); return turn > .55 ? 4 : turn > -.1 ? 3 : 2; };  // light comes from the left
-  const column = (a, r, top, low, shade, gold, spared) => {
+  const base = a => inner ? 0 : Math.max(-LOW, foot(cx + Math.cos(a) * (R + .9), cy + Math.sin(a) * (R + .9)) - level - 1);
+  const column = (a, r, top, low, shade, gold) => {
     const [x, y] = spot(a, r);
     for (let z = Math.round(top); z >= low; z--) {
       const down = top - z, joint = z % 7 === 0 || Math.floor(a * R * 2.2 + (Math.floor(z / 7) % 2) * .5) !== Math.floor((a + .03) * R * 2.2 + (Math.floor(z / 7) % 2) * .5) && Math.floor(z) % 2 === 0;
       const ink = down < 2 ? CAST[Math.min(5, shade + 1)] : gold && down >= 3 && down < 4 ? STRIP : CAST[Math.max(0, shade - (joint ? 1 : 0) - (z < low + 5 ? 1 : 0))];
-      for (const i of [0, 1]) if (!spared?.(x + i, y - z)) put(x + i, y - z, ink);
+      put(x, y - z, ink), put(x + 1, y - z, ink);
     }
   };
   for (let n = 0; n <= steps; n++) {
-    const a = from + (to - from) * n / steps, ground = inner ? 0 : Math.max(-LOW, foot(cx + Math.cos(a) * (R + .9), cy + Math.sin(a) * (R + .9)) - level - 1), gate = gates.find(g => apart(g.a, a) < opening(dome, g) * 1.5);
-    const near = gate && apart(gate.a, a) / opening(dome, gate);
-    if (near < 1) {  // under the track the wall goes on, but for where the viaduct comes out in front of it
-      const u = Math.cos(gate.way), v = Math.sin(gate.way), z0 = gate.z - level, deck = z => (i, j) => {
-        const p = (i - half) / 16, q = (j + z - up) / 8, x = (p + q) / 2 + mx, y = (q - p) / 2 + my, s = Math.abs((x - gate.x) * v - (y - gate.y) * u);
-        return s < .56 && Math.hypot(x - cx, y - cy) > R - .1;
-      }, on = deck(z0), below = deck(z0 - 5);
-      if (!inner) column(a, R, z0 - 1, ground, 1, false, (i, j) => on(i, j) || below(i, j));
+    const a = from + (to - from) * n / steps, gate = gates.find(g => apart(g.a, a) < opening(dome, g) + 1 / R);
+    if (gate && apart(gate.a, a) < opening(dome, gate)) {  // under the track the wall goes on
+      if (!inner) column(a, R, gate.z - level - 1, base(a), 1, false);
       continue;
     }
-    column(a, R, WALL, ground, lit(a), true);
+    column(a, R, tall, base(a), lit(a), true);
     if (gate) continue;
     const post = apart(a, ribAt(Math.round(a / 2 / Math.PI * RIBS - .5))) * R;  // a buttress under every rib
-    if (post < .3) column(a, R + (inner ? -.2 : .24), WALL - 2 + (post < .2 ? 1 : 0), ground, Math.min(5, lit(a) + 1), false);
+    if (post < .3) column(a, R + (inner ? -.2 : .24), tall - 2 + (post < .2 ? 1 : 0), base(a), Math.min(5, lit(a) + 1), false);
   }
-  // A gate is an arch of marble and gold round a warm light.
+  // A gate is an arch of marble and gold between two round towers with golden caps, and there are lamps in it.
   for (const g of gates) {
-    if (g.a < from && g.a + 2 * Math.PI > to || apart(g.a, mid) > (to - from) / 2) continue;
-    const o = opening(dome, g), z0 = g.z - level, high = 21;
-    for (let s = -1; s <= 1; s += .012) {
-      const b = g.a + s * o, [x, y] = spot(b, R + (inner ? 0 : .1)), arch = z0 + 9 + (high - 9) * Math.sqrt(1 - s * s);
-      for (let z = Math.round(arch); z < Math.round(arch) + 7; z++) put(x, y - z, z - arch < 1.5 ? STRIP : MARBLE[+(z - arch > 5)]), put(x + 1, y - z, z - arch < 1.5 ? STRIP : MARBLE[+(z - arch > 5)]);
+    const o = opening(dome, g), z0 = g.z - level, spring = Math.max(z0 + 13, tall - 3), rise = Math.min(9, 5 + o * R * 3), reach = o * R;
+    const mine = b => b >= from && b < to || b + 2 * Math.PI >= from && b + 2 * Math.PI < to || b - 2 * Math.PI >= from && b - 2 * Math.PI < to;
+    for (let s = -1; s <= 1; s += .3 / reach / 32) {
+      const b = g.a + s * o;
+      if (!mine(b)) continue;
+      const [x, y] = spot(b, R + (inner ? -.1 : .1)), arch = Math.round(spring + rise * Math.sqrt(1 - s * s));
+      for (let z = arch; z < spring + rise + 6; z++) { const k = z - arch < 2 ? STRIP : z > spring + rise + 3 ? z > spring + rise + 4 ? MARBLE[0] : GOLD : MARBLE[1]; put(x, y - z, k), put(x + 1, y - z, k); }
     }
-    for (const side of [-1, 1]) for (let w = 0; w < .3; w += .02) {
-      const b = g.a + side * (o + w / R), [x, y] = spot(b, R + (inner ? 0 : .14)), ground = inner ? 0 : -LOW + 8;
-      for (let z = Math.max(ground, z0 - 26); z < z0 + 17; z++) put(x, y - z, w < .06 && z > z0 ? STRIP : MARBLE[+(side > 0 ? 1 : w > .2)]);
-      for (let z = 0; z < 4; z++) put(x, y - z0 - 17 - z, z === 3 ? STRIP : MARBLE[0]);
+    for (const side of [-1, 1]) {
+      const b = g.a + side * (o + POST / 2 / R);
+      if (!mine(b)) continue;
+      const [x, y] = spot(b, R + (inner ? -.12 : .12)), low = base(b), top = spring + rise + 9, w = 6;
+      for (let i = -w; i <= w; i++) {
+        const curve = Math.sqrt(1 - (i / (w + .5)) ** 2), shade = i < -w * .3 ? MARBLE[0] : i < w * .45 ? [236, 237, 240] : MARBLE[1];
+        for (let z = Math.round(low); z < top; z++) put(x + i, y + curve * w / 2 - z, z > top - 3 || Math.abs(z - spring) < 1 ? GOLD : Math.abs(i) < 2 && z > z0 + 5 && z < spring - 2 ? STRIP : shade);
+        for (let z = 0; z < curve * 7; z++) put(x + i, y - top - z + curve * w / 2 * (1 - z / 7), i < -1 && z > 2 ? [255, 224, 138] : z > curve * 7 - 1.5 ? [160, 111, 31] : GOLD);
+      }
+      for (let z = 0; z < 4; z++) put(x, y - top - 6 - z, z > 2 ? STRIP : GOLD);
     }
   }
   return {img: done(), ax: half, ay: up, x: mx, y: my, z: level, a: mid};

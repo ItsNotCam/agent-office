@@ -25,8 +25,8 @@ function still(land, figure, cities) {
   const out = [];
   for (const d of domes(land)) {
     const key = named(d, cities), town = d.center ? undefined : `town:${key}`, near = d.x + d.y;
-    for (let k = 0; k < 16; k++) {
-      const from = -Math.PI / 4 + k / 16 * Math.PI, w = wall(d, from, from + Math.PI / 16, land.high);
+    for (let k = 0; k < 32; k++) {
+      const from = -Math.PI / 4 + k / 32 * Math.PI, w = wall(d, from, from + Math.PI / 32, land.high);
       out.push({...figure(w, w.x, w.y, w.z, w.x + w.y), town});
     }
     if (!d.center) out.push({...figure(strips(land, d, key), d.x, d.y, d.level, -1e5), town});
