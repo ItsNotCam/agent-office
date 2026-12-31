@@ -50,9 +50,9 @@ Most sprites are drawn by code. What stands on the wasteland's map, and the furn
 
 - The small pieces are in the repo, `pixel/wasteart/` and `pixel/vault/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py` and `pixel/vaultcut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
   measured by hand for exactly those sheets.
-- The large sheets aren't in the repo, as they're many MB. Whoever makes some keeps them somewhere that isn't cleared, and says where. **They can't be made again**: a model gives another picture each time, and without them no piece can be cut
-  at another size.
-- For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, and a line at the top that says a model made the sheets.
+- The large sheets are in the repo too, `pixel/sheets/wasteland/` and `pixel/sheets/vault/`, 35 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
+  can be cut at another size. So never change one: a new picture gets a new name.
+- For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, the sheets in `pixel/sheets/<key>/`, and a line at the top that says a model made the sheets.
 
 ### Looks: what the first six taught
 
