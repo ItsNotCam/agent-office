@@ -49,9 +49,9 @@ export function room(s, plan, b) {
 export const join = () => {};                                                    // the same goes for the passage between two rooms of one chat
 
 // Tables in the common hall for so large a room, and the chairs round one: where, which picture, and how its sitter looks.
-const TABLES = ({w, h}) => w > 7 ? [[2.4, 2.9], [5.9, 2.9], [2.4, 5.5], [5.9, 5.5]] : w > SLIM ? [[2, 2.7], [5, 2.7]] : [[2.5, 2.6], [2.5, 5.3]].filter(([, y]) => y < h - 1);
+const TABLES = ({w, h}) => w > 7 ? [[2.4, 2.9], [5.9, 2.9], [2.4, 5.5], [5.9, 5.5]] : w > SLIM ? [[2, 2.7], [5, 2.7]] : [[2.5, 2.4], [2.4, 4.8]].filter(([, y]) => y < h - 1);
 const CHAIRS = [[-1, 0, 'chair', 'sit', ''], [0, 1, 'chairback', 'back', '-l'], [0, -1, 'chair-l', 'sit', '-l'], [1, 0, 'chairback-l', 'back', '']];
-const SPOTS = [[2.3, 3], [1.5, 2.2], [3.4, 3.8], [2.4, 4.2], [1.4, 3.3]];         // where whoever has a bunk room stands
+const SPOTS = [[2.2, 2.9], [3, 1.9], [1.7, 3.7]];         // where whoever has a bunk room stands
 // What stands in a room, as [name, x, y], and who is in it, as [x, y, pose, turned].
 const FURNISH = {
   bunk({w, h}, look, n) {
@@ -104,13 +104,14 @@ export function ground(s, plan) {
   }
 
   // The floors first. Then walls: a high one at the back of every tile where another room or corridor begins, and a low one where the rock begins in front.
+  const kerb = (name, x, y, order, group) => { feet.push([`wv-foot${name}`, ox + x, oy + y]), put(`kerb${name}`, x, y, 0, order, group); }, feet = [], paths = [];  // what's below the floors is laid before them
   const walls = new Set(), kerbs = new Set(), wallAt = (x, y, side) => walls.has(`${x},${y},${side}`);
   for (const [k, c] of cells) {
     const [x, y] = k.split(',').map(Number);
     if (c.path) {
       const v = roll('path', x, y), line = c.id === 'hall' && y >= 0 ? (y % (WAY + FRONT + BACK) < WAY ? 'y' : 'x') : '', mid = line === 'y' ? y % (WAY + FRONT + BACK) === 1 : line === 'x' && x === 1;
       const name = `wv-path-${mid || c.id !== 'hall' && c.id !== 'gate' ? v < .12 ? 'grate2' : 'grate' : v < .12 ? 'plate2' : v < .22 ? 'plate3' : 'plate'}`;
-      if (c.group) put(name.slice(3), x, y, 0, -1e5 + (x + y) * .01, c.group); else s.lay(name, ox + x, oy + y);
+      if (c.group) put(name.slice(3), x, y, 0, -1e5 + (x + y) * .01, c.group); else paths.push([name, ox + x, oy + y]);
     } else {
       const front = min(c.x + c.w - 1 - x, c.y + c.h - 1 - y), dim = front < 1 ? 0 : front < 2 ? 1 : roll('dim', x >> 1, y >> 1) < .5 ? 3 : 2, plate = pick(PLATES, roll('plate', x, y)), taken = doors.has(`${x},${y},y`);
       const tile = put(`floor-${c.kind}-${taken && plate === 'gone' ? 'plain' : plate}-${dim}-${c.look}`, x, y, 0, -1e5 + (x + y) * .01, c.group);
@@ -127,7 +128,7 @@ export function ground(s, plan) {
     }
     for (const [side, fx, fy] of [['x', x, y + 1], ['y', x + 1, y]]) if (!at(fx, fy)) {
       const v = roll('kerb', side, x, y);
-      kerbs.add(`${fx},${fy},${side}`), put(`kerb-${side}-${v < .16 ? 'rust' : v < .3 ? 'hatch' : 'plain'}`, fx, fy, 0, fx + fy + .6, c.group);
+      kerbs.add(`${fx},${fy},${side}`), kerb(`-${side}-${v < .16 ? 'rust' : v < .3 ? 'hatch' : 'plain'}`, fx, fy, fx + fy + .6, c.group);
     }
   }
   // The corners, where two walls meet and neither reaches.
@@ -135,13 +136,14 @@ export function ground(s, plan) {
   for (const k of walls) {
     const [x, y, side] = k.split(','), X = +x, Y = +y;
     if (side === 'y' && wallAt(X, Y, 'x') && !wallAt(X - 1, Y, 'y') && !wallAt(X, Y - 1, 'x')) put('post', X, Y, 0, X + Y - .3, at(X, Y).group);
-    if (side === 'x' && kerbs.has(`${X},${Y + 1},x`)) put('kerbpost', X - T, Y + 1, 0, X + Y + 1.3, at(X, Y).group);
-    if (side === 'y' && kerbs.has(`${X + 1},${Y},y`)) put('kerbpost', X + 1, Y - T, 0, X + Y + 1.3, at(X, Y).group);
+    if (side === 'x' && kerbs.has(`${X},${Y + 1},x`)) kerb('post', X - T, Y + 1, X + Y + 1.3, at(X, Y).group);
+    if (side === 'y' && kerbs.has(`${X + 1},${Y},y`)) kerb('post', X + 1, Y - T, X + Y + 1.3, at(X, Y).group);
   }
   for (const k of kerbs) {
     const [x, y, side] = k.split(','), X = +x + 1, Y = +y;
-    if (side === 'x' && kerbs.has(`${X},${Y - 1},y`)) put('kerbpost', X, Y, 0, X + Y + .7, at(X - 1, Y - 1)?.group);
+    if (side === 'x' && kerbs.has(`${X},${Y - 1},y`)) kerb('post', X, Y, X + Y + .7, at(X - 1, Y - 1)?.group);
   }
+  for (const p of [...feet.sort((p, q) => p[1] + p[2] - q[1] - q[2]), ...paths]) s.lay(...p);
   put(cog(key, looks).slice(3), GATE.x, GATE.y + GATE.h / 2, 0, GATE.x + GATE.y + 1.6);
 
   // What's in the rooms, and who.
@@ -158,10 +160,10 @@ export function ground(s, plan) {
   const box = [min(...U) - 16 - EDGE, min(...V) - HIGH - 46 - EDGE, max(...U) + 16 + EDGE, max(...V) + 28 + EDGE];
   plan.widen(-box[0] - s.left, -box[1] - s.top, box[2] - (s.w - s.left), box[3] - (s.h - s.top));
   const past = max(s.w, s.h * 2, 900);
-  s.bounds = [-past, -past / 2, s.w + past, s.h + past / 2].map(round), s.fade = {x: s.w / 2, y: s.h / 2, r: past * 1.5, at: f => min(1, max(0, (1 - f) * 2.4))}, s.outskirts = 'rgba(0,0,0,0)';
+  s.bounds = [-past, -past / 2, s.w + past, s.h + past / 2].map(round), s.fade = {x: s.w / 2, y: s.h / 2, r: past * 1.5, at: f => min(1, max(0, (1 - f) * 2.4))}, s.outskirts = 'rgba(0,0,0,0)', s.buried = true, s.dozes = true;
   s.land = (l, t, r, b) => {
     const out = [];
-    for (let i = floor(l / 64); i <= r / 64; i++) for (let j = floor(t / 64); j <= b / 64; j++) { const u = (i * 64 - s.left) / 16, v = (j * 64 - s.top) / 8; out.push({name: `wv-rock${floor(roll('rock', i, j) * 4)}`, x: (u + v) / 2, y: (v - u) / 2, z: 0}); }
+    for (let i = floor(l / 96); i <= r / 96; i++) for (let j = floor(t / 96); j <= b / 96; j++) { const u = (i * 96 - s.left) / 16, v = (j * 96 - s.top) / 8; out.push({name: `wv-rock${floor(roll('rock', i, j) * 4)}`, x: (u + v) / 2, y: (v - u) / 2, z: 0}); }
     return out;
   };
 

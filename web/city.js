@@ -107,7 +107,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked(), 
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in
-  const flying = own ? overhead(s, planeOf(key)) : () => [];  // it's only on the map that you can ride along
+  const flying = own && !s.buried ? overhead(s, planeOf(key)) : () => [];  // it's only on the map that you can ride along
   s.tick = dt => {
     if (hut) hut.spin();
     else s.center.roof.name = `${s.center.name}-roof-${turn(s)}`;

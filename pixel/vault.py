@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOOKS = ("on", "red", "calm", "off")
 HIGH, LOW, DEEP, THICK = 28, 7, 9, 6  # how high a back wall is and a front one, how far that goes down, and how thick both are, in sixteenths of a tile
 # What each light leaves of red, green and blue. What glows by itself isn't touched, as it's drawn in the colours of its state.
-LIGHT = {"on": (1, 1, 1), "red": (.98, .75, .48), "calm": (.62, .74, .68), "off": (.30, .35, .44), "hall": (.80, .84, .82)}
+LIGHT = {"on": (1, 1, 1), "red": (1, .84, .55), "calm": (.62, .74, .68), "off": (.30, .35, .44), "hall": (.80, .84, .82)}
 LAMP = {"on": ("cream", 2), "red": ("amber", 2), "calm": ("green", 1), "off": ("steel", 1), "hall": ("cream", 2)}
 GLOWS = [RAMPS[k][n] for k, n in (("green", 2), ("green", 3), ("amber", 2), ("amber", 3), ("cream", 2))]
 
@@ -160,14 +160,15 @@ def door(look, a, z, lean):
         return ("steel", 0) if a < 5 or a > 10 or z == HIGH - 6 else {"on": ("cream", 2), "red": ("amber", 2), "calm": ("green", 2), "off": ("steel", 1)}[look]
     if a in (1, 14) or z < 1:
         return ("steel", 0)
-    if 7 <= z <= 11:
-        worn = dice("stripe", a // 2, z) < .22
-        return ("steel", 1) if worn or (a + z) % 6 < 3 else ("must", 2)
+    if 8 <= z <= 13:
+        if z in (8, 13):
+            return ("steel", 0)
+        return ("wood", 0) if (a + z) % 7 < 3 else ("must", 1 if a > 10 and z < 11 else 2)  # stripes, worn at one corner
     if a in (7, 8):
         return ("steel", 0) if a == 7 else s(4)
-    if z in (16, 17) and a in (4, 5, 10, 11):
+    if z in (17, 18) and a in (4, 5, 10, 11):
         return ("steel", 0)
-    return s(2 if z > 11 else 1) if dice("dent", a // 3, z // 4) > .16 else ("rust", 1)
+    return ("wood", 2 if a in (2, 9) else 1)  # rusty all over
 
 
 def top(x, y, along, name=""):
@@ -212,8 +213,8 @@ def post(tall, low=0):
     return Solid().box(-t, -t, low, 0, 0, tall, skin).image()
 
 
-def kerb(kind, along):
-    """One tile of a front wall, low, so that you see in. It stands before the tile's edge, and its thick outside goes down into the rock."""
+def kerb(kind, along, foot=False):
+    """One tile of a front wall, low, so that you see in. It stands before the tile's edge. Its `foot` goes down into the rock, and is a picture of its own, as it lies under any floor nearby."""
     t = THICK
     outer = 1 if along == "x" else 2
 
@@ -234,16 +235,17 @@ def kerb(kind, along):
             else:
                 yield ("steel", 1)
     s = Solid()
-    return (s.box(0, 0, -DEEP, 16, t, LOW, skin) if along == "x" else s.box(0, 0, -DEEP, t, 16, LOW, skin)).image()
+    lo, hi = (-DEEP, 0) if foot else (0, LOW)
+    return (s.box(0, 0, lo, 16, t, hi, skin) if along == "x" else s.box(0, 0, lo, t, 16, hi, skin)).image()
 
 
-def kerbpost():
+def kerbpost(foot=False):
     t = THICK
 
     def skin(f, x, y, z):
         for a, b, c in zip(x, y, z):
             yield ("steel", 5) if f == 0 else ("steel", (4 if c == LOW - 1 else 2 if c > -DEEP + 1 else 0) - (f == 2 and c < LOW - 1 and c > -DEEP + 1))
-    return Solid().box(0, 0, -DEEP, t, t, LOW, skin).image()
+    return Solid().box(0, 0, -DEEP if foot else 0, t, t, 0 if foot else LOW, skin).image()
 
 
 # ---------- floors ----------
@@ -511,17 +513,13 @@ def core(part, busy=0, failed=False):
 # ---------- the rock ----------
 
 def rock(n):
-    """A patch of 64 by 64 of what's round the vault: dark, with specks, and the same light everywhere."""
-    im = Image.new("RGBA", (64, 64), (19, 18, 16, 255))
-    for k in range(230):
-        x, y, c = int(dice("rx", n, k) * 64), int(dice("ry", n, k) * 64), dice("rc", n, k)
-        im.putpixel((x, y), (*((27, 25, 22) if c < .45 else (13, 12, 11) if c < .9 else (40, 27, 21) if c < .95 else (38, 36, 31)), 255))
-        if c < .3:
-            im.putpixel(((x + 1) % 64, y), (25, 23, 20, 255))
-    for k in range(3):  # a stone here and there
-        x, y = 5 + int(dice("sx", n, k) * 50), 5 + int(dice("sy", n, k) * 50)
-        for i in range(4 + int(dice("sw", n, k) * 3)):
-            im.putpixel((x + i, y), (31, 29, 25, 255)), im.putpixel((x + i, y + 1), (25, 23, 20, 255)), im.putpixel((x + i, y + 2), (12, 11, 10, 255))
+    """A patch of 96 by 96 of what's round the vault: dark, with specks and a little rubble, and the same light everywhere."""
+    im = Image.new("RGBA", (96, 96), (19, 18, 16, 255))
+    for k in range(620):
+        x, y, c = int(dice("rx", n, k) * 96), int(dice("ry", n, k) * 96), dice("rc", n, k)
+        ink = (28, 26, 22) if c < .4 else (12, 11, 10) if c < .86 else (46, 27, 20) if c < .91 else (30, 34, 28) if c < .95 else (40, 37, 31)
+        for i in range(1 + (c < .12 or .4 < c < .55)):
+            im.putpixel(((x + i) % 96, y), (*ink, 255))
     return im
 
 
@@ -562,10 +560,10 @@ def make():
         for kind in PLAIN:
             add(f"wall-{along}-{kind}-hall", wall(kind, "hall", along))
         for kind in ("plain", "rust", "hatch"):
-            add(f"kerb-{along}-{kind}", kerb(kind, along))
+            add(f"kerb-{along}-{kind}", kerb(kind, along)), add(f"foot-{along}-{kind}", kerb(kind, along, True))
     for look in ("red", "calm", "off"):
         add(f"bed-{look}", sleeper(look))
-    add("post", post(HIGH)), add("kerbpost", kerbpost())
+    add("post", post(HIGH)), add("kerbpost", kerbpost()), add("footpost", kerbpost(True))
     for kind in ("grate", "grate2", "plate", "plate2", "plate3", "linex", "liney"):
         add(f"path-{kind}", (lit(grate(kind), "hall"), (16, 0)))
     for look in ("on", "red", "calm"):

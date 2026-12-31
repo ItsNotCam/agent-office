@@ -351,6 +351,8 @@ What a ground may set on `s`:
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
+| `s.dozes` | true if the biome's own pictures show which chat is asleep (`looks` has `off` for it), so that nothing is greyed |
+| `s.buried` | true for a city underground: no weather is drawn over it, and no plane flies there |
 | `s.gloom` | how dark what's round the city is, from 0 to 1, .42 unless said. `dim` on something in `s.things` or from `stand` is the same for that alone |
 | `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
 | `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
