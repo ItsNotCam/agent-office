@@ -4,9 +4,9 @@ import numpy as np
 from PIL import Image
 
 from tiles import keep
-from waste import WAYS, Rock, autumn, ball, bar, barrel, block, crater, dead, facing, massif, noise, outlined, peak, pole, pylon, shack, shoot, stall, tiers, tower, watertower, wheel, wreck
-from wastelife import bench, deckchair, drive, lovers, mossback, poker, saucepan, saucer, someone, dog, marcher, stargazer, station, umbrella, urn, windup, plant
-from wasteplaces import PAINTS, airliner, bigwheel, crops, haul, motorway, satellite, shutter, tent, tilted, washing, windpump
+from waste import Rock, autumn, ball, bar, barrel, block, crater, dead, facing, massif, noise, outlined, peak, pole, pylon, shack, shoot, stall, tiers, tower, watertower, wheel, wreck
+from wastelife import bench, deckchair, drive, lovers, mossback, poker, saucer, someone, marcher, stargazer, station, plant
+from wasteplaces import PAINTS, airliner, bigwheel, crops, motorway, satellite, shutter, tent, tilted, washing, windpump
 
 LOOKS = {"on": "open", "red": "ajar", "calm": "shut", "off": "asleep"}  # what the page calls how a chat is, and what the drawings do
 
@@ -36,7 +36,7 @@ def thing(name, lumps, lamps=(), outline=True, foot=(1, 1)):
 # ---------- shelters ----------
 
 DOOR, R = -16, 34                                                               # where the door stands from the middle of the mountain's foot, and how large it is
-SIZES = (1, 3, 5, 9, 14, 20)                                                    # from how many chats on a mountain is this large
+SIZES = (1, 5, 9, 14, 20)                                                    # from how many chats on a mountain is this large
 for n, k in enumerate(SIZES):
     c, rows = tiers(k)
     across, tall = 38 * c, 74 + 27 * (len(rows) - 1)
@@ -51,11 +51,10 @@ for look, state in LOOKS.items():
 
 # A house for each chat: three colours of tin, up to three rooms high, facing left or right. And those of a shanty town, which lean.
 for look, state in LOOKS.items():
-    for way in WAYS:
-        for p, paint in enumerate(PAINTS):
-            for tall in (1, 2, 3):
-                if (p + tall) % 2 or tall == 2:
-                    thing(f"ws-house{p}{tall}{way.lower()}-{look}", [l.put((0, 0, 0), way) for l in shack(p * 7 + tall, tall, paint, state)])
+    for p, paint in enumerate(PAINTS):
+        for tall in (1, 2, 3):
+            if (p + tall) % 2 or tall == 2:
+                thing(f"ws-house{p}{tall}-{look}", [l.put((0, 0, 0), "LR"[p % 2]) for l in shack(p * 7 + tall, tall, paint, state)])
     for k, (a, b, tall, paint) in enumerate(((.12, .05, 2, "wsrust"), (-.13, .03, 3, "wsteal"), (.07, -.04, 1, "wsred"), (-.08, .07, 2, "wswood"), (.13, 0, 3, "wsmust"))):
         thing(f"ws-hut{k}-{look}", [tilted(l, (0, 0, 0), a, b) for l in shack(k * 3 + 1, tall, paint, state, 24, 21)])
 
@@ -122,9 +121,6 @@ for i, r in enumerate((16, 26, 40)):                                            
 
 # ---------- who lives here ----------
 
-for i in range(4):
-    thing(f"ws-knight-{i}", saucepan(i)), thing(f"ws-moss-{i}", mossback(i)), thing(f"ws-windup-{i}", windup(i, i * np.pi / 4)), thing(f"ws-urn-{i}", urn(i))
-    thing(f"ws-wanderer-{i}", someone("wsochre", hat="wsrust", pack="wsteal", step=i)), thing(f"ws-dog-{i}", dog(i))
 for i in range(3):
     thing(f"ws-signal-{i}", marcher(0, i))
 thing("ws-moss-asleep", mossback(0, True)), thing("ws-stargazer", stargazer()), thing("ws-lovers", lovers()), thing("ws-gnomes", poker()), thing("ws-saucer", saucer())

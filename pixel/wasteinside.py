@@ -131,6 +131,27 @@ def sign(state, wide=WIDE, tall=TALL):
     return out
 
 
+def open_room(kind="desks", state="open", wide=WIDE, tall=TALL, deep=DEEP):
+    """A room as a doll's house shows it, without a lid or a front: a floor of grating, a back wall with a round top, padded in cream over a band of the room's own colour, a side wall with
+    a door in it, and a long lamp. How light it all is says how its chat is."""
+    more, own = LIGHT[state] * .75, PAINT[kind]
+    lamp = {"open": "wslight", "ajar": "wsamber", "shut": "wsglow", "asleep": "wsblack"}[state]
+
+    def skin(u, w, z, side):
+        back, left = side == 0, side == 3
+        a = np.where(back, u, w + 40)
+        seam = (z > 15) & ((np.mod(a, 13) < 1) | (np.abs(z - 26) < .5))
+        return [(back | left, "wscream", more - .5 - .5 * left), ((back | left) & seam, None, more - 1.1), ((back | left) & (z < 14), own, more - .3), ((back | left) & (np.abs(z - 14.4) < .9), "wsteel", more + .4),
+                (back & (np.abs(z - tall + 6) < 1.5) & (np.abs(u - wide / 2) < wide * .3), lamp, 1.2 if state == "open" else .4 if state == "ajar" else -1),
+                (left & (z < 25) & (np.abs(w + deep * .5) < 7.4), "wsteel", more + .3), (left & (z < 23) & (np.abs(w + deep * .5) < 5.6), "wsblack", 0)]
+    grate = lambda u, w, z, side: [(side == 4, "wscog", more + 1.1), ((side == 4) & ((np.mod(u, 10) < 1) | (np.mod(w, 10) < 1)), None, -.6), ((side != 4) & (np.mod(u + w, 14) < 1.6), "wsrust", 0)]
+    out = [block(-4, -deep - 3, -5, wide + 8, deep + 6, 5, "wsteel", skin=grate), barrel_of(-4, 0, wide + 8, tall, -deep - 3, -deep, "wsteel", bend=12, skin=skin),
+           Lump([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, .5, 1], [0, 0, -1]], [0, 4, 2, deep, tall - 2 - deep * .5, 0], "wsteel", skin=lambda u, w, z, side: skin(u, w, z, np.where(side == 0, 3, 9)))]
+    for l in out:
+        l.indoors, l.shadow = True, False
+    return out
+
+
 def nightlight(u=68, w=-30):
     """A small blue lamp for those asleep, and how it lies on them: (lumps, lamps)."""
     return [pole(u, w, 0, 1.6, 9, "wsteel", 8, indoors=True, shadow=False), ball(u, w, 11, 2.6, "wspanel", glow=True, lit=1)], [((u - 34, w + 20, 30), 62, .62, (120, 160, 235))]

@@ -2,6 +2,8 @@
 // sixteenths of a tile, x down to the right and y down to the left, as its sprites are in pixel/wasteland.py.
 import {dice} from '../../dice.js';
 import {rng} from '../../ground.js';
+import * as burrow from './burrow.js';
+import {ground} from './yard.js';
 
 const {PI, cos, floor, max, min, round, sin} = Math, TAU = 2 * PI;
 export const GATE = PI / 3;  // where a round place has its way in, seen from its middle
@@ -27,13 +29,13 @@ const TALL = [0, 1, 2, 3, 4].map(p => [1, 2, 3].filter(t => t === 2 || (p + t) %
 function houses(put, c, spots, looks, tallest = 3) {
   spots.forEach(([x, y, z], i) => {
     const p = floor(dice(`${c.key} paint ${i}`) * 5), all = TALL[p].filter(t => t <= tallest), tall = all[floor(dice(`${c.key} tall ${i}`) * all.length)];
-    put(`ws-house${p}${tall}${i % 2 ? 'l' : 'r'}-${looks[i]}`, x, y, z);
+    put(`ws-house${p}${tall}-${looks[i]}`, x, y, z);
   });
 }
 
 // ---------- a shelter in its mountain ----------
 
-const MOUNT = [1, 3, 5, 9, 14, 20], WIDE = [4, 4, 5, 5, 6, 7].map(c => c * 38), HIGH = [186, 188, 232, 262, 316, 384];
+const MOUNT = [1, 5, 9, 14, 20], WIDE = [4, 5, 5, 6, 7].map(c => c * 38), HIGH = [186, 232, 262, 316, 384];
 // Whatever needs somebody comes first, then whoever is at work.
 const whole = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off';
 const shelter = {
@@ -121,6 +123,9 @@ const shanty = {
   }},
 };
 
+// Close by, a shelter is its mountain cut open, and the others are a yard each.
+shelter.city = {plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
+for (const [name, kind] of Object.entries({crater, fair, settlement, shanty})) kind.city = {ground: ground(name)};
 export const kinds = {shelter, crater, fair, settlement, shanty};
 // Where the track from the road comes up to a place, as a tile from its middle.
 export const way = ({kind, size = 0}) => {

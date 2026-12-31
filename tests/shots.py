@@ -1,6 +1,7 @@
 """Pictures of every view of a biome, drawn by the page's own code and always the same way.
 
   python3 -B tests/shots.py WEB OUT --biome meadow [--all] [--only train city]      each view as OUT/<name>.png
+  python3 -B tests/shots.py WEB OUT --biome desert --weather storm [...]             the same in some weather
   python3 -B tests/shots.py WEB OUT --biome meadow --sheet out.png --title "..."     and one sheet of them, to show
   python3 -B tests/shots.py --same OUT_A OUT_B                                       whether two sets are the same, dot for dot
 """
@@ -13,7 +14,7 @@ LEAN = ["--disable-accelerated-2d-canvas", "--disable-gpu-compositing", "--js-fl
 VIEWS = [("map-10", "Map"), ("close", "Map, close by"), ("train", "From the train"), ("city", "City"), ("map-night", "Map at night"), ("close-night", "Close by at night"), ("train-night", "Train at night"), ("city-one", "City of one repo")]
 
 
-def take(web, out, biome, every, only):
+def take(web, out, biome, every, only, weather=None):
     done, said = threading.Event(), []
 
     class Page(http.server.SimpleHTTPRequestHandler):
@@ -38,7 +39,7 @@ addEventListener('error', e => tell(e.error?.stack ?? e.message)); addEventListe
             if self.path == "/shot.js":
                 return self.answer("text/javascript", open(HERE + "/shots.js", "rb").read())
             if self.path == "/ask":
-                return self.answer("application/json", json.dumps({"biome": biome, "all": every, "only": only}).encode())
+                return self.answer("application/json", json.dumps({"biome": biome, "all": every, "only": only, "weather": weather}).encode())
             if self.path == "/done":
                 self.answer("text/plain", b"")
                 return done.set()
@@ -116,11 +117,11 @@ def same(a, b):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("paths", nargs="*"), p.add_argument("--biome", default="meadow"), p.add_argument("--all", action="store_true"), p.add_argument("--only", nargs="*"), p.add_argument("--sheet"), p.add_argument("--title"), p.add_argument("--same", action="store_true")
+    p.add_argument("paths", nargs="*"), p.add_argument("--biome", default="meadow"), p.add_argument("--all", action="store_true"), p.add_argument("--only", nargs="*"), p.add_argument("--weather"), p.add_argument("--sheet"), p.add_argument("--title"), p.add_argument("--same", action="store_true")
     a = p.parse_args()
     if a.same:
         same(*a.paths)
-    take(a.paths[0], a.paths[1], a.biome, a.all, a.only)
+    take(a.paths[0], a.paths[1], a.biome, a.all, a.only, a.weather)
     if a.sheet:
         sheet(a.paths[1], a.sheet, a.title or a.biome)
     print(f"{len(os.listdir(a.paths[1]))} pictures in {a.paths[1]}")
