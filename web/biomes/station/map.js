@@ -19,7 +19,7 @@ export const shining = art => ({...art, draw(c, scene, hour) {
 
 // Where something may drift: well clear of every wheel and of the cable, the roomiest spots first and far from each other.
 function rooms({W, H, tile, edge, wheels, line}, many) {
-  const r = rng('station drift'), out = [], far = (x, y) => min(...wheels.map(w => hypot(w.x - x, w.y - y) - w.out), ...line.filter((_, n) => n % 12 === 0).map(p => hypot(p[0] - x, p[1] - y)));
+  const r = rng('station drift'), out = [], far = (x, y) => min(...wheels.map(w => hypot(w.x - x, w.y - y) - (w.rings.at(-1)?.out ?? w.hub)), ...line.filter((_, n) => n % 12 === 0).map(p => hypot(p[0] - x, p[1] - y)));
   const all = Array.from({length: 500}, () => { const u = r() * W, v = r() * H, [x, y] = tile(u, v); return {x, y, u, v, room: edge(u, v) < .9 ? 0 : min(5, far(x, y))}; }).filter(p => p.room > 2.6).sort((p, q) => q.room - p.room);
   for (const p of all) if (out.length < many && !out.some(q => hypot(q.u - p.u, (q.v - p.v) * 1.6) < 520)) out.push({...p, turn: r() * TAU, from: r() * 60});
   return out;

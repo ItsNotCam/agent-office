@@ -2,7 +2,7 @@
 import {BAYER, STAGE, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
 import {INKS, cloud, coarse, pick} from './nebula.js';
-import {DOWN, drawn, grown, plain, plan, radius, reach} from './wheel.js';
+import {below, drawn, grown, plain, plan, radius, reach} from './wheel.js';
 
 const {abs, floor, hypot, max, min, round} = Math;
 export const CABLE = 15;  // pixels from the floor of a capsule up to the cable it hangs from
@@ -21,7 +21,7 @@ export const land = {...meadow.land, shape, shore: false, sunk: 0, cut: false, r
 // ---------- the decks ----------
 
 // What the ground of a wheel looks like, for those who are asleep and those who aren't: plain deck, its seams, the edge, the road and the dashes on it. The hub is of the dirt's colour.
-const PAVING = [[0x6b5f6e, 0x5e5364, 0x8c7c84, 0x292a44, 0x3f6078], [0xc9b199, 0xb79f8d, 0xf5dfb9, 0x3b3d58, 0x62dbe6]], HUBS = 0x5d5f74;
+export const PAVING = [[0x6b5f6e, 0x5e5364, 0x8c7c84, 0x292a44, 0x3f6078], [0xc9b199, 0xb79f8d, 0xf5dfb9, 0x3b3d58, 0x62dbe6]], HUBS = 0x5d5f74;
 function* streets(land, take, {asleep, awake, dirt}) {
   const {W, H, at, wheels, awake: lively} = land, flat = take(Uint8Array, W * H);
   for (const w of wheels) {
@@ -39,7 +39,7 @@ const STEEL = [0x3a3c52, 0x9da1b5, 0xd3d6e0, 0x7b7e94].map(rgb);
 function over(c, land) {
   const {W, H, at, edge, field, green, wheels = [], awake, line, run} = land;
   for (const w of wheels) {
-    const [wide, high] = reach(w), [u, v] = at(w.x, w.y).map(round), l = max(0, u - wide), t = max(0, v - high), r = min(W, u + wide + 1), b = min(H, v + high + DOWN + 1);
+    const [wide, high] = reach(w), [u, v] = at(w.x, w.y).map(round), l = max(0, u - wide), t = max(0, v - high), r = min(W, u + wide + 1), b = min(H, v + high + below(w) + 1);
     if (r <= l || b <= t) continue;
     const image = c.getImageData(l, t, r - l, b - t), d = image.data, lit = w.key === null || !!awake?.has(w.key);
     drawn(w, lit, (i, j, ink, colour) => {
@@ -64,11 +64,11 @@ function over(c, land) {
   c.globalAlpha = 1;
 }
 // A few stars, the larger with four points. None may be taken for a window, so they keep away from the wheels.
-function stars(c, {W, H, tile, edge, wheels = []}) {
+export function stars(c, {W, H, tile, edge, wheels = []}) {
   const r = rng('station stars');
   for (let n = 0, many = W * H / 26000; n < many; n++) {
     const u = floor(r() * W / 2) * 2, v = floor(r() * H / 2) * 2, luck = r(), [x, y] = tile(u, v), big = luck > .9;
-    if (wheels.some(w => hypot(w.x - x, w.y - y) < w.out + 2.5)) continue;
+    if (wheels.some(w => hypot(w.x - x, w.y - y) < (w.rings.at(-1)?.out ?? w.hub) + 2.5)) continue;
     c.globalAlpha = edge(u, v) * (big ? .95 : .3 + luck * .5), c.fillStyle = luck > .5 ? '#ffe3ad' : '#c5c4ee', c.fillRect(u, v, 2, 2);
     if (big) { c.globalAlpha *= .6; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) c.fillRect(u + a, v + b, 2, 2); }
   }

@@ -196,12 +196,35 @@ s = Sprite("stn-low-tanks", (3, 3)).box(2, 2, 0, 38, 38, 1.6, "stdeck", lit=-1) 
 for x, y, r, h in ((12, 12, 8.4, 15), (30, 12, 7, 11), (12, 30, 7, 11), (30, 30, 7.6, 13)):
     s.tube(x, y, 1.6, r, h, "stdeck", lambda f, a, b, z: -1 * (np.floor(z) % 5 == 4), 0).tube(x, y, 1.6 + h, r * .6, 2, "sthull", lit=1)
 keep(s)
-circle = lambda f, x, y, z: np.where(np.abs(np.hypot(x - 21, y - 21) - 14) < 1, 4, 0)
-s = Sprite("stn-low-pad", (3, 3)).box(0, 0, 0, 42, 42, 2, "stdeck", lit=0).box(2, 2, 2, 38, 38, .2, "sthull", circle, -1, line=False)
-s.ball(21, 21, 7, 11, "stcream", ry=4.4, rz=4, lit=-1).ball(28, 21, 8.4, 3.6, "stslate", ry=3, rz=2.6, lit=-1).box(10, 9, 6, 9, 24, 1.4, "stcream", lit=-1).box(10, 8, 6, 9, 3, 1.6, "storange", lit=0).box(10, 31, 6, 9, 3, 1.6, "storange", lit=0).box(8, 20, 9, 7, 1.6, 7, "storange", lit=0)
-for x, y in ((2.4, 2.4), (38.4, 2.4), (2.4, 38.4), (38.4, 38.4)):
-    s.dot(x, y, 3, "amber", 5)
-keep(s)
+
+
+def pad(name, at, half):
+    """Where the shuttles land, with one that's in."""
+    lo, mid = at - half, at
+    circle = lambda f, x, y, z: np.where(np.abs(np.hypot(x - mid, y - mid) - half * .68) < 1, 4, 0)
+    s = Sprite(name, (3, 3)).box(lo, lo, 0, 2 * half, 2 * half, 2, "stdeck", lit=0).box(lo + 2, lo + 2, 2, 2 * half - 4, 2 * half - 4, .2, "sthull", circle, -1, line=False)
+    s.ball(mid, mid, 7, 11, "stcream", ry=4.4, rz=4, lit=-1).ball(mid + 7, mid, 8.4, 3.6, "stslate", ry=3, rz=2.6, lit=-1).box(mid - 11, mid - 12, 6, 9, 24, 1.4, "stcream", lit=-1)
+    s.box(mid - 11, mid - 13, 6, 9, 3, 1.6, "storange", lit=0).box(mid - 11, mid + 10, 6, 9, 3, 1.6, "storange", lit=0).box(mid - 13, mid - 1, 9, 7, 1.6, 7, "storange", lit=0)
+    for x, y in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        s.dot(mid + x * (half - 2.6), mid + y * (half - 2.6), 3, "amber", 5)
+    keep(s)
+
+
+pad("stn-low-pad", 21, 21), pad("stn-pad", 24, 30)
+
+
+# ---------- on the decks of a city ----------
+
+s = Sprite("stn-park", (3, 3))
+garden(s)
+s.box(-4, 21, 2, 56, 6, .2, "stcream", lit=-1, line=False).box(21, -4, 2, 6, 56, .2, "stcream", lit=-1, line=False).tube(24, 24, 2, 7, 1.6, "stcream", lit=0).tube(24, 24, 3.6, 5.4, .2, "sky", lit=1)
+for x, y, r in ((4, 4, 5), (12, 3, 3.6), (43, 5, 4.6), (5, 42, 4.6), (12, 12, 3.4), (44, 44, 4.8), (36, 46, 3.4), (47, 34, 3.4), (34, 8, 3.2), (8, 33, 3.2)):
+    tree(s, x, y, r)
+keep(s.box(31, 28.5, 2, 9, 2, 1.6, "wood", lit=1).box(28.5, 14, 2, 2, 8, 1.6, "wood", lit=1))
+keep(Sprite("stn-lamp").box(7.4, 7.4, 0, 1.2, 1.2, 11, "sthull", lit=0).ball(8, 8, 12.4, 1.8, "amber", lit=1).dot(8, 8, 13, "amber", 5))
+s = Sprite("stn-planter").box(2, 4, 0, 12, 8, 3, "stcream", lit=-1)
+keep(s.ball(5, 8, 5, 3, "leaf", lit=0).ball(10.4, 8, 5.4, 3.4, "leaf", lit=-1))
+keep(Sprite("stn-boxes").box(2, 3, 0, 6, 6, 5, "storange", lit=-1).box(9, 5, 0, 5, 5, 4, "stteal", lit=-1).box(3, 4, 5, 4.4, 4.4, 3.6, "stdeck", lit=1))
 
 
 # ---------- who walks about ----------
