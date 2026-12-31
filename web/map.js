@@ -241,12 +241,12 @@ function* works({rail, hung, land, hills}) {
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
-function* overhead(rail, land, still, spot) {
+export function* overhead(rail, land, still, spot) {
   const {long} = rail, {track, high} = land, {SIDE, beam, behind, posts, pylon} = monorail, many = Math.round(long);
   const where = d => { const [x, y] = along(rail, d), a = along(rail, d - .5), b = along(rail, d + .5); return {x, y, z: track(d), way: Math.atan2(b[1] - a[1], b[0] - a[0])}; };
   for (let n = 0; n < many; n++) {
-    const d = (n + .5) * long / many, p = spot(d, .5), half = long / many / 2;
-    if (p) still.push({...beam(where, d + Math.max(-half, p.lo / 16), d + Math.min(half, p.hi / 16)), order: p.order + p.over});
+    const d = (n + .5) * long / many, half = long / many / 2, p = spot(d, half), from = p && d + Math.max(-half, p.lo / 16), to = p && d + Math.min(half, p.hi / 16);
+    if (p && to - from > 1e-6) still.push({...beam(where, from, to), order: p.order + p.over});  // nothing is left of one that ends right at a tunnel
     if (n % 8 === 7) yield;
   }
   for (const d of posts(rail)) {
@@ -259,7 +259,7 @@ function* overhead(rail, land, still, spot) {
 const wet = ({field, pond, at}, x, y) => field(pond, ...at(x, y)) > 0;
 // Says for something at `d` tiles along the line, and `half` as long as given: where it is, which way it goes, when it's drawn, and what shows of
 // it, as it may be on its way into a tunnel. `over` is how much later to draw what's right above it. Null when a mountain hides it.
-function running(rail, track, platforms, holes) {
+export function running(rail, track, platforms, holes) {
   const {long} = rail, at = d => along(rail, d);
   return (d, half) => {
     const [x, y] = at(d), a = at(d - .5), b = at(d + .5), stop = platforms.find(t => far(t.at, [x, y]) < 3.6);

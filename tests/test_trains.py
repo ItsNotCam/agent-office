@@ -73,11 +73,32 @@ try {
 } catch (e) { say(e.stack); }
 """
 
+# The beam is laid in parts of about a tile. It goes on right up to a tunnel, wherever along a part the mouth is.
+BEAM = """
+import {overhead, running} from '/map.js';
+const step = .2, track = () => 0, land = {track, high: () => 0, sunk: 0, field: () => -1, at: () => [0, 0]};
+try {
+  for (let N = 150; N < 156; N++) for (let from = 40; from < 46; from++) {
+    const long = N * step, turn = k => k / N * 2 * Math.PI, line = Array.from({length: N}, (_, k) => [Math.cos(turn(k)) * long / 2 / Math.PI, Math.sin(turn(k)) * long / 2 / Math.PI]);
+    const name = `${N} steps, a tunnel from ${from}`, rail = {line, long, step, stops: [{at: 0}], bores: [{from, to: from + 30}]}, still = [], part = long / Math.round(long);
+    [...overhead(rail, land, still, running(rail, track, [], [{from: from * step, deep: 30 * step, ends: [0, 0]}]))];
+    if (!still.every(f => [f.x, f.y, f.z, f.order].every(Number.isFinite))) say(`${name}: a part of the beam is nowhere`);
+    // Those that show at all, of which the last ones may be cut short.
+    const ends = Array.from({length: Math.round(long)}, (_, k) => [k * part, (k + 1) * part]).filter(([a, b]) => Math.min(b, from * step) - a > 1e-6 || b - Math.max(a, (from + 30) * step) > 1e-6);
+    const parts = still.filter(f => !f.bare).length;
+    if (parts !== ends.length) say(`${name}: ${parts} parts of the beam and not ${ends.length}`);
+  }
+} catch (e) { say(e.stack); }
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class TrainsTest(unittest.TestCase):
     def test_a_type_is_kept_and_shown(self):
         result(self, START + CHOICE + END)
+
+    def test_the_beam_goes_on_up_to_a_tunnel(self):
+        result(self, START + BEAM + END)
 
     def test_the_view_from_a_futuristic_train(self):
         result(self, START + FUTURISTIC + CAB + END)
