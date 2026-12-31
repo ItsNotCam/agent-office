@@ -411,17 +411,13 @@ stall(s, 23, 13)
 for x, y in ((19, 32), (20, 37), (37, 25)):
     jar(s, x, y, 0)
 keep(s)
-# A house round its own court, with a pool and a palm in it.
+# A house round its own court, with a pool in it.
 s = Sprite("dz-low-riad", (3, 3))
 house(s, 0, 0, 40, 9, 15, "dzmud", 22, 180)
 house(s, 0, 9, 9, 22, 13, "dzmud", 23, 180)
 house(s, 31, 9, 9, 22, 13, "dzmud", 24, 180)
 house(s, 0, 31, 40, 9, 10, "dzmud", 25, 180, door=True)
 s.box(14, 14, 0, 12, 12, 1.4, "dzmud", lit=1).box(16, 16, 1.4, 8, 8, .2, "dzsage", lit=-1, line=False)
-s.box(27, 27, 0, 1.4, 1.4, 16, "dzwood", lit=1, line=False)
-for dx, dy, z in ((-4, 0, 16), (4, 0, 16), (0, -4, 17), (0, 4, 16), (-3, -3, 18), (3, 3, 17)):
-    s.ball(27.7 + dx, 27.7 + dy, z, 3.4, "dzleaf", lit=0, rz=1.3)
-s.ball(27.7, 27.7, 19, 2.8, "dzleaf", lit=1, rz=1.6)
 keep(s)
 # Four small houses, huddled: two with domes, one with a ladder to its roof.
 s = Sprite("dz-low-houses", (3, 3))
