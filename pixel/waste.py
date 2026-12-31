@@ -216,6 +216,21 @@ def crag(u, w, z, wide, deep, tall, seed, ramp="wsrock", lean=.16, sides=8, peak
     return Lump(ns, ds, ramp, skin=skin or strata(seed), **k)
 
 
+def peak(u, w, wide, deep, tall, seed, sides=6, behind=None, **k):
+    """A mountain top in a few large flat planes that lean towards one another, with a steep foot. No two of them reach the same height, so that they meet in a ridge.
+    `behind` cuts it off in front, along a steep face there."""
+    g = np.random.default_rng(seed)
+    a = (np.arange(sides) + g.uniform(-.28, .28, sides)) * 2 * np.pi / sides + g.uniform(0, 1)
+    r = np.hypot(np.cos(a) * wide / 2, np.sin(a) * deep / 2)
+    n = np.stack([np.cos(a), np.sin(a), r / (tall * g.uniform(.96, 1.3, sides))], 1)
+    b = a + g.uniform(.2, .8, sides)
+    foot = np.stack([np.cos(b), np.sin(b), g.uniform(.15, .4, sides)], 1)
+    q = np.hypot(np.cos(b) * wide / 2, np.sin(b) * deep / 2) * g.uniform(.74, .9, sides)
+    here = np.array([u, w, 0])
+    more = [] if behind is None else [[0, 1, .06]]
+    return Lump([[0, 0, -1], *n, *foot, *more], [2, *(r + n @ here), *(q + foot @ here), *([behind] if more else [])], "wsrock", **k)
+
+
 def strata(seed=0, tall=30):
     """What the rock is made of: a few broad, uneven layers, a little darker or lighter, and long cracks. Quiet, so that the entrance comes first."""
     def f(p):
@@ -596,6 +611,32 @@ def tiers(n):
     return c, [k for k in out if k]
 
 
+def massif(left, right, tall, seed=0, more=0, dim=0):
+    """The mountain of a vault, whose foot runs from `left` to `right`: a calm face up to `tall` for the door and the windows, peaks of different heights behind it,
+    and ridges and a ledge on its right side. `more` is how many peaks stand beside them, so that a large one is a small range. Returns the rock, the face first, and what's on it."""
+    g = np.random.default_rng(seed + 40)
+    wide, mid = right - left, (left + right) / 2
+    k = {"line": True, "lit": dim}
+    planes = [([0, 1, .06], (0, 4, 0)), ([1, .22, .2], (right + 14, 0, 0)), ([-1, .3, .16], (left - 16, 0, 0)), ([0, -1, .1], (0, -wide * .3, 0)), ([0, 0, -1], (0, 0, -2)),
+              ([-.16, 1.7, 1], (mid, -2, tall + 10)), ([.95, .3, 1], (right - wide * .12, 0, tall + 4)), ([-.9, .3, 1], (left + wide * .1, 0, tall + 4))]
+    rock = [Lump([n for n, _ in planes], [np.dot(n, q) for n, q in planes], "wsrock", line=False, lit=dim)]
+    high = tall + 16 + wide * .12
+    for n, (u, a, b, h, off) in enumerate(((.05, 1.02, 1., 1.52, 30), (-.3, .66, .7, 1.2, 6), (.33, .7, .7, 1.26, 8), (.04, .5, .5, 1.12, 0), (-.16, .9, .9, 1.42, 90))):   # they rise from the upper edge of the face
+        h *= high * g.uniform(.95, 1.06)
+        rock.append(peak(mid + (u + g.uniform(-.03, .03)) * wide, -b * wide / 2 * max(1 - tall / h, 0) - off, a * wide, b * wide, h, seed * 13 + n, behind=3.4, **k))
+    for n, (u, w, a, b, h) in enumerate(((.5, -.4, .34, .34, .62), (.56, -.56, .5, .5, .9))):   # ridges down the right side
+        rock.append(peak(mid + u * wide, w * wide, a * wide, b * wide, h * high * g.uniform(.94, 1.06), seed * 13 + n + 10, **k))
+    for n, (u, a, b, h, off) in enumerate(((.84, .72, .7, .86, 30), (-.62, .6, .6, .8, 60), (.5, .9, .8, 1.3, 150), (-.5, .8, .8, 1.16, 150), (1.16, .6, .6, .62, 70))[:more]):   # and the range
+        rock.append(peak(mid + u * wide, -b * wide / 2 - off, a * wide, b * wide, h * high * g.uniform(.94, 1.06), seed * 13 + n + 20, **k))
+    # a ledge with a bush and a vent of the vault's
+    u, w, z = right + 18, -34, 40
+    rock.append(Lump([[1, .2, .12], [-1, 0, 0], [0, 1, .3], [0, -1, .3], [0, 0, 1], [0, 0, -1], [1, 1, 0]], [u + 15 + .2 * w + .12 * z, -(u - 30), w + 17 + .3 * z, -w + 17 + .3 * z, z, 2, u + w + 24], "wsrock", **k))
+    grey = -1 if dim else 0
+    on = [l.put((u + 2, w + 8, z)) for l in dead(seed, 15)] + [l.put((u + 5, w - 8, z)) for l in (pole(0, 0, 0, 3.4, 8, "wsteel", 8, lit=grey), pole(0, 0, 8, 5, 2.4, "wsteel", 8, lit=.6 + grey, taper=2))]
+    on += [l.put((right + 34, 4, 0)) for l in dead(seed + 1, 17)] + [l.put((left - 26, -4, 0)) for l in dead(seed + 2, 13)]
+    return rock, on
+
+
 def mountain(states, number="12", seed=0, r=25, together=(), across=52, up=43):
     """A vault city as the map shows it: one mountain with its one door and a window for each chat. It grows with them, from a crag to a massif, while its door keeps its size.
     `together` are pairs of neighbours that belong together. The middle of its foot is at 0, 0. Returns its lumps, its lamps and where each window is."""
@@ -614,15 +655,10 @@ def mountain(states, number="12", seed=0, r=25, together=(), across=52, up=43):
     at = lamp_of(door, r)
     if at and not rest:
         lamps.append((np.array((du, 0, 0)) + at[0], *at[1:]))
-    g = np.random.default_rng(seed + 40)
-    top = tall + 26 + wide * .1
-    planes = [([0, 1, .06], (0, 4, 0)), ([1, .3, .22], (-left + 24, 0, 0)), ([-1, .35, .16], (left - 16, 0, 0)), ([0, -1, .1], (0, -wide * .55, 0)), ([0, 0, -1], (0, 0, -2)),
-              ([-.25, .5, 1], (0, -6, top)), ([.7, .2, 1], (-left * .5, 0, top - 8)), ([-.8, .2, 1], (left * .6, 0, top - 20))]
-    rock = [Lump([n for n, _ in planes], [np.dot(n, q) for n, q in planes], "wsrock", skin=strata(seed + 3), line=False, lit=dim)]
-    for u, w, a, b, h, l in ((.1, -.42, .95, .62, 1.42, .34), (-.34, -.5, .6, .55, 1.12, .34)):
-        rock.append(crag(u * wide, w * wide - 6, -2, a * wide, b * wide, h * top * g.uniform(.94, 1.06), seed * 7 + int(h * 10), lean=l, peak=.5, line=False, lit=dim))
+    rock, plants = massif(left, -left, tall, seed, c - 4 + len(rows) // 2, dim)
     hole = [c_.put((du, 0, 0)) for c_ in opening(r)]
-    out += [l.cut(*hole) if i == 0 else l for i, l in enumerate(rock)]
+    out += [l.cut(*hole) for l in rock]
+    out += plants
     for (u, w, z), state in zip(spots, states):
         out += [l.put((u, w, z)) for l in lookout(state)]
         if state in ("open", "ajar"):
@@ -858,7 +894,7 @@ def crater(r=150, seed=5, gate_at=np.pi / 4, rings=2):
     return [bowl] + scrapwall(r, seed, gate_at)
 
 
-def scrapwall(r=150, seed=5, gate_at=np.pi / 4, tall=1.):
+def scrapwall(r=150, seed=5, gate_at=np.pi / 4, tall=1., gate=True):
     """A round wall of scrap, lower towards us, with a gate."""
     out = []
     g = np.random.default_rng(seed)
@@ -875,6 +911,8 @@ def scrapwall(r=150, seed=5, gate_at=np.pi / 4, tall=1.):
                    .put((np.cos(a) * (r + 8), np.sin(a) * (r + 8), 0), facing(a)))
         if i % 3 == 0:
             out.append(bar((np.cos(a) * (r + 4), np.sin(a) * (r + 4), 0), (np.cos(a) * (r + 4), np.sin(a) * (r + 4), high + 7), 1.3, "wsteel"))
+    if not gate:
+        return out
     # the gate: two posts, a beam with lamps, and doors of two old wings, drawn up
     way = facing(gate_at)
     m = (np.cos(gate_at) * (r + 8), np.sin(gate_at) * (r + 8), 0)
@@ -980,10 +1018,10 @@ def camp(states, seed=0):
     r = (46, 104, 172)[size]
     out, lamps = [l for l in fire()] if size < 2 else [], [(np.array((0, 0, 9.)), 60, .9, (255, 150, 60))] if size < 2 else []
     if size:
-        out += scrapwall(r, seed + 9, np.radians(78), .62) if size == 2 else fence(r, np.radians(78))
+        out += scrapwall(r, seed + 9, np.radians(78), .62, gate=False) + buses(r + 8, np.radians(78)) if size == 2 else fence(r, np.radians(78))
         out += [l.put((np.cos(a) * (r - 6), np.sin(a) * (r - 6), 0)) for a in ([np.radians(-20)] if size == 1 else [np.radians(-20), np.radians(112)]) for l in tower()]
     if size == 2:
-        out += boiler()
+        out += watertower()
         for a, c in ((20, "wsred"), (75, "wsteal"), (130, "wsmust"), (320, "wsteal")):
             q = np.array((np.cos(np.radians(a)) * 44, np.sin(np.radians(a)) * 44, 0))
             out += [l.put(q, "L" if a % 20 else "R") for l in stall(0, c)]
@@ -999,6 +1037,27 @@ def camp(states, seed=0):
             lamps += [(p + np.array((0, 20, 14.)) @ WAYS[way], 48, much)] if (much := {"open": .8, "ajar": .56, "shut": .2, "asleep": 0}[states[i]]) else []
             i += 1
     return out, lamps, r
+
+
+def bus(paint="wsmust"):
+    """An old bus on flat tyres, its long side to us."""
+    side = lambda u, w, z, s: [((s == 2) & (z > 9) & (z < 15) & (np.mod(u + 22, 8) > 1.6), "wsblack", 1), ((s == 2) & (z > 6) & (z < 7.4), "wscream", 0), ((s == 0) & (z > 9) & (z < 16) & (np.abs(w) < 5), "wsblack", 1), ((s < 4) & (noise(np.floor(u / 5), np.floor(z / 4), 7) > .84), "wsrust", 0)]
+    return [block(-22, -7, 2.4, 44, 14, 15, paint, skin=side), block(-21, -6, 17.4, 42, 12, 2, "wscream", lit=-.4), *[wheel(u, 3, 3.4, 5.6, 2.4, "wsblack", 10, lit=.6) for u in (-14, 13)], ball(22, 4, 5.6, 1.4, "wslight"), ball(22, -4, 5.6, 1.4, "wslight")]
+
+
+def buses(r, gate_at):
+    """A gate of two old buses with a walk of planks from roof to roof, and a lamp at each end."""
+    out = [l.put((s * 41, 6, 0)) for s, c in ((-1, "wsmust"), (1, "wsteal")) for l in bus(c)]
+    out += [block(-42, 2, 19.4, 84, 9, 2, "wswood", lit=1, skin=lambda u, w, z, s: [((s == 4) & (np.mod(u, 5) < 1), None, -1)]), bar((-42, 10.6, 28), (42, 10.6, 28), .8, "wsrust"), *[bar((u, 10.6, 21), (u, 10.6, 28), .7, "wsrust") for u in np.linspace(-41, 41, 8)]]
+    out += [l for s in (-1, 1) for l in (bar((s * 21, 11, 21), (s * 21, 11, 35), .8, "wsteel"), ball(s * 21, 11, 36.6, 2.7, "wslight", glow=True))]
+    return [l.put((np.cos(gate_at) * r, np.sin(gate_at) * r, 0), facing(gate_at)) for l in out]
+
+
+def watertower(tall=46):
+    """A round tank of red and cream on four long legs, with a pointed lid."""
+    legs = [bar((a * 13, b * 13, 0), (a * 9, b * 9, tall), 1.4, "wsteel") for a in (-1, 1) for b in (-1, 1)] + [bar((-13 + 4 * t, 13 - 4 * t, tall * t), (13 - 4 * t, 13 - 4 * t, tall * (t + .3)), .7, "wsteel") for t in (.1, .5)] + [bar((13 - 4 * t, -13 + 4 * t, tall * t), (13 - 4 * t, 13 - 4 * t, tall * (t + .3)), .7, "wsteel") for t in (.1, .5)]
+    band = lambda u, w, z, s: [((z > tall + 9) & (z < tall + 16), "wscream", 0), ((s > 1) & (noise(s, np.floor(z / 6), 4) > .8), "wsrust", 0)]
+    return legs + [pole(0, 0, 0, 2, tall, "wsrust", 8), pole(0, 0, tall, 16, 2, "wsteel", 14, lit=.4), pole(0, 0, tall + 2, 14, 20, "wsred", 14, skin=band), pole(0, 0, tall + 22, 15, 9, "wsteel", 14, taper=13, lit=.4), ball(0, 0, tall + 32, 1.8, "wsred", glow=True, lit=1)]
 
 
 def fence(r, gate_at):

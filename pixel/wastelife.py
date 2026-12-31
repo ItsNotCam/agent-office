@@ -33,13 +33,18 @@ def dog(step=0, coat="wsochre"):
 
 
 def armour(step=0):
-    """Someone in a suit of plate that shakes the ground: very wide shoulders, a small helmet with a lit slit, and tanks on its back."""
-    s, out = 2.4 * np.sin(np.pi / 2 * step), []
+    """Someone in a heavy suit of plate that shakes the ground: a barrel of a chest under a high collar, and out of it a helmet with two round lenses that glow and a hose to the
+    chest. Broad plates on the shoulders, thick legs, tanks on its back."""
+    s, out = 2.6 * np.sin(np.pi / 2 * step), []
     for e, a in ((-1, s), (1, -s)):
-        out += [bar((0, e * 3.4, 13), (a, e * 3.6, 4), 3, "wscog", r2=3.6, sides=8, lit=1), block(a - 3.4, e * 3.6 - 3.2, 0, 8, 6.4, 4, "wscog", lit=1), ball(a * .5 + 1.6, e * 3.5, 9, 2.6, "wsteel"),
-                ball(0, e * 8, 24, 5, "wsteel", 4.4, 4.2, lit=.4), bar((0, e * 9, 22), (3, e * 9.6, 13), 2.6, "wscog", r2=3.2, sides=8, lit=1), ball(3.6, e * 9.6, 11.4, 2.7, "wsteel")]
-    return out + [pole(0, 0, 11, 6.6, 6, "wscog", 8, lit=1), pole(0, 0, 16, 8, 9, "wsteel", 8, taper=1), pole(1, 0, 25, 4, 5.6, "wsteel", 8, taper=1, lit=.4), block(3.6, -2.6, 27, 1.6, 5.2, 1.7, "wsmust", glow=True, lit=1),
-                  bar((-8, -3, 15), (-8, -3, 26), 2.3, "wsrust"), bar((-8, 3, 15), (-8, 3, 26), 2.3, "wsrust")]
+        out += [bar((0, e * 4, 15), (a, e * 4.6, 5), 2.7, "wscog", r2=4.2, sides=8, lit=1.4), block(a - 3.6, e * 4.6 - 3.6, 0, 9.4, 7.2, 3.8, "wsteel"), ball(a * .5 + 2.4, e * 4.3, 10.4, 2.3, "wsteel", lit=.6),
+                Lump([[0, e, .55], [0, -e, 0], [1, 0, .25], [-1, 0, .25], [0, 0, -1], [0, 0, 1]], [13.6 + 25 * .55, -5.4, 5 + 6, 5 + 6, -22, 29.6], "wsteel", lit=.5),
+                bar((0, e * 10.6, 23), (2.4 - a, e * 11.4, 15), 2, "wscog", r2=3.1, sides=8, lit=1.4), bar((2.4 - a, e * 11.4, 13), (3.4 - a, e * 11.4, 10), 3.2, "wsteel", r2=2.4, sides=8)]
+    out += [pole(0, 0, 13, 5.4, 4, "wscog", 8, lit=1), pole(0, 0, 16.6, 6.2, 10.4, "wsteel", 8, taper=-1.6), pole(0, 0, 27, 6, 3, "wscog", 10, taper=-.6, lit=1)]
+    out += [pole(.6, 0, 28, 4.6, 6, "wsteel", 10, lit=1), ball(.6, 0, 34, 4.6, "wsteel", rz=2.6, lit=.8), block(3.4, -3.6, 29, 2, 7.2, 5, "wsblack", lit=.4)]
+    out += [bar((5.2, e * 1.9, 32), (6.2, e * 1.9, 32), 1.35, "wsmust", 10, glow=True, lit=1, line=False) for e in (-1, 1)]
+    out += [bar((5, 0, 29.4), (7.4, 0, 29), 1.7, "wsteel", 8, lit=.6), bar((7, .6, 28.6), (8.6, 2.6, 24), 1.1, "wsrust"), bar((8.6, 2.6, 24), (6.6, 4, 20), 1.1, "wsrust")]
+    return out + [bar((-8, e * 3, 15), (-8, e * 3, 28), 2.3, "wsrust") for e in (-1, 1)]
 
 
 def butler(bob=0., tool=True):
@@ -78,12 +83,20 @@ def notes(u, z, n=2):
     return out
 
 
-def marcher(step=0):
-    """A barrel of a robot on two stiff legs that still walks the round it was told to: a glass dome for a head, a light on its chest."""
+def marcher(step=0, lamp=2):
+    """A robot that has directed the traffic at an empty crossing for two hundred years: a traffic light for a head, a peaked cap on it, a striped body, large white gloves.
+    `lamp` is the one that's lit: 0 red, 1 amber, 2 green, and it holds up a hand at red."""
     s, out = 2 * np.sin(np.pi / 2 * step), []
     for e, a in ((-1, s), (1, -s)):
-        out += [bar((0, e * 3, 10), (a, e * 3, 2), 1.7, "wsteel", lit=1), block(a - 3, e * 3 - 2.4, 0, 6.6, 4.8, 2.6, "wsteel"), bar((0, e * 7, 20), (1, e * 8.2, 14), 1.8, "wsteel"), bar((1, e * 8.2, 14), (6, e * 8, 13), 1.5, "wsteel", lit=1), block(6, e * 8 - 1.6, 11.6, 3, 3.2, 3, "wsred")]
-    return out + [pole(0, 0, 9, 6.4, 14, "wsmust", 12, skin=lambda u, w, z, side: [((z > 11) & (z < 12.4), "wsteel", 0), ((z > 20.6) & (z < 22), "wsteel", 0)]), ball(0, 0, 23, 5.8, "wspanel", rz=6, lit=.8), ball(0, 0, 25, 2.4, "wsred", glow=True, lit=1, line=False), wheel(0, 0, 0, 0, 1, "wsteel"), bar((6, 0, 17), (7.4, 0, 17), 2, "wslight", 10, glow=True, lit=1)][:3] + [bar((6, 0, 17), (7.2, 0, 17), 2.2, "wslight", 10, glow=True, lit=1), pole(0, 0, 28.4, 1, 2, "wsteel", 6)]
+        out += [bar((0, e * 2.8, 11), (a, e * 2.8, 2), 1.3, "wsteel", lit=1), pole(a + .8, e * 2.8, 0, 3, 2, "wsred", 10, lit=.4), ball(0, e * 6.4, 20.6, 2, "wsteel", lit=.6)]
+        hand = (0, e * 14, 31) if lamp == 0 and e > 0 else (9, e * 10, 20) if lamp == 2 and e < 0 else (2, e * 8.4, 12.6)
+        out += [bar((0, e * 6.6, 20.6), hand, 1.1, "wsteel", lit=.6), ball(*hand, 2.5, "wscream", lit=1)]
+    out += [pole(0, 0, 10, 4.6, 12.6, "wscream", 12, taper=-1, skin=lambda u, w, z, side: [((side > 1) & (np.mod(z, 6.4) < 3.2), "wsfire", 0)]), pole(0, 0, 22.6, 1.5, 3, "wsteel", 8), block(-4.4, -4.4, 25, 8.8, 8.8, 17, "wsmust")]
+    for i, (c, z) in enumerate((("wsred", 38.8), ("wsfire", 33.4), ("wsglow", 28))):
+        lit = i == lamp
+        dark = {"glow": lit, "lit": 1 if lit else -1, "line": False}
+        out += [bar((4.2, 0, z), (5, 0, z), 2.5, c, 12, **dark), wheel(0, z, 2.5, 4.2, .8, c, 12, **dark)]
+    return out + [pole(0, 0, 42, 5, 2, "wsblue", 10), pole(0, 0, 44, 5.4, 2.4, "wsblue", 10, taper=-.8, lit=.4), block(2, -4, 42, 5.4, 8, 1, "wsblack", lit=1), ball(5.2, 0, 44.6, 1.1, "wsmust", glow=True, lit=1)]
 
 
 def mole(up=1.):
@@ -95,17 +108,26 @@ def mole(up=1.):
             *[bar((3, e * 4.4, z - 1), (6, e * 4.4, .8), 1.3, "wspink") for e in (-1, 1)]]
 
 
-def horned(step=0):
-    """The very large lizard that everyone keeps away from: bent forward, great curved horns, long arms and longer claws, a heavy tail."""
+def horned(step=0, jaw=.6):
+    """The very large lizard that everyone keeps away from, twice as tall as a person: a hump of a back with spines, a broad short snout full of teeth under two great curved horns,
+    arms to the knee with claws like sickles, a heavy tail."""
     s, c, out = 3 * np.sin(np.pi / 2 * step), "wsochre", []
     for e, a in ((-1, s), (1, -s)):
-        out += [bar((-3, e * 5, 22), (3 + a, e * 6, 12), 4.6, c, r2=3, lit=-.4), bar((3 + a, e * 6, 12), (-3 + a, e * 6, 4), 2.6, c, r2=2, lit=-.4), bar((-3 + a, e * 6, 4), (3 + a, e * 6, 1.4), 2, c), bar((3 + a, e * 6, 1.4), (7 + a, e * 6, .6), 1.2, "wsblack", r2=.3)]
-        out += [bar((5, e * 7, 34), (10, e * 11, 25), 2.8, c, r2=2.1), bar((10, e * 11, 25), (17, e * 10, 21), 2.1, c, r2=1.8), *[bar((17, e * 10 + i * 1.7, 21), (23, e * 10 + i * 2.6, 17), .9, "wscream", r2=.3) for i in (-1, 0, 1)]]
-    out += [bar((-4, 0, 23), (6, 0, 35), 7, c, 8, r2=8), bar((-3, 0, 22), (3, 0, 33), 6.4, "wscloth", 8, r2=6.6, lit=-1)][:1]
-    out += [bar((-6, 0, 22), (-16, 0, 13), 5, c, 8, r2=3.4), bar((-16, 0, 13), (-27, 1, 7), 3.4, c, 8, r2=1.8), bar((-27, 1, 7), (-37, 3, 8), 1.8, c, 6, r2=.4), bar((6, 0, 36), (13, 0, 40), 4.4, c, 8, r2=3.8), ball(14, 0, 41, 4.6, c, 4, 3.8), bar((15, 0, 40), (22, 0, 37.6), 3.2, c, 8, r2=2)]
-    for e in (-1, 1):
-        out += [bar((12, e * 3, 43), (9, e * 8, 47), 1.9, "wscream", r2=1.5), bar((9, e * 8, 47), (13, e * 10, 53), 1.5, "wscream", r2=.3), ball(17.6, e * 2.4, 41.6, .9, "wslight", glow=True, line=False)]
-    return out + [bar((-2 + i * 3.4, 0, 28 + i * 4), (-6 + i * 3.4, 0, 33 + i * 4), 1.1, "wscream", r2=.2) for i in range(4)]
+        out += [bar((-3, e * 6, 23), (4 + a, e * 8, 14), 5.4, c, 8, r2=3.6, lit=-.3), bar((4 + a, e * 8, 14), (-3 + a, e * 8, 5), 3, c, r2=2.2, lit=-.3), bar((-3 + a, e * 8, 4), (4 + a, e * 8, 1.6), 2.3, c),
+                *[bar((4 + a, e * 8 + i * 1.8, 1.8), (8 + a, e * 8 + i * 2.6, .5), 1.1, "wscream", r2=.3) for i in (-1, 0, 1)]]
+        out += [ball(5, e * 9.6, 39, 5, c, lit=.2), bar((5, e * 11, 39), (10, e * 15.4, 27), 3.3, c, 8, r2=2.5), bar((10, e * 15.4, 27), (17, e * 14, 19), 2.5, c, 8, r2=2.6)]
+        for i in (-1, 0, 1):                                                   # its claws, bent like sickles
+            p, q, r = (18, e * 14 + i * 2, 18.6), (23.4, e * 14 + i * 3, 15.6), (24, e * 14 + i * 3.2, 9)
+            out += [bar(p, q, 1.25, "wscream", r2=1), bar(q, r, 1, "wscream", r2=.25)]
+    out += [bar((-5, 0, 23), (4, 0, 38), 8.6, c, 8, r2=10), bar((-1, 0, 22), (8, 0, 36), 6.4, "wscloth", 8, r2=7, lit=-.8), ball(-2, 0, 41, 9, c, 9, 7, lit=.2)]
+    out += [bar((-7, 0, 22), (-19, 0, 13), 6, c, 8, r2=4), bar((-19, 0, 13), (-31, 2, 7), 4, c, 8, r2=2.2), bar((-31, 2, 7), (-42, 6, 9), 2.2, c, 6, r2=.4)]
+    out += [bar((4, 0, 42), (13, 0, 46), 5.6, c, 8, r2=5), ball(14.6, 0, 47.4, 5.8, c, 6, 4.8, lit=.3)]
+    out += [block(16, -4.6, 44.4, 9.4, 9.2, 4.6, c, lit=.2), block(15, -4, 40.6 - jaw * 2.4, 8.6, 8, 2.4, c, lit=-.4), block(16, -3.6, 42.6 - jaw * 2, 8, 7.2, 3.6, "wsred", lit=-2)]                  # upper jaw, lower jaw, and the dark between
+    out += [bar((24.8, w, 44.8), (24.8, w, 41.8), .9, "wscream", r2=.2, lit=1, line=False) for w in (-3.6, -1.2, 1.2, 3.6)] + [bar((u, 4.2, 44.8), (u, 4.2, 42), .9, "wscream", r2=.2, lit=1, line=False) for u in (18, 20.4, 22.8)]
+    for e in (-1, 1):                                                          # horns: out, forward and up
+        a, b, d = (12, e * 4.6, 50.6), (9.6, e * 11, 54.6), (14, e * 14.6, 60)
+        out += [bar(a, b, 2.5, "wscream", 8, r2=2.1), bar(b, d, 2.1, "wscream", 8, r2=1.3), bar(d, (21, e * 13.4, 64), 1.3, "wscream", 8, r2=.3), ball(19.4, e * 4, 49.4, 1.2, "wsfire", glow=True, lit=1, line=False), bar((16, e * 4.4, 51.4), (21, e * 4, 50.4), 1.1, c, lit=-1)]
+    return out + [bar((-9 + i * 4, 0, 45.4 + min(i, 2) * 1.6), (-14 + i * 4, 0, 51 + min(i, 2) * 2), 1.5, "wscream", r2=.2) for i in range(4)]
 
 
 def crow(ramp="wsblack", wings=False):
@@ -145,10 +167,10 @@ def gnome(coat="wsblue", hat="wsred"):
 def poker():
     """Garden gnomes round a crate, in the middle of a hand. One has an ace too many."""
     out = [block(-5.6, -5.6, 0, 11.2, 11.2, 6, "wswood", lit=1.4), *[block(a, b, 6, 2, 2.6, .5, "wscream", lit=1) for a, b in ((-4, -3), (-1.4, 2), (2.2, -3.4), (2.4, 2.4))], pole(-1, -1.6, 6, 1.4, 2, "wsmust", 8, lit=1), pole(1, -.4, 6, 1.2, 1.2, "wsred", 8)]
-    for a, coat, hat in ((180, "wsteal", "wsred"), (270, "wsblue", "wsmust"), (0, "wsmust", "wsteal"), (90, "wsred", "wsblue")):
+    for a, coat, hat in ((225, "wsteal", "wsred"), (315, "wsblue", "wsmust"), (45, "wsmust", "wsteal"), (135, "wsred", "wsblue")):
         t = np.radians(a)
         m = np.array([[-np.cos(t), -np.sin(t), 0], [np.sin(t), -np.cos(t), 0], [0, 0, 1.]])
-        out += [l.put((np.cos(t) * 11.5, np.sin(t) * 11.5, 0), m) for l in gnome(coat, hat)]
+        out += [l.put((np.cos(t) * 13.5, np.sin(t) * 13.5, 0), m) for l in gnome(coat, hat)]
     return out
 
 
@@ -193,27 +215,32 @@ def noodles(puff=0):
     out = [block(-13, -1, 0, 26, 7, 8, "wsteal", skin=lambda u, w, z, side: [((side == 2) & (z > 6.4), "wsteel", 1), ((side == 2) & (np.mod(u, 5) < .9), None, -1)]), block(-14, -2, 8, 28, 9, 1.4, "wscream", lit=.4), roof]
     out += [bar((a, b, 0), (a, b, 24 if b < 0 else 22), .8, "wsteel") for a in (-13, 13) for b in (-7, 9)]
     out += [pole(-5, 2, 9.4, 3.6, 4, "wsteel", 10, lit=.6), pole(-5, 2, 13, 2.9, .6, "wsfire", 10, glow=True, lit=1), pole(4, 3, 9.4, 2, 1.8, "wsred", 8, taper=-.8), pole(9, 2.4, 9.4, 2, 1.8, "wspanel", 8, taper=-.8), bar((4, 3, 11), (6, 2, 14), .4, "wswood", lit=1)]
-    out += [ball(-5 + np.sin(i * 1.4 + puff) * 2, 13, 13 + i * 4.6, 1.6 + i * .55, "wscream", lit=.8, line=False, glow=True) for i in range(4)][:0]
     out += [ball(12, 11, 18, 2.6, "wsfire", rz=3.2, glow=True, lit=1), *[l.put((3, -4, 6)) for l in [pole(0, 0, 0, 4, 8, "wsteel", 10), ball(0, 0, 10, 3.6, "wsteel", lit=.6), block(-2.4, 2.4, 9.4, 4.8, 1.6, 1.5, "wslight", glow=True, lit=1)]]]
-    return out + [ball(-5 + np.sin(i * 1.2 + puff) * 1.8, 7.5, 15 + i * 4, 1.5 + i * .5, "wscream", lit=.4, line=False, glow=True) for i in range(5)]
+    return out + [pole(-9, -5, 26, 1.7, 9, "wsteel", 8), pole(-9, -5, 35, 2.6, 1.4, "wsteel", 8, lit=1)] + [ball(-9 + np.sin(i * 1.2 + puff) * 1.6 - i, -5, 39 + i * 4, 1.6 + i * .6, "wscream", lit=.4, line=False, glow=True) for i in range(3)]
 
 
 def umbrella(c="wsmust"):
     return [bar((5.4, -4.4, 12), (3, -2, 34), .6, "wswood", lit=1), pole(2, -1, 30, 11, 5, c, 8, taper=9.4, skin=lambda u, w, z, side: [((side > 1) & (np.mod(side, 2) == 0), "wsteal", 0)])]
 
 
-def station():
-    """A filling station of the days when everything looked like a rocket: a red one on its roof, white fins, a round canopy on one leg, two pumps."""
-    out = [block(-30, -14, 0, 26, 26, 17, "wscream", skin=lambda u, w, z, side: [((side == 2) & (z > 3) & (z < 13) & (np.mod(u + 30, 12) > 2), "wsblack", 1), ((side == 0) & (z > 3) & (z < 13) & (np.mod(w, 9) > 2), "wsblack", 1), (z > 14.4, "wsteal", 0)]),
-           pole(17, 0, 0, 2.6, 24, "wsteel", 10, lit=.4), pole(10, 0, 23, 27, 3.6, "wsred", 20, skin=lambda u, w, z, side: [((side > 1) & (z < 24.4), "wscream", 1), ((side == 0) & (noise(np.floor(u / 5), np.floor(w / 5)) > .86), "wsrust", 0)])]
-    at = np.array([4, 0, 27.])
-    body = [pole(0, 0, 8, 6.4, 24, "wsred", 12, taper=-1), pole(0, 0, 32, 7.4, 12, "wsred", 12, taper=2.6), pole(0, 0, 44, 4.8, 9, "wscream", 12, taper=4.4), pole(0, 0, 20, 7.2, 2.4, "wscream", 12), ball(0, 7, 36, 2.2, "wspanel", lit=1), ball(7, 0, 36, 2.2, "wspanel", lit=.6), pole(0, 0, 3, 4, 5, "wsteel", 10, taper=-1.4)]
-    for a in (0, np.pi / 2, np.pi, -np.pi / 2):
-        c, s = np.cos(a), np.sin(a)
-        body.append(Lump([[-s, c, 0], [s, -c, 0], [c, s, .75], [-c, -s, 0], [0, 0, -1], [c, s, -1.6]], [1, 1, 18.6, -4, 0, 11.4], "wscream"))
-    out += [l.put(at) for l in body]
-    for u in (18, 26):
-        out += [block(u - 2.4, 16, 0, 4.8, 4, 9.6, "wsred", skin=lambda a, w, z, side: [((side == 2) & (z > 5.6) & (z < 8.4), "wscream", 1)]), wheel(u, 11.6, 2.3, 17, 2, "wslight", 12, glow=True)]
+def station(turn=0.):
+    """A filling station of the days when everything was to run on atoms: a teal roof that sweeps up like a wing over two pumps, and on a mast a red ball with three rings
+    of lamps that still go round it."""
+    glass = lambda u, w, z, side: [((side == 2) & (z > 3) & (z < 14) & (np.mod(u + 40, 10) > 1.6), "wspanel", -.4), ((side == 0) & (z > 3) & (z < 14) & (np.mod(w + 14, 9) > 1.6), "wspanel", -1), ((side < 4) & (z > 15.4), "wsred", 0)]
+    out = [block(-40, -12, 0, 30, 24, 18, "wscream", skin=glass), block(-41, -13, 18, 32, 26, 2, "wsteal")]
+    wing = lambda u, w, z, side: [((side == 2) | (side == 0), "wscream", 1), ((side == 4) & (np.mod(w + 20, 12) < 1.4), None, -1), ((side == 4) & (noise(np.floor(u / 7), np.floor(w / 7), 2) > .9), "wsrust", 0)]
+    out += [Lump([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [-.24, 0, 1], [.24, 0, -1]], [34, 6, 20, 16, 25.4, -21.6], "wsteal", skin=wing)]
+    out += [bar((22, w, 0), (28, w, 28), 1.5, "wscream", lit=.6) for w in (-12, 16)]
+    for u in (6, 17):                                                          # the pumps, each with a round lit head
+        out += [block(u - 3, 20, 0, 6, 5, 11, "wsred", skin=lambda a, w, z, side: [((side == 2) & (z > 5.6) & (z < 9), "wscream", 1)]), wheel(u, 14, 3, 21, 2.6, "wslight", 12, glow=True)]
+    m, right, up = np.array([-26, -4, 0.]), np.array([.5, -.5, 0]), np.array([0, 0, 1.])
+    mid = m + up * 56
+    out += [bar(tuple(m + up * 18), tuple(m + up * 48), 1.8, "wscream", lit=.6), ball(*mid, 6, "wsred", lit=.6)]
+    for i in range(3):                                                         # three rings round it, drawn flat to the eye
+        t = i * np.pi / 3 + np.pi / 6
+        spot = lambda q: mid + 8. + right * (19 * np.cos(q) * np.cos(t) - 6 * np.sin(q) * np.sin(t)) + up * (19 * np.cos(q) * np.sin(t) + 6 * np.sin(q) * np.cos(t))
+        ring = [spot(q) for q in np.linspace(0, 2 * np.pi, 25)]
+        out += [bar(tuple(p), tuple(q), .7, "wsmust", lit=.8, line=False, shadow=False) for p, q in zip(ring, ring[1:])] + [ball(*spot(turn * 2 * np.pi + i * 2.1), 2.2, "wslight", glow=True, lit=1)]
     return out
 
 
