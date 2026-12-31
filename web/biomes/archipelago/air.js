@@ -36,15 +36,41 @@ function flying(c, [l, t, r, b], unit, clock, much) {
   }
 }
 
-function draw(c, part, unit, clock, now) {
-  const much = blowing(now);
-  if (!much) return;
-  const [l, t, r, b] = part, across = Math.hypot(r - l, b - t) * 1.15;
+// The arms, turning about their eye, which wanders about the middle of what's in view. They're flattened as the ground is.
+function whirl(c, [l, t, r, b], clock, much) {
+  const across = Math.hypot(r - l, b - t) * 1.15;
   c.save(), c.imageSmoothingEnabled = false, c.globalAlpha = .55 * much;
-  // Its eye wanders about the middle of what's in view, and the arms turn round it, flattened as the ground is.
   c.translate((l + r) / 2 + Math.sin(clock * .07) * (r - l) * .12, (t + b) / 2 + Math.cos(clock * .05) * (b - t) * .1);
   c.scale(1, .62), c.rotate(clock * .22), c.drawImage(arms ??= spiral(), -across / 2, -across / 2, across, across);
-  c.restore(), c.save(), flying(c, part, unit, clock, much), c.restore();
+  c.restore();
+}
+
+// On the map they thin out towards where the land ends, as the clouds do. That takes a canvas of their own.
+const FADE = 260;  // pixels of the drawing
+let own = null;
+function faded(c, part, clock, much, {bounds, part: seen}) {
+  const [l, t, r, b] = part, w = Math.ceil(r - l), h = Math.ceil(b - t), k = (r - l) / (seen[2] - seen[0]);
+  own ??= document.createElement('canvas');
+  if (own.width !== w || own.height !== h) Object.assign(own, {width: w, height: h});
+  const o = own.getContext('2d');
+  o.setTransform(1, 0, 0, 1, 0, 0), o.globalCompositeOperation = 'source-over', o.clearRect(0, 0, w, h), o.translate(-l, -t);
+  whirl(o, part, clock, much);
+  o.globalCompositeOperation = 'destination-in';
+  for (const axis of [0, 1]) {
+    const from = bounds[axis] * k, to = bounds[axis + 2] * k, edge = Math.min(.5, FADE * k / (to - from));
+    const shade = axis ? o.createLinearGradient(0, from, 0, to) : o.createLinearGradient(from, 0, to, 0);
+    for (const [at, solid] of [[0, 0], [edge, 1], [1 - edge, 1], [1, 0]]) shade.addColorStop(at, `rgba(0, 0, 0, ${solid})`);
+    o.fillStyle = shade, o.fillRect(l, t, w, h);
+  }
+  c.drawImage(own, l, t);
+}
+
+function draw(c, part, unit, clock, now, scene) {
+  const much = blowing(now);
+  if (!much) return;
+  if (scene?.site) faded(c, part, clock, much, scene);
+  else whirl(c, part, clock, much);
+  c.save(), flying(c, part, unit, clock, much), c.restore();
 }
 
 // No snow on these islands: mist off the sea, warm rain, and a hurricane in place of a storm.
