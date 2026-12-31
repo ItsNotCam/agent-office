@@ -81,8 +81,27 @@ if (said !== BIOMES.map(b => b[0]).join()) say(`in a worker: ${said}`);
 """
 
 
+# From a train a building is its picture thrown round its solids, so a solid that nothing is drawn on shows as a blank slab, or as a slice of whatever
+# lies beside it on the sheet. The data center's gauges are thin boards, whose edges have no picture.
+DRAWN = r"""
+import {faces} from '/shapes.js';
+import {sheet} from '/scene.js';
+await sheet.decode?.();
+const c = Object.assign(document.createElement('canvas'), {width: sheet.width, height: sheet.height}).getContext('2d', {willReadFrequently: true});
+c.drawImage(sheet, 0, 0);
+const dots = c.getImageData(0, 0, sheet.width, sheet.height).data;
+for (const name of Object.keys(WHERE).filter(n => n.startsWith('dz') && !/-(cpu|gpu|ram|disk)-/.test(n))) {
+  const bare = (faces(name, false) ?? []).filter(({uv}) => { const [u, v] = [0, 1].map(k => Math.floor(uv.reduce((sum, p) => sum + p[k], 0) / uv.length)); return !dots[(v * sheet.width + u) * 4 + 3]; });
+  if (bare.length) say(`${name}: ${bare.length} faces of its solids have no picture`);
+}
+"""
+
+
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class BiomesTest(unittest.TestCase):
+    def test_the_desert_has_no_solid_that_nothing_is_drawn_on(self):
+        result(self, START + DRAWN + END)
+
     def test_each_is_whole(self):
         result(self, START + WHOLE + END)
 
