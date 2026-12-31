@@ -529,8 +529,8 @@ export default {
   // Dry grass, thinner than a meadow's: every other clump of one colour is left out.
   tufts: {greens: [['#857250', '#9a8660', '#ae9a70'], ['#0000', '#0000', '#0000'], ['#0000', '#0000', '#0000']], tips: [null, null, null, null, null, null, null, null]},
   stone: {size: 1, what: 2, reach: [.56, .56], shadow: [.2, .12]},
-  // Rain is rare, and comes as sand in the wind. Some of it is always in the air.
-  falls: ({rain, snow}) => rain > .02 ? {much: rain, speed: 1.4, long: .1, ink: [.9, .68, .42, .6]} : snow > .02 ? {much: snow * .3, speed: .7, long: 0, ink: [.96, .97, 1, .8]} : {much: .05, speed: .08, long: 0, ink: [.98, .84, .6, .42]},
+  // There's no rain or snow to fall, only sand: some is always in the air, and in a storm it's thick with it.
+  falls: ({fog, asked}) => fog > .02 && (asked === 'storm' || asked === 'rain') ? {much: fog * (asked === 'storm' ? 1 : .45), speed: .7, long: 0, ink: [.93, .72, .44, .85]} : {much: .05 + fog * .2, speed: .08 + fog * .1, long: 0, ink: [.98, .84, .6, .42]},
   tunnel: 2,
   stand,
   railway,

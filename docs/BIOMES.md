@@ -326,6 +326,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
+| `thunder` | whether lightning flashes in a storm also where `weather` shows something else for one, as in a sandstorm. Where the storm is a storm, it always does |
 | `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
