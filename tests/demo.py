@@ -434,8 +434,7 @@ class Page(office.Handler):
             return self.reply(200, ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}"
                               ".demo{position:fixed;left:420px;bottom:14px;z-index:4;display:flex;gap:8px}@media(max-width:820px){.demo{left:4px;bottom:4px}}", "text/css; charset=utf-8")
         if path == "/" and self.ours() is True:
-            with open(office.WEB + "/index.html", encoding="utf-8") as f:
-                return self.reply(200, f.read().replace("</head>", '<link rel="stylesheet" href="/demo.css"><script src="/demo-biome.js"></script></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")
+            return self.reply(200, office.read_page().replace("</head>", '<link rel="stylesheet" href="/demo.css"><script src="/demo-biome.js"></script></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")
         super().do_GET()
 
 

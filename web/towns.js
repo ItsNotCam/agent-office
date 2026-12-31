@@ -3,6 +3,7 @@ import {biome, named} from './biomes.js';
 import {SQUARE, YARD, paving, roads, until} from './chart.js';
 import {top} from './city.js';
 import {rng} from './ground.js';
+import {kindsOf} from './kinds.js';
 import {dice, far, toPx, toTile} from './dice.js';
 
 export {far, toPx, toTile};
@@ -11,12 +12,13 @@ const LOTS = 46;
 
 // ---------- one city ----------
 
-// Where a city's streets and building plots are, from its middle out. It only depends on the repo and the biome, so a city that grows gets more of the same.
+// Where a city's streets and building plots are, from its middle out. It only depends on the repo, the biome and what kind of city it is, so one that grows gets more of the same,
+// and on how large it is, where the biome says how that follows from its chats: smoothly, or in steps.
 const plans = new Map();
-function plan(key, kind) {
-  const id = `${kind} ${key}`, own = biome(kind).towns.plan;
+function plan(key, land, kind, size) {
+  const id = `${land} ${kind ?? ''} ${size ?? ''} ${key}`, own = biome(land, kind).towns.plan;
   if (plans.has(id)) return plans.get(id);
-  if (own) return plans.set(id, own(key, rng(`plan ${key}`), LOTS)).get(id);
+  if (own) return plans.set(id, own(key, rng(`plan ${key}`), LOTS, size)).get(id);
   const r = rng(`plan ${key}`), streets = [], first = r() * Math.PI;
   const wave = () => {
     const p = r() * 6, q = r() * 6, m = .9 + r() * 1.3;
@@ -49,25 +51,27 @@ function plan(key, kind) {
 }
 
 // The city for `k` chats: `used` is its buildings, `hut` the plot of its own data center, `ext` how far out it reaches and `level` how high it lies.
-// `box` is the room it takes on the page, from its middle. Subagents make no difference.
-function raise({key, k}, kind) {
-  const {towns: {level: [least, span]}, city: {one, low}} = biome(kind), {streets, lots} = plan(key, kind), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
+// `box` is the room it takes on the page, from its middle. Subagents make no difference. A plot is `rise` pixels above the city's level, or below it.
+function raise({key, k}, land, kind) {
+  const {towns: {level: [least, span], grown}, city: {one, low}} = biome(land, kind), size = grown?.(k), {streets, lots, ext, up: high = 60} = plan(key, land, kind, size), n = k === 1 ? 5 : Math.min(LOTS, Math.round(4 + k * 2.3)), towers = k === 1 ? 1 : Math.round(k * 1.4), most = Math.min(7, 2 + k * .62);
   const hut = lots.slice(0, 5).reduce((p, q) => q[0] + q[1] > p[0] + p[1] ? q : p);  // rather at the front, with nothing tall before it
   const hides = ([x, y]) => { const u = x - hut[0], v = y - hut[1]; return Math.abs(u - v) < 5.6 && u + v > 0 && u + v < 14; };
   let built = 0;
-  const used = lots.filter(q => q !== hut).slice(0, n).map(([x, y], i) => {
+  const used = lots.filter(q => q !== hut).slice(0, n).map(([x, y, rise = 0], i) => {
     const u = dice(`${key} plot ${i}`), m = hides([x, y]) || built === towers ? Math.max(i, towers) : built++;
-    if (m >= towers) return {x, y, tall: 0, name: low[Math.min(low.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
-    return {x, y, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: one[Math.floor(dice(`${key} style ${m}`) * one.length)]};
+    if (m >= towers) return {x, y, rise, tall: 0, name: low[Math.min(low.length - 1, Math.floor(u * 3) + (m > n * .7 ? 2 : 0) + (u * 7 % 1 < .3 ? 1 : 0))]};
+    return {x, y, rise, tall: Math.max(1, Math.min(7, Math.round(most * (1 - m / towers * .6) * (.72 + u * .5)))), style: one[Math.floor(dice(`${key} style ${m}`) * one.length)]};
   });
-  const plots = [...used, {x: hut[0], y: hut[1], up: 96}], level = least + Math.round(dice(`${key} level`) * span),
+  const plots = [...used, {x: hut[0], y: hut[1], rise: hut[2] ?? 0, up: 96}], level = least + Math.round(dice(`${key} level`) * span),
      box = [1e9, 1e9, -1e9, -1e9];
   for (const q of plots) {
     const [sx, sy] = toPx(q.x, q.y), up = q.up ??= q.tall ? 30 + q.tall * 11 + top(q.style) : 34;  // kept, for what a biome puts over them
-    [sx - 50, sy - up - level].forEach((v, i) => { box[i] = Math.min(box[i], v); });
-    [sx + 50, sy + 26 - level].forEach((v, i) => { box[i + 2] = Math.max(box[i + 2], v); });
+    [sx - 50, sy - up - level - q.rise].forEach((v, i) => { box[i] = Math.min(box[i], v); });
+    [sx + 50, sy + 26 - level - q.rise].forEach((v, i) => { box[i + 2] = Math.max(box[i + 2], v); });
   }
-  return {used, hut, plots, streets, ext: Math.max(...plots.map(b => Math.hypot(b.x, b.y))), level, box};
+  // A plan that says how far it reaches is as large as that, whatever stands in it: then nothing round it moves because of another chat.
+  if (ext) return {used, hut, plots, streets, ext, size, set: true, level, box: [-ext * 22.7, -Math.max(high, ext * 11.4) - level, ext * 22.7, ext * 11.4 + 8 - level]};
+  return {used, hut, plots, streets, ext: Math.max(...plots.map(b => Math.hypot(b.x, b.y))), size, level, box};
 }
 
 // ---------- where they are ----------
@@ -160,12 +164,12 @@ function saved(name) {
 }
 // Every city, `cities` being [{key, k: how many chats}], and the data center: where its middle is as a tile, `x` and `y`, and the room it takes on the page.
 // They stay where they were, until the map has become twice as roomy as it has to be.
-// How much room there is between them is the biome's to say, and so each biome has places of its own.
+// How much room there is between them is the biome's to say, and so each biome has places of its own. `kind` is what kind of city it is, where there are several.
 export function settle(cities, key) {
-  const {across, down, gap} = biome(key).towns, name = named('map', key);
+  const name = named('map', key), kinds = kindsOf(cities, key);
   const sized = cities.map(c => {
-    const made = raise(c, key), [l, t, r, b] = made.box;
-    return {key: c.key, k: c.k, ...made, gap, wide: Math.max((r - l) / 2, 150) + across, high: (b - t + SIGN) / 2 + down, off: [(l + r) / 2, (t - SIGN + b) / 2]};
+    const kind = kinds.get(c.key), {across, down, gap} = biome(key, kind).towns, made = raise(c, key, kind), [l, t, r, b] = made.box;
+    return {key: c.key, k: c.k, ...kind && {kind}, ...made, gap, wide: Math.max((r - l) / 2, 150) + across, high: (b - t + SIGN) / 2 + down, off: [(l + r) / 2, (t - SIGN + b) / 2]};
   });
   const had = saved(name), start = fresh(sized), old = had.center && sized.some(c => had.at[c.key]) ? carryOn(sized, had) : null, placed = old && area(old) <= 2 * area(start) ? old : start;
   const all = placed.filter(c => c.key !== null), dc = placed.find(c => c.key === null);

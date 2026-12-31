@@ -5,6 +5,7 @@ import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
 import {plan} from './flight.js';
 import {alive, bare, rng, still} from './ground.js';
+import {kindsOf} from './kinds.js';
 import {save, saved} from './mapcache.js';
 import * as monorail from './monorail.js';
 import {mountain} from './mountain.js';
@@ -18,6 +19,7 @@ import {dice} from './traffic.js';
 import {far, settle} from './towns.js';
 import {running as picking} from './trains.js';
 import * as rails from './voxel.js';
+import {now as weather} from './weather.js';
 
 const {CAR} = rails, COACH = 1.66;  // tiles from one coach to the next
 // What trains look like, see `trains` in docs/BIOMES.md. These are today's two types, which a biome has unless it says otherwise.
@@ -66,7 +68,7 @@ function hire(map, awake, key) {
     if (worker.broken) throw worker;
     worker.onmessage = ({data: [what, found]}) => answers[what](found);
     worker.onerror = e => { e.preventDefault(); stop(); for (const done of Object.values(answers)) done(null); };
-    const {dc, edges, origin, area, land, biome} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));
+    const {dc, edges, origin, area, land, biome} = map, all = map.all.map(({key, k, kind, size, set, x, y, ext, level, used, plots, streets, hut}) => ({key, k, kind, size, set, x, y, ext, level, used, plots, streets, hut}));
     worker.postMessage({map: {all, dc, edges, origin, area, biome}, land: land && still(land), awake, hung: map.hung, key});
   } catch { for (const done of Object.values(answers)) done(null); }
   return {...promised, stop};
@@ -126,7 +128,7 @@ function work(map, job) {
 function current(cities) {
   const type = picking();
   if (unseen && kept?.picture && kept.type === type) return kept;
-  const key = picked(), id = JSON.stringify([...marked(key), ...cities.map(c => [c.key, c.k])]), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
+  const key = picked(), kinds = kindsOf(cities, key), id = JSON.stringify([...marked(key), ...cities.map(c => [c.key, c.k, ...kinds.has(c.key) ? [kinds.get(c.key)] : []])]), awake = new Set(cities.filter(c => c.states.some(q => q !== 'dormant')).map(c => c.key)), look = [...awake].join('\n');
   const same = map => map?.id === id && map.look === look && map.type === type;
   if (same(kept)) next = null;
   else if (!same(next)) {
@@ -185,13 +187,13 @@ export function build(canvas, cities, again, ver) {
 }
 
 // One city's houses, its own data center and its trees. Its cars are added to `drives`.
-function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
-  const {city: {center}, map: {autos, glow}} = biome(kind), group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
+function town(s, c, {key, states, run}, {high, biome: land}, drives) {
+  const {city: {center: sprites}, map: {autos, glow, town: own}} = biome(land, c.kind), group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
   const stand = (name, x, y, z, more) => Object.assign(s.put(name, x, y, {solid: false, z}), {group, ...more});
-  let peak = Infinity;  // the highest spot of all its houses, down from tile 0, 0
-  c.used.forEach((q, m) => {
+  let peak = Infinity, hut = null;  // the highest spot of all its houses, down from tile 0, 0, and its own data center
+  const houses = () => c.used.forEach((q, m) => {
     const x = c.x + q.x - 1.5, y = c.y + q.y - 1.5, order = x + y + 3;
-    let z = ground + LIFT;
+    let z = ground + LIFT + q.rise;
     if (!q.tall) return stand(q.name, x, y, z, {order});
     for (const [name, up, k, dark] of storeys(q.style, Array(q.tall).fill(LOOK[states[m % states.length]] ?? 'on'), m)) {
       stand(name, x, y, z, {order: order + k * .001, dark});
@@ -199,8 +201,17 @@ function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
     }
     peak = Math.min(peak, (x + y + 1) * 8 - z - top(q.style));
   });
-  const hut = small(s, c.x + c.hut[0] - 1.5, c.y + c.hut[1] - 1.5, ground + LIFT, group, run, center), [hx, hy, hz] = hut.sign;
-  peak = Math.min(peak, (hx + hy) * 8 - hz);
+  const center = () => {
+    hut = small(s, c.x + c.hut[0] - 1.5, c.y + c.hut[1] - 1.5, ground + LIFT + (c.hut[2] ?? 0), group, run, sprites);
+    const [x, y, z] = hut.sign;
+    peak = Math.min(peak, (x + y) * 8 - z);
+  };
+  // A biome may show its chats in another way than by houses, see `town` in docs/BIOMES.md.
+  if (own) {
+    const looks = states.map(q => LOOK[q] ?? 'on'), show = (art, x, y, z, order, more) => { s.things.push({...art, x, y, z, order, group, ...more}); }, {top: up, hut: at} = own({stand, show, houses, center, group, ground, high}, c, {looks, awake, run}) ?? {};
+    if (up !== undefined) peak = Math.min(peak, (c.x + c.y) * 8 - ground - up);
+    hut ??= {spin() {}, foot: at ?? [c.x, c.y, ground]};
+  } else houses(), center();
 
   for (const [name, x, y] of c.trees) stand(name, x - .5, y - .5, high(x, y));
   if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10, ink: glow});
@@ -251,6 +262,7 @@ function* works(map) {
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
   const more = own.still?.(land, figure, all, spot, hub(dc), rail.stops) ?? [];  // which says itself what snow can lie on
   still.push(...more.next ? yield* more : more);  // it may work in slices too
+  for (const c of all) still.push(...biome(key, c.kind).map.round?.(land, figure, c) ?? []);  // what only cities of one kind have round them
   return {still, platforms, holes, flight: yield* plan(map, yield* scatter(land, undefined, true), (up ?? 0) / 16)};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
@@ -312,7 +324,7 @@ function moving(s, map, drives) {
     return figure({...unseen ? null : art(way), art, way, beam: .75}, x, y, high(x, y) + 1, x + y);
   };
   for (const lamp of own.lights?.(map.land) ?? []) s.lights.push({kind: 'lamp', where: 'floor', flat: true, ...lamp});
-  const others = own.moving?.(s, map.land, () => unseen, map.all) ?? (() => []);
+  const others = own.moving?.(s, map.land, () => unseen, map.all) ?? (() => []);  // it's told the weather each time
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
   s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
@@ -333,6 +345,6 @@ function moving(s, map, drives) {
   };
   return () => {
     const all = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH, n)));
-    return [...still, ...all, ...drives.map(car), ...others(), ...flying()];
+    return [...still, ...all, ...drives.map(car), ...others(weather), ...flying()];
   };
 }

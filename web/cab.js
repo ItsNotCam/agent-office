@@ -1,30 +1,27 @@
 // The view from a train's cab: click a train on the map and you're at the front of it. It's the same map, seen from the tracks, so the
 // same trains are on it at the same time, with the same houses, weather and light. You can also look at your own train from outside.
 // The plane is flown in the same way. Where its eyes are is in cockpit.js.
-import {SIZE, WHERE} from './atlas.js';
+import {BLOCKS, SIZE} from './atlas.js';
 import {biome, central} from './biomes.js';
+import * as air from './cabair.js';
 import {Cabin} from './cabin.js';
 import * as land from './cabland.js';
-import {MOST as DOTTED, Meteors} from './cabmeteors.js';
 import {AWAY, DEEP_GROUND, DOTS, FALL, FLAT, LATTICE, NOISE, glass as glassShader, ground as groundShader, sky as skyShader, things as thingsShader} from './cabshaders.js';
+import {SEEN, chase, look, room, stopping, trains} from './cabseat.js';
 import * as cockpit from './cockpit.js';
 import {$, calm} from './common.js';
-import * as daylight from './daylight.js';
 import {rng} from './ground.js';
 import {HEAT, debug, dotted, due} from './limits.js';
 import {FALLS} from './plane.js';
 import {beat, planeOf, seated} from './planes.js';
 import {during} from './timing.js';
 import {sheet} from './scene.js';
-import {depth} from './snow.js';
-import {drift, now as weather} from './weather.js';
-import {CAR} from './voxel.js';
+import {drift} from './weather.js';
 
-const VIEW = 1.02, EYE = .5, SEAT = .5;   // how high the view reaches, in radians, how far the eyes are above the track, and in front of the middle of the coach
-const NEAR = .06, FAR = 420, SEEN = 60, SAILS = 110;  // tiles. What moves isn't drawn past SEEN, and boats, with nothing before them, past SAILS
+const VIEW = 1.02;                        // how high the view reaches, in radians
+const NEAR = .06, FAR = 420, SAILS = 110;  // tiles. Boats, with nothing before them, are drawn as far as SAILS
 const PLAIN = 45, SMALL = 45;             // tiles. Further off, houses are simpler ones, and grass and wires aren't drawn
 const TURN = 1.35, NOD = .32;             // how far you can look aside, and up or down
-const BEHIND = 2.4, OVER = 1.5, UNDER = .75, ASIDE = .2;   // from outside: how far behind the train the eyes are, how high, and how high and how far round to the side for one that hangs
 
 let on = null;  // what goes with the ride that's on
 export const PLANE = 'plane';  // the ride in the plane, where one in a train has its number
@@ -83,11 +80,21 @@ function picture(gl, from, smooth = false) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, smooth);
-  from ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ...SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);  // without one, it's empty and as large as the sheet
+  Array.isArray(from) ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ...from, 0, gl.RGBA, gl.UNSIGNED_BYTE, null) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);  // an empty one is given by its size
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   if (smooth) gl.generateMipmap(gl.TEXTURE_2D);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   return t;
+}
+
+// The sheet has the sprites of all biomes, and it grows with each of them, while many cards take no picture higher than 8192. So a card only gets what all
+// share and, right below that, the block of the biome you're in. `block` is where that begins on the sheet, and how much further up it is here.
+const SHARED = Math.min(SIZE[1], ...Object.values(BLOCKS).map(([top]) => top));
+function sheeted(gl, key) {
+  const [top, high] = BLOCKS[key] ?? [SHARED, 0], size = [SIZE[0], SHARED + high], t = picture(gl, size);
+  for (const [from, to, many] of [[0, 0, SHARED], [top, SHARED, high]]) if (many) gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, to, SIZE[0], many, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+  gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+  return {sheet: t, lights: picture(gl, size), lit: new Set(), block: [top, top - SHARED]};
 }
 
 // What the shaders take their noise from. It stays on a unit of its own.
@@ -107,19 +114,20 @@ function setUp(canvas, key) {
   for (let k = 0; k < 1800; k++) { const at = [r(), r(), r()]; seeds.set([...at, 0, ...at, 1], k * 8); }
   const none = gl.createVertexArray();
   grain(gl, none);
-  return dress({gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none,
-    wake: solid(gl, land.wake()), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
+  return dress({gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), sparks: load(gl, new Float32Array(air.DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none,
+    wake: solid(gl, land.wake()), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
     order: new Float64Array(2048)}, key);  // of what's drawn next, see draw()
 }
 // Gives the card the shaders and models of a biome. They're made again should you ride on another one's map.
 function dress(card, key) {
-  const {gl} = card, {key: known, train: look, map, air, plane} = biome(key);
+  const {gl} = card, {key: known, train: feel, map, air: {clouds}, plane} = biome(key);
   if (card.key === known) return card;
   for (const o of [card.ground, card.deepGround, card.things, card.sky, card.glass]) if (o) gl.deleteProgram(o.p);
   for (const m of [...card.models?.values() ?? [], ...card.flown?.all ?? []]) m.free();
-  const ground = groundShader(look, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
-  card.cabin.fit(look.cabin);
-  return Object.assign(card, {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look, air.clouds)), glass: look.glass && program(gl, glassShader(look)),
+  const ground = groundShader(feel, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
+  card.cabin.fit(feel.cabin);
+  for (const t of [card.sheet, card.lights]) if (t) gl.deleteTexture(t);
+  return Object.assign(card, sheeted(gl, known), {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(feel)), sky: program(gl, skyShader(feel, clouds)), glass: feel.glass && program(gl, glassShader(feel)),
     models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
@@ -144,7 +152,7 @@ function settle(s) {
     for (const t of [on.streets, on.shade, on.album]) if (t) gl.deleteTexture(t);
     const made = land.build(map, on.names, s.things, s.trains.up);
     Object.assign(on, {land: map.land, glass: made.glass && {o: load(gl, made.glass.v.subarray(0, made.glass.n * land.FLOATS), new Uint32Array(made.glass.i), THING, true), panes: land.panes(made.glass)}, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
-      streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: new Meteors(map)});
+      streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: air.arrive(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }
   for (const art of s.trains.coaches) if (!card.models.has(art)) card.models.set(art, model(gl, art));  // whatever trains the map has
@@ -158,7 +166,7 @@ function settle(s) {
     had?.free();
     on.cities.set(name, city(gl, s, all));
     gl.bindTexture(gl.TEXTURE_2D, card.lights);
-    land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image));
+    land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y < card.block[0] ? y : y - card.block[1], gl.RGBA, gl.UNSIGNED_BYTE, image));
   }
   for (const [name, o] of on.cities) if (!on.sets.has(name)) o.free(), on.cities.delete(name);
   on.towns = {...where([...on.cities.values()]), all: [...on.cities.values()]};
@@ -180,78 +188,29 @@ function aim(dt) {
   if (on.ahead && !on.yaw && !on.nod) on.ahead = false;
   if (on.keysTurn) on.ahead = false, on.yaw = turned(on.yaw + on.keysTurn * dt * 1.3);
 }
-const mixed = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), dark = [21, 17, 29].map(v => v / 255);
-// Where the eyes are, and which way they look, in the cab.
-function look(s, dt) {
-  const n = Math.min(on.train, s.trains.many - 1), d = s.trains.front(n), was = on.d, here = on.at(d + SEAT, .45), ahead = on.at(d + SEAT + 1.1, .45), long = s.site.rail.long;
-  const moved = was === undefined ? 0 : ((d - was + long / 2) % long + long) % long - long / 2, pace = dt > 0 ? Math.max(0, Math.min(4, moved / dt)) : 0;
-  on.d = d;
-  on.push = (on.push ?? 0) + ((dt > 0 ? (pace - on.pace) / dt : 0) - (on.push ?? 0)) * Math.min(1, dt * 5);
-  on.pace = on.pace + (pace - on.pace) * Math.min(1, dt * 12);
-  const bend = Math.atan2(Math.sin(ahead.way - here.way), Math.cos(ahead.way - here.way)), still = calm(), lean = still ? 0 : bend * .1 * Math.min(1, on.pace / 2);
-  on.lean += (lean - on.lean) * Math.min(1, dt * 3);
-  const shake = still ? 0 : Math.sin(d * 17.5) * .0022 * Math.min(1, on.pace), way = here.way + bend * .35 + on.yaw, nod = Math.atan2(ahead.z - here.z, 1.1) * .8 + on.nod - .035;
-  const [c, w, e, f] = [Math.cos(way), Math.sin(way), Math.cos(nod), Math.sin(nod)], [a, b] = [Math.cos(on.lean), Math.sin(on.lean)];
-  const go = [c * e, w * e, f], side = [-w, c, 0], up = [-c * f, -w * f, e];
-  return {n, d, eye: [here.x, here.y, here.z + s.trains.up + EYE + shake], go, flat: side, side: side.map((v, k) => v * a + up[k] * b), up: up.map((v, k) => v * a - side[k] * b), ahead: [Math.cos(here.way + bend * .5), Math.sin(here.way + bend * .5), Math.sin(nod - on.nod)], dug: on.inside(d + SEAT), way: here.way + bend * .35};
-}
 // How far round you can turn: all the way from outside.
 const turned = yaw => outside() ? yaw : Math.max(-TURN, Math.min(TURN, yaw)), nodded = nod => outside() ? Math.max(-.9, Math.min(flying() ? .7 : .4, nod)) : Math.max(-NOD, Math.min(NOD, nod));
 // How you look after dragging so far to the right and down. You take hold of what you see, so it comes along: all that's before you, or from outside the train itself, which turns.
 export const dragged = ({yaw, nod}, x, y) => outside() ? {yaw: turned(yaw + x * 2.2), nod: nodded(nod - y * 1.4)} : {yaw: turned(yaw - x * 1.4), nod: nodded(nod + y)};
-// The same from outside: behind the train, over the track that it has passed, and as far round it as you turn. In a tunnel there's no room to do so.
-function chase(s, dt, {n, d}) {
-  const {coaches, gap, up} = s.trains, {land: {high, hung}} = s.site, long = coaches.length * gap, mid = on.at(d - (coaches.length - 1) * gap / 2, .8), tail = d - long + gap / 2 - BEHIND, last = on.at(tail, .8);
-  const track = [];
-  let dug = false;
-  for (let k = tail - .6; k < d + 3.5; k += .5) track.push(on.at(k)), dug ||= on.inside(k) > 0;
-  on.low = on.low === undefined ? +dug : on.low + (dug - on.low) * Math.min(1, dt * 2.6);
-  const free = 1 - on.low * on.low * (3 - 2 * on.low), to = [mid.x, mid.y, mid.z + up + .35], from = [last.x - to[0], last.y - to[1], last.z + up + .62 - to[2] + ((hung ? UNDER : OVER) - .62) * free];
-  // Dragging goes round the middle of the train.
-  const flat = Math.hypot(from[0], from[1]), far = Math.hypot(...from), a = Math.atan2(from[1], from[0]) + (on.yaw + (hung ? ASIDE : 0)) * free, b = Math.max(-.05, Math.min(1.35, Math.atan2(from[2], flat) - on.nod * free)), way = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
-  const reach = room(s, dt, to, way, far, free < .5), eye = to.map((v, k) => v + way[k] * reach);
-  // Trees keep off the line, so away from it you look over them.
-  const off = Math.min(1, Math.max(0, Math.min(...track.map(p => Math.hypot(p.x - eye[0], p.y - eye[1]))) - 1.2) / 1.2);
-  eye[2] = Math.max(eye[2], (high(eye[0], eye[1]) / 16 + .3 + 2.5 * off * off * (3 - 2 * off)) * free + eye[2] * (1 - free));
-  const go = to.map((v, k) => v - eye[k]), l = Math.hypot(...go), [x, y, z] = go.map(v => v / l), h = Math.hypot(x, y), side = [-y / h, x / h, 0];
-  return {n, d, eye, go: [x, y, z], flat: side, side, up: [-x * z / h, -y * z / h, h], ahead: [x, y, z], dug: on.inside(tail), way: mid.way};
-}
-// How far out of the middle of the train the eyes can be, with no house before them. They come closer sooner than they go back.
-function room(s, dt, to, way, far, free) {
-  const reach = far * (free ? 1 : clear(s, to, way, far));
-  return on.reach = on.reach === undefined || free ? reach : on.reach + (reach - on.reach) * Math.min(1, dt * (reach < on.reach ? 9 : 2));
-}
 // The eyes for a ride in the plane.
 function fly(s, dt) {
   const {plane} = s, d = plane.now(), still = calm(), high = (x, y) => plane.ground(x, y) + .35;
-  return {n: PLANE, d, ...outside() ? cockpit.chase(plane, d, on, still, (...way) => room(s, dt, ...way), high) : cockpit.seat(plane, d, on, still, seated(planeOf(s.site.land.biome)))};
-}
-// How much of the way out of the middle of the train is clear of houses.
-function clear(s, [x, y, z], way, far) {
-  if (on.walls?.of !== s.things) on.walls = Object.assign(s.things.filter(t => WHERE[t.name]?.[6] > 1).map(t => { const [, , , h, , , w, d] = WHERE[t.name]; return [t.x - .3, t.y - .3, t.x + w + .3, t.y + d + .3, ((t.z ?? 0) + h - (w + d) * 8) / 16 + .3]; }), {of: s.things});
-  const near = on.walls.filter(([l, t, r, b]) => l < x + far && r > x - far && t < y + far && b > y - far);
-  for (let f = .15; f < 1; f += .03) { const [p, q, h] = [x + way[0] * far * f, y + way[1] * far * f, z + way[2] * far * f]; if (near.some(([l, t, r, b, top]) => p > l && p < r && q > t && q < b && h < top)) return Math.max(.3, f - .05); }
-  return 1;
+  return {n: PLANE, d, ...outside() ? cockpit.chase(plane, d, on, still, (...way) => room(on, s, dt, ...way), high) : cockpit.seat(plane, d, on, still, seated(planeOf(s.site.land.biome)))};
 }
 function matrix({eye, go, side, up}, wide, high) {
   const dot = v => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]), [p, q] = [(FAR + NEAR) / (FAR - NEAR), 2 * FAR * NEAR / (FAR - NEAR)], row = [side.map(v => v / wide), up.map(v => v / high)];
   return new Float32Array([row[0][0], row[1][0], go[0] * p, go[0], row[0][1], row[1][1], go[1] * p, go[1], row[0][2], row[1][2], go[2] * p, go[2], dot(side) / wide, dot(up) / high, dot(go) * p - q, dot(go)]);
 }
 
-// How foggy it is, from 0 to 1, and whether that's gloomy: what the weather says, unless the biome knows better. And `more`, for its own shaders.
-const murky = key => ({thick: weather.fog, gloomy: weather.gloomy, more: 0, ...biome(key).train.murk?.(weather)});
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, out = outside(), high = Math.tan(VIEW / 2), wide = high * W / H;
   aim(dt);
-  const inner = flying() ? fly(s, dt) : look(s, dt), eye = out && !flying() ? chase(s, dt, inner) : inner, view = matrix(eye, wide, high), cab = !out && !flying();
-  const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((murky(on.land.biome).gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog, night}, haze: murk} = feel, open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0);  // how much of the weather gets to you
-  const thick = on.thick = feel.murk ? on.thick + (murky(on.land.biome).thick - on.thick) * Math.min(1, dt / 2) : weather.fog, [sky, top] = [0, 1].map(n => shade(mixed(mixed(clear[n], dull[n], grey), fog[n], thick)).map((v, k) => v * (1 + ((night?.[n][k] ?? 1) - 1) * lamps)));
-  const more = on.more += (murky(on.land.biome).more - on.more) * Math.min(1, dt / 2), haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, gale = calm() ? 0 : feel.gale?.(weather) ?? 0, own = feel.own?.(weather) ?? 0;
+  const inner = flying() ? fly(s, dt) : look(on, s, dt), eye = air.shaken(on, s, out && !flying() ? chase(on, s, dt, inner) : inner), view = matrix(eye, wide, high), cab = !out && !flying();
+  const now = air.around(on, s, eye, dt), {tint, lamps, haze, deep, tell} = now;
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);
-    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform2f(at('u_weather'), thick, own), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_more'), more), gl.uniform1f(at('u_gale'), gale), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
+    gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead);
+    tell(gl, at), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
   const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
@@ -319,19 +278,11 @@ function draw(s, dt) {
 
   at = use(card.things);
   [card.sheet, card.lights, on.album].forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k), gl.bindTexture(gl.TEXTURE_2D, t); });
-  gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2);
+  gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2), gl.uniform2iv(at('u_block'), card.block);
   mouths();
   for (let k = 0, all = seen(on.towns, lost); k < all; k++) { const o = on.towns.all[which(k)], off = begins(k), m = off * near > PLAIN ? o.plain : o.near; show(m, side(o, off, m.every)); }
   wander(pick(on.still, lost)); wander(pick(on.detailed, lost)); wander(pick(on.small, Math.min(SMALL, lost)));
-  for (let n = 0; n < s.trains.many; n++) {
-    const {coaches, gap} = s.trains, front = s.trains.front(n), reach = coaches.length / 2 * gap, middle = on.at(front - reach + gap / 2);
-    if (Math.hypot(middle.x - ex, middle.y - ey) > SEEN + reach) continue;  // most of them are somewhere else
-    coaches.forEach((art, k) => {
-      if (n === eye.n && !k && !out) return;  // you're in this one
-      const p = on.at(front - k * gap, .5);
-      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + s.trains.up, p.way, s.trains.climb(front - k * gap)), show(card.models.get(art));
-    });
-  }
+  trains(on, s, [ex, ey], n => n === eye.n && !out, inView, place, art => show(card.models.get(art)));
   on.traffic.each(s, (x, y, art) => Math.hypot(x - ex, y - ey) < (card.afloat.has(art) ? SAILS : SEEN) && inView(x, y, 1.2), (art, x, y, z, way, ahead) => {
     if (!card.afloat.has(art)) return place(x, y, z / 16, way), show(card.models.get(art));
     const swell = calm() ? 0 : s.clock * 1.4 + x * 3;
@@ -356,7 +307,7 @@ function draw(s, dt) {
 
   at = use(card.sky);
   gl.depthMask(false);
-  gl.uniform3fv(at('u_side'), eye.side), gl.uniform3fv(at('u_up'), eye.up), gl.uniform2f(at('u_wide'), wide, high), gl.uniform4f(at('u_air'), weather.kind === 'off' || !air.clouds ? 0 : Math.max(weather.cloud, thick), grey, s.clock * weather.wind[0] * .0012 % 512, s.clock * weather.wind[1] * .0012 % 512);
+  gl.uniform3fv(at('u_side'), eye.side), gl.uniform3fv(at('u_up'), eye.up), gl.uniform2f(at('u_wide'), wide, high), air.above(gl, at, s, now);
   gl.bindVertexArray(card.none), gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.depthMask(true);
 
@@ -367,23 +318,7 @@ function draw(s, dt) {
     show(on.pools);
   }
 
-  // What comes down, or goes up: rain or snow as the weather says, unless the biome has something of its own in the air.
-  const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
-  for (const one of [drop].flat()) if (one.much * open > .02 && eye.dug < 0) {
-    const blown = s.clock * (one.blow ?? weather.wind[0] * .03);
-    at = use(card.fall);
-    gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
-    gl.uniform3f(at('u_fall'), s.clock * one.speed, blown, blown * .3), gl.uniform1f(at('u_long'), one.long), gl.uniform1f(at('u_slant'), one.slant ?? 0), gl.uniform1f(at('u_near'), one.near ?? .5), gl.uniform4f(at('u_ink'), ...one.ink);
-    gl.bindVertexArray(card.falls.vao);
-    const many = Math.floor(1800 * Math.min(1, one.much * open)) * 2;
-    one.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
-  }
-  if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
-    const {dots, many} = on.meteors;
-    at = use(card.dots);
-    gl.disable(gl.BLEND), gl.depthMask(true), gl.uniform1f(at('u_scale'), H / high);
-    gl.bindVertexArray(card.sparks.vao), gl.bindBuffer(gl.ARRAY_BUFFER, card.sparks.spots), gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots, 0, many * 8), gl.drawArrays(gl.POINTS, 0, many);
-  }
+  air.falls(on, s, eye, dt, now, use, H / high);
   // What's see-through comes last, both sides of it, the furthest first. What's solid and nearer hides it, and it hides nothing itself.
   const panes = on.glass && on.glass.panes(eye.eye, Math.min(lost, FAR), inView);
   if (panes?.many) {
@@ -395,7 +330,7 @@ function draw(s, dt) {
   gl.bindVertexArray(null);
   gl.depthRange(0, .01), cab && card.cabin.pane(deep), gl.depthRange(0, 1);
   if (debug() === 'overdraw') heatmap(card);
-  const said = flying() ? above(s, eye.d) : stopping(s, eye.n);
+  const said = flying() ? above(s, eye.d) : stopping(on, s, eye.n);
   if (on.told !== said) $('cab-said').textContent = on.told = said;
   // Drawn at twice the size, and every four of those make one pixel.
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, card.frame), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -405,11 +340,7 @@ function draw(s, dt) {
   gl.bindVertexArray(card.none), gl.drawArrays(gl.TRIANGLES, 0, 3), gl.bindVertexArray(null), gl.bindTexture(gl.TEXTURE_2D, null);
 }
 
-// Where a train is, and where the plane is, in words.
-function stopping(s, n) {
-  const {stopped, from, to} = s.trains.leg(n);
-  return `${stopped ? 'Now at' : 'Next stop'} ${on.names.get((stopped ? from : to).key) ?? ''}`;
-}
+// Where the plane is, in words.
 function above(s, d) {
   const {key, there} = s.plane.over(d);
   return `${there ? 'Over' : 'Next city'} ${on.names.get(key) ?? ''}`;
@@ -462,7 +393,7 @@ export function board(n, now, names) {
   try { card = setUp(canvas, now()?.site?.land.biome); } catch (e) { console.error(e); }
   if (!card) return false;
   box.prepend(canvas);
-  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +murky(now().site.land.biome).gloomy, thick: murky(now().site.land.biome).thick, more: murky(now().site.land.biome).more, last: performance.now(), stop: new AbortController()};
+  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, air: air.begin(now().site.land.biome), last: performance.now(), stop: new AbortController()};
   box.hidden = false, box.classList.toggle('flying', flying()), box.setAttribute('aria-label', `View from the ${ride()}`);
   const {signal} = on.stop, mine = on, watch = new ResizeObserver(() => { mine.area = null; });
   watch.observe(box), signal.addEventListener('abort', () => watch.disconnect());

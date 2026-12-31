@@ -11,5 +11,6 @@ export default {
   key: 'meadow', name: 'Meadow',
   picture: ['         ', '  ggg    ', ' ggggg   ', ' ggggd   ', '  gdd  y ', '   t  yyy', '   t   y ', 'ggggggggg', 'ddddddddd'],
   ink: {g: '#74a850', d: '#3d7a40', t: '#8a5a3c', y: '#f2b63c'},
+  kinds: null,  // its cities are all of one kind
   towns, land, paint, map, train, city, looks, air, plane,
 };

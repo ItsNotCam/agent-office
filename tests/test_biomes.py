@@ -3,6 +3,7 @@ import os
 import re
 import unittest
 
+from test_office import office
 from test_rooms import CHROME, result
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,12 +23,16 @@ const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = BI
 END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
 
 WHOLE = r"""
-const first = biome('meadow'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'looks', 'air', 'plane'];
+const first = biome('meadow'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'looks', 'air', 'plane'], KIND = ['often', 'once', 'least', 'most'], OF_CITIES = ['towns', 'land', 'map', 'city'];
 for (const b of all) {
-  for (const part of PARTS) {
-    if (!b[part]) { say(`${b.key} has no ${part}`); continue; }
-    for (const k of Object.keys(first[part])) if (b[part][k] === undefined) say(`${b.key}: ${part}.${k} is missing`);
-    for (const k of Object.keys(b[part])) if (first[part][k] === undefined) say(`${b.key}: ${part}.${k} is nothing that a biome has`);
+  // What it leaves out is filled in, so it can only say too much: something misspelt would do nothing at all.
+  const {default: own} = await import(`/biomes/${b.key}/index.js`);
+  const known = (own, parts, who) => { for (const part of parts) for (const k of Object.keys(own[part] ?? {})) if (first[part][k] === undefined) say(`${who}: ${part}.${k} is nothing that a biome has`); };
+  known(own, PARTS, b.key);
+  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'kinds', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
+  for (const [kind, it] of Object.entries(own.kinds ?? {})) {
+    known(it, OF_CITIES, `${b.key}, ${kind}`);
+    for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
   }
   // Its weather: only kinds that there are, with clear skies among them, and nothing shown instead that it doesn't have.
   const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);  // but for the first two, random and real
@@ -50,7 +55,7 @@ if (named('map', 'meadow') !== 'map') say('the meadow has lost its cities');
 
 SPRITES = r"""
 const has = (b, name, what) => { if (!WHERE[name]) say(`${b.key}: there's no sprite ${name}, ${what}`); };
-for (const b of all) {
+for (const b of all.flatMap(b => [b, ...Object.values(b.each)])) {
   const {many, one, low, center} = b.city;
   if (many.some(s => !one.includes(s))) say(`${b.key}: a style for several chats that one chat can't have`);
   for (const style of new Set([...many, ...one])) {
@@ -119,13 +124,13 @@ def read(path):
 
 class NamesTest(unittest.TestCase):
     def test_only_a_biome_knows_its_own_name(self):
-        """What differs is looked up. So another biome is a folder and one line in the list."""
+        """What differs is looked up. So another biome is a folder and two lines in biomes.js."""
         for f in sorted(os.listdir(WEB)):
             if not f.endswith(".js") or f == "atlas.js":
                 continue
             code = re.sub(r"//.*", "", read(f"{WEB}/{f}"))
             if f == "biomes.js":
-                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("?? meadow", "").replace("meadow.key", "")
+                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("over(meadow, ", "")
             for key in KEYS:
                 if f not in ELSEWHERE.get(key, ()):
                     self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")
@@ -142,7 +147,7 @@ class NamesTest(unittest.TestCase):
             self.assertNotIn(WEB + "/biomes.js", seen(f"{WEB}/biomes/{key}/index.js", set()), key)
 
     def test_the_page_asks_for_them_at_once(self):
-        asked = set(re.findall(r'modulepreload" href="/([^"]+)"', read(WEB + "/index.html")))
+        asked = set(re.findall(r'modulepreload" href="/([^"]+)"', office.read_page()))
         for key in KEYS:
             for f in os.listdir(f"{WEB}/biomes/{key}"):
                 self.assertIn(f"biomes/{key}/{f}", asked)

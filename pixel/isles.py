@@ -3,8 +3,15 @@ and the bridge that leads there."""
 import numpy as np
 from PIL import Image
 
-from engine import INK, LEFT, PAL, TOP, Sprite, noise
+from engine import INK, LEFT, PAL, TOP, Sprite, colours, noise
 from tiles import keep
+
+# The colours of its own that the archipelago has, see colours() in engine.py: palms, the pale stone of the quays, and the green of an island.
+colours(
+    palm="#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
+    slab="#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
+    tropic="#3c6145 #517e54 #689861 #84b16f #a4c981 #cae19f",
+)
 
 W, H, X, Y = 30, 34, 15, 30  # room to draw in, and where the foot of the trunk is
 

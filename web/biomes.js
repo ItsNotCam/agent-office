@@ -8,16 +8,30 @@ import moon from './biomes/moon/index.js';
 import solarpunk from './biomes/solarpunk/index.js';
 import {dots} from './icons.js';
 
-const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk];
+// What a biome leaves out is as on the meadow, field by field. All but its `looks`, which are only of sprites of its own.
+const PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'air', 'plane'];
+const over = (base, own, parts) => ({...base, ...own, ...Object.fromEntries(parts.map(p => [p, {...base[p], ...own[p]}]))});
+// Cities of another kind than the biome's own say what's different about them in the same way, see `kinds` in docs/BIOMES.md.
+const OF_CITIES = ['towns', 'land', 'map', 'city'];
+function whole(own) {
+  const b = over(meadow, {looks: {}, kinds: null, ...own}, PARTS);
+  return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
+}
+const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk].map(whole);  // as they come in the menu
+const [first] = ALL;
 export const BIOMES = ALL.map(b => [b.key, b.name]);
-export const biome = key => ALL.find(b => b.key === key) ?? meadow;
+// The biome with this key, or what it is for a city of this `kind`. The first one when there's no such biome.
+export function biome(key, kind) {
+  const b = ALL.find(b => b.key === key) ?? first;
+  return b.each[kind] ?? b;
+}
 export const picked = () => biome(localStorage.getItem('biome')).key;
 export function pick(key) {
   localStorage.setItem('biome', key);
   document.dispatchEvent(new Event('biome'));  // the map listens
 }
 // What something is kept under for this biome. The meadow came first, so for that it's the name alone.
-export const named = (name, key) => key === meadow.key ? name : `${name} ${key}`;
+export const named = (name, key) => key === first.key ? name : `${name} ${key}`;
 // The picture for each choice in the menu.
 export const icon = key => dots(biome(key).picture, biome(key).ink);
 
@@ -25,5 +39,5 @@ export const icon = key => dots(biome(key).picture, biome(key).ink);
 const all = part => Object.assign({}, ...ALL.map(b => b.looks[part]));
 export const looks = {styles: all('styles'), low: all('low'), centers: all('centers'), plants: all('plants'), tiles: all('tiles'), others: all('others'), shine: ALL.map(b => b.looks.shine ?? '').join(' ')};
 // Which data center a sprite belongs to, as what its name begins with, or undefined when it's something else.
-const CENTERS = [...new Set([...ALL.map(b => b.city.center), ...Object.keys(looks.centers)])];
+const CENTERS = [...new Set([...ALL.flatMap(b => [b, ...Object.values(b.each)].map(o => o.city.center)), ...Object.keys(looks.centers)])];
 export const central = name => CENTERS.find(c => name === c || name.startsWith(`${c}-`));

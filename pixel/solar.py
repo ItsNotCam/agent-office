@@ -4,9 +4,24 @@ import numpy as np
 from PIL import Image
 
 from city import ring, rounded
-from engine import INK, LEFT, NAMES, RIGHT, TOP, Sprite, noise
+from engine import INK, LEFT, NAMES, RIGHT, TOP, Sprite, colours, noise
 from isles import Palm
 from tiles import ALL, keep
+
+# Solarpunk's own colours: white marble and gold, glass, green, blossom, and solar panels.
+colours(
+    marble="#70748a #a6aabb #d2d5dd #ecedf0 #faf9f7 #ffffff",
+    gold="#6b4512 #a06f1c #cf9a2e #ecc04f #ffe08a #fff4c9",
+    pane="#1b3549 #2b5a77 #4a8dab #7fbdd2 #b7e2ec #f0fbfb",
+    aqua="#0e4650 #137078 #1f9c98 #4cc6b6 #90e4d1 #d9faf0",
+    verd="#12332a #1a5037 #2a7440 #4a9a48 #7fc04e #bfe06c",
+    bloom="#5c1d4a #932a69 #ca3f8b #ea6cab #f8a4ca #ffdbe9",
+    flag="#87775f #a8977b #c5b494 #dacbad #ebdec4 #f8f0dd",
+    ash="#2c282a #433d3c #5b534f #756b63 #918577 #ada08d",
+    rust="#331a1b #58291f #83412a #ad6139 #cc8853 #e5b382",
+    solar="#10223d #193860 #25558c #3c7db8 #74b0d9 #bde0f1",
+    cast="#3a393f #535258 #706e73 #8e8c8f #adaaaa #cdc9c4",
+)
 
 FLOOR = 11
 C = 24  # the middle of a building
