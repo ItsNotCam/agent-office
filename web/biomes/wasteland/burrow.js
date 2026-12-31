@@ -36,8 +36,8 @@ export const plots = {
 
 // ---------- a room ----------
 
-const WORST = ['red', 'on', 'calm', 'off'], plain = look => /^on/.test(look) ? 'on' : look, KINDS = {bunk: 3, hall: Infinity};  // which rooms there are so far, by how many agents they're for
-const about = b => { const looks = (b.looks ?? b.floors).map(plain); return {looks, look: WORST.find(l => looks.includes(l)) ?? 'off', kind: Object.keys(KINDS).find(k => looks.length <= KINDS[k])}; };
+const WORST = ['red', 'on', 'calm', 'off'], plain = look => /^on/.test(look) ? 'on' : look, ROOMS = {small: ['bunk', 'clinic', 'shop', 'radio'], large: ['hall', 'green', 'water', 'school']}, SMALL = 3;  // which rooms there are, and for how many agents a small one is
+const about = b => { const looks = (b.looks ?? b.floors).map(plain); const kinds = ROOMS[looks.length > SMALL ? 'large' : 'small']; return {looks, look: WORST.find(l => looks.includes(l)) ?? 'off', kind: kinds[floor(dice(`${b.id ?? b.group} room`) * kinds.length)]}; };  // the same chat always has the same kind
 const number = (plan, i, j) => [i - plan.dc[0], j - plan.dc[1]];                 // a block of the plan as the lot it is
 const origin = plan => { const [x, y] = plan.plot(...plan.dc); return [x - CORE.x - 2, y - CORE.y - 2]; };  // the data center stands in the middle of its room
 
@@ -52,8 +52,52 @@ export const join = () => {};                                                   
 const TABLES = ({w, h}) => w > 7 ? [[2.4, 2.9], [5.9, 2.9], [2.4, 5.5], [5.9, 5.5]] : w > SLIM ? [[2, 2.7], [5, 2.7]] : [[2.5, 2.4], [2.4, 4.8]].filter(([, y]) => y < h - 1);
 const CHAIRS = [[-1, 0, 'chair', 'sit', ''], [0, 1, 'chairback', 'back', '-l'], [0, -1, 'chair-l', 'sit', '-l'], [1, 0, 'chairback-l', 'back', '']];
 const SPOTS = [[2.2, 2.9], [3, 1.9], [1.7, 3.7]];         // where whoever has a bunk room stands
-// What stands in a room, as [name, x, y], and who is in it, as [x, y, pose, turned].
+// How much of the floor each thing takes up to either side of its middle, for whoever has to stand somewhere else.
+const FOOT = {
+  sickbed: [.95, .5], screen: [.7, .2], cabinet: [.5, .3], bench: [1.1, .45], lathe: [.9, .4], hoist: [.8, 1.1], bank: [.35, 1.25], mic: [.7, .4], reels: [.6, .35], trough: [1.2, .4], barrel: [.4, .4],
+  tank: [.9, .9], valve: [.5, .4], pipe: [1.1, .25], pupil: [.5, .35], chairback: [.3, .3], board: [1, .2], globe: [.5, .35],
+};
+// `n` places to stand on free floor, spread over the room. The first ones stay where they are when another comes.
+const free = ({w, h}, things, n) => {
+  const taken = things.filter(([name]) => name !== 'tube').map(([name, x, y]) => { const [a, b] = FOOT[name.replace('-l', '')], turned = name.endsWith('-l'); return [x, y, (turned ? b : a) + .2, (turned ? a : b) + .2]; }), spots = [];
+  for (let x = .6; x < w - .3; x += .8) for (let y = .7; y < h - .3; y += .8) if (!taken.some(([u, v, a, b]) => abs(x - u) < a && abs(y - v) < b)) spots.push([x, y]);
+  spots.map(p => [p, dice(`stand ${p}`)]).sort((p, q) => p[1] - q[1]).forEach(([p], k) => { spots[k] = p; });
+  return Array.from({length: n}, (_, k) => { const [x, y] = spots[k % spots.length], more = floor(k / spots.length) * .13; return [x + more, y + more, 'stand', k % 2 ? '-l' : '']; });
+};
+const grid = (xs, ys) => ys.flatMap(y => xs.map(x => [x, y]));
+// What stands in a room, as [name, x, y, z], and who is in it, as [x, y, pose, turned]. Where the door may be, in the last column, is kept clear.
 const FURNISH = {
+  clinic(r, look, n) {
+    const {w, h} = r, things = [['sickbed', 1.15, .75], ['screen', 1.2, h > 4 ? 1.95 : 1.8], ['sickbed', 1.15, h > 4 ? 3.2 : 2.9], ['cabinet', w - 1.55, .5]];
+    return {things, people: free(r, things, n)};
+  },
+  shop(r, look, n) {
+    const {w, h} = r, things = [['bench', 1.7, .6], ['lathe-l', .55, h > 4 ? 2.9 : 2.3], ...w > 4 ? [['hoist', 2.9, 2.7]] : []];
+    return {things, people: free(r, things, n)};
+  },
+  radio(r, look, n) {
+    const {w, h} = r, things = [['bank-l', 1.5, .45], ['reels-l', .5, h - 1.6], ['mic', w - 1.85, h - 1.9]];
+    return {things, people: free(r, things, n)};
+  },
+  green(r, look, n) {
+    const {w, h} = r, rows = grid(w > 7 ? [1.6, 4.6] : w > SLIM ? [1.5, 4.2] : [1.7], h > 7 ? [1, 2.8, 4.6, 6.4] : h > 6 ? [1, 2.7, 4.4] : [1, 2.7, 4.4].filter(y => y < h - 1.2));
+    const things = rows.flatMap(([x, y], k) => [['trough', x, y], ...(k + floor(k / 2)) % 2 ? [] : [['tube', x, y, 21]]]);
+    things.push(['barrel', .55, h - .55]);
+    return {things, people: free(r, things, n)};
+  },
+  water(r, look, n) {
+    const {w, h} = r, things = [['tank', 1.2, 1.2], ['pipe-l', 1.2, 2.5], ['tank', 1.2, 3.7]];
+    if (w > SLIM) things.push(['pipe', 2.6, 1.2], ['tank', 4, 1.2], ['valve', 3.7, 3.4]); else things.push(['valve', 3.3, 2.5]);
+    if (h > 7) things.push(['pipe-l', 1.2, 5], ['tank', 1.2, 6.3]);
+    if (w > 7) things.push(['pipe', 5.4, 1.2], ['tank', 6.8, 1.2]);
+    return {things, people: free(r, things, n)};
+  },
+  school(r, look, n) {
+    const {w, h} = r, desks = grid(w > 7 ? [1.4, 3.1, 4.8, 6.5] : w > SLIM ? [1.3, 3, 4.7] : [1.2, 2.9], [2.3, 4, 5.7].filter(y => y < h - 1.1)), things = [['board', w > 7 ? 3 : 2.2, .4], ['globe-l', .5, 1.2]];
+    for (const [x, y] of desks) things.push(['pupil', x, y], ['chairback', x, y + .75]);
+    const sat = desks.slice(0, max(0, n - 1)).map(([x, y]) => [x, y + .75, 'back', '-l']);  // one stands, who teaches
+    return {things, people: [...sat, ...n ? [[w > 7 ? 4.6 : 3.6, .9, 'stand', '']] : [], ...free(r, [...things, ['globe', w > 7 ? 4.6 : 3.6, .9]], max(0, n - 1 - sat.length))]};
+  },
   bunk({w, h}, look, n) {
     const things = [[look === 'off' ? 'bed' : 'bunk', 1.6, .8], ['locker-l', .5, 2.1], ['trunk', .85, h - .75], ['desk', w - 1.1, 2.6]];
     if (w > 4) things.push(['stool', w - 2.2, 3.4], ['sprout', w - .5, h - .5]);
@@ -150,7 +194,7 @@ export function ground(s, plan) {
   const people = [];
   for (const r of rooms) {
     const awake = r.looks.filter(l => l !== 'off').length, {things, people: all} = FURNISH[r.kind](r, r.look, awake);
-    for (const [name, x, y] of things) put(`${name}-${r.look}`, r.x + x, r.y + y, 0, r.x + r.y + x + y - (name.startsWith('chairback') ? -.02 : 0), r.group);
+    for (const [name, x, y, z = 0] of things) put(`${name}-${r.look}`, r.x + x, r.y + y, z, r.x + r.y + x + y - (name.startsWith('chairback') ? -.02 : 0), r.group);
     put(`say-${r.look}`, r.x + r.w / 2, r.y - .2, HIGH, r.x + r.y + r.w / 2 + 1, r.group);
     all.forEach(([x, y, pose, turned], k) => people.push({x: r.x + x, y: r.y + y, z: pose === 'back' ? 5 : pose === 'sit' ? 3 : 0, pose, turned, look: r.look, group: r.group, busy: r.look === 'on', seed: roll('who', r.group, r.id, k)}));
   }

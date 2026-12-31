@@ -17,7 +17,7 @@ HIGH, LOW, DEEP, THICK = 28, 7, 9, 6  # how high a back wall is and a front one,
 # What each light leaves of red, green and blue. What glows by itself isn't touched, as it's drawn in the colours of its state.
 LIGHT = {"on": (1, 1, 1), "red": (1, .84, .55), "calm": (.62, .74, .68), "off": (.30, .35, .44), "hall": (.80, .84, .82)}
 LAMP = {"on": ("cream", 2), "red": ("amber", 2), "calm": ("green", 1), "off": ("steel", 1), "hall": ("cream", 2)}
-GLOWS = [RAMPS[k][n] for k, n in (("green", 2), ("green", 3), ("amber", 2), ("amber", 3), ("cream", 2))]
+GLOWS = [RAMPS[k][n] for k, n in (("green", 2), ("green", 3), ("amber", 2), ("amber", 3), ("cream", 2), ("violet", 1), ("violet", 2))]
 
 
 def lit(im, look, glows=True):
@@ -315,6 +315,12 @@ CARPET = {  # the colours of each kind of room's floor
     "bunk": [(27, 28, 38), (41, 43, 58), (56, 59, 78), (69, 73, 94)],
     "core": [(16, 26, 38), (26, 42, 58), (36, 58, 78), (50, 80, 104)],
     "hall": [(62, 41, 18), (98, 66, 28), (132, 92, 40), (152, 110, 52)],
+    "clinic": [(84, 90, 86), (116, 124, 118), (146, 154, 146), (166, 174, 164)],
+    "shop": [(24, 18, 15), (38, 29, 24), (53, 41, 34), (68, 54, 45)],
+    "radio": [(16, 18, 40), (25, 29, 62), (35, 41, 86), (47, 55, 106)],
+    "green": [(36, 21, 16), (58, 35, 26), (80, 49, 36), (98, 63, 46)],
+    "water": [(14, 22, 28), (24, 35, 43), (35, 50, 60), (68, 90, 102)],
+    "school": [(84, 64, 40), (120, 94, 60), (152, 122, 80), (172, 142, 98)],
 }
 
 # ---------- signs ----------
@@ -376,8 +382,11 @@ def someone(pose, who, flip=False):
 # ---------- furniture ----------
 
 # Each piece with its base in sixteenths of a tile, across and down, and how many dots its lowest corner is above the foot of its picture.
-FURNITURE = {"bunk": (27, 13), "locker": (13, 9), "desk": (22, 13), "trunk": (19, 10), "stool": (8, 8), "sprout": (6, 6), "jukebox": (14, 9), "table": (22, 22), "sofa": (28, 15), "chair": (9, 9), "chairback": (9, 9), "plant": (9, 9)}
-ROUND = ("table", "stool", "sprout", "plant")
+FURNITURE = {"bunk": (27, 13), "locker": (13, 9), "desk": (22, 13), "trunk": (19, 10), "stool": (8, 8), "sprout": (6, 6), "jukebox": (14, 9), "table": (22, 22), "sofa": (28, 15), "chair": (9, 9), "chairback": (9, 9), "plant": (9, 9),
+             "sickbed": (28, 14), "screen": (22, 5), "cabinet": (16, 9), "bench": (34, 13), "lathe": (28, 11), "hoist": (16, 26), "bank": (10, 39), "mic": (22, 12), "reels": (18, 10),
+             "trough": (38, 11), "tube": (36, 4), "barrel": (11, 11), "tank": (27, 27), "valve": (14, 10), "pipe": (34, 6), "pupil": (14, 9), "board": (30, 5), "globe": (15, 10)}
+ROUND = ("table", "stool", "sprout", "plant", "barrel", "tank")
+TURNED = ("locker", "chair", "chairback", "sickbed", "lathe", "bank", "reels", "pipe", "globe")  # what stands along the other wall too
 
 
 def furniture(name, look, flip=False):
@@ -394,6 +403,8 @@ def furniture(name, look, flip=False):
         for u in range(out.width):
             sx, sy = u + .5 - cx, v + .5 - cy
             x, y = sy + sx / 2 - 1.5, sy - sx / 2 + .5
+            if name == "tube":  # it hangs over the troughs, so it has none
+                continue
             if (x * x + y * y < (w / 2) ** 2 * 1.1) if name in ROUND else (abs(x) < w / 2 + 1 and abs(y) < d / 2 + 1):
                 out.putpixel((u, v), (6, 7, 8, 120))
     out.alpha_composite(lit(im, look), (room, room))
@@ -558,7 +569,7 @@ def make():
             add(f"way-{along}-{look}", wall("door", look, along, "hall"))  # the same door from the corridor
         add(f"say-{look}", sign(look))
         for name in FURNITURE:
-            for flip in ("", "-l") if name in ("locker", "chair", "chairback") else ("",):
+            for flip in ("", "-l") if name in TURNED else ("",):
                 add(f"{name}{flip}-{look}", furniture(name, look, bool(flip)))
         for i, paint in enumerate(((70, 108, 104, 255), (138, 104, 52, 255), (122, 58, 44, 255))):
             add(f"gate{i}-{look}", gate(paint, look))

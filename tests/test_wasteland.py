@@ -103,6 +103,21 @@ same(first, more, 'three more come');
 const less = vault([...list, chat(14), chat(15), chat(19)].filter(c => !['c2', 'c5', 'c14'].includes(c.id)));
 same(more, less, 'three go');
 if (s.things.some(t => t.name && !WHERE[t.name])) say('something has no sprite');
+// Every kind of room, small and large: whoever is awake is in it, each on a spot of their own, and nothing stands in the wall, or in the way of its door.
+const seen = new Set(), many = [1, 2, 3, 4, 5, 6, 8, 12, 24];
+for (let k = 100; k < 200; k += 20) {
+  const list = Array.from({length: 20}, (_, i) => ({id: `c${k + i}`, title: '', state: 'working', from: null, agents: Array.from({length: many[(k / 20 + i) % many.length]}, (_, a) => ({id: `${k + i}-${a}`, state: 'working', steps: [], name: ''}))})), {s} = vault(list);
+  for (const c of list) {
+    const own = s.things.filter(t => t.group === c.id && t.name), floor = own.filter(t => /^wv-floor/.test(t.name)), kind = floor[0].name.split('-')[2], xs = floor.map(t => t.x), ys = floor.map(t => t.y), n = c.agents.length;
+    const [l, t, r, b] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1], folk = s.moving.filter(t => t.group === c.id && /^wv-folk/.test(t.name)), is = `the ${kind} of ${n}, ${r - l} by ${b - t},`;
+    seen.add(kind);
+    if (folk.length !== n || new Set(folk.map(t => `${t.x.toFixed(2)} ${t.y.toFixed(2)}`)).size !== n) say(`${is} has ${folk.length} on ${new Set(folk.map(t => `${t.x} ${t.y}`)).size} spots`);
+    if (folk.some(f => f.x < l + .3 || f.y < t + .3 || f.x > r - .2 || f.y > b - .2)) say(`${is} has someone in its wall`);
+    for (const f of own.filter(t => !/^wv-(floor|path|wall|way|kerb|post|say)/.test(t.name))) if (f.x < l + .3 || f.y < t + .3 || f.x > r - .3 || f.y > b - .3) say(`${is} has its ${f.name} in the wall`);
+    for (const t of own) if (!WHERE[t.name]) say(`no such sprite as ${t.name}`);
+  }
+}
+if (seen.size !== 8) say(`only ${[...seen]} are there`);
 """
 
 # From a wagon everything on the map has a shape, but for people and dead trees, and every shape is somewhere.

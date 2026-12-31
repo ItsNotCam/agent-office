@@ -15,6 +15,7 @@ INKS = {
     "ink": "#0b0d0c", "steel": "#161d1a #232d29 #36433d #4e5f57 #6c8075 #93a698 #c2d0c2", "rust": "#36190f #5f2c16 #8c4822 #b87339", "must": "#5a4110 #93701c #cda12e #edcb62",
     "green": "#0f2c1e #1c6440 #38c274 #b2ffcc", "amber": "#7a4210 #d9821f #ffbe4a #ffeaad", "red": "#360f12 #6b1c1c #a83029 #de6248", "blue": "#14213d #23417c #3b69b3 #7ba3d8",
     "skin": "#7c4a34 #bd8660 #e4ba90", "wood": "#271810 #432c1c #65452a #8c653f", "cream": "#6f6a52 #aba487 #e4dec3", "olive": "#23281a #3b4125 #5b6135 #83854f", "leaf": "#16301a #2c5a26 #539036 #8cc14e",
+    "violet": "#4a3f78 #8f7fd0 #d9cffc",
 }
 RAMPS = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in INKS.items()}
 ALL = np.array([c for r in RAMPS.values() for c in r], float)
@@ -33,6 +34,24 @@ PIECES = {
     "chair": ("hall1", (140, 530, 420, 900), 17, "ink steel red"),
     "chairback": ("hall1", (590, 550, 860, 900), 17, "ink steel red"),
     "plant": ("hall1", (1070, 520, 1350, 920), 11.5, "ink steel leaf"),
+    "sickbed": ("rooms1", (88, 98, 433, 407), 8.4, "ink steel cream"),
+    "screen": ("rooms1", (625, 87, 929, 421), 10.1, "ink steel cream"),
+    "cabinet": ("rooms1", (1183, 61, 1398, 440), 8.6, "ink steel olive cream leaf blue"),
+    "bench": ("rooms1", (63, 564, 447, 871), 8.7, "ink wood rust steel blue"),
+    "lathe": ("rooms1", (593, 558, 950, 907), 9.4, "ink olive steel"),
+    "hoist": ("rooms1", (1089, 512, 1454, 920), 8.7, "ink rust red steel"),
+    "bank": ("rooms2", (80, 73, 471, 468), 8.0, "ink steel green amber cream"),
+    "mic": ("rooms2", (623, 160, 934, 459), 9.1, "ink wood rust steel amber"),
+    "reels": ("rooms2", (1150, 134, 1386, 461), 8.7, "ink wood rust steel cream"),
+    "trough": ("rooms2", (80, 622, 484, 903), 8.1, "ink steel cream leaf wood rust"),
+    "tube": ("rooms2", (611, 593, 918, 855), 8.1, "ink steel violet"),
+    "barrel": ("rooms2", (1183, 618, 1358, 904), 10.3, "ink blue rust"),
+    "tank": ("rooms3", (139, 110, 387, 429), 6.5, "ink steel rust"),
+    "valve": ("rooms3", (632, 109, 903, 418), 9.7, "ink steel red"),
+    "pipe": ("rooms3", (1061, 160, 1464, 435), 9.6, "ink steel rust"),
+    "pupil": ("rooms3", (139, 617, 393, 885), 10.6, "ink wood rust steel cream"),
+    "board": ("rooms3", (577, 544, 940, 939), 10.1, "ink wood rust green cream"),
+    "globe": ("rooms3", (1115, 559, 1404, 937), 10.3, "ink wood rust steel blue must"),
 }
 
 
@@ -71,7 +90,7 @@ def cut(sheet, spot, by, ramps, way="most"):
                     n = n / len(dots) - far / 90
                 c = inks[np.argmax(n)]
             out[j, i] = (*c.astype(int), 255)
-    if "green" in ramps:  # a screen glows
+    if "green" in ramps and "must" not in ramps and "wood" not in ramps:  # a screen glows
         for dark, light in zip(RAMPS["green"][-2::-1], RAMPS["green"][:0:-1]):
             out[(out[..., :3] == dark).all(-1) & (out[..., 3] > 0), :3] = light
     return lined(out)
