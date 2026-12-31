@@ -10,7 +10,7 @@
 //            WATER, TURF and the rest below are used by the snippets here: replace one by its name
 //   water    what the ground is where it's under water: sets `c`. At hand are `v_at`, `v_is` (how deep, how lush, how it faces the sun), `far`,
 //            `fine` (1 near by, 0 far off), `deep`, `spot` (which dot), `p` (where that is), `b` (dither), `speck`, `in_map` and `dark`
-//   land     and where it isn't: sets `c`. Besides those, `n` (which way it faces) and the noise `meadow`, `clump`, `tuft`, `blade`, `steep` and
+//   land     and where it isn't: sets `c`. Besides those, `n` (which way it faces) and the noise `broad`, `clump`, `tuft`, `blade`, `steep` and
 //            `bump`. It has to leave `tuft`, `speck`, `b`, `bump` and `clump`: streets, snow and shadows are put on after it
 //   bank     the sides of the railway's cuttings: sets `c`. At hand are `v_at`, `far`, and noise3()
 //   rock     mountains, as `sort` says: may change `c`, which is grey rock in that light, and `glow` and `shine`. At hand are `v_at`, `v_uv`,
@@ -89,7 +89,7 @@ export const water = colour => `vec2 q = p * vec2(3., 5.) + u_on.w * vec2(.5, .3
     if (deep < .1 + .06 * sin(u_on.w * .9 + noise(p * 2.) * 9.) + small * .08) c = mix(c, vec3(.78, .87, .88), .65);  // foam along the shore`;
 // Meadows, dry patches and bare spots. `strand` says how wide the beach is, `grass` names its seven greens, `dry` how dry a spot is, `steep`
 // how steep it can be before the earth shows, and `shore` what lies along the water.
-export const meadowland = ({strand, grass, dry, steep, shore}) => `float tone = v_is.y * .62 + .8 + (meadow - .5) * 1.5 + (tuft - .5) * 1.5 + (blade - .5) * 1.5 + (b - .5) * .7 - bump * 1.6 + clamp(v_is.z, -.4, .4) * 3.;
+export const meadowland = ({strand, grass, dry, steep, shore}) => `float tone = v_is.y * .62 + .8 + (broad - .5) * 1.5 + (tuft - .5) * 1.5 + (blade - .5) * 1.5 + (b - .5) * .7 - bump * 1.6 + clamp(v_is.z, -.4, .4) * 3.;
     ${strand}
     c = ${grass}[clamp(int(floor(tone + .6)), 0, 6)];
     float dry = ${dry};

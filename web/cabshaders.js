@@ -72,7 +72,7 @@ void main() {
   } else {
     // Meadows, dry patches and bare spots, with clumps and blades in them. Where it's steep the earth shows.
     vec3 n = normalize(cross(dFdx(v_at), dFdy(v_at)));
-    float meadow = noise(p * .23 + 40.), clump = noise(p * 1.7), tuft = noise(p * vec2(5.2, 4.6) + 7.), blade = mix(.5, noise(p * vec2(17., 9.)), fine), steep = 1. - abs(n.z);
+    float broad = noise(p * .23 + 40.), clump = noise(p * 1.7), tuft = noise(p * vec2(5.2, 4.6) + 7.), blade = mix(.5, noise(p * vec2(17., 9.)), fine), steep = 1. - abs(n.z);
     float bump = (noise(p * 1.7 + vec2(.22, -.22)) - clump) * 1.5 + (noise(p * vec2(5.2, 4.6) + 7. + vec2(.5, -.5)) - tuft) * .8 * (.4 + .6 * fine);
     ${look.land}
     vec4 s = texture(u_streets, in_map);
