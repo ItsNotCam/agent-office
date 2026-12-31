@@ -4,7 +4,6 @@
 //   storm        a strong current, with bubbles, and lamps that flicker    snow     flakes that sink from above and never lie
 //   meteors      jellyfish that glow                                       meteorstorm   a whole swarm of them
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
-import {dancing} from './water.js';
 
 const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift'), many = n => Array.from({length: n}, () => ({x: r(), y: r(), pace: .7 + r() * .6, phase: r() * TAU, slow: .3 + r() * .7}));
 const SPECKS = [many(170), many(70)], BUBBLES = [many(150), many(46), many(14)], JELLIES = many(26), SIDE = [613, 487, 701];
@@ -41,22 +40,24 @@ function jelly(c, x, y, u, look, hue) {
 const swarm = asked => asked === 'meteorstorm' ? 26 : asked === 'meteors' ? 8 : 0;
 
 export default {
-  tint: null, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 2.1,
+  tint: null, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 1.7,
   hours: {
-    dusk: [[.27, .52, .60], [.36, .58, .64], [.54, .74, .74], [.78, .90, .88], [1, 1, 1]],
-    dawn: [[.27, .52, .60], [.36, .62, .66], [.56, .80, .78], [.80, .94, .90], [1, 1, 1]],
+    dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],
+    dawn: [[.17, .36, .46], [.27, .50, .56], [.49, .73, .71], [.77, .92, .88], [1, 1, 1]],
   },
   draw(c, part, unit, clock, {kind, asked}) {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
     if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
-    if (asked !== 'cloudy' && asked !== 'fog' && !current) dancing(c, part, u, clock, .13);
     if (asked === 'clear' || asked === 'meteors') for (let n = 0; n < 5; n++) {  // shafts of light that lean, and come and go
-      const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .1, wide = (18 + n * 13 % 40) * u, bright = .05 * (.55 + .45 * Math.sin(clock * .5 + n * 2.1));
-      for (let y = 0; y < 7; y++) {  // fainter the deeper it gets
-        const v = t + Math.round(h * y / 7), tall = Math.round(h / 7) + 1, step = 4 * u;
-        c.fillStyle = `rgba(150,245,220,${(bright * (1 - y / 7.5)).toFixed(3)})`;
-        for (let q = 0; q < tall; q += step) c.fillRect(Math.round((x - (v + q - t) * .42) / u) * u, v + q, wide + Math.round((v + q - t) * .05), Math.min(step, tall - q));
+      const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .1, wide = (22 + n * 13 % 40) * u, bright = .045 * (.55 + .45 * Math.sin(clock * .5 + n * 2.1)), step = 4 * u;
+      for (let y = 0; y < 12; y++) {  // they fade in below the top, and out again the deeper they get
+        const v = t + Math.round(h * y / 12), tall = Math.round(h * (y + 1) / 12) + t - v;
+        c.fillStyle = `rgba(150,245,220,${(bright * Math.min(1, (y + .5) / 3) * (1 - y / 12)).toFixed(4)})`;
+        for (let q = 0; q < tall; q += step) for (const part of [1, .66, .33]) {  // brightest along the middle
+          const across = Math.round((wide + (v + q - t) * .06) * part / u) * u;
+          c.fillRect(Math.round((x - (v + q - t) * .42 - across / 2) / u) * u, v + q, across, Math.min(step, tall - q));
+        }
       }
     }
     if (asked === 'fog') {

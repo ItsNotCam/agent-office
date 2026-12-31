@@ -218,7 +218,7 @@ function ground(s, plan) {
   if (life?.n !== n) life = {n, clock: 3, train: new metro.Metro(n)};
   const mine = life, {train} = mine, bubble = bubbles(), docks = nodes.filter(o => o.kind === 'atl-dock'), big = nodes.filter(o => !o.low), reach = Math.max(12, ...nodes.map(o => far([o.x, o.y], [mid, mid]))) + 5;
   const moving = () => {
-    const t = mine.clock, out = rippling({...s, clock: t}, (x, y) => clear(n, x, y) * .5), add = (name, x, y, z, order, fade = 1) => out.push({name, x: x - .5, y: y - .5, z, order, moves: true, fade});
+    const t = mine.clock, here = {part: s.part, left: s.left, top: s.top, clock: t}, out = [...rippling(here, (x, y) => clear(n, x, y) * .5), ...rippling(here, (x, y) => clear(n, x, y) * .16, 1e6)], add = (name, x, y, z, order, fade = 1) => out.push({name, x: x - .5, y: y - .5, z, order, moves: true, fade});
     for (const [k, h] of halls.entries()) for (let m = 0; m < Math.min(3, Math.ceil(h.long / 4)); m++) {  // people in the tunnels, some each way
       const pace = .55 + dice(`pace ${k} ${m}`) * .3, d = (t * pace + dice(`start ${k} ${m}`) * 40) % (2 * h.long + 6), u = d < h.long ? d : d < h.long + 3 ? -1 : d < 2 * h.long + 3 ? 2 * h.long + 3 - d : -1;
       if (u < 0) continue;

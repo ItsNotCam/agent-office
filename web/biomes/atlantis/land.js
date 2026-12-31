@@ -42,7 +42,7 @@ export const land = {
       far[k] = d, own[k] = l;
       rise[k] = mean(x, y) - DEEP * ease(d / 3) + (Math.sin((x * .9 + y * .4) * 1.3 + dune(x, y) * 8) * 3.4 + (dune(x, y) - .5) * 22) * free + rock * 46 - cut * 46;
       pond[k] = -9 + rock * 5;  // how much of it is bare rock
-      green[k] = 3.1 + tone(x, y) * 2.6 - .8 + 3.6 * Math.exp(-Math.max(0, d) / 4.4) - cut * 5.5 - 1.5 * ease((d - 8) / 14);  // how light it is: by the towns their lamps shine on it
+      green[k] = 3.5 + tone(x, y) * 2.6 - .8 + 3.6 * Math.exp(-Math.max(0, d) / 4.4) - cut * 5.5 - .9 * ease((d - 8) / 14);  // how light it is: by the towns their lamps shine on it
     }
     return () => {  // once the cities are level, their terraces go down evenly, but not where a train stops. The steps are painted on
       const by = rail.stops.flatMap(s => [-24, -18, -12, -6, 0, 6, 12, 18, 24].map(n => rail.line[(Math.round(s.at / rail.step) + n + rail.line.length) % rail.line.length]));
@@ -65,7 +65,7 @@ export const vents = ({vents: all = [], W, H, tile, field, clear, rise, pond, ed
 
 // ---------- how it's painted ----------
 
-const SILT = [0x08161b, 0x0a2127, 0x0e2d33, 0x133b40, 0x1a4c4e, 0x245f5d, 0x33766f, 0x4b9085, 0x70ab9a, 0xa0cbb0].map(rgb), ROCK = [0x0a171d, 0x11252c, 0x1a353c, 0x274b50, 0x3b6a6a].map(rgb);
+const SILT = [0x0a1f26, 0x0f3036, 0x174549, 0x215d5d, 0x2e7670, 0x429086, 0x5daa9a, 0x80c3ae, 0xa8d9bf, 0xd0ecd2].map(rgb), ROCK = [0x0c1f27, 0x15323a, 0x22494f, 0x356566, 0x51857f].map(rgb);
 const spots = patches();
 const pick = (deep, tint, i, v, b) => {
   const rock = (deep + 9) / 5;
@@ -145,10 +145,10 @@ function tunnels(c, land) {
 }
 // What stands out there: kelp in woods, coral by the towns, rocks, ridges, and what sank or was here before.
 const pickOf = (r, list) => list[Math.floor(r() * list.length)];
-const PEAK = {lit: [0x2f5a5c, 0x234a4e, 0x1a3b40].map(rgb), shaded: [0x122a30, 0x0e2229, 0x0b1b21].map(rgb), white: [0x3a6b6a, 0x2f5a5c].map(rgb), blue: [0x1e4449, 0x17363c].map(rgb), foot: [0x1a4c4e, 0x133b40].map(rgb)};
+const PEAK = {lit: [0x47807a, 0x35686a, 0x275257].map(rgb), shaded: [0x18383f, 0x122c33, 0x0e2329].map(rgb), white: [0x5f9a8e, 0x47807a].map(rgb), blue: [0x2a575a, 0x1f454b].map(rgb), foot: [0x2e7670, 0x215d5d].map(rgb)};
 export const peak = PEAK;
 function* scatter(land, hidden, plain) {
-  const {W, H, tile, at, edge, rim, field, rise, clear, pond} = land, r = rng('weeds'), woods = hills('kelp', 8), reef = hills('reef', 4), all = [], taken = [];
+  const {W, H, tile, at, edge, rim, field, rise, clear, pond} = land, r = rng('weeds'), woods = hills('kelp', 8), reef = hills('reef', 4), all = [], taken = [], built = cities(land);
   const put = (u, v, name, room = 0) => {
     const z = field(rise, u, v);
     if (edge(u, v) < .12 || taken.some(t => Math.abs(t[0] - u) < t[2] + room && Math.abs(t[1] - v) < (t[2] + room) * .55) || hidden(u, v, Math.round(v - z) - 2)) return false;
@@ -176,6 +176,7 @@ function* scatter(land, hidden, plain) {
     const u = px + r() * 20, v = py + r() * 12, luck = r(), open = field(clear, u, v), hard = (field(pond, u, v) + 9) / 5;
     if (open < 1.5) continue;
     const [x, y] = tile(u, v), wood = woods(x, y), bed = reef(x, y);
+    if (built.some(b => Math.hypot(x - b.x, y - b.y) < b.r + STEP * STEPS + .4)) continue;  // nothing grows on what's paved
     if (wood > .58 && hard < .5 && luck < .5) put(u, v, `atl-kelp-${clamp(Math.floor((wood - .58) * 15 + r() * 2.2), 0, 3)}`);
     else if (bed > .6 && open < 7 && luck < .3) put(u, v, pickOf(r, ['atl-coral-0', 'atl-coral-1', 'atl-coral-2', 'atl-coral-3', 'atl-coral-4', 'atl-weed']));
     else if (luck > .965) put(u, v, `atl-rock-${Math.floor(r() * 3)}`);

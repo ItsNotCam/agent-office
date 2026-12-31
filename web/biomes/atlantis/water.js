@@ -35,9 +35,9 @@ function part(n, m) {
   return img;
 }
 // The web over a floor, for a scene's `moving`: as many of these pictures side by side as the part in view needs. `left, top` is where tile 0, 0 is in the
-// drawing, and `much(x, y)` how strong it is at a spot in tiles, from 0 to 1.
+// drawing, and `much(x, y)` how strong it is at a spot in tiles, from 0 to 1. With an `order` of 1e6 it lies over all that stands there as well.
 export function rippling({part: [l, t, r, b], left, top, clock}, much, order = -2e6) {
-  const n = clock * PACE, out = [], [w, h] = WEB, at = (p, q) => [((p - left) / 16 + (q - top) / 8) / 2, ((q - top) / 8 - (p - left) / 16) / 2];
+  const n = clock * PACE + (order > 0 ? FRAMES / 2 : 0), out = [], [w, h] = WEB, at = (p, q) => [((p - left) / 16 + (q - top) / 8) / 2, ((q - top) / 8 - (p - left) / 16) / 2];
   const put = (img, u, v, fade) => { if (fade > .02) { const [x, y] = at(u, v); out.push({img, ax: 0, ay: 0, x, y, z: 0, order, moves: true, fade}); } };
   [l, t, r, b] = [l - w, t - h, r + w, b + h];  // a bit more, as the view may move before the next drawing
   for (let v = Math.floor(t / h) * h; v < b; v += h) for (let u = Math.floor(l / w) * w; u < r; u += w) {
@@ -49,9 +49,4 @@ export function rippling({part: [l, t, r, b], left, top, clock}, much, order = -
     }
   }
   return out;
-}
-// The same over all that shows, high and low, larger and very faint: `unit` is how large a dot is on the canvas.
-export function dancing(c, [l, t, r, b], unit, clock, much) {
-  const fill = c.createPattern(web(clock * PACE * .8), 'repeat'), u = 2 * unit;
-  c.save(), c.globalAlpha = much, c.imageSmoothingEnabled = false, c.scale(u, u), c.fillStyle = fill, c.fillRect(l / u, t / u, (r - l) / u, (b - t) / u), c.restore();
 }
