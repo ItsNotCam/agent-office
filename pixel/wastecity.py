@@ -279,7 +279,7 @@ def lumps(s, n):
                 d = a * a + b * b
                 if d < 1 + (dice("rag", sx // 3, sy // 3) - .5) * .3:
                     best = (a, b, max(0, 1 - d))
-            if best is None or dice("hole", n, sx // 3, sy // 3) < old * .45:
+            if best is None or old and np.sin(sx * .13 + sy * .05) + np.sin(sy * .19 - sx * .06 + 2) + dice("hole", sx // 2, sy // 2) * .5 > 1.9 - old * 1.1:
                 continue
             a, b, c = best
             light = -.55 * a - .65 * b + .4 * c ** .5 + (dice("grain", sx // 2, sy // 2) - .5) * .22
@@ -292,7 +292,7 @@ def lumps(s, n):
 
 
 for n in range(8):
-    s = Dots(f"ws-boom{n}")
+    s = Dots(f"ws-boom{n}", edge=False)
     s.todo.append(lambda s=s, n=n: lumps(s, n))
 s = Dots("ws-pit0", edge=False)                                                 # what it leaves: a shallow hole with burnt earth round it
 

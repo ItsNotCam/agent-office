@@ -5,7 +5,7 @@ import * as meadow from '../meadow/land.js';
 import {way} from './places.js';
 import {BED, INKS, coarse, hash, pick} from './soil.js';
 
-const {atan2, ceil, cos, floor, hypot, max, min, PI, round, sin} = Math;
+const {atan2, ceil, cos, floor, hypot, max, min, round, sin} = Math;
 const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
 
 // ---------- the lie of it ----------
