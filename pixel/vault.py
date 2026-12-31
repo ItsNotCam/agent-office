@@ -348,21 +348,21 @@ def sign(look):
 # ---------- who lives there ----------
 
 BODY = {
-    "stand0": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .bbybb. bbbybbd bBbybbd bBbybbd bBbybbd bbyyydd s.bbbdS ..bbbd. ..bbdd. ..b.bd. ..b.bd. ..b.bd. ..k.kk. .kk.kk.",
-    "stand1": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .bbybb. bbbybbs bBbybbd bBbybd. bBbybb. sbyyyd. ..bbbd. ..bbbd. ..bbdd. ..bbd.. ..bbd.. ..b.bd. ..k..k. .kk....",
-    "sit0": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .bbybb. bbbybbd bBbybbd bBbybbd sbyyyds .bbbbd. .bbbbd. .bb.bd. .kk.kk.",
-    "sit1": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.s .bbybbd bbbybbd bBbybd. bBbybb. sbyyyd. .bbbbd. .bbbbd. .bb.bd. .kk.kk.",
-    "away0": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .bbbbd. bbbbbdd bBbbbdd bBbbbdd bBbbbdd bbyyydd s.bbbdS ..bbbd. ..bbdd. ..b.bd. ..b.bd. ..b.bd. ..k.kk. ..k.kk.",
-    "away1": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .bbbbd. bbbbbdS bBbbbdd bBbbbd. bBbbbd. sbyyyd. ..bbbd. ..bbbd. ..bbdd. ..bbd.. ..bbd.. ..b.bd. ..k..k. ..k....",
-    "back0": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .bbbbd. bbbbbdd bBbbbdd bBbbbdd sbyyyds .bbbdd. .bbbdd.",
-    "back1": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S..s .bbbbdd bbbbbdd bBbbbd. bBbbbd. sbyyyd. .bbbdd. .bbbdd.",
+    "stand0": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .yyyyy. bbbybbd bBbybbd bBbybbd bBbybbd bbyyydd s.bbbdS ..bbbd. ..bbdd. ..b.bd. ..b.bd. ..b.bd. ..k.kk. .kk.kk.",
+    "stand1": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .yyyyy. bbbybbs bBbybbd bBbybd. bBbybb. sbyyyd. ..bbbd. ..bbbd. ..bbdd. ..bbd.. ..bbd.. ..b.bd. ..k..k. .kk....",
+    "sit0": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.. .yyyyy. bbbybbd bBbybbd bBbybbd sbyyyds .bbbbd. .bbbbd. .bb.bd. .kk.kk.",
+    "sit1": "..hhh.. .hhhhh. .hhhhh. .hssss. .hsesS. ..sssS. ...sS.s .yyyyyd bbbybbd bBbybd. bBbybb. sbyyyd. .bbbbd. .bbbbd. .bb.bd. .kk.kk.",
+    "away0": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .byybd. bbbbbdd bBybydd bBybydd bBbbbdd bbyyydd s.bbbdS ..bbbd. ..bbdd. ..b.bd. ..b.bd. ..b.bd. ..k.kk. ..k.kk.",
+    "away1": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .byybd. bbbbbdS bBybydd bBybyd. bBbbbd. sbyyyd. ..bbbd. ..bbbd. ..bbdd. ..bbd.. ..bbd.. ..b.bd. ..k..k. ..k....",
+    "back0": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S... .byybd. bbbbbdd bBybydd bBybydd sbyyyds .bbbdd. .bbbdd.",
+    "back1": "..hhh.. .hhhhh. .hhhhh. .hhhhh. .hhhhh. ..hhh.. ...S..s .byybdd bbbbbdd bBybyd. bBybyd. sbyyyd. .bbbdd. .bbbdd.",
 }
 HAIR = (("wood", 1), ("must", 2), ("rust", 2))
 
 
-# Overalls of whatever cloth there was, washed out, with a strap or a patch down the front.
-CLOTHES = (((74, 70, 48), (104, 98, 66), (128, 121, 84)), ((104, 56, 40), (138, 78, 54), (164, 100, 72)), ((78, 80, 82), (112, 114, 112), (142, 143, 136)))
-STRAPS = ((82, 62, 46), (92, 84, 70), (120, 66, 48))
+# The suit that everyone in a vault wears: blue, with a yellow collar, a stripe down the front, a belt, and what was a number on the back. One is newer than another.
+CLOTHES = (((24, 48, 92), (36, 72, 132), (58, 100, 164)), ((22, 42, 78), (32, 62, 112), (50, 86, 142)), ((30, 56, 98), (46, 84, 142), (72, 114, 172)))
+STRAPS = ((222, 178, 54), (200, 156, 44), (232, 192, 78))
 
 
 def someone(pose, who, flip=False):
