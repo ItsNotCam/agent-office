@@ -328,7 +328,7 @@ try {
   }
   if (alone > towers * .04) say(`no tunnel leads to ${alone} of ${towers} towers`);
   // Its weather: nothing falls from the sky or lies on the ground, and it's all something else.
-  const {air, train} = biome(BIOME), seen = Object.keys(air.kinds).map(kind => JSON.stringify([train.falls({kind}), train.murk({kind}), air.sorts[kind]?.glow]));
+  const {air, train} = biome(BIOME), seen = Object.keys(air.kinds).map(kind => JSON.stringify([train.falls({kind}), train.murk({kind}), air.sorts[kind]?.gloomy, air.sorts[kind]?.glow]));
   if (['fog', 'rain', 'storm', 'snow', 'meteors', 'meteorstorm'].some(k => air.sorts[k]?.as !== 'clear') || air.clouds) say('it rains or snows on the sea floor');
   if (new Set(seen).size !== seen.length) say('two kinds of weather look the same from a train');
 } catch (e) { say(e.stack); }
@@ -370,10 +370,10 @@ const bad = new Set(), say = m => bad.add(m), {towns, land, paint, map} = biome(
 const seen = (name, does) => (...all) => (called.add(name), does(...all));
 const block = ink => { const img = Object.assign(document.createElement('canvas'), {width: 8, height: 8}), c = img.getContext('2d'); c.fillStyle = ink, c.fillRect(0, 0, 8, 8); return {img, ax: 4, ay: 7}; };
 try {
-  // Two types of trains of its own, with their stations and tunnels. One of them hangs.
+  // Two types of trains of its own, with their stations and tunnels. One of them hangs, has only two coaches, and isn't called a train.
   const KITS = Object.fromEntries(TYPES.map(([type], n) => {
     const [platform, hole] = [block('#c0f'), block('#0cf')], coach = ink => facing([CAR, 7, 9], () => ink);
-    return [type, {train: {front: coach([220, 0, 0]), middle: coach([0, 220, 0]), back: coach([0, 0, 220])}, station: seen(`station ${type}`, () => platform), mouth: seen(`mouth ${type}`, () => hole), up: 5 + n * 4, hung: n > 0, platform, hole}];
+    return [type, {train: n ? [coach([220, 0, 0]), coach([0, 0, 220])] : {front: coach([220, 0, 0]), middle: coach([0, 220, 0]), back: coach([0, 0, 220])}, called: n ? 'sled' : undefined, station: seen(`station ${type}`, () => platform), mouth: seen(`mouth ${type}`, () => hole), up: 5 + n * 4, hung: n > 0, platform, hole}];
   }));
   const dome = block('#8cf'), fish = block('#fc0'), LOTS = [[3, 3], [-3, 3], [3, -3], [-3, -3], [6, 6]];
   towns.plan = seen('plan', () => {
@@ -420,6 +420,7 @@ try {
     run(type);
     const kit = KITS[type], s = await shown(kit.hung), coaches = s.moving.filter(t => t.train !== undefined), shows = img => s.moving.filter(t => t.img === img).length;
     if (!coaches.length || coaches.some(t => !Object.values(kit.train).includes(t.art)) || s.trains.coaches.some(art => !Object.values(kit.train).includes(art))) say(`${type}: not its own coaches`);
+    if (s.trains.coaches.length !== (kit.hung ? 2 : 4) || s.trains.called !== (kit.hung ? 'sled' : 'train')) say(`${type}: a ${s.trains.called} of ${s.trains.coaches.length}`);
     if (s.trains.up !== kit.up / 16) say(`${type}: they run ${s.trains.up * 16} up`);
     if (shows(kit.platform.img) !== list.length) say(`${type}: ${shows(kit.platform.img)} platforms of its own`);
     if (s.site.rail.bores.length && shows(kit.hole.img) !== s.site.rail.bores.length * 2) say(`${type}: not its own tunnels`);
