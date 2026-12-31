@@ -81,7 +81,7 @@ function pane(dome, lit) {
     const nx = p / R, ny = q / R, nz = z / high, rim = 1 - Math.sqrt(D) / Math.sqrt(A) / R / 1.02;  // 1 at its outline, about 0 where we look straight in
     const sun = -nx * .62 + ny * .1 + nz * .78, g = BAYER[(j & 3) * 4 + (i & 3)], low = Math.max(0, 1 - nz * 5);
     let a = 14 + 84 * Math.max(0, rim) ** 2.2 + low * 26, ink = [206, 236, 238];
-    if (lit) { put(i, j, WARM, Math.round((10 + 84 * Math.max(0, rim) ** 2.2 + low * 44) / 8 + g) * 8); continue; }
+    if (lit) { put(i, j, WARM, Math.round((20 + 128 * Math.max(0, rim) ** 2 + low * 62) / 8 + g) * 8); continue; }
     if (sun > .975 + g * .02) a += 150, ink = [255, 250, 226]; else if (sun > .945 + g * .03) a += 74, ink = [255, 246, 214]; else if (sun > .87 + g * .06) a += 30, ink = [250, 244, 220];
     const streak = Math.abs(nx * .8 + nz * .35 + .52 - ny * .1);  // a long soft reflection down the lit side
     if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = [250, 250, 240];
@@ -126,18 +126,25 @@ export function wall(dome, from, to, foot, inner = false) {
   const half = Math.ceil((to - from) * R * OVER / 2) + 8, up = Math.ceil((to - from) * R * SLANT / 2) + WALL + 26, down = Math.ceil((to - from) * R * SLANT / 2) + LOW + 6, {put, done} = easel(2 * half, up + down);
   const steps = Math.ceil((to - from) * R * 48), spot = (a, r) => { const x = cx + Math.cos(a) * r - mx, y = cy + Math.sin(a) * r - my; return [half + (x - y) * 16, up + (x + y) * 8]; };
   const lit = a => { const turn = (Math.sin(a) - Math.cos(a)) / Math.SQRT2 * (inner ? -1 : 1); return turn > .55 ? 4 : turn > -.1 ? 3 : 2; };  // light comes from the left
-  const column = (a, r, top, low, shade, gold) => {
+  const column = (a, r, top, low, shade, gold, spared) => {
     const [x, y] = spot(a, r);
     for (let z = Math.round(top); z >= low; z--) {
       const down = top - z, joint = z % 7 === 0 || Math.floor(a * R * 2.2 + (Math.floor(z / 7) % 2) * .5) !== Math.floor((a + .03) * R * 2.2 + (Math.floor(z / 7) % 2) * .5) && Math.floor(z) % 2 === 0;
       const ink = down < 2 ? CAST[Math.min(5, shade + 1)] : gold && down >= 3 && down < 4 ? STRIP : CAST[Math.max(0, shade - (joint ? 1 : 0) - (z < low + 5 ? 1 : 0))];
-      put(x, y - z, ink), put(x + 1, y - z, ink);
+      for (const i of [0, 1]) if (!spared?.(x + i, y - z)) put(x + i, y - z, ink);
     }
   };
   for (let n = 0; n <= steps; n++) {
     const a = from + (to - from) * n / steps, ground = inner ? 0 : Math.max(-LOW, foot(cx + Math.cos(a) * (R + .9), cy + Math.sin(a) * (R + .9)) - level - 1), gate = gates.find(g => apart(g.a, a) < opening(dome, g) * 1.5);
     const near = gate && apart(gate.a, a) / opening(dome, gate);
-    if (near < 1) continue;
+    if (near < 1) {  // under the track the wall goes on, but for where the viaduct comes out in front of it
+      const u = Math.cos(gate.way), v = Math.sin(gate.way), z0 = gate.z - level, deck = z => (i, j) => {
+        const p = (i - half) / 16, q = (j + z - up) / 8, x = (p + q) / 2 + mx, y = (q - p) / 2 + my, s = Math.abs((x - gate.x) * v - (y - gate.y) * u);
+        return s < .56 && Math.hypot(x - cx, y - cy) > R - .1;
+      }, on = deck(z0), below = deck(z0 - 5);
+      if (!inner) column(a, R, z0 - 1, ground, 1, false, (i, j) => on(i, j) || below(i, j));
+      continue;
+    }
     column(a, R, WALL, ground, lit(a), true);
     if (gate) continue;
     const post = apart(a, ribAt(Math.round(a / 2 / Math.PI * RIBS - .5))) * R;  // a buttress under every rib

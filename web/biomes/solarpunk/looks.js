@@ -42,5 +42,5 @@ export default {
   },
   plants: {'sol-ruin': {snow: null, part: .16}, 'sol-dead': {snow: null, part: .3}, 'sol-wreck': {snow: null, part: .3}, 'sol-stump': {snow: null, part: .4}, 'sol-rubble': {snow: null, part: .4}},
   tiles: {}, others: {},
-  shine: 'ffe08a',
+  shine: 'ffe08a ffd68a fff0be ff604c 80ecde',
 };

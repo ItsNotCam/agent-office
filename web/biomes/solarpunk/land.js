@@ -68,7 +68,7 @@ function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face
       if (quick > .86 && b > .4) return at.LAKE + 1;  // a glint
       return at.LAKE + cap(Math.floor(1.4 + deep * 2.2 + (slow - .5) * 1.2 + (b - .5) * .8), 1, 5);
     }
-    if (deep > -.16) return at.STONE + +(b > .8);  // a kerb of white stone round the water
+    if (deep > -.09) return at.STONE + +(b > .8);  // a kerb of white stone round the water
     const kind = Math.floor((tint - 20) / 10), lush = tint - 20 - kind * 10;
     if (kind === 3) { const row = (i + 2 * v) % 8; return row < 3 ? at.EARTH + +(b > .6) : at.CROP + ((i * 7 + (i + 2 * v >> 3) * 5) % 9 < 2 ? 1 : ((i + 2 * v) >> 3) % 3 === 0 ? 2 : 0); }
     if (kind === 2 && fine > .77) return at.BLOOM + ((i >> 3) + (v >> 2) * 3) % 4;
