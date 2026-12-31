@@ -39,6 +39,12 @@ export function shape(g, {clear, rise, pond, green}, {levels, rail}) {
   }
   return () => ({domes: all});
 }
+// The waste at a spot `off` tiles outside a dome, for the city you zoom into: how deep the water is, and what the ground is made of, as `green` says it. `sea` is about how far out at sea it is.
+export function outside(x, y, off, sea) {
+  const arm = Math.min(Math.abs(bed(x, y) - .5) * 15, Math.abs(side(x, y) - .47) * 7), out = sea + (coast(x, y) - .5) * 16, pool = (pools(x, y) - .73) * 7 - Math.max(0, -out - 3) * .8, wet = ease((out + 3.4) / 3.4);
+  const deep = Math.min(Math.max(out, pool), off - 2.6 + coast(x, y), 9);
+  return [deep, off < 1.1 + tone(x, y) * 2 ? 10.2 - Math.max(0, off - .4) * 1.2 : arm < 1.15 ? BED + .4 + (1.15 - arm) * 1.5 : cap(1.2 + dust(x, y) * 2.6 + flats(x, y) * 1.6 - wet * 2.2, 0, 5)];
+}
 // Where the houses of a city stand, which the ground is told by how near to them everything is.
 function plots({at, field}, clear, {x, y, ext}) {
   const all = [];
@@ -49,16 +55,17 @@ const waste = levels => { const inside = within(levels.map(([x, y, r]) => ({x, y
 
 // ---------- its colours ----------
 
-const ASH = [0x4a4645, 0x5a5452, 0x6a635f, 0x7b736d, 0x8d847c, 0xa0968c].map(rgb), MUD = [0x423a37, 0x50453f, 0x5f534b].map(rgb), CRACK = rgb(0x38322f), RUST = rgb(0x7d4a33);
-const SEA = [0x6f7a7c, 0x5a6669, 0x4b575c, 0x3e4a51, 0x343f47].map(rgb), SCUM = [0x9aa09a, 0x858b86].map(rgb);
+const ASH = [0x4b403c, 0x61534b, 0x786759, 0x917d69, 0xac957a, 0xc6ad8b].map(rgb), SUN = [0xdcbd8c, 0xf0d6a4].map(rgb), MUD = [0x473b35, 0x5a4a3f, 0x6d5a4a].map(rgb), CRACK = rgb(0x38322f), RUST = rgb(0x7d4a33);
+const SEA = [0x6f7a7c, 0x5a6669, 0x4b575c, 0x3e4a51, 0x343f47].map(rgb), SCUM = [0xb3aa98, 0x938f86].map(rgb), GLINT = [0xe3c596].map(rgb);
 const CREEP = [0x3f5a3a, 0x4a6e3c, 0x5c8444].map(rgb);  // where green gets out
 const LAWN = [0x2f7d44, 0x3f9148, 0x55a54c, 0x74b953].map(rgb), LONG = [0x246a40, 0x2f7d44, 0x46944a].map(rgb), BLOOM = [0xea6cab, 0xf8a4ca, 0xfaf9f7, 0xffe08a].map(rgb), EARTH = [0x6b4a34, 0x7d583d].map(rgb), CROP = [0x7fc04e, 0xbfe06c, 0x4a9a48].map(rgb);
 const LAKE = [0xb6f0e2, 0x7fdccb, 0x4cc6b6, 0x2fadaa, 0x1f9c98, 0x178a8d].map(rgb), LILY = [0x4a9a48, 0xf8a4ca].map(rgb), STONE = [0xfaf9f7, 0xd2d5dd, 0xa6aabb].map(rgb);
-const INKS = [], at = {};
-for (const [name, list] of Object.entries({ASH, MUD, CRACK: [CRACK], RUST: [RUST], SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, LILY, STONE})) at[name] = INKS.length, INKS.push(...list);
+export const INKS = [];
+const at = {};
+for (const [name, list] of Object.entries({ASH, SUN, GLINT, MUD, CRACK: [CRACK], RUST: [RUST], SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, LILY, STONE})) at[name] = INKS.length, INKS.push(...list);
 export const HUES = {ASH, MUD, SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, STONE, CRACK, RUST};
 
-function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face = 0) {
+export function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face = 0) {
   const p = patches(), slow = p[tiled(i >> 1, v)], quick = p[tiled(i * 2 + 90, v * 4 + 40)], fine = p[tiled(i * 5 + 11, v * 9 + 70)];
   if (tint > INSIDE) {
     if (face) return at.STONE + Math.min(2, face - 1);
@@ -77,6 +84,7 @@ function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face
   }
   if (face) return at.MUD + +(face > 1 + b);
   if (deep > 0) {
+    if (quick > .84 && fine > .72 && b > .3) return at.GLINT;  // the low sun on it
     if (deep < .1 + slow * .12) return at.SCUM + +(b > .6);
     if (Math.abs(deep - .5 - slow * .4) < .05 && quick > .5) return at.SCUM + 1;
     return at.SEA + cap(Math.floor(deep * .8 + (slow - .5) * 1.3 + (b - .5) * .8 + .3), 0, 4);
@@ -89,7 +97,10 @@ function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face
   if (deep > -.5 - slow * .8) return at.MUD + +(b > .5);  // wet
   if (fine > .985) return at.RUST;
   if (Math.abs(p[tiled(i * 4 + 60, v * 8 + 20)] - .5) < .012 && slow > .42) return at.CRACK;
-  return at.ASH + cap(Math.floor(tint + (slow - .5) * 1.6 + (b - .5) * .9), 0, 5);
+  // The sun is low, on the left, so every ridge has a bright side and a dark one.
+  const slope = slow - p[tiled((i >> 1) - 3, v - 2)];
+  if (slope > .13 + b * .1 && tint > 1.4) return at.SUN + +(slope > .24 + b * .06);
+  return at.ASH + cap(Math.floor(tint + slope * 7 + (b - .5) * .9), 0, 5);
 }
 const coarse = (deep, tint, i, v) => pick(deep, tint, i * 4, v * 4, .5);
 

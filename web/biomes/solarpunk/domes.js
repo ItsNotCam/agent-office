@@ -69,13 +69,14 @@ const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Ma
 
 // The glass in front, `{img, ax, ay}`: hardly there in the middle, thicker where it curves away, with the sun on its shoulder and ribs of steel that meet at a
 // round hub. At night it's full of the light of the city, and there's a lamp wherever a rib crosses a ring.
-export function glass(dome) {
-  const made = pane(dome, false);
+export function glass(dome, faint = false) {
+  const made = pane(dome, false, faint);
+  if (faint) return made;  // a city is always seen by day
   made.img.lit = pane(dome, true).img;
   return made;
 }
 const WARM = [255, 214, 138];
-function pane(dome, lit) {
+function pane(dome, lit, faint) {
   const {R, high} = dome, wide = Math.ceil(R * OVER) + 3, up = Math.ceil(Math.hypot(R * SLANT, high)) + 12, down = Math.ceil(R * SLANT) + 3, {put, done} = easel(2 * wide, up + down);
   for (let j = 0; j < up + down; j++) for (let i = 0; i < 2 * wide; i++) {
     const p = (i + .5 - wide) / OVER, sy = j + .5 - up, k = R * R / high / high;  // along the line of sight only how near a spot is, q, and how high it is change
@@ -106,7 +107,7 @@ function pane(dome, lit) {
     if (front(dome, a, t)) { const [x, y] = onGlass(dome, a, t); put(wide + x, up + y, lit ? WARM : STEEL[1], alpha); }
   }
   for (let k = 0; k < RIBS * 2; k++) line(k / RIBS * Math.PI, 0, 1.22, [STEEL[2]], 50, 1);  // thin bars between the ribs
-  for (let k = 0; k < RIBS; k++) line(ribAt(k), 0, 1.5, [STEEL[2], STEEL[1], STEEL[0]], 205, 3);
+  for (let k = 0; k < RIBS; k++) line(ribAt(k), 0, 1.5, [STEEL[2], STEEL[1], STEEL[0]], faint ? 120 : 205, 3);
   for (const t of [.3, .62, .94]) for (let k = 0; k < RIBS; k++) if (front(dome, ribAt(k), t)) {
     const [x, y] = onGlass(dome, ribAt(k), t);
     for (let i = -1; i < 2; i++) for (let j = 0; j < 2; j++) put(wide + x + i, up + y + j, i < 1 ? STRIP : GOLD);
@@ -186,20 +187,23 @@ export function wall(dome, from, to, foot, inner = false) {
 }
 // The far side of a dome, drawn straight onto the picture of the land: its wall from within, and the ribs that stand behind the buildings.
 export function behind(c, land) {
-  for (const dome of domes(land)) {
-    const {x, y, level} = dome, [u, v] = land.at(x, y);
-    c.globalAlpha = land.edge(u, v);
+  for (const dome of domes(land)) { const [u, v] = land.at(dome.x, dome.y); c.globalAlpha = land.edge(u, v), inside(c, dome, u, v); }
+  c.globalAlpha = 1;
+}
+// The same for one of them, whose middle is at u, v in the picture.
+export function inside(c, dome, u, v) {
+  const {x, y, level, wall: tall = WALL} = dome;
+  {
     const back = [...Array(8).keys()].map(k => 3 / 4 * Math.PI + k / 8 * Math.PI);
     for (const from of back) {
-      const w = wall(dome, from, from + Math.PI / 8, () => 0, true), [a, b] = land.at(w.x, w.y);
+      const w = wall(dome, from, from + Math.PI / 8, () => 0, true), [a, b] = [u + (w.x - x - w.y + y) * 16, v + (w.x - x + w.y - y) * 8];
       c.drawImage(w.img, Math.round(a) - w.ax, Math.round(b - level) - w.ay);
     }
-    const dot = (a, t, ink, size) => { const [p, q] = onGlass(dome, a, t); c.fillStyle = ink, c.fillRect(Math.round(u + p) - (size >> 1), Math.round(v - level - WALL + q), size, 1); };
+    const dot = (a, t, ink, size) => { const [p, q] = onGlass(dome, a, t); c.fillStyle = ink, c.fillRect(Math.round(u + p) - (size >> 1), Math.round(v - level - tall + q), size, 1); };
     for (let k = 0; k < RIBS; k++) for (let n = 0, many = 2 * dome.high + dome.R * 12; n <= many; n++) {
       const t = n / many * 1.5;
       if (!front(dome, ribAt(k), t)) dot(ribAt(k), t, 'rgba(58,66,80,.85)', 3), dot(ribAt(k), t, 'rgba(150,164,176,.9)', 1);
     }
     for (const t of [.3, .62, .94]) for (let n = 0, many = dome.R * 150; n < many; n++) { const a = n / many * 2 * Math.PI; if (!front(dome, a, t)) dot(a, t, 'rgba(92,102,116,.55)', 1); }
   }
-  c.globalAlpha = 1;
 }

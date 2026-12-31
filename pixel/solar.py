@@ -577,3 +577,227 @@ for k in range(17):
     if k in (11, 14):
         s.box(x - 7, y + 1, z, 18, .9, .9, "rust", lit=0, line=False)
 keep(s)
+
+
+# ---------- inside the city ----------
+
+# What joins the towers of chats that belong together: gardens over the way, one above the other, on arches of marble. A tile's gap on either side is under
+# the towers' own edges. The glass at the back of each one shows how its chat is doing, like a floor does.
+LO, HI, FROM, FAR = 15, 33, 42, 118  # across, and from the one tower's wall into the other's
+class Along:
+    """Draws on a sprite the way it's told, or with x and y the other way round."""
+
+    def __init__(self, s, way):
+        self.s, self.way = s, way
+
+    def box(self, x, y, z, w, d, h, *a, **k):
+        self.s.box(*((x, y, z, w, d, h) if self.way == "x" else (y, x, z, d, w, h)), *a, **k)
+        return self
+
+    def tree(self, x, y, *a):
+        little_tree(self.s, *((x, y) if self.way == "x" else (y, x)), *a)
+
+    def ball(self, x, y, *a, **k):
+        self.s.ball(*((x, y) if self.way == "x" else (y, x)), *a, **k)
+
+
+for way in ("x", "y"):
+    size = (8, 3) if way == "x" else (3, 8)
+    for state, look in LOOKS.items():
+        s = Storey(f"sol-sky-{way}-{state}", size, outline=False)
+        t = Along(s, way).box(FROM, LO, 0, FAR - FROM, HI - LO, 2, "marble", lit=1, line=False).box(FROM, HI, 0, FAR - FROM, .3, .8, "gold", lit=1, line=False)
+        t.box(FROM, LO, 2, FAR - FROM, 7, 9, "marble", lit=0, line=False)
+        for k, x in enumerate(np.arange(FROM + 1, FAR - 4, 6.4)):
+            ramp, lit = look(float(noise(k, len(state), 4)))
+            t.box(x, LO + 7, 2.6, 5.3, .3, 6.8, ramp, lambda f, a, b, z: np.where((a + b + z * .7) % 9 < 1.5, 1, 0) if ramp == "pane" and lit > -2 else 0 * a, lit, line=False)
+        for x in range(FROM + 2, FAR - 2, 3):  # what grows along the edge
+            n = float(noise(x, 5, 3))
+            t.ball(x, HI - 2, 2.6, 1.7, "bloom" if n > .74 else "verd", lit=1 if n > .4 else 0, rz=1.6 + n, line=False)
+            if n > .55:
+                t.box(x, HI + .1, -2.4 * n, 1.4, .4, 2.6 * n, "verd", lit=0, line=False)
+        keep(s)
+    s = Sprite(f"sol-sky-{way}-under", size)
+    t = Along(s, way).box(FROM, LO - 1, 11, FAR - FROM, HI - LO + 2, 3.4, "marble", lit=1, line=False).box(FROM, HI + 1, 11.6, FAR - FROM, .3, .8, "gold", lit=1, line=False)
+    for x in (62, 80, 98):
+        t.box(x - 2.4, LO + 1, 0, 4.8, HI - LO - 2, 11, "marble", lit=0, line=False)
+        for k in range(6):  # its arches
+            z = 1.2 + 3.6 * (1 - k / 6) ** 2
+            t.box(x - 3.4 - k, LO + 1, 11 - z, 6.8 + 2 * k, HI - LO - 2, z, "marble", lit=0, line=False)
+    keep(s)
+    s = Sprite(f"sol-sky-{way}-roof", size)
+    t = Along(s, way).box(FROM, LO - 1, 0, FAR - FROM, HI - LO + 2, 2, "marble", lit=1).box(FROM, LO + 1, 2, FAR - FROM, HI - LO - 2, .3, "verd", lit=0, line=False)
+    for k, x in enumerate(range(FROM + 6, FAR - 4, 9)):
+        t.tree(x, 21 + 5 * (k % 2), 2, 3 + (k % 3) * .4, "bloom" if k % 3 == 1 else "verd", 2)
+    keep(s)
+
+# The metro runs along a white arcade with a hedge on either side of it, straight and level. HIGH is how high its platform is.
+HIGH = 16
+s = Sprite("sol-metro-track", outline=False).box(0, 1, HIGH - 5, 16, 14, 5, "marble", lit=0, line=False)
+for x, w in ((0, 2), (14, 2)):
+    s.box(x, 2, 0, w, 12, HIGH - 5, "marble", lit=-1, line=False)
+for k in range(5):
+    z = HIGH - 5 - 5 * (1 - k / 5) ** 1.8
+    s.box(2 + k, 2, z, .001 + 1, 12, HIGH - 5 - z, "marble", lit=-1, line=False).box(13 - k, 2, z, 1, 12, HIGH - 5 - z, "marble", lit=-1, line=False)
+s.box(0, 15, HIGH - 2, 16, .3, .8, "gold", lit=1, line=False).box(0, 4.6, HIGH, 16, 6.8, .4, "solar", lambda f, x, y, z: np.where(np.floor(x) % 4 < 1, 1, 0), -2, line=False)
+s.box(0, 5.4, HIGH, 16, .8, .9, "steel", lit=1, line=False).box(0, 9.8, HIGH, 16, .8, .9, "steel", lit=1, line=False)
+for x in range(1, 16, 3):
+    for y in (2.6, 13):
+        n = float(noise(x, y, 6))
+        s.ball(x, y, HIGH + .8, 1.8, "bloom" if n > .72 else "verd", lit=1 if n > .4 else 0, rz=1.5 + n, line=False)
+s.box(4, 15.2, HIGH - 6.4, 2, .4, 4, "verd", lit=0, line=False).box(10, 15.2, HIGH - 4.6, 2, .4, 2.4, "verd", lit=-1, line=False)
+keep(s)
+
+# Its station: a platform with stairs, under a roof of glass on timber, with plants hanging from it.
+s = Sprite("sol-metro-station", (5, 3)).box(0, 0, HIGH - 3, 72, 14, 4, "marble", lambda f, x, y, z: np.where((f == TOP) & (y < 2), 0, -((f == TOP) & (np.floor(x) % 9 == 0)).astype(int)), 1)
+s.box(0, 0, HIGH + 1, 58, 1.6, .2, "gold", lit=1, line=False)
+for x in (3, 20, 37, 53):
+    s.box(x, 2, 0, 4, 10, HIGH - 3, "marble", lit=0)
+for k in range(9):  # the stairs come down towards us
+    s.box(59, 14 + 3 * k, 0, 12, 3, HIGH - 1 - k * 1.8, "marble", lit=1 if k % 2 else 0, line=False)
+s.box(58, 14, 0, 1.2, 27, 2, "gold", lit=1, line=False)
+for x in (5, 28, 51):
+    s.box(x, 11.6, HIGH + 1, 1.4, 1.4, 21, "wood", lit=1, line=False)
+glassy = lambda f, x, y, z: np.where(np.floor(x) % 8 < 1.2, 1, np.where((np.floor(x + y) % 11) < 2, 2, 0))
+for k in range(8):  # the roof curves up over them
+    y, z = 15 - 2 * k, HIGH + 20 + 6 * np.sin((k + .5) / 8 * np.pi * .62)
+    s.box(-1, y - 1, z - 1.2, 60, 2.1, 2.3, "pane", glassy, 1, line=False)
+for x in range(0, 60, 8):
+    for k in range(8):
+        s.box(x - .6, 14 - 2 * k, HIGH + 20.6 + 6 * np.sin((k + .5) / 8 * np.pi * .62), 1.3, 2.1, 1, "wood", lit=1, line=False)
+s.box(-1, 15.6, HIGH + 19.4, 60, 1, 1.4, "gold", lit=1, line=False)
+for x in (9, 17, 24, 35, 42, 48):
+    s.ball(x, 14.6, HIGH + 18.4, 2, "bloom" if x in (17, 42) else "verd", lit=1, rz=2.4, line=False)
+for x in (11, 34):  # benches between planters
+    s.box(x, 9.4, HIGH + 1, 9, 2.6, 1.6, "wood", lit=1).ball(x + 11.4, 10.6, HIGH + 2.6, 2.2, "verd", lit=0, rz=2.6)
+keep(s)
+
+wide = 36  # one car
+for name in ("car", "front", "back"):
+    end = name != "car"
+    for kind in ("metro", "mag"):
+        s, z0 = Sprite(f"sol-{kind}-{name}", (2, 1)), HIGH + (1 if kind == "metro" else 1.8)
+        a = wide - (6 if end else 0)
+        for k in range(12):  # rounded along its top
+            half = 5.2 * (1 if k < 7 else np.sqrt(max(.1, 1 - ((k - 7) / 5.4) ** 2)))
+            nose = (6 * np.sqrt(max(0, 1 - (max(0, k - 3) / 9) ** 2)) if kind == "metro" else 6 * np.sqrt(max(0, 1 - (k / 12) ** 1.4)) + (2 if k < 6 else 0)) if end else 0
+            s.box(0, 8 - half, z0 + k, a + nose, 2 * half, 1, "gold" if k == (2 if kind == "metro" else 3) else "marble", lit=0 if k < 2 else 1, line=False)
+        front = z0 + 4.4
+        if kind == "metro":
+            for x in range(4, int(a) - 2, 6):  # round windows, with a ring of gold
+                for u in range(-3, 4):
+                    for v in range(-3, 4):
+                        d = np.hypot(u, v)
+                        if d < 2.9:
+                            s.dot(x + u * .9, 13.3, front + 2.2 + v * .9, "gold" if d > 2.1 else "amber", 3 if d > 2.1 else 5 if v > 0 else 4)
+            for x in range(3, int(a) - 1, 3):
+                n = float(noise(x, 11))
+                s.ball(x, 8 + (x % 2), z0 + 12, 1.9, "bloom" if n > .7 else "verd", lit=1 if n > .4 else 0, rz=1.6 + n, line=False)
+        else:
+            s.box(1, 13.2, front, a - 2, .2, 3.4, "amber", lambda f, x, y, z: np.where(np.floor(x) % 9 == 0, -3, 0), 1, line=False)
+            s.box(1, 6, z0 + 11.4, a - 2, 4.4, .8, "solar", lambda f, x, y, z: np.where((np.floor(x) % 4 == 0) | (np.floor(y) == 8), 2, 0), 0, line=False)
+            s.box(0, 4, z0 - 1.2, a + 2, 8.6, .8, "aqua", lit=1, line=False)
+        if end:
+            lamp = ("amber", 5) if name == "front" else ("red", 4)
+            for u in (0, .8):
+                for v in range(7):  # the driver's window
+                    s.dot(a + 5.4 - u, 5 + v, z0 + 6 + u * 2, "pane", 2 if v % 3 else 4).dot(a + 4.6 - u, 5 + v, z0 + 7.4 + u * 2, "pane", 3)
+            s.dot(a + 6.6, 11, z0 + 2.4, *lamp).dot(a + 6.6, 5, z0 + 2.4, *lamp)
+        keep(s)
+
+# A fountain of marble, with three bowls. The water moves.
+for turn in range(3):
+    s = Sprite(f"sol-fountain-{turn}", (3, 3))
+    wave = lambda f, x, y, z: np.where((np.floor(np.hypot(x - 24, y - 24) * .9 - turn) % 3 == 0), 1, 0)
+    s.prism(ring(32, 21, 0, 24, 24), 0, 2.6, "marble", 0, smooth=True).prism(ring(32, 19.6, 0, 24, 24), 2.6, .8, "marble", 1, smooth=True, line=False).tube(24, 24, 3, 17.6, .5, "aqua", wave, 0)
+    s.tube(24, 24, 3, 3, 7, "marble").tube(24, 24, 10, 9, 1.6, "marble", lit=1).tube(24, 24, 11.4, 7.8, .4, "aqua", wave, 1).tube(24, 24, 11.6, 1.8, 6, "marble").tube(24, 24, 17.6, 4.6, 1.4, "gold", lit=0).tube(24, 24, 19, 3.6, .3, "aqua", wave, 1).ball(24, 24, 20.6, 1.6, "gold", 1)
+    for k in range(9):
+        a = k / 9 * 6.283
+        for v in range(6):
+            r = 8.6 + v * 1.1
+            s.dot(24 + r * np.cos(a), 24 + r * np.sin(a), 10.6 - v * v * .3 - (k + turn) % 3 * .3, "aqua", 5 if (v + turn) % 3 else 4)
+    for v in range(7):
+        s.dot(24, 24, 22 + v, "aqua", 5).dot(24 + (v % 2), 24 - (v % 2), 21 + v + (turn % 2), "aqua", 4)
+    keep(s)
+
+# A waterfall over mossy rocks, for the far shore of a lake.
+for turn in range(3):
+    s = Sprite(f"sol-fall-{turn}", (3, 2))
+    lines = lambda f, x, y, z: np.where(noise(np.floor(x), 5) > .62, 1, np.where(noise(np.floor(x), 9) > .72, -1, 0)) + (noise(np.floor(x), np.floor((z + turn * 1.6) / 3.2)) > .82)
+    rock = lambda f, x, y, z: -(noise(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3)) > .6).astype(int)
+    for x, y, r, h in ((6, 7, 6, 13), (42, 7, 6, 14), (13, 4, 6, 17), (35, 4, 6.4, 16), (24, 3, 7, 14), (2, 13, 4.6, 7), (46, 14, 4.6, 8), (12, 13, 4.4, 8), (37, 13, 4.2, 9)):  # the rocks, green on top
+        s.tube(x, y, 0, r, h, "flag", rock, -1).ball(x, y, h, r * .92, "verd", lit=0, rz=2.6, line=False)
+    s.box(17, 3, 0, 14, 10, 15, "flag", rock, -1, line=False).box(18, 3, 15, 12, 10.2, .6, "aqua", lit=1, line=False).box(18, 13, 6.4, 12, .6, 9, "aqua", lines, 0, line=False)  # over the edge, down into a basin
+    s.box(15.4, 13, 0, 17, 7, 6, "flag", rock, 0, line=False).box(16.4, 13.4, 6, 15, 6.8, .5, "aqua", lit=1, line=False).box(16.4, 20, 0, 15, .6, 6.4, "aqua", lines, 0, line=False)
+    for k in range(9):  # foam
+        n = float(noise(k, turn, 2))
+        s.ball(17.6 + k * 1.6, 14.4 + n, 6.8, 1.1, "aqua", 2, line=False).ball(16.8 + k * 1.8, 21 + n, .6, 1.3, "aqua", 2, line=False)
+    for x, y, z, r in ((8, 12, 12, 2.2), (41, 11, 13, 2.4), (15, 9, 16, 1.7)):
+        s.ball(x, y, z, r, "bloom", lit=1, line=False)
+    keep(s)
+
+# Market stalls, a table under a parasol, bicycles in a rack, a tree of solar cells, beehives and planters.
+for n, (ramp, goods) in enumerate((("gold", ("red", "amber", "verd")), ("aqua", ("bloom", "verd", "amber")), ("bloom", ("verd", "red", "gold")), ("verd", ("amber", "bloom", "red")))):
+    s = Sprite(f"sol-stall-{n}", (2, 2)).box(3, 6, 0, 24, 12, 6, "wood", lambda f, x, y, z: -(np.floor(x) % 4 == 0).astype(int), 0)
+    for k in range(6):
+        for j in range(3):
+            s.ball(5 + 4 * k, 9 + 3.4 * j, 6.6, 1.6, goods[(k // 2 + j) % 3], lit=(k + j) % 2, line=False)
+    for x, y in ((3, 4), (26, 4), (3, 19), (26, 19)):
+        s.box(x, y, 0, 1.2, 1.2, 15 if y > 9 else 19, "marble", lit=1, line=False)
+    for k in range(5):
+        s.box(1, 2 + 4 * k, 19.6 - k * 1.2, 28, 4.2, 1.3, ramp, lambda f, a, b, z: np.where(np.floor(a / 4) % 2 == 0, 9, 0), 0, line=k == 4)
+    keep(s)
+s = Sprite("sol-table").tube(8, 8, 0, 3.4, .8, "marble").tube(8, 8, 0, .8, 4, "wood").tube(8, 8, 4, 3.6, .8, "wood", lit=1).box(7.6, 7.6, 4, .8, .8, 10, "marble", lit=1, line=False)
+for k in range(4):
+    s.tube(8, 8, 12 + k, 6.6 - 1.8 * k, 1, "marble" if k % 2 else "gold", lit=1)
+keep(s)
+
+
+def bicycle(s, x, y, ramp, along=True):
+    for u in (0, 6):
+        for k in range(10):
+            a = k / 10 * 6.283
+            p, z = x + u + 2 * np.cos(a), 2 + 2 * np.sin(a)
+            s.dot(*(p, y) if along else (y, p), z, "navy", 1)
+    for u, z in ((1, 3), (2, 4), (3, 4.4), (4, 4.4), (5, 4), (1.6, 5.4), (5.6, 5.6), (3, 3), (4, 2.6)):
+        s.dot(*(x + u, y) if along else (y, x + u), z, ramp, 3)
+    return s
+
+
+s = Sprite("sol-bikes", (2, 1)).box(2, 5, 0, 28, 6, .5, "flag", lit=1, line=False)
+for k, ramp in enumerate(("bloom", "gold", "aqua", "red", "marble")):
+    bicycle(s, 4, 4 + 5.4 * k, ramp, False)
+keep(s)
+s = Sprite("sol-suntree").tube(8, 8, 0, 3, 1, "marble").tube(8, 8, 1, .9, 17, "marble", lit=1)
+for x, y, z in ((1, 3, 17), (9, 1, 20), (4, 9, 15), (12, 9, 17)):
+    s.box(x - 1, y - 1, z, 8, 7, .8, "gold", lit=0, line=False).box(x - .4, y - .4, z + .8, 6.8, 5.8, .3, "solar", lambda f, a, b, c: np.where((np.floor(a) % 3 == 0) | (np.floor(b) % 3 == 0), 1, 0), 1, line=False)
+keep(s)
+s = Sprite("sol-hives", (2, 1))
+for k, ramp in enumerate(("gold", "marble", "bloom")):
+    s.box(3 + 9 * k, 5, 1.4, 6, 6, 3, ramp, lit=1).box(3 + 9 * k, 5, 4.4, 6, 6, 3, ramp, lit=0).box(2.4 + 9 * k, 4.4, 7.4, 7.2, 7.2, .9, "wood", lit=1).box(5 + 9 * k, 11, 2, 2, .2, .8, "navy", lit=-1, line=False)
+keep(s)
+s = Sprite("sol-planter").box(3, 4, 0, 10, 8, 3.4, "marble", lit=1).box(3, 12, 2.4, 10, .2, .6, "gold", lit=1, line=False)
+for k, (x, y) in enumerate((x, y) for x in (4.6, 7.4, 10.4) for y in (6, 9.6)):
+    s.ball(x, y, 4.6, 2, "bloom" if k in (1, 4) else "verd", lit=1 if k % 2 else 0, rz=2.4, line=False)
+keep(s)
+s = Sprite("sol-bench").box(2, 6, 3, 12, 3.6, 1, "wood", lit=1).box(2, 5.4, 4, 12, .8, 3.4, "wood", lit=0)
+keep(s.box(3, 6.4, 0, 1.4, 3, 3, "marble", lit=1).box(11.6, 6.4, 0, 1.4, 3, 3, "marble", lit=1))
+# A curved bench round a small bed.
+s = Sprite("sol-nook", (2, 2)).prism(ring(24, 8, 0, 15, 15), 0, 1.6, "marble", 0, smooth=True).prism(ring(24, 7, 0, 15, 15), 1.6, .3, "verd", -1, smooth=True, line=False)
+little_tree(s, 15, 15, 1.6, 5.4, "bloom", 5)
+for k in range(9):
+    a = (k / 9 * 210 - 10) * np.pi / 180
+    s.box(15 + 11 * np.cos(a) - 1.4, 15 + 11 * np.sin(a) - 1.4, 0, 2.8, 2.8, 3, "wood", lit=1, line=False)
+keep(s)
+s = Sprite("sol-pad", outline=False).tube(6, 8, 0, 3.2, .3, "verd", lit=0).tube(11, 10, 0, 2.2, .3, "verd", lit=1).ball(6, 8, 1.2, 1.3, "bloom", lit=1, line=False)
+keep(s)
+
+# People in light clothes, most of them with a sun hat, or with something they carry.
+for i, (top, legs, hat) in enumerate((("marble", "aqua", "gold"), ("bloom", "marble", None), ("verd", "wood", "gold"), ("gold", "navy", None), ("aqua", "marble", "marble"), ("marble", "verd", None))):
+    for k in (0, 1):
+        s = Sprite(f"sol-walker-{i}-{k}").box(7.2, 7.2, 1 + k * .6, 1.6, 1.6, 3, legs, lit=0).box(6.8, 6.8, 4 + k * .6, 2.4, 2.4, 3.2, top, lit=1).ball(8, 8, 8.6 + k * .6, 1.5, "skin1")
+        if hat:
+            s.tube(8, 8, 9.2 + k * .6, 2.6, .6, hat, lit=1).tube(8, 8, 9.8 + k * .6, 1.4, 1, hat, lit=1)
+        else:
+            s.ball(7.7, 7.7, 9.2 + k * .6, 1.5, "wood" if i == 1 else "black")
+            s.ball(9.4, 9.4, 5.4 + k * .6, 1.3, "bloom" if i == 3 else "verd", lit=1, line=False)  # flowers, or greens from the market
+        keep(s)

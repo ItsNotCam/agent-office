@@ -38,6 +38,20 @@ export function greyed(name) {
   return grey.canvas;
 }
 
+// All sprites in the dusk that lies over what's round a scene, for things that shouldn't draw the eye (`dim`), such as the gardens between a city's buildings.
+let dim;
+function dimmed(name) {
+  if (!sheet.complete || !sheet.naturalWidth) return sheet;
+  dim ??= Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1], had: new Set()});
+  if (!dim.had.has(name)) {
+    const [x, y, w, h] = WHERE[name], c = dim.getContext('2d');
+    c.drawImage(sheet, x, y, w, h, x, y, w, h);
+    c.globalCompositeOperation = 'source-atop', c.fillStyle = 'rgba(21,17,29,.42)', c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
+    dim.had.add(name);
+  }
+  return dim;
+}
+
 export class Scene {
   constructor(canvas, wide, deep, top = 76) {
     Object.assign(this, {canvas, wide, deep, top, floor: [], things: [], moving: [], people: [], lights: [], blocked: new Set(), clock: 0, zoom: 1, times: 1, sitters: [], shut: new Set(), glow: new Map(), edges: new Map(), dim: new Set(), dusk: new Map()});
@@ -296,7 +310,7 @@ export class Scene {
     if (this.land) {  // what's around the scene, a bit darker than the scene itself
       for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = 'rgba(21,17,29,.42)';
+      k.fillStyle = `rgba(21,17,29,${this.gloom ?? .42})`;
       k.fillRect(l, t, r - l, b - t);
       k.globalCompositeOperation = 'source-over';
     }
@@ -381,7 +395,7 @@ export class Scene {
       if (t.moves) c.globalAlpha = t.fade;
       if (hour) this.lighted(hour, t);
       else if (t.img) this.figure(t);
-      else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
+      else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves, t.dim ? dimmed(t.name) : sheet) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
       const dusk = !hour && this.dusk.get(t.group), dark = dusk && greyed(t.dark ?? t.name);
       if (dark) {

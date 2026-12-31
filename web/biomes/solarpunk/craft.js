@@ -110,3 +110,13 @@ export const BOATS = [boat([250, 249, 247], MARBLE), boat([255, 224, 138], TIMBE
 const birds = [[[0, 1], [1, 0], [3, 0], [4, 1], [2, 1]], [[0, 0], [1, 1], [3, 1], [4, 0], [2, 1]], [[1, 1], [0, 2], [3, 1], [4, 2], [2, 0]]];
 let flock = null;
 export const bird = k => (flock ??= birds.map(dots => { const img = sheetOf(5, 3), c = pen(img); c.fillStyle = '#f4f6f8'; for (const [x, y] of dots) c.fillRect(x, y, 1, 1); return {img, ax: 2, ay: 1}; }))[k];
+
+// A cargo bike: whoever rides it, and a wooden box in front with what grew in the garden.
+export const bikes = [[250, 249, 247], [236, 124, 178], [92, 190, 182]].map(top => facing([15, 5, 13], (u, v, z) => {
+  const a = Math.abs(v);
+  for (const w of [-5, 5]) { const d = Math.hypot(u - w, z - 2); if (d < 2.5 && a < .6) return d > 1.4 ? DARK : d < .8 ? GOLD : null; }
+  if (u > -.6 && u < 6 && z > 2 && z < 6 && a < 2) return z === 5 ? bump(u * 2, v * 2) > .8 ? PINK : LEAF : TIMBER;
+  if (z === 3 && a < .6 && u > -5 && u < 0) return GOLD;
+  if (Math.abs(u + 3) < 1.3 && a < 1.2 && z > 4) return z < 6 ? DARK : z < 9 ? top : z < 11 ? [226, 178, 140] : null;
+  return z === 11 && Math.hypot(u + 3, v) < 2.2 ? GOLD : z === 12 && Math.hypot(u + 3, v) < 1.2 ? GOLD : null;
+}));
