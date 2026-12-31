@@ -24,7 +24,7 @@ let kind = 'real';
 const tinted = () => biome(picked()).air.tint;
 // The light there should be now, as [red, green, blue, how many of the lamps are on].
 function goal() {
-  const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = HUES[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
+  const {up, rising} = kind === 'real' ? light(Date.now()) : HOLD[kind], all = (biome(picked()).air.hues ?? HUES)[rising ? 'dawn' : 'dusk'], at = Math.min(3.999, up * 4), n = Math.floor(at);
   const tint = tinted();
   return [...all[n].map((v, k) => cap((v + (all[n + 1][k] - v) * (at - n)) * (tint?.[k] ?? 1))), cap((.74 - up) / .62)];
 }

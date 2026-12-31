@@ -109,6 +109,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
+| `carved` | the same for what goes on the ground or in the air, or stands there and moves, such as a door: no wake, and `autos` doesn't have to have it, whose things drive in the streets by themselves |
 | `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 
 `train.front`, `.middle` and `.back` are each `(way, lo, hi, climb) => picture`, as `facing` of voxel.js makes them, and as long as the meadow's
@@ -318,6 +319,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | field | |
 |---|---|
 | `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
+| `hues: null` or `{dusk, dawn}` | the light of the hours itself, in place of the usual one: five colours each, `[r, g, b]` from 0 to 1, from the middle of the night to full day |
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
 | `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |

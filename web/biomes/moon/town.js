@@ -313,9 +313,13 @@ export const FLAMES = [0, 1, 2].map(n => () => { const img = sheetOf(12, 26), c 
 const puff = n => { const R = 14 + n * 9, img = sheetOf(2 * R, R + 2), c = img.getContext('2d'); for (let k = 0; k < 90; k++) { const a = k * 2.4, d = R * (.62 + .36 * ((k * 37 % 90) / 90)); c.fillStyle = k % 3 ? '#a3a1af' : '#dedce1', c.fillRect(floor((R + cos(a) * d) / 2) * 2, floor((R / 2 + sin(a) * d / 2) / 2) * 2, 4 - (n > 3) * 2, 2); } return {img, ax: R, ay: R / 2}; };
 let art = null;  // made when they're first needed, as a worker loads this file as well
 // The rocket at x, y: it stands on its pad, leaves, and comes back.
+export function height(clock) {  // how high it is, and whether its fire burns
+  const k = (clock + 20) % 110;
+  return [k < 50 ? 0 : k < 64 ? (k - 50) ** 2 * 3.1 : k < 90 ? 9999 : k < 104 ? (104 - k) ** 2 * 3.1 : 0, k > 47.5 && k < 64 || k > 89 && k < 104.4];
+}
 export function launch({x, y}, z, clock) {
   art ??= {flames: FLAMES.map(f => f()), puffs: [0, 1, 2, 3, 4, 5].map(puff)};
-  const k = (clock + 20) % 110, up = k < 50 ? 0 : k < 64 ? (k - 50) ** 2 * 3.1 : k < 90 ? 9999 : k < 104 ? (104 - k) ** 2 * 3.1 : 0, lit = k > 47.5 && k < 64 || k > 89 && k < 104.4;
+  const [up, lit] = height(clock);
   if (up >= 620) return [];
   const fade = min(1, (620 - up) / 160), over = up > 6 ? 60 : 0, out = [{name: 'luna-rocket', x: x - 1, y: y - 1, z: z + up, order: x + y + 2 + over, moves: true, fade}];
   if (lit) out.push({...art.flames[floor(clock * 14) % 3], x, y, z: z + up + 1, order: x + y + 2.01 + over, moves: true, fade});
@@ -325,7 +329,7 @@ export function launch({x, y}, z, clock) {
 // Astronauts round {x, y, z}: they walk a bit, stand and look, and walk on, in long low hops.
 export function stroll({x, y, z = 0, far, who, from, way}, clock) {
   const k = (clock + from) / 9, n = floor(k), f = min(1, (k - n) * 2.2), a = way + n * 2.4, b = a + 2.4, px = cos(a) * far + (cos(b) - cos(a)) * far * f, py = sin(a) * far + (sin(b) - sin(a)) * far * f, hop = f < 1 ? abs(sin((clock + from) * 3.4)) * 3 : 0;
-  return {name: `luna-suit-${who}-${f < 1 ? floor((clock + from) * 3.4 / PI) & 1 : 0}`, x: x + px - .5, y: y + py - .5, z: z + hop, order: x + y + px + py, moves: true, fade: 1};
+  return {name: `luna-suit-${who}-${f < 1 ? floor((clock + from) * 3.4 / PI) & 1 : 0}`, x: x + px - .5, y: y + py - .5, z: z + hop, order: x + y + px + py, moves: true, fade: 1, way: atan2(sin(b) - sin(a), cos(b) - cos(a))};
 }
 // Someone who drives along `line` and back, with a stop at both ends: [x, y, way].
 export function drive({line, step = .2, from, pace, wait}, clock) {

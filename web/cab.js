@@ -114,7 +114,7 @@ function dress(card, key) {
   const ground = groundShader(look);
   card.cabin.fit(look.cabin);
   return Object.assign(card, {key: known, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look, air.clouds)), glass: look.glass && program(gl, glassShader(look)),
-    models: new Map([...map.autos, ...map.afloat].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
+    models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
 function model(gl, art) { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); }

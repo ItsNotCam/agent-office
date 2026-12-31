@@ -86,7 +86,7 @@ void main() {
     if (patches < u_on.z * 1.5 - .1 - s.a * .35) c = mix(vec3(.62, .7, .84), vec3(.93, .955, .985), clamp(floor(2.2 - bump * 5. + (clump - .5) * 2. + b * .6) / 3., 0., 1.));
     dark = step(.5, texture(u_shade, in_map).r + (tuft - .5) * .4) * step(0., in_map.x) * step(in_map.x, 1.) * step(0., in_map.y) * step(in_map.y, 1.);
   }
-  c *= mix(vec3(1), mix(vec3(.52, .58, .74), vec3(.8), u_on.x), dark);
+  c *= mix(vec3(1), mix(${look.shadow}, vec3(.8), u_on.x), dark);
   o = vec4(behind(${over(look, 'hazy(lit(c, v_at, 1.), v_at, 1.)', 'v_at', '1.')}), 1);
 }`];
 

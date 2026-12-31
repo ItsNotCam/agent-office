@@ -1,4 +1,4 @@
 // What stands and moves on the map of the meadow.
 import {autos} from '../../voxel.js';
 
-export default {peak: null, still: null, lights: null, moving: null, autos, afloat: [], trains: null};
+export default {peak: null, still: null, lights: null, moving: null, autos, afloat: [], carved: [], trains: null};

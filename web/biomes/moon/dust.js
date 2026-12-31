@@ -159,32 +159,38 @@ export const coarse = (deep, tint) => deep < LIT ? NIGHT : cap(round(tint), 0, P
 // ---------- the decks that cities stand on ----------
 
 // White paths with beds of plants between them: `pave` are the slabs, `curb` every edge, and `road` and `line` the two greens.
+// Between the paths lie beds in rings, each a frame with rows of plants in it, and a step of paving between one and the next.
+const bed = (x, y, d, look) => {
+  const ring = d / 1.25, part = Math.max(3, round(d * 1.7)), a = Math.atan2(y, x) / 2 / PI * part + floor(ring) * .37, across = (ring - floor(ring)) * 1.25, along = (a - floor(a)) * 2 * PI * d / part;
+  if (across < .17 || along < .17) return look.pave[1];
+  if (across < .25 || along < .25 || across > 1.17) return look.curb;
+  return (floor(ring) + floor(a)) % 3 ? (floor(across * 7) % 2 ? look.line : look.road) : (floor(along * 6) + floor(across * 6)) % 3 ? look.road : look.line;
+};
+// What's at each spot of the deck of `home`, given as `ink(x, y, slab)` from its middle, `slab` from 0 to 1 saying which of the two slabs it has.
+export function deck({streets, yards}, [cx, cy, r], key, look) {
+  const own = streets.filter(s => hypot(s.mid[0] - cx, s.mid[1] - cy) < .01), here = key === null ? [] : yards.filter(y => y.key === key && hypot(y[0] - cx, y[1] - cy) < r - 1), ringed = own.length > 2 ? 3.75 * 1.5 : -9;
+  const ways = own.slice(0, 2).map(({points}) => { const a = points[0], b = points.at(-1), l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  return (x, y, slab) => {
+    const d = hypot(x, y);
+    // How far this is from the nearest edge of what's paved, below 0 on the paving.
+    let edge = Math.min(r - 1.05 - d, Math.abs(d - ringed) - .42, key === null ? -1 : 99);
+    for (const [c, s] of ways) edge = Math.min(edge, d < 2.2 ? 9 : Math.abs(x * s - y * c) - .4);  // they go round the building in the middle
+    for (const q of here) { const f = hypot(q[0] - cx - x, q[1] - cy - y) - 1.86; if (f < edge) edge = f; }
+    if (key === null && Math.abs(d - 4.3) < .07) return look.curb;
+    return Math.abs(edge) < .055 || d > r - .3 && d < r - .2 ? look.curb : edge < 0 ? look.pave[+(slab > .35)] : bed(x, y, d, look);
+  };
+}
 export function* decks(land, take, {asleep, awake, box, grain}) {
   const {W, H, dot, tile, homes, streets, awake: lively, yards} = land, flat = take(Uint8Array, W * H), noise = patches();
-  // Between the paths lie beds in rings, each a frame with rows of plants in it, and a step of paving between one and the next.
-  const bed = (x, y, d, look) => {
-    const ring = d / 1.25, part = Math.max(3, round(d * 1.7)), a = Math.atan2(y, x) / 2 / PI * part + floor(ring) * .37, across = (ring - floor(ring)) * 1.25, along = (a - floor(a)) * 2 * PI * d / part;
-    if (across < .17 || along < .17) return look.pave[1];
-    if (across < .25 || along < .25 || across > 1.17) return look.curb;
-    return (floor(ring) + floor(a)) % 3 ? (floor(across * 7) % 2 ? look.line : look.road) : (floor(along * 6) + floor(across * 6)) % 3 ? look.road : look.line;
-  };
   for (const [n, [cx, cy, r]] of homes.entries()) {
-    const own = streets.filter(s => hypot(s.mid[0] - cx, s.mid[1] - cy) < .01), key = own[0]?.key ?? null, look = key === null || lively?.has(key) ? awake : asleep;
-    const ways = own.slice(0, 2).map(({points}) => { const a = points[0], b = points.at(-1), l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
-    const here = key === null ? [] : yards.filter(y => y.key === key && hypot(y[0] - cx, y[1] - cy) < r - 1), ringed = own.length > 2 ? 3.75 * 1.5 : -9;
+    const key = homes[n][4] ?? streets.find(s => hypot(s.mid[0] - cx, s.mid[1] - cy) < .01)?.key ?? null, ink = deck(land, homes[n], key, key === null || lively?.has(key) ? awake : asleep);
     const [left, top, right, bottom] = box([[cx - r, cy], [cx + r, cy], [cx, cy - r], [cx, cy + r]], .1, dot), wide = r * 22.63, [mx, my] = dot(cx, cy), [x0, y0] = tile(0, 0);
     for (let v = Math.max(0, my - ceil(wide / 2)) & ~1; v < Math.min(H - 1, my + wide / 2); v += 2) for (let u = Math.max(0, mx - ceil(wide)) & ~1; u < Math.min(W - 1, mx + wide); u += 2) {
       const a = (u + 1) / 16, e = (v + 1) / 8, x = x0 + (a + e) / 2 - cx, y = y0 + (e - a) / 2 - cy, d = hypot(x, y);
       if (d > r - .05) continue;
-      // How far this is from the nearest edge of what's paved, below 0 on the paving.
-      let edge = Math.min(r - 1.05 - d, Math.abs(d - ringed) - .42, key === null ? -1 : 99);
-      for (const [c, s] of ways) edge = Math.min(edge, d < 2.2 ? 9 : Math.abs(x * s - y * c) - .4);  // they go round the building in the middle
-      for (const q of here) { const f = hypot(q[0] - cx - x, q[1] - cy - y) - 1.86; if (f < edge) edge = f; }
       const b = grain(u >> 1, v >> 1), slab = (floor(u / 8 + v / 4) + floor(v / 4 - u / 8)) & 1;
-      let ink = Math.abs(edge) < .055 || d > r - .3 && d < r - .2 ? look.curb : edge < 0 ? look.pave[+(noise[tiled(u >> 2, v >> 1)] * .7 + slab * .3 > .35 + b * .3)]
-        : bed(x, y, d, look);
-      if (key === null && Math.abs(d - 4.3) < .07) ink = look.curb;
-      flat[v * W + u] = flat[v * W + u + 1] = flat[v * W + W + u] = flat[v * W + W + u + 1] = ink;
+      const colour = ink(x, y, noise[tiled(u >> 2, v >> 1)] * .7 + slab * .3 - b * .3);
+      flat[v * W + u] = flat[v * W + u + 1] = flat[v * W + W + u] = flat[v * W + W + u + 1] = colour;
     }
     if (n % 3 === 2) yield;
   }

@@ -40,10 +40,12 @@ export const TRAINS = {default: make(EXPRESS, express), futuristic: make(MAGLEV,
 // A station is a vault of glass over the platform and the track, shut off at both ends by a white wall with an airlock in it, which the line goes through.
 // `v` counts across, towards the track, whose middle is at LINE. It comes in parts, so that a train in it is drawn between them.
 export const LINE = 15.7, LONG = 66, GLASS = [150, 205, 231, 1], SIDE = 7, HALF = 15, EAVES = 7, CROWN = 10;  // the vault: its middle and half its width, and how high its walls and the arch on them are
+export const crown = a => [SIDE + Math.cos(a) * HALF, EAVES + Math.sin(a) * CROWN];  // a spot on the arch, `a` round it
 const vault = (v, z) => Math.max(z < EAVES ? 0 : ((z - EAVES) / CROWN) ** 2, 0) + ((v - SIDE) / HALF) ** 2;  // 1 on its skin
-const skin = (v, z) => vault(v, z) <= 1 && (vault(v + 1, z) > 1 || vault(v - 1, z) > 1 || vault(v, z + 1) > 1), DOOR = [10.4, 21, 13], door = (v, z) => v > DOOR[0] && v < DOOR[1] && z < DOOR[2] - Math.max(0, Math.abs(v - LINE) - 3.6) * .9;
+const skin = (v, z) => vault(v, z) <= 1 && (vault(v + 1, z) > 1 || vault(v - 1, z) > 1 || vault(v, z + 1) > 1);
+export const DOOR = [10.4, 21, 13], door = (v, z) => v > DOOR[0] && v < DOOR[1] && z < DOOR[2] - Math.max(0, Math.abs(v - LINE) - 3.6) * .9;
 export const HULL = [LONG, 46, 19];
-const ends = (u, v, z) => {  // the wall at each end: white, with a frame of orange and black round the door and lamps over it
+export const ends = (u, v, z) => {  // the wall at each end: white, with a frame of orange and black round the door and lamps over it
   if (vault(v, z) > 1.12 || door(v, z)) return null;
   const frame = v > DOOR[0] - 2 && v < DOOR[1] + 2 && z < DOOR[2] + 2;
   if (frame) return z > DOOR[2] && Math.abs(Math.abs(v - LINE) - 2.4) < .8 ? TAIL : Math.floor((v + z + 40) / 2) % 2 ? FLAME : DARK;
@@ -86,6 +88,10 @@ export const station = {
   }, false))),
 };
 
+// The door of an airlock as it's seen from a train, for each side that the platform can be on, and the lamp that turns over it while it moves.
+const leaf = side => facing([3, 46, 14], (u, v, z) => door(v * side, z) && Math.abs(u) < 1 ? Math.abs(v * side - LINE) < .7 ? DARK : z === 6 || z === 7 ? Math.floor((v + 60) / 2) % 2 ? FLAME : DARK : z === 10 && Math.abs(Math.abs(v * side - LINE) - 2.6) < 1.2 ? PANE : PALE : null);
+export const LEAVES = {'1': leaf(1), '-1': leaf(-1)}, BEACON = facing([4, 4, 4], (u, v, z) => z === 0 ? DARK : z === 3 ? KEEL : u > 0 ? [255, 150, 60, 1] : EMBER);
+
 // ---------- on the dust ----------
 
 const wheel = (u, v, z, at, r) => at.some(x => Math.hypot(u - x, z - r + .5) < r + .1);
@@ -118,4 +124,18 @@ const cart = body => facing([9, 5, 6], (u, v, z) => {
 });
 export const CARTS = [FLAME, [84, 160, 150], [226, 226, 232], [92, 110, 190]].map(cart);
 export const TRUCKS = [rover, truck];
+// An astronaut, and the rocket with its fire, as they're seen from a train.
+export const SUIT = facing([5, 6, 11], (u, v, z) => {
+  const a = Math.abs(v);
+  if (z < 4) return a > .4 && a < 2 && Math.abs(u) < 1.2 ? z < 1 ? STEEL : WHITE : null;
+  if (z < 8) return a < 2.6 && u > -2.2 && u < 1.2 ? u < -1 ? a < 2 ? STEEL : null : a > 1.8 && z > 6 ? FLAME : WHITE : null;
+  return Math.hypot(u, v) < 2.1 ? u > .4 && z < 10 ? GOLD : WHITE : null;
+});
+export const ROCKET = facing([26, 26, 62], (u, v, z) => {
+  const d = Math.hypot(u, v), r = z < 6 ? 5 + z * .5 : z < 44 ? 9 : 9 * Math.sqrt(Math.max(0, 1 - ((z - 44) / 17) ** 2));
+  if (z < 20 && (Math.abs(u) < 1 || Math.abs(v) < 1) && d > r && d < 13 - Math.max(0, z - 8) * .4) return z % 7 < 1 ? EMBER : FLAME;
+  if (d > r) return null;
+  return z < 6 ? KEEL : z < 9 || z > 45 && z < 48 || z > 52 ? FLAME : d > 7.4 && z > 27 && z < 32 && Math.abs(v) < 2.6 ? PANE : z % 12 < 1 ? STEEL : WHITE;
+});
+export const FIRE = facing([12, 12, 30], (u, v, z) => { const d = Math.hypot(u, v), r = 5.4 * Math.sqrt(z / 30); return d > r ? null : d < r * .5 ? [255, 250, 225, 1] : z > 14 ? [255, 213, 138, 1] : [...FLAME, 1]; });
 export const INKS = {WHITE, PALE, STEEL, KEEL, DARK, FLAME, EMBER, GOLD, SOLAR, PANE};
