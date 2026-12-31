@@ -9,42 +9,38 @@ import {AIR, MOUTH, PLATFORM, gate, platform as station} from './coaches.js';
 // ---------- the ground ----------
 
 // What kind of ground it is is in how lush it's said to be, see land.js: salt, stony, sand, packed earth, grass and the water of a spring.
-const LAND = `float kind = v_is.y + (tuft - .5) * .8 + (broad - .5) * .4 + (b - .5) * .25, sun = dot(n, normalize(vec3(-.6, .6, .5)));
-    float ripple = sin((p.x * .84 + p.y * .54) * 15. + noise(p * .9) * 7.) * fine;
-    if (kind > 4.2) c = mix(WATER[1 + int(b + noise(p * 3. + u_on.w * .3) > 1.1)], vec3(.72, .87, .83), step(.74, noise(p * vec2(5., 9.) + u_on.w * .4)) * .4);
-    else if (kind > 2.3) c = OASIS[clamp(int(floor(blade * 3. + tuft * 2. + b * .6 - .8)), 0, 3)];
-    else if (kind > .95) {
-      c = SOIL[clamp(int(floor(tuft * 2.4 + sun * 2. + b * .7 - 1.2)), 0, 2)];
-      if (speck > .965) c = STONES[3];
-    } else if (kind > -.85) c = DUNE[clamp(int(floor(sun * 9.6 - .9 + (broad - .5) * .9 + ripple * .36 + (b - .5) * .45)), 0, 6)];  // the side that faces the sun is pale
-    else if (kind > -2.3) {
-      c = STONES[clamp(int(floor(clump * 3. + sun * 3.4 + (b - .5) * .8 - 1.1)), 0, 4)];
-      if (abs(noise(p * 2.3 + 9.) - .5) < .022) c = STONES[0];
-      if (speck > .975) c = DUNE[5];
-    } else {
-      c = PAN[2 + int(b + broad > .95)];
-      if (abs(noise(p * 2.6) - .5) < .03 || abs(noise(p * 2.2 + 31.) - .5) < .022) c = PAN[1];
-    }
+const LAND = `float kind = v_is.y + (tuft - .5) * .4 + (broad - .5) * .4 + (b - .5) * .2, sun = dot(n, normalize(vec3(-.6, .6, .5)));
+    if (kind > 4.2) c = mix(WATER[1 + int(b + noise(p * 3. + u_on.w * .3) > 1.1)], vec3(.72, .87, .83), step(.8, noise(p * vec2(5., 9.) + u_on.w * .4)) * .4);
+    else if (kind > 2.3) c = OASIS[clamp(int(floor(clump * 3. + b * .5 - .25)), 0, 3)];
+    else if (kind > .95) c = SOIL[clamp(int(floor(clump * 1.4 + sun * 2. + b * .3 - .6)), 0, 2)];
+    else if (kind > -.85) c = DUNE[clamp(int(floor(sun * 9.6 - .9 + (broad - .5) * .8 + (b - .5) * .2)), 0, 6)];  // the side that faces the sun is pale
+    else if (kind > -2.3) c = STONES[clamp(int(floor(clump * 1.5 + sun * 3.4 + (b - .5) * .3 - .4)), 0, 4)];
+    else c = PAN[abs(noise(p * 2.6) - .5) < .025 ? 1 : 2];
     // Where it's steep the rock shows, in its bands.
-    if (steep + (clump - .5) * .16 > .34) c = MESA[clamp(int(floor(mod(v_at.z * 6.5 + noise(p * .8) * 1.4, 4.) + sun * 2.6)), 0, 6)];
+    if (steep + (clump - .5) * .16 > .34) c = MESA[clamp(int(floor(mod(v_at.z * 4. + noise(p * .8) * 1.4, 4.) * .6 + sun * 2.6 + .8)), 0, 6)];
     // Far off, over flat ground, the air shimmers like water.
     if (far > 12. && steep < .03 && kind < 1. && u_on.x < .35 && noise(vec2(p.x * .2, p.y * 1.9 + u_on.w * .5)) > .72 - smoothstep(12., 30., far) * .14) c = mix(c, mix(u_sky, u_high, .3), .42);`;
 
 // The sides of a cutting: sand that has slid, and the ledges of rock in it.
 const BANK = `vec3 q = floor(v_at * 20.) / 20.;
     float clump = noise3(q * 4.), blade = noise3(q * vec3(13., 13., 5.));
-    c = clump + blade * .5 > 1. ? STONES[1 + int(step(.5, blade) * 2.)] : DUNE[clamp(int(floor(clump * 3. + blade * 2.6)), 1, 5)];
+    c = DUNE[clump + blade * .3 > .88 ? 2 : 3];
     if (fract(v_at.z * 7. + noise3(q * 1.5) * .8) < .17) c *= .84;
     if (snowy(v_at.xy * .9, u_on.z * 1.5 - .2)) c = mix(c, SNOW, .8);`;
 
 // Mesas and the mountains over the tunnels are red rock in level layers with sand on what's flat. Pyramids, sort 3, are courses of blocks.
-const ROCK = `float band = mod(floor(p.z * 5.4 + big * 1.5 + small * .3), 7.);
-    if (sort == 3) {
+const ROCK = `float band = mod(floor(p.z * 3.2 + big * 1.2), 6.);
+    if (sort == 4) {  // a dune: a pale back up to a bright crest, and the slip face in shadow. Smooth, with nothing on it.
+      float lit = dot(normalize(v_data.yzw), normalize(vec3(-.6, .6, .5)));
+      c = DUNE[clamp(int(floor(2.6 + lit * 4.2 + (b - .5) * .25)), 0, 6)];
+      if (v_data.x > .9 && lit > .5) c = DUNE[6];
+    } else if (sort == 3) {
       float row = floor(p.z * 8.), at = floor((p.x + p.y) * 3.5 + mod(row, 2.) * .5);
       c = STONES[clamp(int(floor(light * 4.2 + hash(vec2(at, row)) - .2)), 0, 4)] * (fract(p.z * 8.) < .18 ? .8 : 1.) * vec3(1.16, 1.06, .9);
-    } else {
-      c = MESA[clamp(int(floor(light * 4.6 + .3 + (b - .5) * .7 + (band == 0. || band == 4. ? 1.2 : band == 2. ? -.9 : 0.))), 0, 6)];
-      if (flatness > .8 + (small - .5) * .2 || high < .2 && flatness > .5) c = DUNE[clamp(int(floor(light * 5.4 + (b - .5))), 1, 6)];
+    } else {  // by the face's own slope alone: the grain and cracks of a meadow's mountain are noise on rock that's banded already
+      float sunny = dot(normalize(v_data.yzw), normalize(vec3(-.6, .6, .45))) * .55 + .45;
+      c = MESA[clamp(int(floor(sunny * 3.2 + 1.4 + (band == 0. ? .9 : band == 3. ? -.5 : 0.))), 0, 6)];
+      if (v_data.w > .82) c = DUNE[clamp(int(floor(sunny * 4. + 1.4)), 2, 5)];
     }`;
 
 // ---------- what grows ----------
@@ -282,20 +278,67 @@ function ruins({mesh, builder, MADE}, x, y, {seed}, foot) {
   box([-22, -6], [-13, -10], [1, 9], WARMER, MADE.BRICK), box([-22, -15], [-13, -10], [9, 14], WARMER, MADE.BRICK), box([8, 14], [-2, 2], [1, 4.6], PALE, MADE.SLABS);
 }
 
-// The big rocks and what was built long ago, a few camels out walking beside the line, and tumbleweed that blows across.
+// A dune: a crest across the wind, which blows towards +x, with a long back before it, a short steep face behind, and horns that run on downwind.
+function dune({detailed: {mesh, parts}, high}, x, y, half, tall, bow) {
+  const from = mesh.i.length, STEPS = 9;
+  const cut = k => {
+    const t = k / STEPS * 2 - 1, h = tall * Math.max(0, 1 - t * t) ** .8, u = x + bow * t * t, v = y + t * half;
+    const at = (along, up) => [u + along, v, high(u + along, v) / 16 + up];
+    return {back: at(-3.4 * h - .12, -.04), crest: at(0, h), face: at(1.5 * h + .12, -.04), h: h / tall};
+  };
+  const facet = (four, heights) => {
+    const [a, b, c, d] = four, [p, q] = [[c[0] - a[0], c[1] - a[1], c[2] - a[2]], [d[0] - b[0], d[1] - b[1], d[2] - b[2]]];
+    let n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const l = (n[2] < 0 ? -1 : 1) * (Math.hypot(...n) || 1);
+    n = n.map(w => w / l);
+    rock(mesh, four, heights.map(h => [h, ...n]), 4);
+  };
+  for (let k = 0; k < STEPS; k++) {
+    const [one, two] = [cut(k), cut(k + 1)];
+    facet([one.back, two.back, two.crest, one.crest], [0, 0, two.h, one.h]);
+    facet([one.crest, two.crest, two.face, one.face], [one.h, two.h, 0, 0]);
+  }
+  parts.push({x: x + bow / 2, y, r: half + tall * 4 + bow, levels: [{off: 0, from, many: mesh.i.length - from}]});
+}
+// Dunes on the open sand either side of the line, big ones further out, and never on the track, a town, water or rock.
+function dunes(tools, map) {
+  const {high} = tools, {land, rail: {line}} = map, r = rng('dunes beside the line'), near = new Set(), key = (x, y) => `${Math.floor(x / 3)},${Math.floor(y / 3)}`;
+  for (const [x, y] of line) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.add(key(x + a * 3, y + b * 3));
+  const rocks = [...land.mesas ?? [], ...land.pyramids ?? [], ...land.arches ?? [], ...land.ruins ?? []];
+  const sand = (x, y) => {
+    const p = land.at(x, y), green = land.field(land.green, ...p);
+    return !near.has(key(x, y)) && green > -.8 && green < .9 && land.field(land.clear, ...p) > 1.5 && land.field(land.pond, ...p) < -1.2
+      && rocks.every(m => Math.hypot(m.x - x, m.y - y) > m.wide / 27 + 2) && (land.oases ?? []).every(o => Math.hypot(o.x - x, o.y - y) > o.r * 1.7);
+  };
+  const taken = [], mid = line.length;
+  for (let n = 0; n < mid; n += 14) {
+    const [x0, y0] = line[n];
+    for (let k = 0; k < 3; k++) {
+      const a = r() * 6.29, far = 6 + r() * 20, x = x0 + Math.cos(a) * far, y = y0 + Math.sin(a) * far, big = Math.min(1, (far - 4) / 14), half = 2.2 + r() * 2 + big * 2.6, tall = .4 + r() * .35 + big * .8, bow = half * (.2 + r() * .25);
+      if (taken.some(([u, v, s]) => Math.abs(u - x) < 4.5 && Math.abs(v - y) < (s + half) * .8)) continue;
+      const feet = [-1, -.6, 0, .6, 1].every(t => sand(x + bow * t * t, y + t * half) && sand(x - tall * 3.4 * (1 - t * t), y + t * half) && sand(x + tall * 1.5 * (1 - t * t) + bow * t * t, y + t * half));
+      if (!feet) continue;
+      taken.push([x, y, half]);
+      dune(tools, x, y, half, tall, bow);
+    }
+  }
+}
+
+// The big rocks and what was built long ago, dunes, a few camels out walking beside the line, and tumbleweed that blows across.
 function stand(tools, map) {
   const {outcrops, high, sprite, plant, mesh, small, at, inside} = tools, {land, rail: {line, step}} = map, long = line.length * step;
   for (const [x, y, what] of outcrops) ({mesa, pyramid, arch, ruins})[what.kind]?.(tools, x, y, what, high(x, y) / 16);
+  dunes(tools, map);
   const free = (x, y) => { const p = land.at(x, y); return land.field(land.clear, ...p) > .8 && land.field(land.pond, ...p) < -.8; };
   const r = rng('beside the line'), beside = (d, out) => { const p = at(d); return [p.x - Math.sin(p.way) * out, p.y + Math.cos(p.way) * out]; };
-  for (let d = 9; d < long - 6; d += 17 + r() * 22) {
-    const out = (3 + r() * 3.4) * (r() < .5 ? -1 : 1), many = 3 + Math.floor(r() * 3), way = r() < .5 ? 'dl' : 'dr';
+  for (let d = 9; d < long - 6; d += 50 + r() * 50) {
+    const out = (6 + r() * 4) * (r() < .5 ? -1 : 1), many = 3 + Math.floor(r() * 3), way = r() < .5 ? 'dl' : 'dr';
     for (let k = 0; k < many; k++) {
       const [x, y] = beside(d + k * .95, out + Math.sin(k * 2.1) * .25);
       if (free(x, y) && inside(d) < 0) sprite(mesh, `dz-${k === many - 1 ? 'rider' : 'camel'}-${way}-${k & 1}`, x, y, high(x, y));
     }
   }
-  for (let d = 4; d < long - 2; d += 5 + r() * 9) {
+  for (let d = 4; d < long - 2; d += 14 + r() * 20) {
     const [x, y] = beside(d, (1.7 + r() * 2.6) * (r() < .5 ? -1 : 1));
     if (free(x, y)) plant(small, .7 + r() * .55, WEED, x, y, high(x, y) / 16);
   }
@@ -348,14 +391,15 @@ function beam({mesh, KIND, MADE, builder, at, high, shady}, {land, rail}) {
   for (const d of posts(rail)) {
     const {x, y, z, way} = at(d), turn = behind(way), [c, s] = [Math.cos(turn), Math.sin(turn)], foot = [x - s * SIDE / 16, y + c * SIDE / 16];
     const deep = Math.max(0, (z - high(...foot) / 16) * 16) + (land.field(land.pond, ...land.at(...foot)) > -.4 ? land.sunk : 0) + 3, {box} = builder(mesh, x, y, z, turn), at_ = (w, lo, hi, ink, made) => box([-w, w], [SIDE - w, SIDE + w], [lo, hi], ink, made);
-    at_(3.2, -deep, 3 - deep, STONE.map(v => v * .72), MADE.SLABS), at_(2, 3 - deep, BEAM + 3, STONE, MADE.BRICK), at_(2.5, 8, 9.6, TILE, MADE.SLABS), at_(2.6, BEAM + 3, BEAM + 4.6, STONE, MADE.SLABS);
-    at_(1.3, BEAM + 4.6, BEAM + 6.2, COPPER, MADE.METAL), at_(.6, BEAM + 6.2, BEAM + 7.6, COPPER, MADE.METAL);
-    box([-1.2, 1.2], [-3.6, SIDE], [BEAM + 3.2, BEAM + 4.6], STONE, MADE.SLABS);
+    at_(2, -deep, 3 - deep, STONE.map(v => v * .72), MADE.SLABS), at_(1.2, 3 - deep, BEAM + 3, STONE, MADE.SLABS), at_(1.5, 8, 9.4, TILE, MADE.SLABS), at_(1.7, BEAM + 3, BEAM + 4.4, STONE, MADE.SLABS);
+    at_(.9, BEAM + 4.4, BEAM + 5.8, COPPER, MADE.METAL);
+    box([-.8, .8], [-3.6, SIDE], [BEAM + 3.2, BEAM + 4.4], STONE, MADE.SLABS);
     shady.push([...foot, .14, 1.3]);
   }
 }
+const SANDSTONE = [[.82, .6, .42], [.92, .7, .49], [.97, .83, .6]];  // of a viaduct: its stones, those round an arch, and its coping
 function railway(tools, map) {
-  tools.railway();  // the bed, the banks and the stone viaducts: with trains that hang, only the bed by the tunnels
+  tools.railway(SANDSTONE);  // the bed, the banks and the stone viaducts: with trains that hang, only the bed by the tunnels
   map.hung ? beam(tools, map) : sanded(tools, map);
 }
 
@@ -403,27 +447,25 @@ function room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher}) {
     const at = (x, y, z) => [x, k * y, z];
     s.block([at(1.34, .9, -.42), at(1.34, 1.04, -.42), at(.99, 1.04, -.42), at(1.1, .925, -.42)], [at(1.02, .86, .5), at(1.02, 1.04, .5), at(.7, 1.04, .5), at(.79, .9, .5)], WALL);
     s.block([at(1.09, .915, -.4), at(1.1, .935, -.4), at(1.03, .965, -.4), at(1.02, .945, -.4)], [at(.78, .89, .5), at(.79, .91, .5), at(.72, .94, .5), at(.71, .92, .5)], METAL);
-    for (let z = -.3; z < .42; z += .12) s.box([GLASS_AT(z) - .03, k * .906 - .008, z], [GLASS_AT(z) - .012, k * .906 + .008, z + .016], BRIGHT);
   });
   s.block([[.8, -1, .455], [.8, 1, .455], [1.08, 1, .47], [1.08, -1, .47]], [[.72, -1, .62], [.72, 1, .62], [1.06, 1, .62], [1.06, -1, .62]], WALL);
   s.box([.79, -.92, .462], [.81, .92, .478], METAL);
-  for (let y = -.84; y <= .85; y += .12) s.box([.775, y - .008, .49], [.8, y + .008, .506], BRIGHT);
   // The cloth, let down a little way, with a scalloped edge and a brass rod along it.
   for (let n = 0; n < 17; n++) {
-    const y = -.884 + n * .104, ink = n % 2 ? '#e8d2a0' : '#b85640', hem = .405, x = z => GLASS_AT(z) - .035;
+    const y = -.884 + n * .104, ink = '#b85640', hem = .405, x = z => GLASS_AT(z) - .035;
     s.side([[x(hem), y, hem], [x(hem), y + .104, hem], [x(.47), y + .104, .47], [x(.47), y, .47]], ink);
     s.side([[x(hem - .024), y + .052, hem - .024], [x(hem - .024), y + .052, hem - .024], [x(hem), y + .1, hem], [x(hem), y + .004, hem]], ink);
   }
   s.box([GLASS_AT(.405) - .048, -.9, .4], [GLASS_AT(.405) - .037, .9, .409], METAL);
   // Dust, thickest in the corners and along the bottom, and a little drift on the sill.
   const r = rng('dust on the glass');
-  for (let n = 0; n < 330; n++) {
+  for (let n = 0; n < 70; n++) {
     const corner = r() < .7, y = corner ? (r() < .5 ? -1 : 1) * (.9 - r() ** 2 * .55) : (r() - .5) * 1.8, z = -.34 + (corner ? r() ** 2.2 * .5 : r() ** 3 * .22), size = .004 + r() ** 3 * .009, x = GLASS_AT(z) - .006;
     s.side([[x, y - size, z], [x, y, z - size * .7], [x, y + size, z], [x, y, z + size * .7]], r() < .5 ? '#d8a96c' : '#eccb92', {glow: .2});
   }
   for (let y = -.9; y < .9; y += .06) { const tall = .006 + .026 * Math.abs(y) ** 3 * (.5 + r()); s.box([1.29, y, -.345], [1.325, y + .061, -.345 + tall], r() < .5 ? '#d8a060' : '#c89056'); }
   // The roof of boards, with ribs, bent down along the sides.
-  for (let n = 0; n < 8; n++) { const y = -.7 + n * .175; s.side([[.8, y, .62], [.8, y + .175, .62], [-1.55, y + .175, .62], [-1.55, y, .62]], n % 2 ? ROOF : WALL); }
+  s.side([[.8, -.7, .62], [.8, .7, .62], [-1.55, .7, .62], [-1.55, -.7, .62]], ROOF);
   both(k => s.side([[.8, k * .96, .47], [.8, k * .7, .62], [-1.55, k * .7, .62], [-1.55, k * .96, .47]], ROOF));
   for (const x of [.25, -.35, -.95]) { s.box([x - .025, -.72, .595], [x + .025, .72, .63], METAL); both(k => s.block([[x - .025, k * .955, .44], [x + .025, k * .955, .44], [x + .025, k * .7, .594], [x - .025, k * .7, .594]], [[x - .025, k * .99, .46], [x + .025, k * .99, .46], [x + .025, k * .73, .63], [x - .025, k * .73, .63]], METAL)); }
   s.box([-.5, -.12, .575], [-.2, .12, .6], '#ffe4ac', {glow: .35});
@@ -446,7 +488,6 @@ function room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher}) {
       box(from, .915, -.98, to, .952, -.42, PANEL), box(from + .045, .9, -.93, to - .045, .918, -.47, WALL);
       box(to - .036, .868, -.72, to - .016, .9, -.6, BRIGHT);
     }
-    for (let x = -1.2; x < .92; x += .115) box(x, .94, -.385, x + .014, .952, -.371, BRIGHT);
     box(.3, .84, .36, .33, .95, .39, DARK), box(-.62, .84, .36, -.59, .95, .39, DARK), box(-.62, .84, .36, .33, .865, .39, METAL);
   });
   // A lantern at the left, three round dials over the glass, the extinguisher, and what stands on the shelf.
@@ -461,14 +502,14 @@ function room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher}) {
 export default {
   ...meadow,
   consts: {
-    DUNE: `const vec3 DUNE[7] = vec3[7](${list([[164, 98, 86], [188, 122, 100], [206, 146, 112], [228, 186, 130], [236, 200, 144], [244, 216, 162], [255, 236, 190]])});`,
-    STONES: `const vec3 STONES[5] = vec3[5](${list([[132, 96, 90], [152, 114, 106], [170, 132, 120], [186, 148, 134], [210, 178, 160]])});`,
+    DUNE: `const vec3 DUNE[7] = vec3[7](${list([[180, 138, 116], [194, 152, 122], [208, 168, 130], [222, 186, 142], [230, 198, 152], [237, 208, 162], [244, 220, 178]])});`,
+    STONES: `const vec3 STONES[5] = vec3[5](${list([[166, 134, 118], [182, 150, 128], [195, 164, 138], [207, 178, 150], [218, 192, 164]])});`,
     SOIL: `const vec3 SOIL[3] = vec3[3](${list([[196, 152, 112], [212, 170, 128], [226, 188, 144]])});`,
     PAN: `const vec3 PAN[4] = vec3[4](${list([[157, 131, 109], [198, 176, 149], [218, 201, 172], [233, 220, 194]])});`,
     OASIS: `const vec3 OASIS[4] = vec3[4](${list([[58, 84, 50], [86, 114, 56], [120, 138, 62], [152, 150, 76]])});`,
-    MESA: `const vec3 MESA[7] = vec3[7](${list([[58, 22, 40], [88, 32, 44], [120, 42, 44], [152, 56, 44], [184, 76, 52], [214, 108, 70], [240, 152, 98]])});`,
+    MESA: `const vec3 MESA[7] = vec3[7](${list([[100, 64, 66], [126, 78, 74], [152, 94, 82], [174, 112, 92], [192, 132, 106], [208, 154, 124], [222, 178, 146]])});`,
     WATER: `const vec3 WATER[4] = vec3[4](${list([[16, 75, 86], [23, 100, 106], [31, 127, 118], [52, 160, 141]])});`,
-    ROCKS: `const vec3 ROCKS[6] = vec3[6](${list([[86, 42, 46], [114, 54, 48], [144, 70, 52], [170, 90, 60], [196, 116, 72], [220, 150, 94]])});`,
+    ROCKS: `const vec3 ROCKS[6] = vec3[6](${list([[100, 72, 74], [120, 86, 80], [140, 102, 90], [160, 118, 100], [178, 138, 114], [196, 160, 132]])});`,
     LEAF: `const vec3 LEAF[6] = vec3[6](${list([[30, 58, 42], [47, 81, 51], [63, 106, 53], [85, 131, 59], [124, 157, 71], [176, 186, 96]])});`,
     THORN: `const vec3 THORN[6] = vec3[6](${list([[54, 60, 40], [76, 82, 46], [100, 106, 52], [128, 130, 60], [160, 154, 72], [196, 180, 94]])});`,
     SAGE: `const vec3 SAGE[6] = vec3[6](${list([[78, 66, 48], [104, 90, 60], [128, 116, 74], [152, 140, 88], [178, 164, 104], [204, 188, 126]])});`,
@@ -486,7 +527,7 @@ export default {
   colours: {clear: [[.94, .88, .76], [.16, .44, .80]], grey: [[.80, .66, .50], [.58, .50, .46]], fog: [[.85, .68, .47], [.76, .60, .44]]},
   haze: {still: .0085, rain: .05, snow: .012, fog: .09},
   // Dry grass, thinner than a meadow's: every other clump of one colour is left out.
-  tufts: {greens: [['#5a5a34', '#74743c', '#909048'], ['#0000', '#0000', '#0000'], ['#646038', '#827c40', '#a0964c']], tips: [null, null, '#c8b05c', null, null, null, '#b0584c', null]},
+  tufts: {greens: [['#857250', '#9a8660', '#ae9a70'], ['#0000', '#0000', '#0000'], ['#0000', '#0000', '#0000']], tips: [null, null, null, null, null, null, null, null]},
   stone: {size: 1, what: 2, reach: [.56, .56], shadow: [.2, .12]},
   // Rain is rare, and comes as sand in the wind. Some of it is always in the air.
   falls: ({rain, snow}) => rain > .02 ? {much: rain, speed: 1.4, long: .1, ink: [.9, .68, .42, .6]} : snow > .02 ? {much: snow * .3, speed: .7, long: 0, ink: [.96, .97, 1, .8]} : {much: .05, speed: .08, long: 0, ink: [.98, .84, .6, .42]},

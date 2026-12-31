@@ -189,7 +189,7 @@ const EDGE = .5, FOOT = 1.15, BED = -.04;  // how far the ballast and the bank u
 
 // With trains that hang from a beam, the bed is only there in the tunnels and by their mouths, and has no track on it.
 const bedded = ({rail: {line, bores}, hung}) => n => !hung || bores.some(b => ((n - b.from + 8) % line.length + line.length) % line.length <= b.to - b.from + 16);
-function railway(mesh, map, at) {
+function railway(mesh, map, at, stones) {
   const {rail: {line, step, bores}, land: {bridge, spans}, hung} = map, N = line.length, bank = [.15, .27, .165, 0], bed = bedded(map), off = hung ? 1.5 : 0;
   const inside = n => { for (const b of bores) { const k = ((n - b.from) % N + N) % N, deep = b.to - b.from; if (k <= deep) return Math.min(k, deep - k) * step; } return -1; };
   const SKIP = 3;
@@ -201,7 +201,7 @@ function railway(mesh, map, at) {
     if (i === 1 && j === 1 && !bridge[n] && !bridge[m % N]) for (const s of [-1, 1]) mesh.quad(BANK, [across(p, s * EDGE, BED), across(q, s * EDGE, BED), across(q, s * FOOT, -.7), across(p, s * FOOT, -.7)], {data: bank, up: 1});
   }
   if (hung) return;
-  for (const [a, b] of spans) viaduct(mesh, map.land, n => at(n * step), step, a, b);
+  for (const [a, b] of spans) viaduct(mesh, map.land, n => at(n * step), step, a, b, stones);
 }
 
 // A bridge from point `a` of the line to `b`, of stone all through: arches with a vault under each, piers down to the ground or the water, and a
@@ -209,8 +209,9 @@ function railway(mesh, map, at) {
 // top, in sixteenths of a tile. Nothing of it comes up through the ballast but the coping, which is outside of that.
 const SUN = [-.55, .62, .56], WALL_AT = .6, PIER_AT = .68, LEDGE_AT = .72, TOP = .15, UNDER = -.08;  // how far out its parts are, how high the coping is, and how low all else begins
 const SPRING = -.775, RISE = .59, RING = .13, BENDS = 6, OVER = 3;  // where an arch begins, how much higher its middle is, the stones round it, its flat parts, and how many points a bridge goes on over the land
-function viaduct(mesh, land, at, step, a, b) {
-  const arches = Math.max(1, Math.round((b - a) / 20)), long = (b - a) / arches, half = long * .09, STONES = [.6, .565, .505], ARCHED = [.67, .635, .57], COPING = [.76, .73, .67];
+const GREY = [[.6, .565, .505], [.67, .635, .57], [.76, .73, .67]];  // a bridge's stones, those round its arches, and its coping
+function viaduct(mesh, land, at, step, a, b, [STONES, ARCHED, COPING] = GREY) {
+  const arches = Math.max(1, Math.round((b - a) / 20)), long = (b - a) / arches, half = long * .09;
   const spot = (n, v, h) => across(at(n), v, h), under = h => (TOP - h) * 16, along = n => (n - a) * step * 16;
   const face = (four, uv, ink, [x, y, z]) => { const dim = .76 + .3 * (x * SUN[0] + y * SUN[1] + z * SUN[2]); mesh.quad(BRIDGE, four, {uv, data: [...ink.map(v => v * dim), +(ink === ARCHED)], up: +(z > .9)}); };
   const aside = (n, s) => { const {way} = at(n); return [-Math.sin(way) * s, Math.cos(way) * s, 0]; }, ahead = (n, s) => { const {way} = at(n); return [Math.cos(way) * s, Math.sin(way) * s, 0]; };
@@ -509,7 +510,7 @@ export function build(map, names, things = [], up = 0) {
   const look = biome(land.biome).train, high = (x, y) => land.high(x, y), shady = [], outcrops = [];  // `shady` is what throws a shadow: x, y, how wide and how high
   mesh.plants = small.plants = detailed.mesh.plants = look.plants;
   // What a biome's own builders are given, see its train.js.
-  const tools = {Mesh, KIND, MADE, carved, turned, peak, outcrop, jetty, builder, plant, sprite, pool, across, mesh, small, detailed, pools, album, high, at, up, inside, mouths, shady, outcrops, glass: look.glass && new Mesh(), railway: () => railway(mesh, map, at), beam: () => overhead(mesh, small, map, at, shady)};
+  const tools = {Mesh, KIND, MADE, carved, turned, peak, outcrop, jetty, builder, plant, sprite, pool, across, mesh, small, detailed, pools, album, high, at, up, inside, mouths, shady, outcrops, glass: look.glass && new Mesh(), railway: stones => railway(mesh, map, at, stones), beam: () => overhead(mesh, small, map, at, shady)};
   look.railway ? look.railway(tools, map) : tools.railway();
   if (look.mouth) for (const [x, y, z, way] of mouths) look.mouth(tools, {x, y, z, way}, map);
 

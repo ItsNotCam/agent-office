@@ -59,7 +59,7 @@
 //            there are none here either
 //   railway  null, or (tools, map) => …, which lays the line in place of the rails, banks, bridges and, for trains that hang, the beam and
 //            its pylons. It has the same `tools`, but `shady` and `outcrops` are still empty. tools.railway() lays the rails, banks and bridges,
-//            and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
+//            with bridges of other stone if it's given [theirs, their arches', their coping's] as [r, g, b] up to 1, and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
 //   platform null, or (tools, {x, y, z, way, side, stop}, map) => …, which builds a station in place of the platform and what holds it up:
 //            its middle, the way of the line, at which side of it (1 or -1), and the stop. The people who wait and the name are put there anyway
 //   mouth    null, or (tools, {x, y, z, way}, map) => …, which builds the end of a tunnel in place of the stone one: where the track goes in,
