@@ -12,6 +12,7 @@ run('futuristic');
 
 CHOICE = """
 import {WHERE} from '/atlas.js';
+import {outside, step} from '/cab.js';
 import * as land from '/cabland.js';
 import {Metro, build as metro, show} from '/metro.js';
 import {pylon, train as hanging} from '/monorail.js';
@@ -58,6 +59,7 @@ try {
   if (!(tall[1] > tall[0])) say("a coach on a slope isn't tilted");
   if (!(pylon(0, 30).img.height > pylon(0, 0).img.height)) say('a pylon over a valley is no taller');
   for (const end of [-1, 0, 1]) { const m = new land.Mesh(); land.tube(m, end); if (!m.n || !m.v.subarray(0, m.n * land.FLOATS).every(Number.isFinite)) say(`the coach ${end} has a corner nowhere`); }
+  if (outside() || (step(true), !outside()) || localStorage.getItem('train-view') !== 'outside' || (step(false), outside())) say("the view from outside isn't kept");
   // Every sprite of a city's metro is there.
   for (const [type] of TYPES) {
     run(type);

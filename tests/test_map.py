@@ -265,10 +265,10 @@ try {
 PICKED = """
 document.body.insertAdjacentHTML('beforeend', '<button id="gear"></button><div id="settings" popover></div><ol id="overdraw"></ol><dl id="timing"></dl>');
 await import('/settings.js');
-const canvas = document.createElement('canvas'), list = repos(4, 'picked'), menu = document.querySelector('#biome'), folds = [...document.querySelectorAll('#settings details')], heard = [];
+const canvas = document.createElement('canvas'), list = repos(4, 'picked'), menu = document.querySelector('#biome'), trains = document.querySelector('#train-type'), folds = [...document.querySelectorAll('#settings details')], heard = [];
 document.addEventListener('biome', () => heard.push(localStorage.getItem('biome')));
 if (folds.length !== 2 || folds.some(d => d.open)) say('the settings are open from the start');
-if (!folds[0].contains(menu) || document.querySelectorAll('#settings .set').length !== folds[1].querySelectorAll('.set').length + 1) say('a setting is in the wrong part');
+if (!folds[0].contains(menu) || !folds[0].contains(trains) || document.querySelectorAll('#settings .set').length !== folds[1].querySelectorAll('.set').length + 2) say('a setting is in the wrong part');
 if (document.querySelectorAll('#settings summary svg').length !== 2 || menu.querySelectorAll('option svg').length !== menu.options.length) say('a picture is missing');
 if (menu.value !== 'meadow') say(`it starts with the ${menu.value}`);
 const pick = to => { menu.value = to, menu.dispatchEvent(new Event('change')); };

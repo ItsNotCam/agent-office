@@ -633,6 +633,7 @@ export function draw() {
   $('view').classList.toggle('inside', !!cur);
   $('back').hidden = !cur;
   $('to-map').hidden = !cab.riding() && (!!cur || town === null);
+  views();
   $('by-repo').hidden = !!cur || town !== null;
   $('hour').hidden = !onMap();
   $('weather').hidden = $('weather-on').hidden = !outside();
@@ -789,6 +790,8 @@ function pick({chat: c, agent: a}) {
   a ? visit(c, a) : c === cur ? undefined : go(c);
 }
 
+// The button that shows a train from outside while you're on it, or from its cab again.
+const views = () => { $('train-view').hidden = !cab.riding(), $('train-view').textContent = cab.outside() ? 'CAB VIEW' : 'OUTSIDE VIEW'; };
 // Into the cab of a train on the map, and out again.
 function getOn(n) {
   hover = tip = null;
@@ -894,7 +897,7 @@ export function start() {
     const dt = Math.min(.05, Math.max(.008, (at - then) / 1000));
     then = at;
     const left = Math.log(goal / zoom);
-    if (calm() || Math.abs(left) < .004) zoom = goal, easing = 0;
+    if (calm() || cab.riding() || Math.abs(left) < .004) zoom = goal, easing = 0;  // from a train the map isn't drawn, so there's nothing to see
     else zoom *= Math.exp(left * (1 - Math.exp(-15 * dt))), easing = requestAnimationFrame(glide);
     if (easing) resize(), ride(), scene.draw(), sky.follow(), drawTip();  // on the way there, nothing is built or measured again
     else draw(), aim = null;
@@ -948,6 +951,11 @@ export function start() {
     live.draw();
   };
   $('to-map').onclick = leave;
+  const turn = () => { cab.step(!cab.outside()), views(); };
+  $('train-view').onclick = turn;
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 'v' && cab.riding() && !o.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select')) turn();
+  });
   const pressed = () => $('by-repo').setAttribute('aria-pressed', grouped);
   pressed();
   $('by-repo').onclick = () => {

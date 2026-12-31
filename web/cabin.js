@@ -388,7 +388,6 @@ export class Cabin {
       for (const [x, y, w, h, much] of shiny) for (let j = Math.max(0, y); j < Math.min(PH, y + h); j++) all.fill(255 - Math.floor(255 * (1 - much)), (PH - 1 - j) * PW + x, (PH - 1 - j) * PW + x + w);
       this.lights = lights, gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.bindTexture(gl.TEXTURE_2D, this.shine), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PW, PH, gl.RED, gl.UNSIGNED_BYTE, all), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     }
-    this.said = `${leg.stopped ? 'Now at' : 'Next stop'} ${name}`;
   }
   // What on the desk always looks the same: its plates and vents, the dials without their needles, the slots of the levers and the map.
   desk(rail, {slim, hung, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {

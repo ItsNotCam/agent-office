@@ -1,6 +1,6 @@
 // The view from a train's cab: click a train on the map and you're at the front of it. It's the same map, seen from the tracks, so the
-// same trains are on it at the same time, with the same houses, weather and light.
-import {SIZE} from './atlas.js';
+// same trains are on it at the same time, with the same houses, weather and light. You can also look at your own train from outside.
+import {SIZE, WHERE} from './atlas.js';
 import {BOATS} from './boats.js';
 import {Cabin} from './cabin.js';
 import * as land from './cabland.js';
@@ -21,9 +21,17 @@ const VIEW = 1.02, EYE = .5, SEAT = .5;   // how high the view reaches, in radia
 const NEAR = .06, FAR = 420, SEEN = 60, SAILS = 110;  // tiles. What moves isn't drawn past SEEN, and boats, with nothing before them, past SAILS
 const PLAIN = 45, SMALL = 45;             // tiles. Further off, houses are simpler ones, and grass and wires aren't drawn
 const TURN = 1.35, NOD = .32;             // how far you can look aside, and up or down
+const BEHIND = 2.4, OVER = 1.5, UNDER = .75, ASIDE = .2;   // from outside: how far behind the train the eyes are, how high, and how high and how far round to the side for one that hangs
 
 let on = null;  // what goes with the ride that's on
 export const riding = () => !!on;
+let out = localStorage.getItem('train-view') === 'outside';
+export const outside = () => out;
+// Out of the cab, or back into it.
+export function step(to) {
+  out = to, localStorage.setItem('train-view', to ? 'outside' : 'cab');
+  if (on) on.yaw = on.nod = 0, on.ahead = false, on.told = null;
+}
 
 // ---------- the graphics card ----------
 
@@ -148,7 +156,7 @@ function stir(s, dt) {
 }
 
 const mixed = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), dark = [21, 17, 29].map(v => v / 255);
-// Where the eyes are, and which way they look.
+// Where the eyes are, and which way they look, in the cab.
 function look(s, dt) {
   const n = Math.min(on.train, s.trains.many - 1), d = s.trains.front(n), was = on.d, here = on.at(d + SEAT, .45), ahead = on.at(d + SEAT + 1.1, .45), long = s.site.rail.long;
   const moved = was === undefined ? 0 : ((d - was + long / 2) % long + long) % long - long / 2, pace = dt > 0 ? Math.max(0, Math.min(4, moved / dt)) : 0;
@@ -160,11 +168,39 @@ function look(s, dt) {
   // You keep looking where you turned to, until a double click brings you back to the front.
   if (on.ahead) for (const k of ['yaw', 'nod']) on[k] = still || Math.abs(on[k]) < .004 ? 0 : on[k] * (1 - Math.min(1, dt * 7));
   if (on.ahead && !on.yaw && !on.nod) on.ahead = false;
-  if (on.keysTurn) on.ahead = false, on.yaw = Math.max(-TURN, Math.min(TURN, on.yaw + on.keysTurn * dt * 1.3));
+  if (on.keysTurn) on.ahead = false, on.yaw = turned(on.yaw + on.keysTurn * dt * 1.3);
   const shake = still ? 0 : Math.sin(d * 17.5) * .0022 * Math.min(1, on.pace), way = here.way + bend * .35 + on.yaw, nod = Math.atan2(ahead.z - here.z, 1.1) * .8 + on.nod - .035;
   const [c, w, e, f] = [Math.cos(way), Math.sin(way), Math.cos(nod), Math.sin(nod)], [a, b] = [Math.cos(on.lean), Math.sin(on.lean)];
   const go = [c * e, w * e, f], side = [-w, c, 0], up = [-c * f, -w * f, e];
   return {n, d, eye: [here.x, here.y, here.z + s.trains.up + EYE + shake], go, flat: side, side: side.map((v, k) => v * a + up[k] * b), up: up.map((v, k) => v * a - side[k] * b), ahead: [Math.cos(here.way + bend * .5), Math.sin(here.way + bend * .5), Math.sin(nod - on.nod)], dug: on.inside(d + SEAT), way: here.way + bend * .35};
+}
+// How far round you can turn: all the way from outside.
+const turned = yaw => out ? yaw : Math.max(-TURN, Math.min(TURN, yaw)), nodded = nod => out ? Math.max(-.9, Math.min(.4, nod)) : Math.max(-NOD, Math.min(NOD, nod));
+// The same from outside: behind the train, over the track that it has passed, and as far round it as you turn. In a tunnel there's no room to do so.
+function chase(s, dt, {n, d}) {
+  const {coaches, gap, up} = s.trains, {land: {high, hung}} = s.site, long = coaches.length * gap, mid = on.at(d - (coaches.length - 1) * gap / 2, .8), tail = d - long + gap / 2 - BEHIND, last = on.at(tail, .8);
+  const track = [];
+  let dug = false;
+  for (let k = tail - .6; k < d + 3.5; k += .5) track.push(on.at(k)), dug ||= on.inside(k) > 0;
+  on.low = on.low === undefined ? +dug : on.low + (dug - on.low) * Math.min(1, dt * 2.6);
+  const free = 1 - on.low * on.low * (3 - 2 * on.low), to = [mid.x, mid.y, mid.z + up + .35], from = [last.x - to[0], last.y - to[1], last.z + up + .62 - to[2] + ((hung ? UNDER : OVER) - .62) * free];
+  // Dragging goes round the middle of the train.
+  const flat = Math.hypot(from[0], from[1]), far = Math.hypot(...from), a = Math.atan2(from[1], from[0]) + (on.yaw + (hung ? ASIDE : 0)) * free, b = Math.max(-.05, Math.min(1.35, Math.atan2(from[2], flat) - on.nod * free)), way = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+  const reach = far * (free < .5 ? 1 : clear(s, to, way, far));
+  on.reach = on.reach === undefined || free < .5 ? reach : on.reach + (reach - on.reach) * Math.min(1, dt * (reach < on.reach ? 9 : 2));
+  const eye = to.map((v, k) => v + way[k] * on.reach);
+  // Trees keep off the line, so away from it you look over them.
+  const off = Math.min(1, Math.max(0, Math.min(...track.map(p => Math.hypot(p.x - eye[0], p.y - eye[1]))) - 1.2) / 1.2);
+  eye[2] = Math.max(eye[2], (high(eye[0], eye[1]) / 16 + .3 + 2.5 * off * off * (3 - 2 * off)) * free + eye[2] * (1 - free));
+  const go = to.map((v, k) => v - eye[k]), l = Math.hypot(...go), [x, y, z] = go.map(v => v / l), h = Math.hypot(x, y), side = [-y / h, x / h, 0];
+  return {n, d, eye, go: [x, y, z], flat: side, side, up: [-x * z / h, -y * z / h, h], ahead: [x, y, z], dug: on.inside(tail), way: mid.way};
+}
+// How much of the way out of the middle of the train is clear of houses.
+function clear(s, [x, y, z], way, far) {
+  if (on.walls?.of !== s.things) on.walls = Object.assign(s.things.filter(t => WHERE[t.name]?.[6] > 1).map(t => { const [, , , h, , , w, d] = WHERE[t.name]; return [t.x - .3, t.y - .3, t.x + w + .3, t.y + d + .3, ((t.z ?? 0) + h - (w + d) * 8) / 16 + .3]; }), {of: s.things});
+  const near = on.walls.filter(([l, t, r, b]) => l < x + far && r > x - far && t < y + far && b > y - far);
+  for (let f = .15; f < 1; f += .03) { const [p, q, h] = [x + way[0] * far * f, y + way[1] * far * f, z + way[2] * far * f]; if (near.some(([l, t, r, b, top]) => p > l && p < r && q > t && q < b && h < top)) return Math.max(.3, f - .05); }
+  return 1;
 }
 function matrix({eye, go, side, up}, wide, high) {
   const dot = v => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]), [p, q] = [(FAR + NEAR) / (FAR - NEAR), 2 * FAR * NEAR / (FAR - NEAR)], row = [side.map(v => v / wide), up.map(v => v / high)];
@@ -172,11 +208,11 @@ function matrix({eye, go, side, up}, wide, high) {
 }
 
 function draw(s, dt) {
-  const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, eye = look(s, dt), high = Math.tan(VIEW / 2), wide = high * W / H, view = matrix(eye, wide, high);
+  const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, inner = look(s, dt), eye = out ? chase(s, dt, inner) : inner, high = Math.tan(VIEW / 2), wide = high * W / H, view = matrix(eye, wide, high);
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
   const thick = weather.fog, sky = shade(mixed(mixed([.80, .89, .94], [.60, .65, .72], grey), [.74, .77, .80], thick)), top = shade(mixed(mixed([.27, .53, .80], [.45, .51, .60], grey), [.68, .72, .77], thick));
   const haze = .0125 + weather.rain * .012 + weather.snow * .016 + thick * .075, deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
-  const glass = card.cabin.glass(tint, deep), use = ({p, at}) => {
+  const glass = out ? [0, 0, 0, 0] : card.cabin.glass(tint, deep), use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
     gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_isles'), on.isles), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
@@ -232,7 +268,7 @@ function draw(s, dt) {
   // The same for buildings takes longer than it saves, and their nearest faces come first anyway.
   // The cab has the first hundredth of the depth for itself, and is always the same way round you, whichever way the train goes.
   const [c, w, e, f] = [Math.cos(on.yaw), Math.sin(on.yaw), Math.cos(on.nod - .035), Math.sin(on.nod - .035)], seat = {go: [c * e, w * e, f], side: [-w, c, 0], up: [-c * f, -w * f, e]};
-  count(), gl.depthRange(0, .01), card.cabin.draw(s, on, eye, dt, head => matrix({eye: head, ...seat}, wide, high), {tint, lamps, deep, slim: wide < .56});
+  count(), gl.depthRange(0, .01), out || card.cabin.draw(s, on, eye, dt, head => matrix({eye: head, ...seat}, wide, high), {tint, lamps, deep, slim: wide < .56});
   gl.depthRange(.01, 1);
 
   let at;
@@ -252,7 +288,7 @@ function draw(s, dt) {
     const {coaches, gap} = s.trains, front = s.trains.front(n), reach = coaches.length / 2 * gap, middle = on.at(front - reach + gap / 2);
     if (Math.hypot(middle.x - ex, middle.y - ey) > SEEN + reach) continue;  // most of them are somewhere else
     coaches.forEach((art, k) => {
-      if (n === eye.n && !k) return;  // you're in this one
+      if (n === eye.n && !k && !out) return;  // you're in this one
       const p = on.at(front - k * gap, .5);
       if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z + s.trains.up, p.way, s.trains.climb(front - k * gap)), show(card.models.get(art));
     });
@@ -301,9 +337,10 @@ function draw(s, dt) {
     gl.bindVertexArray(card.sparks.vao), gl.bindBuffer(gl.ARRAY_BUFFER, card.sparks.spots), gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots, 0, many * 8), gl.drawArrays(gl.POINTS, 0, many);
   }
   gl.bindVertexArray(null);
-  gl.depthRange(0, .01), card.cabin.pane(deep), gl.depthRange(0, 1);
+  gl.depthRange(0, .01), out || card.cabin.pane(deep), gl.depthRange(0, 1);
   if (debug() === 'overdraw') heatmap(card);
-  if (on.told !== card.cabin.said) $('cab-said').textContent = on.told = card.cabin.said ?? '';
+  const leg = s.trains.leg(eye.n), said = `${leg.stopped ? 'Now at' : 'Next stop'} ${on.names.get((leg.stopped ? leg.from : leg.to).key) ?? ''}`;
+  if (on.told !== said) $('cab-said').textContent = on.told = said;
   // Drawn at twice the size, and every four of those make one pixel.
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, card.frame), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   if (debug() !== 'depth') return gl.blitFramebuffer(0, 0, W * 2, H * 2, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
@@ -369,8 +406,8 @@ export function board(n, now, names) {
     box.setPointerCapture(e.pointerId);
     const move = f => {  // you take hold of what you see, so it comes along
       mine.ahead = false;
-      mine.yaw = Math.max(-TURN, Math.min(TURN, yaw - (f.clientX - e.clientX) * reach * 1.4));
-      mine.nod = Math.max(-NOD, Math.min(NOD, nod + (f.clientY - e.clientY) * reach));
+      mine.yaw = turned(yaw - (f.clientX - e.clientX) * reach * (out ? 2.2 : 1.4));
+      mine.nod = nodded(nod + (f.clientY - e.clientY) * reach * (out ? -1.4 : 1));
     };
     const up = () => box.removeEventListener('pointermove', move);
     box.addEventListener('pointermove', move, {signal});
