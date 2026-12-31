@@ -333,8 +333,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `haze` | how thick the air is from a train, 1 being the meadow's |
 
 **Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
-biome, this one has random weather, and that one has its snow again later. `Real time` is only offered where it can be more than one kind,
-and never with `real: null` in `kinds`, for land that no weather of ours reaches, such as the moon. What's in `kinds` can still be something else than its name says, with
+biome, this one has random weather, and that one has its snow again later. `Real time` is only offered where it can be more than one kind. What's in `kinds` can still be something else than its name says, with
 `weather` and `draw`: under water `{rain: 'clear'}` keeps the drops away and `draw` makes bubbles for `now.asked === 'rain'`, and `kinds` calls it Bubbles.
 
 **Replaced weather** holds whether it's picked in the menu, random or real, and at once when the biome is picked. The menu keeps what was chosen.

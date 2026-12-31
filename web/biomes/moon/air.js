@@ -51,7 +51,7 @@ const stormy = ({kind, asked}) => kind !== 'off' && asked === 'storm';
 const FLARE = ['    y    ', '  y y  y ', '   yyy  o', ' yyyyyoor', '  yyyoor ', ' yyyyyoor', '   yyy  o', '  y y  y ', '    y    '];
 export default {
   ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, weather: {storm: 'clear'},
-  kinds: {real: null, clear: 'Clear skies', storm: ['Solar storm', FLARE], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
+  kinds: {clear: 'Clear skies', storm: ['Solar storm', FLARE], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
   draw(c, part, unit, clock, now) {
     ease(clock, stormy(now));
     if (amount.solar) solar(c, part, unit, max(1, round(unit)), clock);

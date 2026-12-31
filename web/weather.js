@@ -10,10 +10,10 @@ export const KINDS = [['random', 'Random'], ['real', 'Real time'], ['clear', 'Cl
 
 // ---------- which of them there are here ----------
 
-// A biome that names its `kinds` of weather has no others, neither in the menu nor by chance. Each has a name there, and can have a picture. With `real: null` it doesn't go by the real weather.
+// A biome that names its `kinds` of weather has no others, neither in the menu nor by chance. Each has a name there, and can have a picture.
 const own = kind => [biome(picked()).air.kinds?.[kind]].flat(), has = kind => kind === 'off' || !biome(picked()).air.kinds || own(kind)[0] !== undefined;
 const OUTSIDE = ['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'];  // what the real weather can be, see kindOf(). Where only one of those is known, it's no choice
-export const kinds = () => KINDS.filter(([k]) => k === 'random' || (k === 'real' ? biome(picked()).air.kinds?.real !== null && OUTSIDE.filter(has).length > 1 : has(k))).map(([k, name]) => [k, own(k)[0] ?? name]);
+export const kinds = () => KINDS.filter(([k]) => k === 'random' || (k === 'real' ? OUTSIDE.filter(has).length > 1 : has(k))).map(([k, name]) => [k, own(k)[0] ?? name]);
 // What a kind is here: itself, what the biome shows instead, or clear skies where there's no such thing.
 export const local = kind => biome(picked()).air.weather[kind] ?? (has(kind) ? kind : 'clear');
 
