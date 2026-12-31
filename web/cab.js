@@ -17,7 +17,7 @@ import {planeOf, seated} from './planes.js';
 import {during} from './timing.js';
 import {sheet} from './scene.js';
 import {depth} from './snow.js';
-import {drift, now as weather} from './weather.js';
+import {drift, now as weather, time} from './weather.js';
 import {CAR} from './voxel.js';
 
 const VIEW = 1.02, EYE = .5, SEAT = .5;   // how high the view reaches, in radians, how far the eyes are above the track, and in front of the middle of the coach
@@ -245,11 +245,12 @@ function draw(s, dt) {
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
   const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
   const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
-  const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
+  const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, blows = calm() ? 0 : feel.gale?.(weather, eye.eye, s, time()) ?? 0, gale = blows.much ?? blows;
+  const storm = blows.wide ? [blows.x, blows.y, blows.wide] : [0, 0, 0];  // a gale that's in one place, which is then seen from afar
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
+    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_gale'), gale), gl.uniform3fv(at('u_storm'), storm), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
   const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
@@ -365,15 +366,15 @@ function draw(s, dt) {
   }
 
   // What comes down, or goes up: rain or snow as the weather says, unless the biome has something of its own in the air.
-  const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
-  if (drop.much > .02 && eye.dug < 0) {
-    const blown = s.clock * weather.wind[0] * .03;
+  const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather, gale) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
+  for (const one of [drop].flat()) if (one.much > .02 && eye.dug < 0) {
+    const blown = s.clock * (one.blow ?? weather.wind[0] * .03);
     at = use(card.fall);
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
-    gl.uniform3f(at('u_fall'), s.clock * drop.speed, blown, blown * .3), gl.uniform1f(at('u_long'), drop.long), gl.uniform1f(at('u_near'), drop.near ?? .5), gl.uniform4f(at('u_ink'), ...drop.ink);
+    gl.uniform3f(at('u_fall'), s.clock * one.speed, blown, blown * .3), gl.uniform1f(at('u_long'), one.long), gl.uniform1f(at('u_slant'), one.slant ?? 0), gl.uniform1f(at('u_near'), one.near ?? .5), gl.uniform4f(at('u_ink'), ...one.ink);
     gl.bindVertexArray(card.falls.vao);
-    const many = Math.floor(1800 * Math.min(1, drop.much)) * 2;
-    drop.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
+    const many = Math.floor(1800 * Math.min(1, one.much)) * 2;
+    one.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
   if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
     const {dots, many} = on.meteors;

@@ -1,5 +1,6 @@
 // How the sea and the islands look from a train. See the head of ../meadow/train.js for what each of these is.
 import {BEACON} from '../../boats.js';
+import {raging, tiles} from './storm.js';
 import {HUES, PEAKS} from '../../isles.js';
 import meadow, {PLAIN_ROCK, banks, list, meadowland, vec, water} from '../meadow/train.js';
 
@@ -8,7 +9,12 @@ const SEA_WATER = `float slow = noise(p * .45 + 3.), tone = deep < 1.2 ? deep * 
       c = SEA[clamp(int(floor(tone + (slow - .5) * .9 + wave * 1.1 + (b - .5) * .8 + .25)), 0, 6)];
       if (deep > .7 && deep < 3. && slow > .42 && noise(p * 1.4 + 60.) > .72 - .1 * b) c = REEF[int(b + small > .5)];
       if (abs(deep - .42 - slow * .3 - .07 * sin(u_on.w * .5 + noise(p) * 6.)) < .05 && small > -.08) c = mix(c, vec3(.78, .87, .88), .5);  // a wave that breaks before the shore
-      flat_on *= smoothstep(-1., 2.4, deep);`;
+      flat_on *= smoothstep(-1., 2.4, deep);
+      if (u_gale > 0.) {  // a heavy swell that runs before the wind, its crests torn white
+        float swell = sin(dot(p, vec2(2.3, .8)) - u_on.w * 5. + noise(p * .7) * 6.), froth = noise(p * vec2(2., 6.) - u_on.w * vec2(5., 1.6));
+        c *= 1. - .22 * u_gale * smoothstep(.2, -.9, swell);
+        if (swell + froth * 1.1 + (b - .5) * .4 > 1.45 && u_gale > b) c = vec3(.88, .93, .96);
+      }`;
 // The volcano, the rocks in the sea, and green mountains.
 const PEAKY = `if (sort == 0) {
       ${PLAIN_ROCK}
@@ -42,8 +48,31 @@ function stand({mesh, detailed, pools, shady, outcrops, high, carved, pool, outc
   }
 }
 
+// In a hurricane the trees bend over downwind and thrash, palms most of all.
+const bend = (glsl, from, to) => { if (!glsl.includes(from)) throw new Error(`no ${from} in the meadow's plants`); return glsl.replace(from, to); };
+const THRASH = bend(bend(bend(meadow.plant,
+  "(tree || palm ? .012 : 0.);", "(tree || palm ? .012 : 0.);\n    if (tree) sway.xy += u_gale * vec2(1., .3) * (.12 + .06 * sin(u_on.w * 8. + seed * 40.) + .03 * sin(u_on.w * 19. + seed * 7.));"),
+  "size + sway.xy * 2.;", "size + sway.xy * 2. + u_gale * vec2(1., .3) * (.52 + .2 * sin(u_on.w * 6. + seed * 40.) + .09 * sin(u_on.w * 15. + seed * 9.)) * size;\n      tall *= 1. - .14 * u_gale;"),
+  "+ .3 * sin(float(k % 7) * 5. + seed * 20.)", "+ .3 * sin(float(k % 7) * 5. + seed * 20.) + u_gale * .45 * sin(u_on.w * 13. + float(k) * 2.4 + seed * 30.)");
+
+// The hurricane on a ride: where it is on the ground, and how much of it there is where you are.
+function gale(now, [x, y], scene, clock) {
+  if (!raging(now)) return 0;
+  const eye = tiles(scene, clock), far = Math.hypot(x - eye.x, y - eye.y) / eye.wide;
+  return {much: Math.max(0, Math.min(1, (1.5 - far) * 1.6)), ...eye};
+}
+// What the wind drives along where it blows: sheets of rain nearly flat, spray, and leaves torn off.
+const falls = (now, much) => !much ? null : [
+  {much, speed: 7, long: .34, slant: 2.4, blow: 17, near: .7, ink: [.8, .88, .95, .5]},
+  {much: .5 * much, speed: 1.5, long: 0, blow: 11, near: 1, ink: [.93, .97, 1, .8]},
+  {much: .14 * much, speed: -.6, long: .2, slant: .8, blow: 6, near: .8, ink: [.3, .52, .2, 1]},
+];
+
 export default {
   ...meadow,
+  gale,
+  falls,
+  plant: THRASH,
   consts: {
     ...meadow.consts,
     SEA: `const vec3 SEA[7] = vec3[7](${list(HUES.SEA)});`,
@@ -68,9 +97,9 @@ export default {
   tunnel: 3,  // green up to the top
   plants: {
     ...meadow.plants,
-    'palm-0': {size: 1.15, what: 3, reach: [1.05, 1.5], shadow: [.5, 1.1]},
-    'palm-1': {size: 1.05, what: 3, reach: [1.05, 1.5], shadow: [.5, 1.1]},
-    'palm-2': {size: .85, what: 3, reach: [1.05, 1.5], shadow: [.5, 1.1]},
+    'palm-0': {size: 1.15, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},
+    'palm-1': {size: 1.05, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},
+    'palm-2': {size: .85, what: 3, reach: [1.8, 1.5], shadow: [.5, 1.1]},
   },
   stand,
 };

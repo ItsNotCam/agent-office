@@ -9,6 +9,8 @@ precision highp float;
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
 uniform float u_fog;  // how thick the haze is
+uniform float u_gale;  // how hard a gale blows, from 0 to 1, in a biome that has them: see gale in its train.js
+uniform vec3 u_storm;  // where the middle of one is that's in one place, and half as wide as it is, in tiles
 uniform vec4 u_glass;  // how the window you look through colours all behind it, see Cabin.glass()
 `;
 // What the noise is made of: a number for each whole spot, looked up from a picture of them that repeats every so many, see NOISE.
@@ -324,6 +326,29 @@ void main() {
       c = mix(c, white * u_tint + STAGE * (1. - u_tint), .82 * smoothstep(.02, .2, w.z));
     }
   }
+  // In a gale the whole sky is low cloud that races by, torn and dark, with lightning in it now and then.
+  if (u_gale > 0. && w.z > -.02) {
+    vec2 q = w.xy / (w.z + .16) * 1.6 + u_on.w * vec2(.9, .28);
+    float churn = puffs(floor((q + puffs(q * .7 - u_on.w * .35) * 1.4) * 22.) / 22.), torn = floor(churn * 9. + b) / 9.;
+    vec3 murk = mix(vec3(.17, .2, .27), vec3(.58, .63, .7), smoothstep(.28, .76, torn));
+    float tick = floor(u_on.w * 9.), flash = step(.975, hash(vec2(tick, 7.))) * smoothstep(.35, .7, churn);
+    c = mix(c, murk * u_tint + STAGE * (1. - u_tint) + flash * .5, .9 * u_gale * smoothstep(-.02, .06, w.z));
+  }
+  // A storm that's off to one side stands there as a dark wall of cloud, wider at the top, with rain hanging under it.
+  if (u_storm.z > 0. && u_gale < 1. && w.z > -.02) {
+    vec2 to = u_storm.xy - u_eye.xy;
+    float far = max(length(to), u_storm.z), half_ = asin(min(1., u_storm.z / far)), top_ = clamp(u_storm.z * .75 / far, .1, .6);
+    float aside = acos(clamp(dot(normalize(w.xy), to / max(length(to), .001)), -1., 1.)), round_ = atan(w.y, w.x);
+    float lumps = puffs(floor(vec2(round_ * 9. + u_on.w * .35, w.z * 16. - u_on.w * .12) * 18.) / 18.) - .5;
+    float edge = half_ * (.75 + .5 * smoothstep(0., top_, w.z)) + lumps * .3, tall = top_ + lumps * .2;
+    if (aside < edge && w.z < tall) {
+      float deep_ = floor(clamp(.5 + lumps * 1.6 + w.z / top_ * .35, 0., 1.) * 6. + b) / 6.;
+      vec3 murk = mix(vec3(.13, .16, .23), vec3(.5, .55, .64), deep_);
+      if (w.z < top_ * .3 && fract(round_ * 70. + w.z * 25. - u_on.w * 3.) < .22) murk += .12;  // the rain under it
+      float flash = step(.97, hash(vec2(floor(u_on.w * 9.), 3.))) * step(.1, lumps);
+      c = mix(c, murk * u_tint + STAGE * (1. - u_tint) + flash * .45, .94 * smoothstep(edge, edge * .82, aside));
+    }
+  }
   // Mountains far away, all the way round.
   if (w.z > .17) { o = vec4(behind(c), 1); return; }
   ${look.horizon}
@@ -387,11 +412,12 @@ layout(location = 0) in vec4 a_seed;
 uniform mat4 u_view;
 uniform vec3 u_fall;   // how far it has come down and blown
 uniform float u_long;  // how long a drop is, or 0 for flakes
+uniform float u_slant;  // how far a drop leans over for each tile of its length
 out float v_far;
 void main() {
   vec3 box = vec3(9., 9., 6.), p = mod(a_seed.xyz * box + vec3(u_fall.yz, -u_fall.x) * (.85 + .3 * fract(a_seed.x * 91.)) - u_eye, box) - box * .5;
   if (u_long == 0.) p.xy += sin(u_on.w * 1.3 + a_seed.yx * 40.) * .12;
-  p.z += a_seed.w * u_long;
+  p += vec3(-u_slant, -u_slant * .3, 1) * a_seed.w * u_long;
   v_far = length(p);
   gl_Position = u_view * vec4(p + u_eye, 1);
   gl_PointSize = clamp(9. / v_far, 1.5, 9.);
