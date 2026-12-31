@@ -1,7 +1,7 @@
 // Where the wasteland's places are, how its land lies and how the map is painted: wide, dull, nearly even ground, a river that has dried up, tracks of sand, and the old road.
 import {hills, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
-import {way} from './settled.js';
+import {way} from './places.js';
 
 const {atan2, ceil, cos, floor, hypot, max, min, PI, round, sin} = Math;
 const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
@@ -20,8 +20,8 @@ export function lie(g, {clear, rise, pond, green, wet, mean}, {rail, cities}) {
     for (const [a, b, r, w] of all) { const d = hypot(x - a, y - b); off = min(off, d - r), w && (dam = min(dam, d - w)); }  // it's level under a place
     const free = ease(off / 7);
     rise[k] = mean(x, y) + (swell(x, y) - .5) * 26 * free, pond[k] = -9;
-    const wide = .95 * ease(dam / 3);  // it silts up towards a place in its way
-    green[k] = wet[k] < wide ? 4 - max(0, wet[k]) / wide : min(1.1, max(0, (.42 - dull(x, y)) * 9)) - min(1.6, max(0, (dry(x, y) - .58) * 16));
+    const silt = ease(dam / 5);  // it silts up towards a place in its way
+    green[k] = wet[k] < .95 && dam > .2 ? 4 - max(0, wet[k]) - 1.9 * (1 - silt) : min(1.1, max(0, (.42 - dull(x, y)) * 9)) - min(1.6, max(0, (dry(x, y) - .58) * 16));
   }
   return {...wilds(g, {clear, wet}, rail, cities), tracks: tracks(rail, cities)};
 }
@@ -44,9 +44,10 @@ function tracks({stops}, cities) {
 function wilds({W, H, tile, at, edge, field}, {clear, wet}, {line, stops}, cities) {
   const r = rng('waste wilds'), taken = [], area = W * H / 1e6, far = line.filter((_, n) => n % 8 === 0);
   const free = (x, y, room) => taken.every(([u, v, d]) => hypot(x - u, y - v) > d + room) && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + room + .8) && far.every(([u, v]) => hypot(u - x, v - y) > room + 1.2);
-  // What stands on the map as [u, v, how far to either side, how far up], and whether something `wide` and `high` at u, v would hide any of the road, or be hidden itself.
-  const road = [...far, ...stops.map(s => [s.x, s.y])].map(([x, y]) => at(x, y)), tall = cities.map(c => [...at(c.x, c.y), c.ext * 17, c.kind === 'shelter' ? 230 + c.size * 26 : c.ext * 9]);
-  const open = (u, v, wide, high) => !(high > 60 && road.some(([a, b]) => Math.abs(a - u) < wide + 14 && b < v + 12 && b > v - high - 10)) && !tall.some(([a, b, w, h]) => Math.abs(a - u) < w + wide * .5 && v < b && v > b - h || Math.abs(a - u) < w + wide && b < v && b > v - high - 20);
+  // What stands on the map as [u, v, how far to either side, how far up, how far down], and whether something `wide` and `high` at u, v would hide a place, the road or a small scene, or be
+  // hidden itself.
+  const road = [...far, ...stops.map(s => [s.x, s.y])].map(([x, y]) => at(x, y)), tall = cities.map(c => [...at(c.x, c.y), c.ext * 17, c.kind === 'shelter' ? 230 + c.size * 26 : c.ext * 9, c.ext * 11.4 + 8]);
+  const open = (u, v, wide, high) => !(high > 40 && road.some(([a, b]) => Math.abs(a - u) < wide + 14 && b < v + 12 && b > v - high - 10)) && !tall.some(([a, b, w, h, down]) => Math.abs(a - u) < w + wide && v > b - h && v - high < b + down);
   const seek = (many, room, what, near = () => true, tries = 900, rim = .15, wide = 12, high = 30) => {
     const out = [];
     for (let n = 0; n < tries && out.length < many; n++) {
@@ -56,11 +57,13 @@ function wilds({W, H, tile, at, edge, field}, {clear, wet}, {line, stops}, citie
     }
     return out;
   };
+  // The small scenes first, on open ground of their own, which nothing tall may stand before.
+  const scenes = seek(6, 2.6, n => ['ws-saucer', 'ws-lovers', 'ws-gnomes', 'ws-drive', 'ws-deckchair', 'ws-stargazer'][n], () => true, 1400, .7, 30, 40);
+  for (const p of scenes) road.push([p.u, p.v], [p.u - 26, p.v - 20], [p.u + 26, p.v - 20]);
   const peaks = seek(round(3 + area * 3), 5.6, () => `ws-peak${floor(r() * 5)}`, (u, v) => v < .42 || u < .2 || r() < .12, 1600, .8, 100, 210);
   const pits = [...seek(round(1 + area * .8), 2.6, 'ws-pit2', (u, v) => u > .6 && v > .4), ...seek(round(2 + area * 2), 1.7, () => `ws-pit${floor(r() * 2)}`, (u, v) => u > .6 && v > .35 || r() < .06)];
-  const scenes = seek(6, 1.7, n => ['ws-saucer', 'ws-lovers', 'ws-gnomes', 'ws-drive', 'ws-deckchair', 'ws-stargazer'][n], () => true, 1400, .7);
   const wrecks = seek(round(2 + area * 1.6), 1.2, () => `ws-wreck${floor(r() * 3)}`), pylons = seek(round(3 + area * 2), 1.4, 'ws-pylon', () => true, 900, .3, 20, 100), barrels = seek(round(2 + area), .8, () => `ws-barrel${floor(r() * 2)}`);
-  const trees = seek(round(10 + area * 11), .9, () => r() < .28 ? `ws-autumn${floor(r() * 2)}` : `ws-dead${floor(r() * 4)}`, () => true, 1800);
+  const trees = seek(round(10 + area * 11), .9, () => r() < .28 ? `ws-autumn${floor(r() * 2)}` : `ws-dead${floor(r() * 4)}`, () => true, 1800, .15, 16, 54);
   return {pits, wild: [...peaks, ...scenes, ...wrecks, ...pylons, ...barrels, ...trees]};
 }
 
@@ -70,7 +73,7 @@ const hex = list => list.map(rgb);
 export const GROUND = hex([0x6f654c, 0x807558, 0x918666]), DRY = hex([0x6c643e, 0x80774b]), SAND = hex([0xa3936c, 0xb3a37c]);
 const INKS = [...GROUND, ...DRY, ...SAND];
 export function pick(deep, tint, i, v, b) {
-  if (tint > BED) return tint > 3.25 + (b - .5) * .12 ? 6 : 5;
+  if (tint > 1.3) return tint < BED + .5 && b > (tint - 1.6) / 1.4 ? 1 : tint > 3.25 + (b - .5) * .12 ? 6 : 5;
   if (tint < GRASS - b * .3) return 4;
   return tint > .1 + b * .35 ? 0 : 1;
 }

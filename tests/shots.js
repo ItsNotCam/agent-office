@@ -1,5 +1,5 @@
 // Draws every view of a biome with the page's own code, always the same way, and hands each over as a picture.
-const {biome: BIOME, all: ALL, only: ONLY} = await (await fetch('/ask')).json();
+const {biome: BIOME, all: ALL, only: ONLY, weather: WEATHER} = await (await fetch('/ask')).json();
 let seed = 7, now = 1000, queue = [];
 Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 performance.now = () => now;
@@ -21,7 +21,7 @@ const wanted = name => !ONLY || ONLY.some(o => name.includes(o) || o.startsWith(
 // What the biome has in the air, over the picture and in its light, as sky.js does it.
 function airy(s, part, times) {
   const {canvas} = s, over = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), c = over.getContext('2d'), [x, y] = part.map(v => v * times), veil = s.hour && (s.site ? daylight.now : s.hour).veil;
-  c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s), c.restore();
+  c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), WEATHER && weather.draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times)), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s), c.restore();
   if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, canvas.width, canvas.height), c.globalCompositeOperation = 'source-over';
   glow?.(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s);
   const both = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), k = both.getContext('2d');
@@ -37,6 +37,8 @@ async function shot(name, s, part, times = 1) {
   else if (tint) s.hour ??= daylight.hour;
   s.draw(), await put(name, draw ? airy(s, [l, t], times) : s.canvas);
 }
+// Weather that was asked for has settled in.
+if (WEATHER) { weather.pick(WEATHER); for (let k = 0; k < 40; k++) weather.drift(.1, {bounds: [0, 0, 1, 1], part: [0, 0, 1, 1]}); }
 const light = kind => { daylight.pick(kind), daylight.step(9), daylight.step(9); };
 if (tint) light('day');
 
@@ -89,11 +91,11 @@ for (const n of ALL ? [1, 3, 10, 12] : [10]) {
 // The city view: some chats, a few of which belong to another one and share its building.
 const chat = (k, from) => ({id: `chat-${k}`, title: `Chat ${k}`, state: 'working', from: from === undefined ? null : {id: `chat-${from}`, title: `Chat ${from}`}, agents: Array.from({length: 1 + k * 5 % 7}, (_, a) => ({id: `${k}-${a}`, state: STATES[(k * 7 + a) % 10], steps: [], name: `${a}`}))});
 const crowd = n => Array.from({length: n}, (_, k) => chat(k, {3: 0, 5: 0, 8: 6, 11: 6, 12: 11, 17: 13}[k]));
-async function town([name, n, tall, town, times]) {
-  const chats = crowd(n), fams = families(chats), {n: size, dc, at, tie, look} = plots.spread(fams, tall, town);
+async function town([name, n, tall, town, times, kind]) {
+  const chats = crowd(n), fams = families(chats), {n: size, dc, at, tie, look} = plots.spread(fams, tall, town, undefined, kind);
   const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents)})));
   const block = new Map(blocks.map(b => [b.id, b])), spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = block.get(c.id), b = block.get(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)}; }));
-  const s = city.build(document.createElement('canvas'), size, dc, blocks, spans, town && {group: `town:${town}`, busy: 2, failed: 0});
+  const s = city.build(document.createElement('canvas'), size, dc, blocks, spans, town && {group: `town:${town}`, busy: 2, failed: 0}, undefined, kind);
   for (let k = 0; k < 40; k++) s.step(.1);
   // The buildings in the middle, with what's around them.
   const wide = Math.max(960, s.w + 200), high = Math.max(540, s.h + 120), [mx, my] = [s.w / 2, s.h / 2];
@@ -101,6 +103,8 @@ async function town([name, n, tall, town, times]) {
   if (ALL) await shot(`${name}-whole`, s, s.bounds);
 }
 if (wanted('city')) for (const one of [['city', 12, false, null, 2], ['city-one', 5, false, '/src/web-shop', 2], ...ALL ? [['city-1', 1, false, null, 1], ['city-2', 2, true, null, 1], ['city-5', 5, false, null, 1], ['city-9', 9, true, null, 1], ['city-24', 24, false, null, 1], ['city-40', 40, false, null, 1], ['city-one-9', 9, false, '/src/docs-site', 1]] : []]) await town(one);
+// And of each kind, where a biome has several: a small one and a large one.
+if (wanted('kind')) for (const kind of Object.keys(biome(BIOME).kinds ?? {})) for (const n of ALL ? [1, 7, 22, 40] : [7]) await town([`kind-${kind}-${n}`, n, false, '/src/web-shop', n < 8 ? 2 : 1, kind]);
 
 // The trains that hang from a beam: on the map, from inside and outside, and a city's metro.
 if (ALL) {

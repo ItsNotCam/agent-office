@@ -1,0 +1,163 @@
+"""The wasteland, by the page's own code in a headless browser: its places on the map and close by, the shapes they have from a wagon, its weather, and bombs that fall on nobody. Skipped where there's no browser."""
+import unittest
+
+from test_map import END, START
+from test_rooms import CHROME, result
+
+HERE = START.replace("const BIOME = 'meadow'", "const BIOME = 'wasteland'") + """
+import {biome} from '/biomes.js';
+import {bombs, falls} from '/biomes/wasteland/bombs.js';
+import {SHAPES, here, kit, shaped} from '/biomes/wasteland/shapes.js';
+import * as weather from '/weather.js';
+import * as snow from '/snow.js';
+import {WHERE} from '/atlas.js';
+localStorage.setItem('by-repo', 'true');
+const wide = biome(BIOME), KINDS = Object.keys(wide.kinds), canvas = document.createElement('canvas'), away = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+"""
+
+# Every kind of place on one map: a shelter shows its door and nothing of its inside, and is larger with more chats. Every place has a track to its halt.
+MAP = HERE + """
+const list = repos(12, 'waste').map((c, n) => { const k = [1, 14, 9, 22, 2, 7, 16, 3, 5, 12, 6, 8][n]; return {...c, k, states: Array.from({length: k}, (_, i) => n === 4 ? 'dormant' : STATES[i % 6])}; });
+localStorage.removeItem(KEPT);
+await painted(canvas, list, 'the map');
+const s = build(canvas, list, () => {}), {land, all} = s.site, of = c => s.things.filter(t => t.group === `town:${c.key}` && t.name);
+for (const kind of KINDS) if (!all.some(c => c.kind === kind)) say(`there is no ${kind} among twelve`);
+for (const kind of ['crater', 'fair']) if (all.filter(c => c.kind === kind).length > 1) say(`${kind} is there twice`);
+const sizes = [];
+for (const c of all) {
+  const names = of(c).map(t => t.name), homes = names.filter(n => /^ws-(house|hut)/.test(n));
+  if (c.kind === 'shelter') {
+    if (homes.length || names.some(n => /room|window|dweller/.test(n))) say(`${c.key} shows its inside`);
+    if (names.filter(n => n.startsWith('ws-rock')).length !== 1 || names.filter(n => n.startsWith('ws-cog')).length !== 1) say(`${c.key} has ${names}`);
+    sizes.push([c.k, +names.find(n => n.startsWith('ws-rock')).slice(-1)]);
+  } else if (homes.length !== c.k) say(`${c.kind} ${c.key} has ${homes.length} houses for ${c.k} chats`);
+  if (names.some(n => !WHERE[n])) say(`${c.key} stands on nothing: ${names.filter(n => !WHERE[n])}`);
+  const track = land.tracks.find(t => t.key === c.key);
+  if (!track) { say(`${c.key} has no track`); continue; }
+  if (track.line.some(([x, y], k) => k && Math.hypot(x - track.line[k - 1][0], y - track.line[k - 1][1]) > .3)) say(`the track to ${c.key} has a gap`);
+}
+sizes.sort((a, b) => a[0] - b[0]).forEach(([, size], n) => { if (n && size < sizes[n - 1][1]) say(`more chats have a smaller mountain: ${JSON.stringify(sizes)}`); });
+// What lies about keeps off the places, the road and one another.
+for (const p of [...land.wild, ...land.pits]) {
+  for (const c of all) if (away(p, c) < c.ext) say(`${p.name} stands in ${c.key}`);
+  if (land.line.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 1)) say(`${p.name} stands on the road`);
+}
+// Whoever walks about is somewhere, and what turns goes on turning.
+const was = new Set();
+for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.things) if (/^ws-(pump|drum)/.test(t.name ?? '')) was.add(t.name); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
+if (was.size < 4) say(`nothing turns: ${[...was]}`);
+if (!s.moving.some(t => /^ws-go-/.test(t.name ?? ''))) say('nobody walks about');
+"""
+
+# Close by, each kind has a building for every chat, whatever their number.
+CITY = HERE + """
+import * as city from '/city.js';
+import * as plots from '/plots.js';
+import {families} from '/families.js';
+for (const kind of KINDS) for (const n of [1, 2, 7, 13, 30]) for (const tall of [false, true]) {
+  const name = `${kind} of ${n}`, chats = Array.from({length: n}, (_, k) => ({id: `c${k}`, title: `${k}`, state: 'working', from: k % 5 === 3 ? {id: `c${k - 2}`, title: ''} : null, agents: Array.from({length: 1 + k * 5 % 7}, (_, a) => ({id: `${k}-${a}`, state: STATES[(k + a) % 6], steps: [], name: ''}))}));
+  const fams = families(chats), {n: size, dc, at, tie, look} = plots.spread(fams, tall, '/src/x', undefined, kind);
+  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents)})));
+  const block = new Map(blocks.map(b => [b.id, b])), spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = block.get(c.id), b = block.get(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)}; }));
+  if (blocks.length !== n || new Set(blocks.map(b => `${b.i} ${b.j}`)).size !== n) say(`${name}: two chats have one spot`);
+  const s = city.build(canvas, size, dc, blocks, spans, {group: 'town:/src/x', busy: 1, failed: 0}, undefined, kind);
+  for (let k = 0; k < 5; k++) s.step(.1);
+  s.draw();
+  for (const b of blocks) if (!s.things.some(t => t.group === b.group)) say(`${name}: ${b.id} isn't there`);
+  for (const t of [...s.things, ...s.moving]) if (t.name && !WHERE[t.name]) say(`${name}: no such sprite as ${t.name}`); else if (![t.x, t.y, t.z ?? 0, t.order ?? 0].every(Number.isFinite)) say(`${name}: ${t.name} is nowhere`);
+  if (kind === 'shelter' && s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length !== n) say(`${name} has ${s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length} rooms`);
+}
+"""
+
+# From a wagon everything on the map has a shape, but for people and dead trees, and every shape is somewhere.
+SHAPED = HERE + """
+const flat = /^ws-(dead|autumn|folk|go|saucer|lovers|gnomes|drive|deckchair|stargazer|plant|moss|signal|say|room|shaft|cage|dweller|join|gang|boom|bomb|park|parkgate|believer)/, seen = new Set();
+for (const name of Object.keys(WHERE).filter(n => n.startsWith('ws-'))) {
+  if (flat.test(name) === shaped(name)) say(`${name} ${shaped(name) ? 'has a shape for nothing' : 'has no shape'}`);
+  if (shaped(name)) seen.add(/^ws-([a-z]+)/.exec(name)[1]);
+  if (shaped(name) && !wide.train.plants[name]) say(`${name} is drawn twice from a wagon`);
+}
+for (const what of Object.keys(SHAPES)) if (!seen.has(what)) say(`nothing is a ${what}`);
+const list = repos(6, 'ride');
+localStorage.removeItem(KEPT);
+await painted(canvas, list, 'the map');
+const {land, all} = build(canvas, list, () => {}).site, faces = [], mesh = {i: [], quad(kind, at, {data}) { faces.push([at, data]), this.i.push(0, 0, 0, 0, 0, 0); }}, parts = [], lit = [];
+wide.train.stand({detailed: {mesh, parts}, high: land.high, pool: (...a) => lit.push(a), pools: {}, shady: [], sprite: (m, name) => { if (!WHERE[name]) say(`no such sprite as ${name}`); }}, {land, all});
+if (faces.length < 3000 || faces.length > 90000) say(`${faces.length} faces stand by the road`);
+if (faces.some(([at, data]) => at.length !== 4 || ![...at.flat(), ...data].every(Number.isFinite))) say('a face is nowhere');
+if (parts.reduce((n, p) => n + p.levels[0].many, 0) !== mesh.i.length) say('something is never drawn');
+for (const c of all) if (!parts.some(p => away(p, c) < .01 && p.levels[0].many > 60)) say(`${c.kind} ${c.key} isn't there from a wagon`);
+"""
+
+# Its weather: what there is, that the map gets done in all of it, that nothing lies on the ground, that what blows fades at the end of the land, and that light comes and goes softly.
+WEATHER = HERE + """
+const kinds = weather.kinds().map(([k]) => k), list = repos(5, 'weather');
+if (kinds.includes('real') || !['clear', 'fog', 'snow', 'storm', 'meteorstorm'].every(k => kinds.includes(k))) say(`its weather is ${kinds}`);
+for (const kind of kinds) {
+  weather.pick(kind), localStorage.removeItem(KEPT);
+  await painted(canvas, list, `the map with ${kind}`);
+  build(canvas, list, () => {}).step(.1);
+}
+if (snow.depth()) say('ash lies like snow');
+const s = build(canvas, list, () => {}), {draw, glow} = wide.air, drawn = [], fades = [];
+s.part = [...s.bounds];
+const pen = {save() {}, restore() {}, set fillStyle(v) {}, set globalAlpha(v) { this.a = v; }, set globalCompositeOperation(v) { fades.push(v); }, createLinearGradient: () => ({addColorStop() {}}), createRadialGradient: () => ({addColorStop() {}}), fillRect(...at) { drawn.push([...at, this.a ?? 1]); }};
+const count = (asked, more) => { drawn.length = fades.length = 0; draw(pen, s.part, 1, 3, {kind: 'fog', asked, fog: 1, cloud: 1, ...more}, s); return drawn.length; };
+for (const kind of ['fog', 'storm', 'snow']) { if (count(kind) < 200) say(`${kind} is ${drawn.length} dots`); if (!fades.includes('destination-out')) say(`${kind} hangs over the black beyond the land`); }
+if (count('clear', {kind: 'clear', fog: 0}) || count('storm', {kind: 'off'})) say('something blows when it should not');
+// Lightning: never bright all at once, less than once in four seconds, and none at a standstill.
+let on = false, times = 0, last = 0;
+for (let t = 1; t < 60; t += .02) {
+  drawn.length = 0, pen.a = 0, glow(pen, s.part, 1, t, {kind: 'fog', asked: 'storm'}, s);
+  const a = drawn.length ? pen.a : 0;
+  if (Math.abs(a - last) > .15 || a > .85) say(`the light jumps from ${last.toFixed(2)} to ${a.toFixed(2)}`);
+  if (drawn.length && !on) times++;
+  on = !!drawn.length, last = a;
+}
+if (!times || times > 15) say(`it flashes ${times} times a minute`);
+drawn.length = 0, glow(pen, s.part, 1, 0, {kind: 'fog', asked: 'storm'}, s);
+if (drawn.length) say('it flashes at a standstill');
+"""
+
+BOMBS = HERE + """
+const list = repos(9, 'bombs'), now = {kind: 'cloudy', asked: 'meteorstorm'};
+localStorage.removeItem(KEPT);
+await painted(canvas, list, 'the map');
+const s = build(canvas, list, () => {}), {land, all, dc} = s.site, move = wide.map.moving(s, land, () => false, all), hit = t => /^ws-(boom|bomb)/.test(t.name ?? ''), seen = new Set(), where = new Set();
+for (s.clock = .1; s.clock < 200; s.clock += .25) {
+  for (const t of move(now).filter(hit)) {
+    seen.add(t.name), where.add(`${t.x} ${t.y}`);
+    if (!WHERE[t.name]) say(`no such sprite as ${t.name}`);
+    if (!(t.fade >= 0 && t.fade <= 1)) say(`${t.name} fades to ${t.fade}`);
+    for (const c of all) if (away(t, c) < c.ext + 1) say(`a bomb falls on ${c.key}`);
+    if (land.line.some(([x, y]) => Math.hypot(x - t.x, y - t.y) < 1)) say('a bomb falls on the road');
+  }
+  if (move({kind: 'clear', asked: 'clear'}).some(hit)) say('bombs fall out of a clear sky');
+}
+if (seen.size !== 9 || where.size < 6) say(`${seen.size} pictures of bombs in ${where.size} spots`);
+s.clock = 0;
+if (move(now).some(hit)) say('bombs fall at a standstill');
+if (falls({kind: 'off', asked: 'meteorstorm'}) || !falls(now)) say('bombs come at the wrong time');
+"""
+
+
+@unittest.skipUnless(CHROME, "needs Chrome or Chromium")
+class WastelandTest(unittest.TestCase):
+    def test_every_kind_of_place_is_on_the_map(self):
+        result(self, MAP + END)
+
+    def test_every_chat_is_there_close_by(self):
+        result(self, CITY + END)
+
+    def test_everything_has_a_shape_from_a_wagon(self):
+        result(self, SHAPED + END)
+
+    def test_its_weather(self):
+        result(self, WEATHER + END)
+
+    def test_bombs_fall_on_nobody(self):
+        result(self, BOMBS + END)
+
+
+if __name__ == "__main__":
+    unittest.main()

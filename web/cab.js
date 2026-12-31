@@ -89,10 +89,16 @@ function picture(gl, from, smooth = false) {
 
 // The sheet has the sprites of all biomes, and it grows with each of them, while many cards take no picture higher than 8192. So a card only gets what all
 // share and, right below that, the block of the biome you're in. `block` is where that begins on the sheet, and how much further up it is here.
+// A picture that is higher than the card takes can't even be handed over in parts, so then each part is cut out first.
 const SHARED = Math.min(SIZE[1], ...Object.values(BLOCKS).map(([top]) => top));
-function sheeted(gl, key) {
+function part(gl, from, many) {
+  if (SIZE[1] <= gl.getParameter(gl.MAX_TEXTURE_SIZE)) return gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from), sheet;
+  const cut = Object.assign(document.createElement('canvas'), {width: SIZE[0], height: many});
+  return cut.getContext('2d', {willReadFrequently: true}).drawImage(sheet, 0, -from), cut;
+}
+export function sheeted(gl, key) {
   const [top, high] = BLOCKS[key] ?? [SHARED, 0], size = [SIZE[0], SHARED + high], t = picture(gl, size);
-  for (const [from, to, many] of [[0, 0, SHARED], [top, SHARED, high]]) if (many) gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, to, SIZE[0], many, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+  for (const [from, to, many] of [[0, 0, SHARED], [top, SHARED, high]]) if (many) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, to, SIZE[0], many, gl.RGBA, gl.UNSIGNED_BYTE, part(gl, from, many));
   gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
   return {sheet: t, lights: picture(gl, size), lit: new Set(), block: [top, top - SHARED]};
 }

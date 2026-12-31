@@ -1,12 +1,12 @@
-"""The wasteland's sprites for the map: mountains with a shelter in them, the towns, settlements and shanty towns in pieces, and what stands about between them. What it's all drawn with
+"""The wasteland's sprites for the map: what the towns are made of, settlements and shanty towns in pieces, and what stands about between them. What it's all drawn with
 is in waste.py, what the places are made of in wasteplaces.py. A sprite's 0, 0 is the middle of what it shows, and a tile is 16 long."""
 import numpy as np
 from PIL import Image
 
 from tiles import keep
-from waste import WAYS, Rock, autumn, ball, bar, barrel, block, crater, dead, facing, massif, noise, outlined, peak, pole, pylon, shack, shoot, stall, tiers, tower, watertower, wheel, wreck
-from wastelife import bench, deckchair, drive, lovers, mossback, poker, saucepan, saucer, someone, dog, marcher, stargazer, station, umbrella, urn, windup, plant
-from wasteplaces import PAINTS, airliner, bigwheel, crops, haul, motorway, satellite, shutter, tent, tilted, washing, windpump
+from waste import Rock, autumn, ball, bar, barrel, block, crater, dead, facing, noise, peak, pole, pylon, shack, shoot, stall, tower, watertower, wreck
+from wastelife import bench, deckchair, drive, lovers, mossback, poker, saucer, someone, marcher, stargazer, plant
+from wasteplaces import PAINTS, airliner, crops, motorway, tilted, washing, windpump
 
 LOOKS = {"on": "open", "red": "ajar", "calm": "shut", "off": "asleep"}  # what the page calls how a chat is, and what the drawings do
 
@@ -33,29 +33,14 @@ def thing(name, lumps, lamps=(), outline=True, foot=(1, 1)):
     return keep(s)
 
 
-# ---------- shelters ----------
-
-DOOR, R = -16, 34                                                               # where the door stands from the middle of the mountain's foot, and how large it is
-SIZES = (1, 3, 5, 9, 14, 20)                                                    # from how many chats on a mountain is this large
-for n, k in enumerate(SIZES):
-    c, rows = tiers(k)
-    across, tall = 38 * c, 74 + 27 * (len(rows) - 1)
-    rock, on = massif(-across / 2, across / 2, max(tall * .86, R * 2.3), 3 + n, c - 4 + len(rows) // 2)
-    hole = wheel(0, R * .87 + 4, R + 6.4, -9, 200, "wsrock", 6).put((DOOR, 0, 0))
-    thing(f"ws-mount{n}", [l.cut(hole) for l in rock] + on, outline=False)
-for look, state in LOOKS.items():
-    door, lamps = shutter(state, R)
-    thing(f"ws-shutter-{look}", door, lamps)
-
 # ---------- houses ----------
 
 # A house for each chat: three colours of tin, up to three rooms high, facing left or right. And those of a shanty town, which lean.
 for look, state in LOOKS.items():
-    for way in WAYS:
-        for p, paint in enumerate(PAINTS):
-            for tall in (1, 2, 3):
-                if (p + tall) % 2 or tall == 2:
-                    thing(f"ws-house{p}{tall}{way.lower()}-{look}", [l.put((0, 0, 0), way) for l in shack(p * 7 + tall, tall, paint, state)])
+    for p, paint in enumerate(PAINTS):
+        for tall in (1, 2, 3):
+            if (p + tall) % 2 or tall == 2:
+                thing(f"ws-house{p}{tall}-{look}", [l.put((0, 0, 0), "LR"[p % 2]) for l in shack(p * 7 + tall, tall, paint, state)])
     for k, (a, b, tall, paint) in enumerate(((.12, .05, 2, "wsrust"), (-.13, .03, 3, "wsteal"), (.07, -.04, 1, "wsred"), (-.08, .07, 2, "wswood"), (.13, 0, 3, "wsmust"))):
         thing(f"ws-hut{k}-{look}", [tilted(l, (0, 0, 0), a, b) for l in shack(k * 3 + 1, tall, paint, state, 24, 21)])
 
@@ -67,7 +52,6 @@ for n in (1, 2, 3):
     s = Pit(f"ws-bowl{n}", r + 1, int((r + 30) * 1.42), int((r + 30) * .72), int((r + 30) * .72) + 4)
     s.lumps = [crater(r, 5, GATE, n)[0]]
     keep(s)
-thing("ws-satellite", satellite())
 # Walls and fences come a piece at a time, in 16 directions, so that they go round a place of any size.
 g = np.random.default_rng(4)
 for k in range(16):
@@ -79,17 +63,11 @@ for k in range(16):
     thing(f"ws-fence-{k}", [l.put((0, 0, 0), way) for l in (bar((-8, 0, 0), (-8, 0, 11), 1.2, "wswood"), *[bar((-8, 0, z), (8, 0, z), .9, "wsrust", lit=.4) for z in (5, 9)])])
 thing("ws-gate", [l.put((0, 0, 0), facing(GATE)) for l in (block(-27, -4, 0, 8, 8, 42, "wscon"), block(19, -4, 0, 8, 8, 42, "wscon"), block(-30, -3, 40, 60, 6, 6, "wsmust", skin=lambda u, w, z, side: [(np.mod(np.floor((u + z + w) / 5), 2) == 0, "wsblack", 1)]),
                                                            *[ball(s * 23, 2, 49, 3, "wslight", glow=True) for s in (-1, 1)])])
-turned = np.array([[.94, -.34, 0], [.34, .94, 0], [0, 0, 1.]])
-for k in range(4):                                                              # ten cabins, so a tenth of a turn is as good as a whole one
-    thing(f"ws-wheel{k}", [l.put((0, 0, 0), turned) for l in bigwheel(62, k * np.pi / 20)])
-thing("ws-tent", tent())
-arch = [block(s * 24 - 3, -3, 0, 6, 6, 34, "wsteal") for s in (-1, 1)] + [block(-30, -2, 34, 60, 5, 10, "wsred", skin=lambda u, w, z, side: [((side == 2) & (np.mod(u, 6) < 3) & (z > 37) & (z < 41), "wslight", 1)])]
-thing("ws-arch", [l.put((0, 0, 0), facing(GATE)) for l in arch + [ball(s * 27, 1, 48, 3.2, "wslight", glow=True, lit=1) for s in (-1, 1)]])
 for k, cloth in enumerate(("wsteal", "wsmust", "wsred")):
     thing(f"ws-stall{k}", [l.put((0, 0, 0), "L" if k % 2 else "R") for l in stall(0, cloth)])
 thing("ws-tower", tower(40)), thing("ws-tank", watertower(46)), thing("ws-crops", crops(44, 4))
 for k in range(4):
-    thing(f"ws-pump{k}", windpump(k * np.pi / 16)), thing(f"ws-station{k}", station(k / 12))
+    thing(f"ws-pump{k}", windpump(k * np.pi / 16))
 thing("ws-motorway", [l.put((0, 0, 0)) for l in motorway(260, 70)])
 thing("ws-airliner", airliner())
 thing("ws-washing", [bar((a, -a, 0), (a, -a, 20), .9, "wswood") for a in (-15, 15)] + washing((-15, 15, 20), (15, -15, 20), 2))
@@ -122,9 +100,6 @@ for i, r in enumerate((16, 26, 40)):                                            
 
 # ---------- who lives here ----------
 
-for i in range(4):
-    thing(f"ws-knight-{i}", saucepan(i)), thing(f"ws-moss-{i}", mossback(i)), thing(f"ws-windup-{i}", windup(i, i * np.pi / 4)), thing(f"ws-urn-{i}", urn(i))
-    thing(f"ws-wanderer-{i}", someone("wsochre", hat="wsrust", pack="wsteal", step=i)), thing(f"ws-dog-{i}", dog(i))
 for i in range(3):
     thing(f"ws-signal-{i}", marcher(0, i))
 thing("ws-moss-asleep", mossback(0, True)), thing("ws-stargazer", stargazer()), thing("ws-lovers", lovers()), thing("ws-gnomes", poker()), thing("ws-saucer", saucer())

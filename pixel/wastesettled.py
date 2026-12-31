@@ -1,17 +1,19 @@
-"""Sprites of the places settled with the user, in place of those of the same kind in wasteland.py: the mountains with a cog door, the bomb and its pool, the ball field and the red filling station.
-What they're drawn with is in wastetowns.py, and web/biomes/wasteland/settled.js puts them on the map."""
+"""The great places of the wasteland: the mountains with a cog door, the bomb and its pool, the ball field and the red filling station. What they're drawn with is in wastetowns.py, and
+web/biomes/wasteland/places.js puts them on the map."""
 import numpy as np
 
 from PIL import Image
 
 from tiles import keep
-from waste import Rock, ball, block, massif, outlined, pole, shoot, tiers
-from wasteland import LOOKS, SIZES, thing
+from waste import Rock, ball, block, facing, massif, outlined, pole, shoot, tiers
+from wastefolk import believer
+from wasteland import GATE, LOOKS, thing
 from wastetowns import boiler, bomb, field, floodlight, forecourt, greenwall, lamp_of, opening, red_station, shape, stands, vault
 
 R, NUMBERS = 22, ("12", "27", "64")                                             # how large a cog door is, and what may stand on it
 END = shape(R)[2]
 
+SIZES = (1, 3, 5, 9, 14, 20)                                                    # from how many chats on a mountain is this large
 
 
 class Door(Rock):
@@ -32,7 +34,7 @@ class Door(Rock):
         return Image.fromarray(rgb[t:ys.max() + 1, l:xs.max() + 1]), (int(wide - l), int(up - t))
 
 
-for n, k in enumerate(SIZES):                                                   # one mountain for each size, its door near the left end: settled.js has the same widths
+for n, k in enumerate(SIZES):                                                   # one mountain for each size, its door near the left end: places.js has the same widths
     c, rows = tiers(k)
     across, tall = 44 * c, 84 + 30 * (len(rows) - 1)
     rock, on = massif(-across / 2, across / 2, max(tall * .86, R * 3.3), 3 + n, c - 4 + len(rows) // 2)
@@ -46,7 +48,7 @@ for look, state in LOOKS.items():
         keep(door)
 
 under = block(-90, -90, -60, 180, 180, 60, "wsearth")                           # what's below the ground isn't seen
-thing("ws-bomb", [l.cut(under) for l in bomb()])
+thing("ws-relic", [l.cut(under) for l in bomb()])
 thing("ws-pool", [pole(0, 0, 0, r, .3 + i * .3, "wsglow", 11, lit=lit, glow=True, line=False, turn=i) for i, (r, lit) in enumerate(((40, -1.4), (28, -.4), (15, .6)))], outline=False)
 
 
@@ -82,7 +84,7 @@ def ballpark(h):
     return lawn, seats, wall, front
 
 
-for n, h in enumerate((92, 122, 156, 190)):                                     # as in settled.js, and in how many pieces the seats and the green wall come
+for n, h in enumerate((92, 122, 156, 190)):                                     # as in places.js, and in how many pieces the seats and the green wall come
     lawn, seats, wall, front = ballpark(h)
     thing(f"ws-ball{n}", lawn, outline=False), thing(f"ws-arches{n}", front, outline=False)
     for i in range(n + 3):
@@ -92,3 +94,16 @@ for way in "LR":
     thing(f"ws-flood-{way.lower()}", [l.put((0, 0, 0), way) for l in floodlight(118)])
 thing("ws-boiler", boiler())
 thing("ws-redstation", red_station())
+
+# ---------- close by ----------
+
+# The ball field's wall, in pieces that go round a place of any size as in wasteland.py: high and green at the back, and low arches of brick in front.
+for k in range(16):
+    way = facing(k * np.pi / 16 + np.pi / 4)
+    green = lambda u, w, z, side, k=k: [((side < 4) & (np.mod(u + 40, 7.5) < 1), None, -1), ((side < 4) & (np.mod(z, 13) < 1), None, -1), ((side < 4) & (z > 41), "wsmust", 0)]
+    brick = lambda u, w, z, side: [((side < 4) & (np.abs(u) < 6) & (z > 3) & (z < 11 + np.sqrt(np.clip(36 - u ** 2, 0, 99))), "wsblack", 1), ((side < 4) & (z > 22), "wsteal", 0)]
+    thing(f"ws-park0-{k}", [block(-11.4, -2, 0, 22.8, 4, 44, "wsgreen", skin=green).put((0, 0, 0), way), *[l.put((0, 0, 0), way) for l in (pole(-8, 0, 44, .9, 10, "wsteel", 6), block(-11.4, -.5, 53, 22.8, 1, 1, "wsteel"))]])
+    thing(f"ws-park1-{k}", [block(-11.4, -3, 0, 22.8, 6, 25, "wsbrick", skin=brick).put((0, 0, 0), way)])
+sign = [block(e * 24 - 4, -5, 0, 8, 10, 44, "wscon") for e in (-1, 1)] + [block(-31, -4, 36, 62, 9, 11, "wsteal", skin=lambda u, w, z, side: [((side == 2) & (np.mod(u, 6) < 3) & (z > 39) & (z < 44), "wslight", 1)])]
+thing("ws-parkgate", [l.put((0, 0, 0), facing(GATE)) for l in sign + [ball(e * 24, 1, 51, 3.2, "wslight", glow=True, lit=1) for e in (-1, 1)]])
+thing("ws-believer", [l.put((0, 0, 0), facing(-np.pi * .75)) for l in believer()])                                  # looks at the bomb, behind it on the page
