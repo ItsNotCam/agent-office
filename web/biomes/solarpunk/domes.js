@@ -47,7 +47,7 @@ export const within = all => (x, y) => { let d = -99; for (const q of all) d = M
 
 const CAST = ['#3a393f', '#535258', '#706e73', '#8e8c8f', '#adaaaa', '#cdc9c4'].map(h => rgb(parseInt(h.slice(1), 16)));
 const STEEL = [[52, 58, 70], [92, 102, 116], [150, 164, 176]], GOLD = [0xcf, 0x9a, 0x2e], STRIP = [255, 224, 138], MARBLE = [[250, 249, 247], [210, 213, 221]];
-const ribAt = k => (k + .5) / RIBS * 2 * Math.PI;
+export const ribAt = k => (k + .5) / RIBS * 2 * Math.PI;
 
 function easel(w, h) {
   const img = sheetOf(w, h), c = pen(img), image = c.createImageData(w, h), d = image.data;

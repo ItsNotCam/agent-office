@@ -192,14 +192,14 @@ export function* wilds(land, hidden, plain) {
   for (let n = 0, many = W * H / 4200; n < many; n++) {  // what's left of the old city, most of it far off at the back
     const u = r() * W, v = r() * H, what = of(RUINS), back = v < H * .3, high = {'sol-ruin-3': 110, 'sol-ruin-0': 92}[what] ?? 60;
     if (!out(u, v, 2.4) || ruined(...tile(u, v)) < (back ? .5 : .66) || field(pond, u, v) > .25 || hides(u, v, 56, high) || !room(u, v, 56)) continue;
-    all.push([u, v - 16, what, field(rise, u, v)]);
+    all.push(plain ? [u, v, {width: 1, kind: what, wide: 56, high}, field(rise, u, v)] : [u, v - 16, what, field(rise, u, v)]);  // from a train they're built, see ride.js
     for (let k = 0; k < 3; k++) { const a = u + (r() - .5) * 90, b = v + (r() - .5) * 44; if (out(a, b, 1.5) && field(pond, a, b) < -.1) all.push([a, b, of(RUBBLE), field(rise, a, b)]); }
   }
   yield;
   for (let n = 0, many = W * H / 9000; n < many; n++) {  // ships that lie where the water left them
     const u = r() * W, v = r() * H, deep = field(pond, u, v), what = of(WRECKS), big = what === 'sol-wreck-2';
     if (deep < -2.6 || deep > .7 || field(green, u, v) > 8 || !out(u, v, 3) || hides(u, v, big ? 130 : 80, 50) || !room(u, v, big ? 220 : 150)) continue;
-    all.push([u - (big ? 34 : 19), v - (big ? 18 : 11), what, field(rise, u, v) - 3]);
+    all.push(plain ? [u, v, {width: 1, kind: what, wide: big ? 130 : 80, high: 30}, field(rise, u, v)] : [u - (big ? 34 : 19), v - (big ? 18 : 11), what, field(rise, u, v) - 3]);
   }
   for (let py = 0; py < H; py += 12) for (let px = 0; px < W; px += 22) {
     const u = px + r() * 22, v = py + r() * 12, luck = r(), [x, y] = tile(u, v), d = -inside(x, y);

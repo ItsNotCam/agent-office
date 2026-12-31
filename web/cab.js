@@ -223,9 +223,9 @@ function matrix({eye, go, side, up}, wide, high) {
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, inner = look(s, dt), eye = out ? chase(s, dt, inner) : inner, high = Math.tan(VIEW / 2), wide = high * W / H, view = matrix(eye, wide, high);
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
-  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
+  const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel, open = 1 - (feel.indoors?.(eye.eye, s.site) ?? 0);  // how much of the weather gets to you
   const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
-  const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
+  const haze = air.haze * (murk.still + open * (weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog)), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
   const glass = out ? [0, 0, 0, 0] : card.cabin.glass(tint, deep), use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
@@ -336,13 +336,13 @@ function draw(s, dt) {
 
   // What comes down, or goes up: rain or snow as the weather says, unless the biome has something of its own in the air.
   const wet = weather.rain >= weather.snow, drop = feel.falls?.(weather) ?? {much: Math.max(weather.rain, weather.snow), speed: wet ? 9 : .9, long: wet ? .22 : 0, ink: wet ? [.78, .86, .95, .42] : [1, 1, 1, .95]};
-  if (drop.much > .02 && eye.dug < 0) {
+  if (drop.much * open > .02 && eye.dug < 0) {
     const blown = s.clock * weather.wind[0] * .03;
     at = use(card.fall);
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
     gl.uniform3f(at('u_fall'), s.clock * drop.speed, blown, blown * .3), gl.uniform1f(at('u_long'), drop.long), gl.uniform1f(at('u_near'), drop.near ?? .5), gl.uniform4f(at('u_ink'), ...drop.ink);
     gl.bindVertexArray(card.falls.vao);
-    const many = Math.floor(1800 * Math.min(1, drop.much)) * 2;
+    const many = Math.floor(1800 * Math.min(1, drop.much * open)) * 2;
     drop.long ? gl.drawArrays(gl.LINES, 0, many) : gl.drawArrays(gl.POINTS, 0, many);
   }
   if (on.meteors.step(dt, weather.kind, eye.eye, Math.atan2(eye.go[1], eye.go[0])) + on.meteors.fume(s.clock, eye.eye, haze, shade, sky) && eye.dug < 0) {
@@ -354,7 +354,7 @@ function draw(s, dt) {
   // What's see-through comes last, both sides of it, the furthest first. What's solid and nearer hides it, and it hides nothing itself.
   const panes = on.glass && on.glass.panes(eye.eye, Math.min(lost, FAR), inView);
   if (panes?.many) {
-    at = use(card.glass);
+    at = use(card.glass), gl.uniform3f(at('u_weather'), weather.rain, weather.snow, thick);
     gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
     gl.bindVertexArray(on.glass.o.vao), gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, panes.i, 0, panes.many), gl.drawElements(gl.TRIANGLES, panes.many, gl.UNSIGNED_INT, 0);
     gl.depthMask(true);
