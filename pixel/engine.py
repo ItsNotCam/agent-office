@@ -34,7 +34,7 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "sand": "#6b5a3c #8f7a50 #b59a66 #d8bd84 #e9d6a2 #f6ebc8",
     "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
     "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
-    "coral": "#8a5f5a #ab7c70 #c99c88 #e2bba4 #f1d6bf #fdeedd",
+    "coral": "#4e3a3a #66504a #7d6358 #93766a #a98b7c #bfa290",
     "tropic": "#2d6b3c #3f8a44 #55a64a #74bf50 #98d65e #c4ea7c",
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
