@@ -1,5 +1,7 @@
 // What flies over the wasteland: an old warship of the sea, torn out of the water and hung between four rotors in cages of steel. Whoever steers it sits before the bridge, behind a turret.
 // What its parts mean is told in ../meadow/plane.js.
+import {body, frame} from './ship.js';
+
 const {PI, abs, cos, floor, max, sin, sqrt, tan} = Math;
 const ROUND = 2, RING = .4, HIGH = -.3, ROTORS = [-5.4, 3.2], OUT = 5.4;  // how wide a cage is from its middle, how thick, how high up, and where they are along the ship and to either side
 // A cage from above: half a ring to the front of its middle and half a ring to the back.
@@ -35,7 +37,7 @@ function wear(ink, u, v, w, side) {
   return dot > .97 ? mix(c, PALE, .3) : dot < .05 ? mix(c, DEEP, .5) : c;
 }
 export default {
-  called: 'flying warship', large: 2, wear,
+  called: 'flying warship', large: 2, wear, solid: {body, frame},
   ink: {
     hull: [94, 95, 93], plate: [128, 125, 115], steel: [78, 72, 66], dark: [44, 40, 42], keel: [106, 50, 36], rust: [122, 72, 46], deck: [100, 86, 66], sand: [139, 122, 88], blade: [58, 52, 50], glass: [235, 169, 59, 1], soot: [36, 31, 34],
     pane: [92, 112, 118], cap: [72, 66, 58], scarf: [112, 54, 38], tail: [226, 200, 140, 1],

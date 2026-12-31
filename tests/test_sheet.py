@@ -181,7 +181,7 @@ class FilesTest(unittest.TestCase):
     def test_the_files_of_a_biome_know_no_other(self):
         text, shared = self.places(WEB + "/atlas.js")
         for key in own_sprites():
-            self.assertNotRegex(text, rf"biomes/|\b{key}\b")
+            self.assertNotRegex(text, rf"biomes/|(?<![\w-]){key}\b")  # metro-station is no part of the space station
         self.assertNotIn("biomes/", re.sub(r"<!--.*?-->", "", read(WEB + "/index.html")))
         wide, high = size(WEB + "/img/atlas.webp")
         self.assertIn(f"SIZE = [{wide}, {high}]", text)

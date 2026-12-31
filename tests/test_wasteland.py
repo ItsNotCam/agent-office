@@ -7,7 +7,8 @@ from test_rooms import CHROME, result
 HERE = START.replace("const BIOME = 'meadow'", "const BIOME = 'wasteland'") + """
 import {biome} from '/biomes.js';
 import {bombs, falls} from '/biomes/wasteland/bombs.js';
-import {SHAPES, here, kit, shaped, sort} from '/biomes/wasteland/shapes.js';
+import {here, kit} from '/biomes/wasteland/kit.js';
+import {SHAPES, shaped, sort} from '/biomes/wasteland/shapes.js';
 import * as weather from '/weather.js';
 import * as snow from '/snow.js';
 import {WHERE} from '/atlas.js';
@@ -166,6 +167,32 @@ for (const n of [2, 6, 11]) {
 }
 """
 
+# What moves and is seen from close by has shapes of its own: they're all somewhere, as large as what the way is kept clear for, feet and wheels are on the road, and every step of a walk is another one.
+RIGS = HERE + """
+import {FLOATS, Mesh} from '/cabland.js';
+import {frames, model} from '/cockpit.js';
+import {WING} from '/flight.js';
+import {folk, halt} from '/biomes/wasteland/halt.js';
+const spread = (mesh, what) => {
+  const v = mesh.v.subarray(0, mesh.n * FLOATS), low = [9, 9, 9], high = [-9, -9, -9];
+  if (!mesh.n || !v.every(Number.isFinite)) say(`${what} has a corner nowhere`);
+  if (mesh.n / 4 > 12000) say(`${what} has ${mesh.n / 4} faces`);
+  for (let k = 0; k < v.length; k += FLOATS) for (let i = 0; i < 3; i++) low[i] = Math.min(low[i], v[k + i]), high[i] = Math.max(high[i], v[k + i]);
+  return {low, high};
+};
+const ship = spread(model(wide.plane, false), 'the ship');
+if (Math.max(-ship.low[1], ship.high[1]) > WING + .005 || ship.low[2] < -.19) say(`the ship is ${ship.low} to ${ship.high}`);
+spread(model(wide.plane, true), 'the helm');
+const turns = frames(wide.plane);
+turns.forEach((m, n) => { const {low, high} = spread(m, 'a rotor'); if (Math.max(-low[1], high[1]) > WING) say('a rotor is larger than its cage'); if (m.v.join() === turns[(n + 1) % turns.length].v.join()) say('a rotor stands still'); });
+for (const type of ['default', 'futuristic']) wide.map.trains(type).train.forEach((art, k) => {
+  const {many, long, build} = art.solid, steps = Array.from({length: many}, (_, n) => { const m = new Mesh(); build(m, n); const {low, high} = spread(m, `${type} ${k}`); if (low[2] < -.02 || low[2] > .03) say(`${type} ${k} is ${low[2]} above the road`); if (high[0] > .95 || low[0] < -.95) say(`${type} ${k} is as long as ${low[0]} to ${high[0]}`); return m.v.join(); });
+  if (!(long > 0) || new Set(steps).size !== many) say(`${type} ${k} has ${new Set(steps).size} of ${many} steps`);
+});
+for (const side of [1, -1]) { const m = new Mesh(); halt(m, p => p.map(v => v / 16), side); spread(m, 'a halt'); }
+for (let n = 0; n < 40; n++) { const m = new Mesh(); folk(m, p => p.map(v => v / 48), `${n}`); const {low, high} = spread(m, 'someone'); if (low[2] < -.01 || high[2] > .56) say(`someone is ${low[2]} to ${high[2]} high`); }
+"""
+
 # Its weather: what there is, that the map gets done in all of it, that nothing lies on the ground, that what blows fades at the end of the land, and that light comes and goes softly.
 WEATHER = HERE + """
 const kinds = weather.kinds().map(([k]) => k), list = repos(5, 'weather');
@@ -225,6 +252,9 @@ class WastelandTest(unittest.TestCase):
 
     def test_the_warship_flies_through_nothing(self):
         result(self, FLIGHT + END)
+
+    def test_ship_wagons_and_people_have_shapes_of_their_own(self):
+        result(self, RIGS + END)
 
     def test_every_chat_is_there_close_by(self):
         result(self, CITY + END)

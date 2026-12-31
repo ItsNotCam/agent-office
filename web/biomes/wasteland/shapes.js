@@ -3,6 +3,7 @@
 import {rng} from '../../ground.js';
 import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
+import {by, here, kit, turned} from './kit.js';
 import {GATE, kinds} from './places.js';
 import {DECK, HALF} from './reach.js';
 import {MADE} from './skins.js';
@@ -15,74 +16,9 @@ const RUST = [138, 72, 45, TIN], OLD = [100, 54, 38, TIN], SCRAP = [116, 88, 64,
 const MUST = [168, 130, 58, PAINT], GREEN = [86, 96, 66, PLAIN], DARK = [36, 31, 32, PLAIN], TYRE = [46, 41, 40, PLAIN], COG = [67, 85, 102, IRON], SHEEN = [95, 117, 136, IRON], BRONZE = [128, 96, 44, IRON], PIPE = [104, 62, 44, IRON];
 const LIGHT = [255, 213, 113, LAMP], CALM = [196, 146, 76, LAMP], ALARM = [255, 84, 66, LAMP], GLOW = [139, 187, 47, FLAT], FIRE = [255, 168, 72, FLAT], EMBER = [214, 92, 44, FLAT], SLUDGE = [96, 140, 40, FLAT], SHEETS = [RUST, SCRAP, STEEL, OLD, RUST, CREAM, TEAL, WOOD, RED, BLUE];
 
-// ---------- faces ----------
-
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
-const unit = a => { const l = hypot(...a) || 1; return a.map(v => v / l); }, middle = all => [0, 1, 2].map(k => all.reduce((s, p) => s + p[k], 0) / all.length), SUN = unit([-.55, .62, .5]);
-// Turns places given in sixteenths of a tile from x, y, z, and turned `way`, into tiles.
-export const here = (x, y, z, way = 0) => { const c = cos(way) / 16, s = sin(way) / 16; return ([u, v, h]) => [x + u * c - v * s, y + u * s + v * c, z + h / 16]; };
-// Builds into `mesh`. A face is four corners of one thing, lit by which way it's turned, away from `from`. Its first side is its foot. What gives light does so from when `wake` says.
-export function kit(mesh, wake = 0) {
-  let count = 0;
-  const face = (four, ink, from) => {
-    let n = cross(sub(four[1], four[0]), sub(four[3], four[0]));
-    if (dot(n, n) < 1e-12) n = cross(sub(four[2], four[1]), sub(four[3], four[1]));
-    if (dot(n, n) < 1e-14) return;
-    const l = dot(n, SUN) / hypot(...n) * (from && dot(n, sub(middle(four), from)) < 0 ? -1 : 1), made = ink[3] ?? PLAIN, light = made === ROCK ? .78 + l * .34 : l > .62 ? 1.08 : l > .25 ? .94 : l > -.1 ? .76 : .56;
-    // Where each corner is on it, along its foot and up from there, in sixteenths.
-    let a = sub(four[1], four[0]);
-    if (dot(a, a) < 1e-10) a = sub(four[2], four[3]);
-    a = unit(a);
-    let b = unit(cross(n, a));
-    if (dot(b, sub(four[3], four[0])) < 0) b = b.map(v => -v);
-    let uv = four.map(p => { const d = sub(p, four[0]); return [dot(d, a) * 16, dot(d, b) * 16]; });
-    const [l0, b0] = [0, 1].map(k => min(...uv.map(p => p[k])));
-    uv = uv.map(([p, q]) => [p - l0, q - b0]);
-    const [W, H] = [0, 1].map(k => max(...uv.map(p => p[k]))), square = uv.every(([p, q]) => min(p, W - p) < .4 && min(q, H - q) < .4);
-    count = (count + .618034) % 1;
-    mesh.quad(7, four, {uv, data: [square ? W : -W, H, made, count], wake, asleep: (round(min(255, ink[0])) << 16) + (round(min(255, ink[1])) << 8) + round(min(255, ink[2])) + .25, up: light});  // 7 is KIND.ROCK
-  };
-  // A block with any eight corners: four below and the four above them.
-  const hexa = (low, high, ink, top = ink, under = false) => {
-    const from = middle([...low, ...high]);
-    for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; face([low[k], low[m], high[m], high[k]], ink, from); }
-    face(high, top, from);
-    if (under) face(low, ink, from);
-  };
-  const box = (spot, [u, U], [v, V], [h, H], ink, top = ink) => { const at = z => [[u, v, z], [U, v, z], [U, V, z], [u, V, z]].map(spot); hexa(at(h), at(H), ink, top, h > 3); };
-  // A sheet from corner to corner, `thick` upwards.
-  const sheet = (spot, four, thick, ink, top = ink) => hexa(four.map(spot), four.map(([u, v, h]) => spot([u, v, h + thick])), ink, top, true);
-  // As if from a lathe: `rings` are [how far out, how high] from the bottom up, and `ink` a colour or (ring, side) => one.
-  const lathe = (spot, rings, sides, ink, turn = .5) => {
-    const at = ([r, h], k) => { const a = (k + turn) / sides * 2 * PI; return spot([cos(a) * r, sin(a) * r, h]); };
-    for (let n = 1; n < rings.length; n++) for (let k = 0; k < sides; k++) {
-      const [p, q] = [rings[n - 1], rings[n]];
-      face([at(p, k), at(p, k + 1), at(q, k + 1), at(q, k)], typeof ink === 'function' ? ink(n - 1, k) : ink, spot([0, 0, p[1] === q[1] ? p[1] - 1 : (p[1] + q[1]) / 2]));
-    }
-  };
-  // Skin over ribs one behind another, each a list of as many places [u, v, h], from the bottom on one side over the top to the bottom on the other. `ink` is (rib, strip) => a colour, and the ends are closed in `ends`.
-  const loft = (spot, ribs, ink, ends) => {
-    const all = ribs.map(rib => rib.map(spot)), mids = ribs.map(rib => spot(middle(rib)));
-    for (let n = 1; n < all.length; n++) for (let k = 1; k < all[n].length; k++) {
-      const [a, b, c, d] = [all[n - 1][k - 1], all[n][k - 1], all[n][k], all[n - 1][k]], of = ink(n - 1, k - 1);
-      if (of) face(k * 2 > all[n].length + 1 ? [d, c, b, a] : [a, b, c, d], of, middle([mids[n - 1], mids[n]]));
-    }
-    if (ends) for (const [n, m] of [[0, 1], [all.length - 1, all.length - 2]]) { const rib = all[n], L = rib.length; for (let k = 0; k < floor(L / 2); k++) if (L - 2 - k > k) face([rib[k], rib[L - 1 - k], rib[L - 2 - k], rib[k + 1]], ends, mids[m]); }
-  };
-  // A bar from p to q, `w` thick.
-  const bar = (spot, a, b, w, ink) => {
-    const [p, q] = [spot(a), spot(b)], d = sub(q, p), s = unit(abs(d[0]) + abs(d[1]) < 1e-4 ? [1, 0, 0] : cross(d, [0, 0, 1])), t = unit(cross(s, d)), four = o => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([m, n]) => o.map((v, k) => v + (s[k] * m + t[k] * n) * w / 32)), [e, f] = [four(p), four(q)], from = middle([p, q]);
-    for (let k = 0; k < 4; k++) face([e[k], f[k], f[(k + 1) % 4], e[(k + 1) % 4]], ink, from);
-  };
-  return {face, hexa, box, sheet, lathe, loft, bar};
-}
-
 // ---------- what much of it is made of ----------
 
 const wide = name => WHERE[`ws-m-${name}`][2];
-// `s`, moved by u, v and h, or turned there: `yaw` round what's upright, and `tip` over its own v.
-const by = (s, a, b, c = 0) => ([u, v, h]) => s([u + a, v + b, h + c]);
-const turned = (s, a, b, c, yaw, tip = 0) => { const [p, q, m, n] = [cos(yaw), sin(yaw), cos(tip), sin(tip)]; return ([u, v, h]) => { const w = u * m - h * n; return s([a + w * p - v * q, b + w * q + v * p, c + u * n + h * m]); }; };
 // A rock: walls that stand almost upright, in layers that jut out by turns, and broken off at a slant on top.
 function rock({face}, spot, wide, deep, high, seed, ink = BOULDER, sides = 7) {
   const r = rng(seed), turn = r(), lean = [(r() - .5) * .5, (r() - .5) * .5], out = Array.from({length: sides}, () => .8 + r() * .36), rings = [[1.06, -.1], [1, .3], [1.04 - r() * .1, .36], [.86, .72], [.9 - r() * .12, .77], [.56, .97]];

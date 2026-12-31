@@ -13,11 +13,13 @@
 //               houses, see WING in flight.js, and nothing may be further than 10 from its middle to the front or back, 9 to a side or 7 up or down
 //   propellers  what turns, any number of them, also none
 //   frames      what changes all the time, such as a flame: lists of more parts, shown one after the other, twelve a second, or []. They may reach 16 to the back, and have no shadow
+//   solid       null, or {body: (mesh, within) => ..., frame: (mesh, n) => ...}: what the ride shows instead of the parts and the frames, for one that needs more detail than parts give. The pilot is up to
+//               it, and from `within` all that's before the pilot's eyes
 //   ink         colours of its own, or others for the shared ones, see INK in planes.js
 // Another biome's can start from this one, here in blue and with floats:
 //   {...meadow, ink: {red: [60, 120, 180]}, parts: [...meadow.parts, {tube: [[-5, .3, .3, -4], [0, .9, .7, -4], [6, .2, .2, -3.6]], v: 2.7, both: true, ink: 'cream'}]}
 export default {
-  called: 'plane', large: 1, wear: null, ink: {},
+  called: 'plane', large: 1, wear: null, solid: null, ink: {},
   parts: [
     {tube: [[-7.8, .35, .45, .7], [-5, .95, 1.05, .4], [-2.2, 1.5, 1.6, .1], [1.4, 1.65, 1.75, 0], [4.4, 1.6, 1.65, 0], [6.5, 1.35, 1.4, 0], [7, .95, 1, 0]], ink: ['red', 'red', 'red', 'red', 'cream', 'dark'], stripe: 'cream'},  // a stripe goes along its sides
     {tube: [[7, .8, .8, 0], [7.6, .6, .6, 0], [8.1, .1, .1, 0]], ink: 'steel'},

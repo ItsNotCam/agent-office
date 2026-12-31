@@ -241,7 +241,7 @@ export default {
   stand: null,
   streets: null,
   railway: null,
-  platform: null,
+  platform: null, person: null,
   mouth: null,
   lamps: null,
   cabin: null,
