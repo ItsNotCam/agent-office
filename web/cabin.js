@@ -1,5 +1,5 @@
 // The inside of a train's cab, in 3D around you: the windscreen and its posts, the windows at the sides, and a desk with all that's on it. That of a train that
-// hangs from a beam is in capsule.js, but for the desk.
+// hangs from a beam is in capsule.js, but for the desk, and a biome's train may have one of its own, see train.js.
 // Everything is in metres or so from where your head is: x to the front, y to the right and z up.
 import {DITHER} from './cabshaders.js';
 import * as capsule from './capsule.js';
@@ -202,7 +202,17 @@ function room() {
 function hanging() {
   const s = new Shape(true);
   table(s, 1.16, .8), s.box([1.14, -.8, -.37], [1.18, .8, -.322], PALE), things(s), capsule.room(s, {SILL, TOP, BACK, POST});
+  extinguisher(s);
+  return s.sort();
+}
+// The red one on the post at the right.
+function extinguisher(s) {
   s.tube([-.14, .885, -.27], .042, .2, RED), s.tube([-.14, .885, -.07], .042, .025, RED, {end: .018}), s.tube([-.14, .885, -.045], .016, .03, BLACK), s.tube([-.14, .885, -.19], .0435, .06, '#efe7d9');
+}
+// A biome's own room round the same desk, see train.js. It's handed what's in the other two, to take what it likes of.
+function furnished(own, hung) {
+  const s = new Shape(true), [deep, half] = own.desk ?? [1.16, .8], openings = {SILL, TOP, BACK, POST};
+  table(s, deep, half), own.room(s, {...openings, hung, things: () => things(s), extinguisher: () => extinguisher(s), capsule: () => capsule.room(s, openings)});
   return s.sort();
 }
 // The housings that the instruments sit in stand out from the desk. A narrow window has them closer together, and does without.
@@ -286,15 +296,21 @@ export class Cabin {
   constructor(gl, program, load) {
     const put = s => load(gl, new Float32Array(s.v), new Uint32Array(s.i), SIZES);
     Object.assign(this, {gl, program: program(gl, SHADERS), cabs: [{room: put(room()), stripes: put(glass([[[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]]]))}, {room: put(hanging()), stripes: put(glass(capsule.panes()))}], hoods: put(hoods()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
+    this.put = put, this.own = [], this.custom = null;
     this.canvas = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), this.c = this.canvas.getContext('2d', {willReadFrequently: true});
     for (const [t, kind] of [[this.page, gl.RGBA8], [this.shine, gl.R8]]) {
       gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, kind, PW, PH);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     }
   }
+  // Has the cab of another biome's train from now on: `own` as its train.js has it, or nothing for the usual ones. It's built when first sat in.
+  fit(own) {
+    for (const cab of this.own) cab?.room.free(), cab?.stripes.free();
+    this.own = [], this.custom = own ?? null, this.shown = this.base = this.map = null;
+  }
   // Draws it all. `on` is the ride, `eye` where it is and `view(eyes)` how that looks from a spot in here. `slim` is for a narrow window.
   draw(s, on, eye, dt, view, {tint, lamps, deep, slim}) {
-    const {gl} = this, {p, at} = this.program, still = calm(), leg = s.trains.leg(eye.n), wet = Math.max(weather.rain, weather.snow) > .05, push = Math.max(-1, Math.min(1, on.push)), dug = eye.dug > 0;
+    const {gl} = this, {p, at} = this.program, still = calm(), leg = s.trains.leg(eye.n), wipers = this.custom?.wipers ?? true, wet = wipers && Math.max(weather.rain, weather.snow) > .05, push = Math.max(-1, Math.min(1, on.push)), dug = eye.dug > 0;
     this.press += ((leg.stopped ? .85 : Math.max(.12, -push * .8)) - this.press) * Math.min(1, dt * 5);
     this.wipe = wet && !still ? this.wipe + dt * (weather.rain > .6 ? 3.6 : 2.4) : 0;
     if ((this.age += dt) > .06) this.age = 0, this.paint(s, on, eye, leg, {push, wet, lamps, dug, slim});
@@ -315,11 +331,12 @@ export class Cabin {
       const a = Math.atan2(OUT[2], OUT[0]) + .45 - on * .95, [q, r] = [Math.cos(a), Math.sin(a)];
       show(this.levers[k], [q, 0, r, 0, 1, 0, -r, 0, q], onDesk(x, 38));
     });
-    this.cab = this.cabs[+s.site.hung], show(this.cab.room);
+    const hung = +s.site.hung, custom = this.custom;
+    this.cab = custom ? this.own[hung] ??= {room: this.put(furnished(custom, !!hung)), stripes: this.put(glass(custom.panes(!!hung)))} : this.cabs[hung], show(this.cab.room);
     // The wipers rest along the bottom of the windscreen until something falls. That leans back as it goes up.
     const swing = .07 + (1 - Math.cos(this.wipe)) / 2 * 1.75, [q, r] = [Math.cos(swing), Math.sin(swing)], [a, b] = [-.369, .929];
-    if (s.site.hung) for (const y of [-.5, .02]) show(this.wiper, [.62, 0, 0, 0, q * .62, r * .62, 0, -r * .62, q * .62], [1.4, y, -.44]);
-    else for (const y of [-.72, .02]) show(this.wiper, [b, 0, -a, a * r, q, b * r, a * q, -r, b * q], [1.315, y, -.335]);
+    if (s.site.hung) for (const y of wipers ? [-.5, .02] : []) show(this.wiper, [.62, 0, 0, 0, q * .62, r * .62, 0, -r * .62, q * .62], [1.4, y, -.44]);
+    else for (const y of wipers ? [-.72, .02] : []) show(this.wiper, [b, 0, -a, a * r, q, b * r, a * q, -r, b * q], [1.315, y, -.335]);
     gl.bindVertexArray(null);
   }
   // How a window colours what's behind it: its own colour, and how much of that. `deep` is how far into a tunnel it is.
@@ -392,7 +409,7 @@ export class Cabin {
   // What on the desk always looks the same: its plates and vents, the dials without their needles, the slots of the levers and the map.
   desk(rail, {slim, hung, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {
     const all = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), c = all.getContext('2d', {willReadFrequently: true}), box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const [face, bright, low, seam] = hung ? ['#a4a9b6', '#64b5a4', '#767b8c', '#c3c7d0'] : ['#686c82', '#8b90a6', '#4d5064', '#7c8098'];
+    const [face, bright, low, seam] = this.custom?.plates ?? (hung ? ['#a4a9b6', '#64b5a4', '#767b8c', '#c3c7d0'] : ['#686c82', '#8b90a6', '#4d5064', '#7c8098']);
     box(face, 0, 0, PW, PH), box(bright, 0, 0, PW, hung ? 2 : 1), box(low, 0, PH - 5, PW, 5);
     for (let k = 0; k < PW; k += 100) box(low, k, 0, 1, PH), box(seam, k + 1, 0, 1, PH);
     const screw = (x, y) => { box('#3b3d4d', x - 1, y - 1, 4, 4), box('#c9ccd8', x, y, 2, 2), box('#75798a', x + 1, y + 1, 1, 1); };

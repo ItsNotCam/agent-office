@@ -1,14 +1,15 @@
 // The land of the map in 3D, for the view from a train's cab: the ground, the line, its bridges and tunnels, the houses and the woods.
 import {WHERE} from './atlas.js';
-import {BEACON, BOATS} from './boats.js';
+import {biome, central} from './biomes.js';
 import {CELL, rgb, rng} from './ground.js';
 import {glowing} from './daylight.js';
 import {DECK, HALF as PIER, STAGE_AT} from './isles.js';
-import {AIR, BEAM, CONCRETE, FORK, FRAME, KEEL, PROPS, SIDE, STEEL, TALL, TEAL, TOP as HELD, arm, behind, posts, stem} from './monorail.js';
-import {CROPS, DIRT, PAVING, scatter} from './paint.js';
+import {AIR, BEAM, CONCRETE, FORK, FRAME, KEEL, PROPS, SIDE, STEEL, TEAL, TOP as HELD, arm, behind, posts, stem} from './monorail.js';
+import {scatter} from './paint.js';
+import * as shapes from './shapes.js';
 import {faces} from './shapes.js';
 import {dice} from './traffic.js';
-import {CAR, MOUTH, WARM, autos, gate} from './voxel.js';
+import {CAR, MOUTH, WARM, gate} from './voxel.js';
 
 export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10};
 export const FLOATS = 15;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up
@@ -120,6 +121,28 @@ export function ordered(v, i, ranges) {
     }
   }
   return out;
+}
+
+// Faces that are see-through are drawn from the furthest to the nearest, each as far off as its middle, so their order is found again for every
+// picture. Given where the eyes are, how far anything shows and what's in view, it gives the corners `i` to draw, and how `many`.
+export function panes({v, n, i}) {
+  const faces = n / 4, mid = new Float32Array(faces * 4), BINS = 4096, first = new Uint32Array(BINS), bin = new Int16Array(faces), out = new Uint32Array(i.length);
+  for (let q = 0; q < faces; q++) {
+    const at = k => v[(q * 4 + k) * FLOATS], to = k => v[(q * 4 + k) * FLOATS + 1], up = k => v[(q * 4 + k) * FLOATS + 2], x = (at(0) + at(1) + at(2) + at(3)) / 4, y = (to(0) + to(1) + to(2) + to(3)) / 4;
+    mid.set([x, y, (up(0) + up(1) + up(2) + up(3)) / 4, Math.max(...[0, 1, 2, 3].map(k => Math.hypot(at(k) - x, to(k) - y)))], q * 4);
+  }
+  return ([ex, ey, ez], most, inView) => {
+    first.fill(0);
+    for (let q = 0; q < faces; q++) {
+      const x = mid[q * 4], y = mid[q * 4 + 1], r = mid[q * 4 + 3], off = Math.hypot(x - ex, y - ey, mid[q * 4 + 2] - ez);
+      bin[q] = off - r < most && inView(x, y, r) ? BINS - 1 - Math.floor(Math.sqrt(Math.min(1, off / most) * .999999) * BINS) : -1;  // finer near by
+      if (bin[q] >= 0) first[bin[q]]++;
+    }
+    let many = 0;
+    for (let b = 0; b < BINS; b++) { const here = first[b]; first[b] = many, many += here; }
+    for (let q = 0; q < faces; q++) if (bin[q] >= 0) { const to = first[bin[q]]++ * 6; for (let c = 0; c < 6; c++) out[to + c] = i[q * 6 + c]; }
+    return {i: out, many: many * 6};
+  };
 }
 
 // Puts the triangles of one part of the land after another, in squares of so many tiles, so that only those in view have to be drawn. What
@@ -266,7 +289,7 @@ function lumps(r) {
 }
 
 // What kind of mountain it is, which the graphics card gives other colours.
-const SORT = {PLAIN: 0, VOLCANO: 1, STACK: 2, GREEN: 3};
+const SORT = {PLAIN: 0, VOLCANO: 1, STACK: 2};  // what a train.js calls `sort`: 3 is one that's green all over
 // A mountain with ridges and gullies, `R` tiles from its middle to its foot and `H` high, in squares of `G`. `cut` may change how high a spot is.
 function mountain(mesh, {x: mx, y: my, R, H, G, r, base, sort = SORT.PLAIN, cut = (x, y, z) => z}) {
   const n = Math.ceil(R * 1.15 / G), W = 2 * n + 1, rough = lumps(r), high = new Float32Array(W * W), low = new Float32Array(W * W), foot = base(mx, my);
@@ -325,8 +348,8 @@ function outcrop({mesh, parts}, {x, y, kind, wide, high, seed}, foot) {
 
 const WALL = .5625, HALF = .37;  // how high a tunnel's wall is before it bends into the arch, and half its width: as in its mouth
 const arched = up => [[-HALF, BED], [-HALF, WALL + up], ...[1, 2, 3, 4, 5, 6, 7].map(k => [-HALF * Math.cos(k * Math.PI / 8), WALL + up + HALF * Math.sin(k * Math.PI / 8)]), [HALF, WALL + up], [HALF, BED]];
-function tunnels(mesh, detailed, map, at) {
-  const {rail: {line, step, bores}, land, hung} = map, N = line.length, mouths = [], long = N * step, high = hung ? AIR : 0, up = high / 16, ARCH = arched(up), portal = gate(high), wall = 9 + high;
+function tunnels(mesh, detailed, map, at, up) {
+  const {rail: {line, step, bores}, land} = map, N = line.length, mouths = [], long = N * step, sort = biome(land.biome).train.tunnel, high = up * 16, ARCH = arched(up), portal = gate(high), wall = 9 + high;
   bores.forEach((b, which) => {
     const from = b.from * step, to = b.to * step;
     for (let d = from - .1; d < to + .1; d += .24) {
@@ -340,13 +363,13 @@ function tunnels(mesh, detailed, map, at) {
     for (const [d, sign] of [[from, -1], [to, 1]]) {
       const {x, y, z, way} = at(d), [c, s] = [Math.cos(way) * sign, Math.sin(way) * sign];
       mouths.push([x, y, z + up, Math.atan2(s, c)]);
-      carved(mesh, hung ? TALL : MOUTH, (u, v, w) => u < 7 || (w < wall ? Math.abs(v) < 5.8 : v * v + (w - wall) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
+      if (!biome(land.biome).train.mouth) carved(mesh, [MOUTH[0], MOUTH[1], MOUTH[2] + high], (u, v, w) => u < 7 || (w < wall ? Math.abs(v) < 5.8 : v * v + (w - wall) ** 2 < 34) ? null : portal(u, v, w), (u, v, w) => [x + ((u / 16 - .55) * c - v / 16 * s), y + ((u / 16 - .55) * s + v / 16 * c), z - .06 + w / 16]);
     }
 
     // The mountain over it. The line comes up to its mouths through a cutting.
     const near = [], base = land.high(b.x, b.y) / 16;
     for (let k = b.from - 40; k <= b.to + 40; k += 2) near.push([...line[(k + 2 * N) % N], k]);
-    peak(detailed, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, sort: land.biome ? SORT.GREEN : SORT.PLAIN, base: () => base, cut: (x, y, z, ridge) => {
+    peak(detailed, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, sort, base: () => base, cut: (x, y, z, ridge) => {
       let best = 99, which = 0;
       for (const [p, q, k] of near) { const d = Math.hypot(p - x, q - y); if (d < best) best = d, which = k; }
       const track = land.track(which * step) / 16;
@@ -362,7 +385,7 @@ function tunnels(mesh, detailed, map, at) {
 // It's in blocks, each with fewer corners from so many tiles off: every so many columns and rows. Between a finer and a coarser one there
 // would be gaps, so the sides of every block go down a bit.
 const BLOCK = [48, 24], COARSER = [[0, 1, 1], [22, 2, 1], [45, 4, 2], [90, 8, 4]], SKIRT = .6;
-function ground(map) {
+function ground(map, past) {
   const {land, rail: {line}} = map, bed = bedded(map);
   const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at, sunk} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
   // Where the line runs, the ground keeps below it.
@@ -399,18 +422,19 @@ function ground(map) {
   }
   const edge = [...Array(cols).keys(), ...Array.from({length: rows}, (_, r) => r * cols + cols - 1), ...Array.from({length: cols}, (_, c) => cells - 1 - c), ...Array.from({length: rows}, (_, r) => (rows - 1 - r) * cols)];
   const mid = [X[cells >> 1], Y[cells >> 1]];
-  const past = i.length;
+  const from = i.length;
   edge.forEach((k, n) => {
     const d = Math.hypot(X[k] - mid[0], Y[k] - mid[1]) || 1, out = cells + n, next = (n + 1) % edge.length;
-    v.set([X[k] + (X[k] - mid[0]) / d * 160, Y[k] + (Y[k] - mid[1]) / d * 160, ...land.biome ? [0, Math.max(4, pond[k])] : [low[k] / 16, Math.min(-.5, pond[k])], green[k], 0], out * 6);  // land, or open sea
+    v.set([X[k] + (X[k] - mid[0]) / d * 160, Y[k] + (Y[k] - mid[1]) / d * 160, ...past(pond[k], low[k]), green[k], 0], out * 6);  // what's out there
     i.push(k, edge[next], cells + next, k, cells + next, out);
   });
-  parts.push({x: mid[0], y: mid[1], r: 1e4, levels: [{off: 0, from: past, many: i.length - past}]});
+  parts.push({x: mid[0], y: mid[1], r: 1e4, levels: [{off: 0, from, many: i.length - from}]});
   return {v, i: new Uint32Array(i), parts};
 }
 
 // The streets, squares and fields from right above, see-through where there's only grass. `of` is [left, top, wide, high] in tiles.
-function streets({X, Y, yards, streets, fields}) {
+function streets({biome: key, X, Y, yards, streets, fields}) {
+  const {paving: PAVING, dirt: DIRT, crops: CROPS} = biome(key).paint;
   const span = f => { let [lo, hi] = [Infinity, -Infinity]; for (const v of f) lo = Math.min(lo, v), hi = Math.max(hi, v); return [lo, hi]; }, [[l, r], [t, b]] = [span(X), span(Y)];
   const S = Math.min(10, 4096 / Math.max(r - l, b - t)), canvas = blank(Math.ceil((r - l) * S), Math.ceil((b - t) * S)), c = canvas.getContext('2d');
   c.setTransform(S, 0, 0, S, -l * S, -t * S);
@@ -451,8 +475,8 @@ function streets({X, Y, yards, streets, fields}) {
 // ---------- what stands on it ----------
 
 // Clumps of grass, reeds and flowers, some looks each.
-function tufts(album) {
-  const r = rng('blades'), GREENS = [['#2b5531', '#42733c', '#6a9c4b'], ['#23472c', '#356336', '#4f8a45'], ['#4a6b35', '#7d8f45', '#b9ad5c']], TIPS = [null, null, null, null, '#e8c266', '#e9e6f2', '#d98aa0', '#9fb4e8'];
+function tufts(album, {greens: GREENS, tips: TIPS}) {
+  const r = rng('blades');
   return TIPS.map((tip, n) => {
     const one = blank(13, 10), c = one.getContext('2d'), greens = GREENS[n === 3 ? 2 : n % 2];
     for (let k = 0; k < 9; k++) {
@@ -477,40 +501,46 @@ function board(album, text) {
 
 // Everything that stays where it is. `names` has what each city is called.
 // `things` is what stands in the cities. The mountains and the lamps, which are simpler from afar, are apart in `detailed`, and what's too small to see from afar in `small`.
-export function build(map, names, things = []) {
-  const {land, rail, hung} = map, up = hung ? AIR / 16 : 0, mesh = new Mesh(), small = new Mesh(), detailed = {mesh: new Mesh(), parts: []}, pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, detailed, map, at);
-  railway(mesh, map, at);
+// `up` is how much higher than the line the trains run, in tiles: the map says so.
+export function build(map, names, things = [], up = 0) {
+  const {land, rail, hung} = map, mesh = new Mesh(), small = new Mesh(), detailed = {mesh: new Mesh(), parts: []}, pools = new Mesh(), album = new Album(), at = course(map), {mouths, inside} = tunnels(mesh, detailed, map, at, up);
+  const look = biome(land.biome).train, high = (x, y) => land.high(x, y), shady = [], outcrops = [];  // `shady` is what throws a shadow: x, y, how wide and how high
+  mesh.plants = small.plants = detailed.mesh.plants = look.plants;
+  // What a biome's own builders are given, see its train.js.
+  const tools = {Mesh, KIND, MADE, carved, turned, peak, outcrop, jetty, builder, plant, sprite, pool, across, mesh, small, detailed, pools, album, high, at, up, inside, mouths, shady, outcrops, glass: look.glass && new Mesh(), railway: () => railway(mesh, map, at), beam: () => overhead(mesh, small, map, at, shady)};
+  look.railway ? look.railway(tools, map) : tools.railway();
+  if (look.mouth) for (const [x, y, z, way] of mouths) look.mouth(tools, {x, y, z, way}, map);
 
   // The platforms, with their names over them and the people who wait.
   for (const s of rail.stops) {
     const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06 + up;
-    platform(mesh, x, y, z, way, side), hung && legs(mesh, x, y, z, way);
+    if (look.platform) look.platform(tools, {x, y, z, way, side, stop: s}, map);
+    else platform(mesh, x, y, z, way, side), up && legs(mesh, x, y, z, way, up * 16);
     crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
     const sign = board(album, names.get(s.key) ?? '');
     if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
   }
 
-  const high = (x, y) => land.high(x, y), shady = [];  // `shady` is what throws a shadow: x, y, how wide and how high
-  if (hung) overhead(mesh, small, map, at, shady);
+  if (hung && !look.railway) tools.beam();
   const grown = scatter(land, undefined, true);
   let all = grown.next();
   while (!all.done) all = grown.next();
   for (const [u, v, what, z] of all.value) {
     const [x, y] = land.tile(u, v);
-    if (!what.width) { sprite(mesh, what, x, y, z), shady.push([x, y, ...what === 'tree' ? [.55, 1] : what.startsWith('palm') ? [.5, 1.1] : [.3, .3]]); continue; }
-    if (what.kind) { outcrop(detailed, what, high(x, y) / 16), shady.push([x, y, what.wide / 26, what.high / 12]); continue; }
+    if (!what.width) { sprite(mesh, what, x, y, z), shady.push([x, y, ...look.plants[what]?.shadow ?? [.3, .3]]); continue; }
+    if (what.kind) { outcrops.push([x, y, what]), shady.push([x, y, what.wide / 26, what.high / 12]); continue; }  // the biome builds these, see stand()
     const R = what.wide / 27;
     peak(detailed, {x, y, R, H: what.high / 14, G: R / 13, base: (x, y) => land.high(x, y) / 16}, `peak ${x} ${y}`), shady.push([x, y, R * .8, R * .9]);
   }
   // Along the line: grass, flowers and stones, more of them close by, and poles with wires, but for a beam.
-  const looks = tufts(album), r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < (land.biome ? -1.6 : -.4); };  // not on the beach
+  const looks = look.tufts && tufts(album, look.tufts), {stone} = look, r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < look.dry; };
   for (let n = 0; n < line.length; n++) for (let k = 0; k < 5; k++) {
-    const p = at(n * step), out = (.95 + r() * r() * 4.6) * (r() < .5 ? -1 : 1), luck = r(), look = looks[Math.floor(luck < .72 ? luck * 5.5 : 4 + r() * 4)], size = .75 + r() * .6, [x, y] = across(p, out);
+    const p = at(n * step), out = (.95 + r() * r() * 4.6) * (r() < .5 ? -1 : 1), luck = r(), tuft = looks?.[Math.floor(luck < .72 ? luck * 5.5 : 4 + r() * 4)], size = .75 + r() * .6, [x, y] = across(p, out);
     if (!free(x, y)) continue;
-    if (luck > .985) { const s = .4 + r() * .9; plant(mesh, s, 2, x, y, high(x, y) / 16), shady.push([x, y, .2 * s, .12 * s]); } else small.stand(OWN, [x, y, high(x, y) / 16], look, look[2] / 58 * size, look[3] / 58 * size, .02);
+    if (luck > .985 && stone) { const s = stone.size * (.4 + r() * .9); plant(mesh, s, stone, x, y, high(x, y) / 16), shady.push([x, y, stone.shadow[0] * s, stone.shadow[1] * s]); } else if (tuft) small.stand(OWN, [x, y, high(x, y) / 16], tuft, tuft[2] / 58 * size, tuft[3] / 58 * size, .02);
   }
   const GAP = Math.max(1, Math.round(5 / step)), poles = [];
-  for (let n = 0; !hung && n + GAP <= line.length; n += GAP) {
+  for (let n = 0; look.poles && !hung && n + GAP <= line.length; n += GAP) {
     const p = at(n * step), [x, y] = across(p, 1.3), ok = !land.bridge[n] && inside(n * step) < 0 && free(x, y);
     poles.push(ok ? pole(mesh, x, y, high(x, y) / 16 - .05, p.way) : null);
     if (ok) shady.push([x, y, .05, 1.2]);
@@ -529,13 +559,9 @@ export function build(map, names, things = []) {
     }
     if (lit.length) lamps(detailed, lit);
   }
-  for (const p of land.piers ?? []) jetty(mesh, p, high(...p.from) / 16);
-  if (land.light) {
-    const {x, y} = land.light, z = high(x, y) / 16;
-    carved(mesh, ...BEACON, (u, v, h) => [x + u / 16, y + v / 16, z - .05 + h / 16]), pool(pools, x, y, z + .1, 2.6, 0), shady.push([x, y, .3, 2.4]);
-  }
+  look.stand?.(tools, map), look.glass?.(tools, map);
   for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
-  return {mesh, small, detailed, pools, mouths, inside, at, ground: ground(map), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
+  return {mesh, small, detailed, pools, glass: tools.glass?.n ? tools.glass : null, mouths, inside, at, ground: ground(map, look.edge), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
 }
 // Puts something together from boxes, in sixteenths of a tile from its foot and turned `way`. The graphics card draws what each is made of.
 const MADE = {SLABS: 1, BRICK: 2, ROOF: 3, WINDOW: 4, METAL: 5, STRIP: 6, WOOD: 7, GLASS: 8, POSTER: 9};
@@ -606,8 +632,8 @@ function platform(mesh, x, y, z, way, side) {
   for (const u of [-6, 6]) block([u - .3, u + .3], [-.9, -.3], [18, 21], IRON, MADE.METAL);  // they hold the sign
 }
 // What holds a platform that's as high as a hanging train: legs, and a lift in the middle.
-function legs(mesh, x, y, z, way) {
-  const {box} = builder(mesh, x, y, z, way), low = -AIR - 3;
+function legs(mesh, x, y, z, way, high) {
+  const {box} = builder(mesh, x, y, z, way), low = -high - 3;
   for (const u of PROPS.flatMap(p => [-p, p])) box([u - 1.6, u + 1.6], [-2.2, 2.2], [low, -3], CONCRETE, MADE.SLABS);
   box([-3.4, 3.4], [-3, 3], [low, -3], LIGHT, MADE.GLASS, {whole: true});
 }
@@ -699,34 +725,36 @@ function shade({X, Y}, shady, things) {
 const pool = (mesh, x, y, z, r, wake) => mesh.quad(POOL, [[x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z]], {uv: [[-1, -1], [1, -1], [1, 1], [-1, 1]], wake});
 // A sprite one tile wide that looks the same from any side: its foot is in the middle of the tile, eight rows under where the sheet says.
 // People and sheep are drawn large on the map, to be seen at all. Next to a house of the same size they're about half that.
-const SMALL = /^(walker|sheep)/, PLANTS = {tree: [1, 0], 'tree-small': [.7, 0], bush: [1, 1], 'palm-0': [1.15, 3], 'palm-1': [1.05, 3], 'palm-2': [.85, 3]};
+const SMALL = /^(walker|sheep)/;
 function sprite(mesh, name, x, y, z, more) {
-  if (PLANTS[name]) return plant(mesh, PLANTS[name][0] * (.85 + dice(`${x} ${y} size`) * .4), PLANTS[name][1], x, y, z / 16, more);
+  const round = mesh.plants?.[name];  // the biome's own, see its train.js
+  if (round) return plant(mesh, round.size * (.85 + dice(`${x} ${y} size`) * .4), round, x, y, z / 16, more);
   const size = (SMALL.test(name) ? .5 : 1) / 16;
   const [sx, sy, w, h, , ay] = WHERE[name];
   mesh.stand(SHEET, [x, y, z / 16], [sx, sy, w, h], w * size, h * size, (h - ay - 8) * size, more);
 }
-// Something round, which the graphics card works out from a few balls: 0 a tree, 1 a bush, 2 a stone, 3 a palm. Each reaches so far aside and up.
-const REACH = [[.8, 1.5], [.56, .56], [.56, .56], [1.05, 1.5]];
-function plant(mesh, size, what, x, y, z, more) {
-  const [a, h] = REACH[what].map(v => v * size);
+// Something round, which the graphics card works out, by default from a few balls: `what` says which, and `reach` how far it gets aside and up.
+function plant(mesh, size, {what, reach}, x, y, z, more) {
+  const [a, h] = reach.map(v => v * size);
   mesh.quad(PLANT, [[x, y, z]], {aside: [[-a, -.08], [a, -.08], [a, h], [-a, h]], data: [size, dice(`${x} ${y}`), what, 0], ...more});
 }
 
 // The map's own things, a city at a time, with its data center apart as the lights of that change all the time.
 export function sorted(scene) {
   const sets = new Map();
-  for (const t of scene.things) { const key = `${t.group} ${t.name.startsWith('dc') ? 'dc' : ''}`; sets.has(key) ? sets.get(key).push(t) : sets.set(key, [t]); }
+  for (const t of scene.things) { const key = `${t.group} ${central(t.name) ? 'dc' : ''}`; sets.has(key) ? sets.get(key).push(t) : sets.set(key, [t]); }
   return sets;
 }
-// The houses among them. The map has them a pixel above the land, which would show from down here, so their walls go on into the ground.
-const LOWEST = /^low-|-base$|^dc(-hot)?$/, DEEP_IN = .15;
+// The houses among them. The map has them a pixel above the land, which would show from down here, so the walls of those that stand right on it go on
+// into the ground. Which those are is a fact about a sprite that shapes.js has from the biomes. The pattern stands in for it until it does.
+const grounded = shapes.grounded ?? (name => /^low-|-base$|^dc(-hot)?$/.test(name)), DEEP_IN = .15;
 export function houses(scene, all, far = false) {
   const mesh = new Mesh();
+  mesh.plants = biome(scene.site.land.biome).train.plants;
   for (const t of all) {
     const asleep = +(scene.dusk.get(t.group) > .5), name = asleep && t.dark || t.name, all = faces(name, far), z = (t.z ?? 0) / 16;
     if (!all) { if (WHERE[name][6] === 1) sprite(mesh, name, t.x + .5, t.y + .5, t.z ?? 0, {asleep}); continue; }
-    const wake = dice(`${t.x} ${t.y}`), sunk = LOWEST.test(name) ? DEEP_IN : 0;
+    const wake = dice(`${t.x} ${t.y}`), sunk = grounded(name) ? DEEP_IN : 0;
     for (const f of all) mesh.quad(SHEET, f.at.map(p => [t.x + p[0], t.y + p[1], z + (p[2] || -sunk)]), {uv: f.uv, wake, asleep, up: +f.up, data: f.slope === undefined ? NONE : f.high.map(h => [0, f.slope, h, 1])});
   }
   return mesh;
@@ -748,12 +776,12 @@ export function light(had, names, put) {
 // longer than all else a picture from a train needs, and only the cars near by show in it. So it's asked where they'll be a BEAT from now, and until
 // then they go straight there from where they were.
 export const BEAT = .25;
-const DRIVEN = new Set([...autos, ...BOATS]);
 export class Traffic {
   at(s, clock) {
     const now = s.clock;
     s.clock = clock, s.tick(0), s.clock = now;
-    return s.moving.filter(t => DRIVEN.has(t.art));
+    const {autos, afloat} = biome(s.site.land.biome).map, driven = new Set([...autos, ...afloat]);
+    return s.moving.filter(t => driven.has(t.art));
   }
   // Those that are `near(x, y, art)`, each to `show(art, x, y, z, way, ahead)`.
   each(s, near, show) {
