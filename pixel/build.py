@@ -24,12 +24,13 @@ import private  # noqa: E402, F401, and what makes one somebody's own
 import glass  # noqa: E402, F401, and the walls of a corner office
 import exit  # noqa: E402, F401, and the way out of each
 import isles  # noqa: E402, F401, and the palms of the archipelago
-import atlantis  # noqa: E402, F401, and the city under the sea
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
+OLD = len(ALL)  # what later biomes add is packed below all of these, which stay where they are: the train view looks a wall up by its place, so one that moves may differ by a dot
+import atlantis  # noqa: E402, F401, and the city under the sea
 
 WEB = os.path.join(os.path.dirname(HERE), "web")
-sheet, where = pack(ALL, 1024)
+sheet, where = pack([ALL[:OLD], ALL[OLD:]], 1024)
 out = io.BytesIO()
 sheet.save(out, "WEBP", lossless=True, exact=True, method=6)
 with open(WEB + "/img/atlas.webp", "wb") as f:

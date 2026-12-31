@@ -265,16 +265,19 @@ class Sprite:
         return Image.fromarray(rgb[t:ys.max() + 1, l:xs.max() + 1]), (int(W - l), int(up - t))
 
 
-def pack(sprites, width=512):
-    """One picture with every sprite in it, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]}"""
-    drawn = sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height)
-    where, x, y, row = {}, 1, 1, 0
-    for s, im, _ in drawn:
-        if x + im.width + 1 > width:
-            x, y, row = 1, y + row + 1, 0
-        where[s.name] = [x, y]
-        x, row = x + im.width + 1, max(row, im.height)
-    sheet = Image.new("RGBA", (width, y + row + 1))
+def pack(groups, width=512):
+    """One picture with every sprite in it, one group below the other, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]}"""
+    drawn, where, y = [], {}, 1
+    for sprites in groups:
+        x, row = 1, 0
+        for s, im, foot in sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height):
+            if x + im.width + 1 > width:
+                x, y, row = 1, y + row + 1, 0
+            where[s.name] = [x, y]
+            drawn.append((s, im, foot))
+            x, row = x + im.width + 1, max(row, im.height)
+        y += row + 1
+    sheet = Image.new("RGBA", (width, y))
     for s, im, (ax, ay) in drawn:
         sheet.paste(im, tuple(where[s.name]))
         where[s.name] += [im.width, im.height, ax, ay, *s.foot]
