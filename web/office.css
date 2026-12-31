@@ -144,6 +144,7 @@
 #zoom{position:absolute;left:14px;bottom:14px}
 #cast{position:absolute;right:14px;bottom:14px}
 #by-repo{position:absolute;right:168px;bottom:14px}
+#fly{position:absolute;right:328px;bottom:14px}
 #weather{position:absolute;left:166px;bottom:14px;width:190px}
 #weather.off{color:var(--soft)}
 #weather-on{position:absolute;left:363px;bottom:14px;width:38px;padding-inline:0;text-align:center}
@@ -299,11 +300,13 @@
 
 @media(max-width:1100px){
   #by-repo{right:14px;bottom:60px}
+  #fly{right:14px;bottom:106px}
   #weather{left:14px;bottom:60px}
   #weather-on{left:211px;bottom:60px}
 }
 /* Below the office instead of beside it */
 @media(max-width:820px){
+  #fly{top:64px;bottom:auto}  /* between the list's button and the search, as the picture is low */
   #office{flex-direction:column}
   .stage{flex:44}
   #drawer{flex:56 1 0;width:auto}
