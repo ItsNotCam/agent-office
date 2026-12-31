@@ -8,21 +8,38 @@ precision highp float;
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
 uniform float u_fog;
+uniform vec4 u_glass;  // how the window you look through colours all behind it, see Cabin.glass()
 `;
+// What the noise is made of: a number for each whole spot, looked up from a picture of them that repeats every so many, see NOISE.
+export const LATTICE = 256;
+const HASH = `float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`;
+export const DITHER = `float dots(vec2 p) { ivec2 q = ivec2(floor(p)) & 3, a = q & 1, b = q >> 1; return (float((a.x ^ a.y) * 8 + a.y * 4 + (b.x ^ b.y) * 2 + b.y) + .5) / 16.; }`;
 const COMMON = `
-float dots(vec2 p) { ivec2 q = ivec2(mod(floor(p), 4.)); int k = q.y * 4 + q.x; int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(b[k]) + .5) / 16.; }
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+${DITHER}
+${HASH}
+uniform sampler2D u_noise;
+vec2 soft(vec2 p) { vec2 i = floor(p), f = p - i; return i + f * f * (3. - 2. * f) + .5; }
+float noise(vec2 p) { return textureLod(u_noise, soft(p) / ${LATTICE}., 0.).r; }
 const vec3 STAGE = ${vec(STAGE)};
 // A colour in the light of the hour, of which only \`open\` gets to it, and of the lamp on the train.
 vec3 lit(vec3 c, vec3 p, float open) {
   vec3 d = p - u_eye;
-  float far = length(d), cone = smoothstep(.72, .97, dot(d, u_ahead) / max(far, .01)), beam = u_on.y * cone / (1. + far * far * .035);
   vec3 day = (c * u_tint + STAGE * (1. - u_tint)) * mix(.16, 1., open);
+  if (u_on.y == 0.) return min(vec3(1), day);
+  float far = length(d), cone = smoothstep(.72, .97, dot(d, u_ahead) / max(far, .01)), beam = u_on.y * cone / (1. + far * far * .035);
   return min(vec3(1), day + c * vec3(1., .86, .6) * beam);
 }
+vec3 behind(vec3 c) { return mix(c, u_glass.rgb, u_glass.a); }
 vec3 hazy(vec3 c, vec3 p, float most) { float d = distance(p, u_eye) * u_fog; return mix(c, u_sky, min(most, 1. - exp(-d * d))); }
 `;
+
+// All of the picture in one colour, for where the stencil lets it through.
+export const FLAT = [`#version 300 es
+void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0, 1); }`, `#version 300 es
+precision mediump float;
+uniform vec3 u_ink;
+out vec4 o;
+void main() { o = vec4(u_ink, 1); }`];
 
 export const GROUND = [`${HEAD}
 layout(location = 0) in vec3 a_at;
@@ -68,12 +85,12 @@ void main() {
       if (fine > .1 && min(fract(slab.x), fract(slab.y)) < .1) paved *= mix(1., .8, fine);
       c = mix(c, paved, s.a);
     }
-    float patches = noise(p * .9) * .75 + tuft * .15 + b * .1;
+    float patches = u_on.z > 0. ? noise(p * .9) * .75 + tuft * .15 + b * .1 : 1.;
     if (patches < u_on.z * 1.5 - .1 - s.a * .35) c = mix(vec3(.62, .7, .84), vec3(.93, .955, .985), clamp(floor(2.2 - bump * 5. + (clump - .5) * 2. + b * .6) / 3., 0., 1.));
     dark = step(.5, texture(u_shade, in_map).r + (tuft - .5) * .4) * step(0., in_map.x) * step(in_map.x, 1.) * step(0., in_map.y) * step(in_map.y, 1.);
   }
   c *= mix(vec3(1), mix(vec3(.52, .58, .74), vec3(.8), u_on.x), dark);
-  o = vec4(hazy(lit(c, v_at, 1.), v_at, 1.), 1);
+  o = vec4(behind(hazy(lit(c, v_at, 1.), v_at, 1.)), 1);
 }`];
 
 // Everything that stands on it. Its kinds are those of cabland.js.
@@ -110,7 +127,8 @@ uniform int u_many;
 out vec4 o;
 ${COMMON}
 const vec3 ROCKS[6] = vec3[6](vec3(.169, .173, .22), vec3(.227, .231, .282), vec3(.298, .302, .353), vec3(.376, .384, .431), vec3(.455, .463, .506), vec3(.545, .553, .584)), GRASS[4] = vec3[4](${list(GRASS)});
-float noise3(vec3 p) { float z = floor(p.z), f = fract(p.z); f = f * f * (3. - 2. * f); return mix(noise(p.xy + z * vec2(37., 17.)), noise(p.xy + (z + 1.) * vec2(37., 17.)), f); }
+float noise3(vec3 p) { float z = floor(p.z), f = p.z - z; vec2 two = textureLod(u_noise, (soft(p.xy) + z * vec2(37, 17)) / ${LATTICE}., 0.).rg; return mix(two.x, two.y, f * f * (3. - 2. * f)); }  // the layer over it is in the same spot of the picture
+bool snowy(vec2 p, float much) { return much > 0. && noise(p) < much; }
 const vec3 SNOW = vec3(.953, .969, .992);
 const vec3 LEAF[6] = vec3[6](vec3(.09, .2, .176), vec3(.133, .29, .204), vec3(.184, .392, .227), vec3(.267, .494, .243), vec3(.4, .616, .29), vec3(.557, .737, .357));
 float on(float at) { return clamp((u_on.x - at * .8) / .2, 0., 1.); }
@@ -121,7 +139,7 @@ void main() {
   float shine = 0.;
   if (kind == 0) {
     c = v_data.rgb, shine = v_data.a * max(u_on.x, .0), glow = c;
-    if (v_kind.w > .5 && v_data.a < .5 && noise(v_at.xy * 3.) < u_on.z * 1.4 - .3) c = mix(c, SNOW, .85);
+    if (v_kind.w > .5 && v_data.a < .5 && snowy(v_at.xy * 3., u_on.z * 1.4 - .3)) c = mix(c, SNOW, .85);
   } else if (kind == 1) {
     // A wall is slanted in its sprite. Taking it by whole spots of the wall itself keeps its edges and windows straight.
     ivec2 from = ivec2(v_uv);
@@ -137,7 +155,7 @@ void main() {
       if (v_data.x > .5 && c.r > .6) glow = vec3(1., .9, .63), shine = on(v_kind.y);
     }
     float up = solid ? v_kind.w : step(.55, v_part.y) * .6;
-    if (up > 0. && noise(v_at.xy * 4. + v_at.z * 5.) < (u_on.z * 1.5 - .15) * up) c = mix(c, SNOW, .85);
+    if (snowy(v_at.xy * 4. + v_at.z * 5., (u_on.z * 1.5 - .15) * up)) c = mix(c, SNOW, .85);
   } else if (kind == 2) {
     vec4 t = texelFetch(u_album, ivec2(v_uv), 0);
     if (t.a < .5) discard;
@@ -155,8 +173,7 @@ void main() {
     float v = abs(v_uv.x), along = mod(v_uv.y, .36), b = mix(dots(q), .5, smoothstep(3., 12., far)), grit = hash(q);
     open = v_data.x;
     c = mix(vec3(.231, .22, .255), vec3(.271, .255, .29), step(.6, grit + b * .3)) * (grit > .93 ? 1.35 : 1.);
-    bool snowy = noise(v_at.xy * 3.) < (u_on.z * 1.4 - .3) * step(.9, open);
-    if (snowy) c = mix(c, SNOW, .8);
+    if (snowy(v_at.xy * 3., (u_on.z * 1.4 - .3) * step(.9, open))) c = mix(c, SNOW, .8);
     if (v < .36 && along < .13) c = vec3(.392, .314, .247) * (mod(q.x, 5.) < 1. ? .85 : 1.) * (along < .025 ? .7 : 1.);
     if (v > .17 && v < .225) c = v < .185 ? vec3(.36, .37, .42) : vec3(.667, .69, .753);
   } else if (kind == 5) {
@@ -170,13 +187,13 @@ void main() {
     c = lit(c, v_at, open) + c * vec3(1.5, 1.05, .55) * warm;
     if (abs(lamp.x) < .07 && abs(lamp.y) < .035) c = vec3(1., .9, .63);
     o = vec4(hazy(c, v_at, 1. - open * .3), 1);
-    o.rgb = mix(c, o.rgb, open);
+    o.rgb = behind(mix(c, o.rgb, open));
     return;
   } else if (kind == 6) {
     vec3 q = floor(v_at * 20.) / 20.;
     float clump = noise3(q * 4.), blade = noise3(q * vec3(13., 13., 5.));
     c = clump + blade * .5 > 1.02 ? mix(vec3(.325, .251, .204), vec3(.427, .333, .251), step(.5, blade)) : GRASS[clamp(int(floor(clump * 2.6 + blade * 2.4 - .8)), 0, 3)];
-    if (noise(v_at.xy * .9) < u_on.z * 1.5 - .2) c = mix(c, SNOW, .8);
+    if (snowy(v_at.xy * .9, u_on.z * 1.5 - .2)) c = mix(c, SNOW, .8);
   } else if (kind == 7) {
     for (int k = 0; k < u_many; k++) {
       vec4 m = u_mouths[k];
@@ -234,7 +251,7 @@ void main() {
     }
     if (v_kind.z > .5) c = vec3(.133, .129, .184) + dot(c, vec3(.3, .59, .11)) * vec3(.56, .56, .6);
     if (!trunk && n.z * .7 + clump * .5 > 1.25 - u_on.z * 1.1) c = mix(vec3(.62, .7, .84), SNOW, step(.45, light));
-    o = vec4(hazy(lit(c, at, 1.), at, 1.), 1);
+    o = vec4(behind(hazy(lit(c, at, 1.), at, 1.)), 1);
     return;
   } else if (kind == 10) {
     // What people built, each in its own material. Its dots are as large as those of the ground, and fade out further off.
@@ -290,15 +307,15 @@ void main() {
       else if (length((p - vec2(.6, .68)) * vec2(.62, 1.)) < .13) c = vec3(.98, .82, .42);
       else if (p.y - .32 < .1 + .16 * noise(vec2(i.x * .5 + foot, 2.))) c *= .55;
     }
-    if (v_kind.w > .5 && noise(v_at.xy * 3.) < u_on.z * 1.4 - .3) c = mix(c, SNOW, .85);
+    if (v_kind.w > .5 && snowy(v_at.xy * 3., u_on.z * 1.4 - .3)) c = mix(c, SNOW, .85);
   } else {
     float r = 1. - length(v_uv), b = dots(v_at.xy * 14.), v = min(3., floor(r * 3.4 + b * .9));
     if (v < 1.) discard;
-    o = vec4(vec3(1., .72, .36) * v * .11 * on(v_kind.y) * exp(-far * far * u_fog * u_fog), 1);
+    o = vec4(vec3(1., .72, .36) * v * .11 * on(v_kind.y) * exp(-far * far * u_fog * u_fog) * (1. - u_glass.a), 1);
     return;
   }
   c = mix(lit(c, v_at, open), glow, clamp(shine, 0., 1.));
-  o = vec4(hazy(c, v_at, most), 1);
+  o = vec4(behind(hazy(c, v_at, most)), 1);
 }`];
 
 export const SKY = [`${HEAD}
@@ -317,12 +334,11 @@ ${COMMON}
 float puffs(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .28 + noise(p * 4.3 + 3.) * .17; }
 void main() {
   vec3 w = normalize(v_way);
-  float b = dots(gl_FragCoord.xy / 2.), up = max(0., w.z), round = atan(w.y, w.x);
+  float b = dots(gl_FragCoord.xy / 2.), up = max(0., w.z), dark = smoothstep(.45, .9, u_on.x) * (1. - u_air.x * .8), round = dark > 0. || w.z < .17 ? atan(w.y, w.x) : 0.;
   vec3 c = mix(u_sky, u_high, floor(pow(up, .6) * 9. + b) / 9.);
   // Stars, and the sun or the moon.
-  float dark = smoothstep(.45, .9, u_on.x) * (1. - u_air.x * .8);
   vec2 cell = floor(vec2(round * 60., w.z * 70.));
-  if (hash(cell) > .985 && up > .05) c += dark * (.35 + .5 * hash(cell + 3.)) * step(.2, hash(cell + floor(u_on.w * .7)));
+  if (dark > 0. && up > .05 && hash(cell) > .985) c += dark * (.35 + .5 * hash(cell + 3.)) * step(.2, hash(cell + floor(u_on.w * .7)));
   vec3 orb = normalize(vec3(-.55, .62, .42));
   float near = dot(w, orb);
   if (near > .9975 && u_air.y < .5) c = mix(mix(vec3(1., .97, .8), vec3(.87, .9, 1.) * (noise(w.xy * 90.) > .6 ? .84 : 1.), step(.5, u_on.x)), c, u_air.x * .6);
@@ -335,9 +351,10 @@ void main() {
     }
   }
   // Mountains far away, all the way round.
+  if (w.z > .17) { o = vec4(behind(c), 1); return; }
   float ridge = .035 + noise(vec2(round * 7. + 20., 1.)) * .1 + noise(vec2(round * 23. + 50., 5.)) * .03;
   if (w.z < ridge) { vec3 rock = mix(vec3(.36, .42, .54), vec3(.85, .89, .95), step(ridge - .022 + b * .01, w.z) * step(.095, ridge)); c = mix(rock * u_tint + STAGE * (1. - u_tint), u_sky, .62 + .38 * smoothstep(.03, -.01, w.z)); }
-  o = vec4(c, 1);
+  o = vec4(behind(c), 1);
 }`];
 
 // Dots of light and smoke, for meteors.
@@ -351,7 +368,14 @@ void main() { v_ink = a_ink; gl_Position = u_view * vec4(a_at.xyz, 1); gl_PointS
 in vec4 v_ink;
 out vec4 o;
 ${COMMON}
-void main() { if (v_ink.a < dots(gl_FragCoord.xy / 2.)) discard; o = vec4(v_ink.rgb, 1); }`];
+void main() { if (v_ink.a < dots(gl_FragCoord.xy / 2.)) discard; o = vec4(behind(v_ink.rgb), 1); }`];
+
+// Makes that picture. Green is what red is one layer up, see noise3().
+export const NOISE = [FLAT[0], `#version 300 es
+precision highp float;
+out vec4 o;
+${HASH}
+void main() { vec2 p = floor(gl_FragCoord.xy); o = vec4(hash(p), hash(mod(p + vec2(37, 17), ${LATTICE}.)), 0, 1); }`];
 
 // Rain and snow in a box around the train. Each drop is a line of two ends, and each flake a dot.
 export const FALL = [`${HEAD}
@@ -371,29 +395,10 @@ void main() {
 in float v_far;
 uniform vec4 u_ink;
 out vec4 o;
-void main() { if (v_far < .5) discard; o = vec4(u_ink.rgb * mix(vec3(.5), vec3(1), u_tint), u_ink.a); }`];
+void main() { if (v_far < .5) discard; o = vec4(mix(u_ink.rgb * mix(vec3(.5), vec3(1), u_tint), u_glass.rgb, u_glass.a), u_ink.a); }`];
 
-// All of the picture in one colour, for where the stencil lets it through.
-export const FLAT = [`#version 300 es
-void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0, 1); }`, `#version 300 es
-precision mediump float;
-uniform vec3 u_ink;
-out vec4 o;
-void main() { o = vec4(u_ink, 1); }`];
-
-// How far away things and the land are, and nothing else. What has holes in it is left out, and so is a mountain right by a tunnel's mouth, as
-// the spots behind those would never be drawn.
-export const DEEP_THINGS = [THINGS[0], `${HEAD}
-in vec3 v_at;
-in vec2 v_part;
-flat in vec4 v_kind;
-uniform vec4 u_mouths[8];
-uniform int u_many;
-void main() {
-  int kind = int(v_kind.x + .5);
-  if (kind == 2 || kind == 3 || kind == 8 || kind == 9 || kind == 1 && v_part != vec2(0)) discard;
-  if (kind == 7) for (int k = 0; k < u_many; k++) if (distance(v_at.xy, u_mouths[k].xy) < 2.) discard;
-}`], DEEP_GROUND = [GROUND[0], `${HEAD}
+// How far away the land is, and nothing else.
+export const DEEP_GROUND = [GROUND[0], `${HEAD}
 void main() {}`];
 
 // How far away each spot is, from white by your eyes to black, where only the sky is. Twice as far is always as much darker.

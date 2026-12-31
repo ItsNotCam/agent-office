@@ -5,7 +5,7 @@ import {glowing} from './daylight.js';
 import {CROPS, DIRT, PAVING, scatter} from './paint.js';
 import {faces} from './shapes.js';
 import {dice} from './traffic.js';
-import {MOUTH, portal} from './voxel.js';
+import {MOUTH, autos, portal} from './voxel.js';
 
 export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10};
 export const FLOATS = 15;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up
@@ -249,7 +249,7 @@ function ground({land, rail: {line}}) {
     const r = Math.min(cols - 1, l + BLOCK[0]), b = Math.min(rows - 1, t + BLOCK[1]), ends = [[l, t], [r, t], [r, b], [l, b]].map(([c, w]) => w * cols + c), x = (X[ends[0]] + X[ends[2]]) / 2, y = (Y[ends[0]] + Y[ends[2]]) / 2;
     const levels = COARSER.map(([off, a, d]) => {
       const from = i.length, cs = stops(l, r, a), rs = stops(t, b, d), at = (c, w) => w * cols + c;
-      for (let m = 1; m < rs.length; m++) for (let n = 1; n < cs.length; n++) { const [p, q, s, u] = [at(cs[n - 1], rs[m - 1]), at(cs[n], rs[m - 1]), at(cs[n], rs[m]), at(cs[n - 1], rs[m])]; i.push(p, q, s, p, s, u); }
+      for (let from = 1; from < cs.length; from += 10) for (let m = 1; m < rs.length; m++) for (let n = from; n < Math.min(from + 10, cs.length); n++) { const [p, q, s, u] = [at(cs[n - 1], rs[m - 1]), at(cs[n], rs[m - 1]), at(cs[n], rs[m]), at(cs[n - 1], rs[m])]; i.push(p, q, s, p, s, u); }
       const side = all => { for (let n = 1; n < all.length; n++) { const [p, q] = [all[n - 1], all[n]]; i.push(p, q, below(q), p, below(q), below(p)); } };
       side(cs.map(c => at(c, t))), side(cs.map(c => at(c, b))), side(rs.map(w => at(l, w))), side(rs.map(w => at(r, w)));
       return {off, from, many: i.length - from};
@@ -561,5 +561,29 @@ export function light(had, names, put) {
     const [x, y, w, h] = WHERE[name], image = new ImageData(w, h);
     new Uint32Array(image.data.buffer).set(on);
     put(x, y, image);
+  }
+}
+
+// The cars on the streets. The map works out where all of them are at once, along with its trains and what each looks like from above. That takes
+// longer than all else a picture from a train needs, and only the cars near by show in it. So it's asked where they'll be a BEAT from now, and until
+// then they go straight there from where they were.
+export const BEAT = .25;
+const DRIVEN = new Set(autos);
+export class Traffic {
+  at(s, clock) {
+    const now = s.clock;
+    s.clock = clock, s.tick(0), s.clock = now;
+    return s.moving.filter(t => DRIVEN.has(t.art));
+  }
+  // Those that are `near(x, y)`, each to `show(art, x, y, z, way)`.
+  each(s, near, show) {
+    const beat = Math.floor(s.clock / BEAT), f = s.clock / BEAT - beat;
+    if (this.s !== s || this.beat !== beat) Object.assign(this, {from: this.s === s && this.beat === beat - 1 ? this.to : this.at(s, beat * BEAT), to: this.at(s, (beat + 1) * BEAT), s, beat});
+    this.from.forEach((a, k) => {
+      if (!near(a.x, a.y)) return;
+      const b = this.to[k], turn = Math.atan2(Math.sin(b.way - a.way), Math.cos(b.way - a.way));
+      if (Math.abs(turn) > 1) { const {x, y, z, way} = f < .5 ? a : b; return show(a.art, x, y, z, way); }  // it turns back at the end of a street
+      show(a.art, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, a.way + turn * f);
+    });
   }
 }

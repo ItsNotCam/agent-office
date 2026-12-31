@@ -4,7 +4,7 @@ import {SIZE} from './atlas.js';
 import {Cabin} from './cabin.js';
 import * as land from './cabland.js';
 import {MOST as DOTTED, Meteors} from './cabmeteors.js';
-import {AWAY, DEEP_GROUND, DEEP_THINGS, DOTS, FALL, FLAT, GROUND, SKY, THINGS} from './cabshaders.js';
+import {AWAY, DEEP_GROUND, DOTS, FALL, FLAT, GROUND, LATTICE, NOISE, SKY, THINGS} from './cabshaders.js';
 import {$, calm} from './common.js';
 import * as daylight from './daylight.js';
 import {rng} from './ground.js';
@@ -34,9 +34,14 @@ function program(gl, [vertex, fragment]) {
   }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
-  const at = new Map();
+  const at = new Map(), noise = gl.getUniformLocation(p, 'u_noise');
+  if (noise) gl.useProgram(p), gl.uniform1i(noise, NOISY);
   return {p, at: name => { if (!at.has(name)) at.set(name, gl.getUniformLocation(p, name)); return at.get(name); }};
 }
+// Where each of these is, and how far it reaches, one after the other in memory.
+const where = all => ({n: all.length, ...Object.fromEntries(['x', 'y', 'r'].map(k => [k, Float64Array.from(all, p => p[k])]))});
+// The same for parts, and room for which of them to draw.
+const listed = parts => parts && {where: where(parts), count: 0, many: new Int32Array(parts.length), from: new Int32Array(parts.length)};
 // Corners with these many numbers each, on the card.
 function load(gl, v, i, sizes, often = false) {
   const vao = gl.createVertexArray(), all = [gl.createBuffer(), i && gl.createBuffer()], stride = sizes.reduce((a, b) => a + b) * 4;
@@ -48,17 +53,12 @@ function load(gl, v, i, sizes, often = false) {
   return {vao, spots: all[0], many: i?.length ?? 0, free() { gl.deleteVertexArray(vao); for (const b of all) if (b) gl.deleteBuffer(b); }};
 }
 const solid = (gl, mesh) => load(gl, mesh.v.subarray(0, mesh.n * land.FLOATS), new Uint32Array(mesh.i), [3, 2, 2, 4, 4]);
-// The same in parts, see parted(), and shown nearest first without those out of view.
-function inParts(gl, v, i, sizes) {
-  const {i: sorted, parts} = land.parted(v, sizes.reduce((a, b) => a + b), i);
-  return Object.assign(load(gl, v, sorted, sizes), {parts});
-}
 // In parts too, or as one, with the nearest faces of each first from every side, see ordered(). `every` is how many corners one side takes.
 const THING = [3, 2, 2, 4, 4];
 function sided(gl, mesh, parts, i = mesh.i) {
   const v = mesh.v.subarray(0, mesh.n * land.FLOATS), every = i.length;
-  if (!every) return Object.assign(solid(gl, mesh), {parts, every});
-  return Object.assign(load(gl, v, land.ordered(v, i, parts ? parts.flatMap(p => p.levels.map(l => [l.from, l.many])) : [[0, every]]), THING), {parts, every, many: every});
+  if (!every) return Object.assign(solid(gl, mesh), {parts, every, ...listed(parts)});
+  return Object.assign(load(gl, v, land.ordered(v, i, parts ? parts.flatMap(p => p.levels.map(l => [l.from, l.many])) : [[0, every]]), THING), {parts, every, many: every, ...listed(parts)});
 }
 function meshed(gl, mesh) {
   const {i, parts} = land.parted(mesh.v.subarray(0, mesh.n * land.FLOATS), land.FLOATS, mesh.i);
@@ -75,22 +75,38 @@ function picture(gl, from, smooth = false) {
   return t;
 }
 
+// What the shaders take their noise from. It stays on a unit of its own.
+const NOISY = 7;
+function grain(gl, none) {
+  const t = gl.createTexture(), frame = gl.createFramebuffer(), {p} = program(gl, NOISE);
+  gl.activeTexture(gl.TEXTURE0 + NOISY), gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, LATTICE, LATTICE);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.viewport(0, 0, LATTICE, LATTICE), gl.useProgram(p), gl.bindVertexArray(none), gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null), gl.bindFramebuffer(gl.FRAMEBUFFER, null), gl.deleteFramebuffer(frame), gl.deleteProgram(p), gl.activeTexture(gl.TEXTURE0);
+}
 function setUp(canvas) {
   const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'low-power'});
   if (!gl) return null;
   const r = rng('falling'), seeds = new Float32Array(1800 * 8);
   for (let k = 0; k < 1800; k++) { const at = [r(), r(), r()]; seeds.set([...at, 0, ...at, 1], k * 8); }
   const model = art => { const m = new land.Mesh(); land.carved(m, art.size, art.paint); return solid(gl, m); };
-  return {gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), deepThings: program(gl, DEEP_THINGS), deepGround: program(gl, DEEP_GROUND), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none: gl.createVertexArray(),
-    models: new Map([...Object.values(coaches), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null};
+  const none = gl.createVertexArray();
+  grain(gl, none);
+  return {gl, many: gl.getExtension('WEBGL_multi_draw'), cabin: new Cabin(gl, program, load), ground: program(gl, GROUND), things: program(gl, THINGS), sky: program(gl, SKY), fall: program(gl, FALL), dots: program(gl, DOTS), flat: program(gl, FLAT), away: program(gl, AWAY), deepGround: program(gl, DEEP_GROUND), sparks: load(gl, new Float32Array(DOTTED * 8), null, [4, 4], true), falls: load(gl, seeds, null, [4]), none,
+    models: new Map([...Object.values(coaches), ...autos].map(art => [art, model(art)])), sheet: picture(gl, sheet), lit: new Set(), lights: picture(gl, null), frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), deep: null,
+    order: new Float64Array(2048)};  // of what's drawn next, see draw()
 }
 
 // ---------- the land, and what's on it ----------
 
+const plain = name => name.replace(/^(dc-roof)-\d/, '$1');  // a fan on a roof turns by changing its name, which isn't worth making it all again for
+// Whether a city still looks as it did when these houses were made.
+const same = (had, s, all) => had?.names.length === all.length && all.every((t, k) => (t.name === had.names[k] || plain(t.name) === plain(had.names[k])) && (s.dusk.get(t.group) > .5) === had.asleep[k]);
 // The houses of a city as they are and as simpler ones, and where it is. A data center is simple as it is.
-function city(gl, s, all, key) {
+function city(gl, s, all) {
   const [near, plain] = all[0].name.startsWith('dc') ? [sided(gl, land.houses(s, all))] : [false, true].map(far => sided(gl, land.houses(s, all, far))), [l, r, t, b] = [[Math.min, 'x', 0], [Math.max, 'x', 3], [Math.min, 'y', 0], [Math.max, 'y', 3]].map(([f, k, more]) => f(...all.map(o => o[k])) + more);
-  return {key, near, plain: plain ?? near, x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2, free() { near.free(), plain?.free(); }};
+  return {names: all.map(t => t.name), asleep: all.map(t => s.dusk.get(t.group) > .5), near, plain: plain ?? near, x: (l + r) / 2, y: (t + b) / 2, r: Math.hypot(r - l, b - t) / 2, free() { near.free(), plain?.free(); }};
 }
 // Brings what's on the card up to date with the map on show. The land is only made again when it's another one.
 function settle(s) {
@@ -99,7 +115,7 @@ function settle(s) {
     for (const o of [on.ground, on.still, on.small, on.detailed, on.pools]) o?.free();
     for (const t of [on.streets, on.shade, on.album]) if (t) gl.deleteTexture(t);
     const made = land.build(map, on.names, s.things);
-    Object.assign(on, {land: map.land, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
+    Object.assign(on, {land: map.land, at: made.at, mouths: made.mouths, inside: made.inside, of: made.streets.of, ground: Object.assign(load(gl, made.ground.v, made.ground.i, [3, 3]), {parts: made.ground.parts, ...listed(made.ground.parts)}), still: meshed(gl, made.mesh), small: meshed(gl, made.small), detailed: sided(gl, made.detailed.mesh, made.detailed.parts), pools: solid(gl, made.pools),
       streets: picture(gl, made.streets.canvas, true), shade: picture(gl, made.shade, true), album: picture(gl, made.album), meteors: new Meteors(map)});
     made.streets.canvas.width = made.shade.width = made.album.width = 0;
   }
@@ -108,19 +124,26 @@ function settle(s) {
   if (on.scene !== s) on.sets = land.sorted(s);
   if (on.scene?.site !== s.site) { for (const o of on.cities.values()) o.free(); on.cities.clear(); }
   for (const [name, all] of on.sets) {
-    // A fan on a roof turns by changing its name, which isn't worth making it all again for.
-    const had = on.cities.get(name), key = all.map(t => `${t.name.replace(/^(dc-roof)-\d/, '$1')}${s.dusk.get(t.group) > .5 ? '-' : ''}`).join();
-    if (had?.key === key) continue;
+    const had = on.cities.get(name);
+    if (same(had, s, all)) continue;
     had?.free();
-    on.cities.set(name, city(gl, s, all, key));
+    on.cities.set(name, city(gl, s, all));
     gl.bindTexture(gl.TEXTURE_2D, card.lights);
     land.light(card.lit, new Set(all.map(t => t.name)), (x, y, image) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image));
   }
   for (const [name, o] of on.cities) if (!on.sets.has(name)) o.free(), on.cities.delete(name);
+  on.towns = {...where([...on.cities.values()]), all: [...on.cities.values()]};
   on.scene = s;
 }
 
 // ---------- each picture ----------
+
+// Moves the map on, but for where its trains and cars are. The view asks for those itself, see Traffic.
+function stir(s, dt) {
+  const {tick} = s;
+  s.tick = null, s.step(dt), s.tick = tick;
+  if ((on.eased += dt) > .5) s.ease(on.eased), on.eased = 0;  // only the lights of cities that fall asleep, which take a while
+}
 
 const mixed = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), dark = [21, 17, 29].map(v => v / 255);
 // Where the eyes are, and which way they look.
@@ -151,35 +174,51 @@ function draw(s, dt) {
   const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
   const thick = weather.fog, sky = shade(mixed(mixed([.80, .89, .94], [.60, .65, .72], grey), [.74, .77, .80], thick)), top = shade(mixed(mixed([.27, .53, .80], [.45, .51, .60], grey), [.68, .72, .77], thick));
   const haze = .0125 + weather.rain * .012 + weather.snow * .016 + thick * .075, deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
-  const use = ({p, at}) => {
+  const glass = card.cabin.glass(tint, deep), use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniformMatrix4fv(at('u_view'), false, view);
+    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
   const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
   // From above, what's in view is between two lines from the eyes. Looking up or down, it's a little more.
   const aim = Math.atan2(eye.go[1], eye.go[0]), half = Math.min(1.5, Math.atan(wide * 1.15 + .1)), [left, right] = [-1, 1].map(k => [-Math.sin(aim + k * half) * -k, Math.cos(aim + k * half) * -k]);
-  const [ex, ey] = eye.eye, off = p => Math.hypot(p.x - ex, p.y - ey) - p.r, inView = (x, y, r) => (x - ex) * left[0] + (y - ey) * left[1] > -r && (x - ex) * right[0] + (y - ey) * right[1] > -r;
+  const [ex, ey] = eye.eye, [lx, ly] = left, [rx, ry] = right, inView = (x, y, r) => (x - ex) * lx + (y - ey) * ly > -r && (x - ex) * rx + (y - ey) * ry > -r;
   // Where in its corners the order for this side of it begins. From within it's the way you look.
-  const side = (p, every = 0) => { const a = p.off > 0 ? Math.atan2(p.y - ey, p.x - ex) : aim; return every * ((Math.round(a / (2 * Math.PI) * land.WAYS) + land.WAYS) % land.WAYS); };
-  // Those in view and nearer than `most`, nearest first. `off` is how far away each begins.
-  const seen = (all, most) => {
-    const out = [];
-    for (const p of all) if (inView(p.x, p.y, p.r) && (p.off = off(p)) < most) out.push(p);
-    return out.sort((a, b) => a.off - b.off);
+  const side = (p, off, every) => { const a = off > 0 ? Math.atan2(p.y - ey, p.x - ex) : aim; return every * ((Math.round(a / (2 * Math.PI) * land.WAYS) + land.WAYS) % land.WAYS); };
+  const lost = 2.4 / haze, near = Math.max(1, 380 / H);  // nothing shows through this much haze. With fewer pixels, what's simpler can begin nearer
+  // Puts those in view and nearer than `most` in `order`, nearest first, and gives how many. This goes over a thousand parts for every picture, so
+  // it makes nothing new, and what's put in order is only a number for each: how far off it begins, and behind that which one it is.
+  let {order} = card;
+  const seen = ({n, x, y, r}, most) => {
+    let count = 0;
+    if (n > order.length) order = card.order = new Float64Array(n * 2);
+    for (let k = 0; k < n; k++) {
+      const dx = x[k] - ex, dy = y[k] - ey, reach = r[k];
+      if (dx * lx + dy * ly <= -reach || dx * rx + dy * ry <= -reach) continue;
+      const off = Math.sqrt(dx * dx + dy * dy) - reach;
+      if (off < most) order[count++] = Math.round((off + 2e4) * 256) * 65536 + k;
+    }
+    order.subarray(0, count).sort();
+    return count;
   };
-  const lost = 2.4 / haze;  // nothing shows through this much haze
+  const which = k => order[k] % 65536, begins = k => Math.floor(order[k] / 65536) / 256 - 2e4;
   // The parts of something to draw, each as simple as it may be from here, and what draws them.
-  const picked = (o, most = Infinity) => {
-    const all = seen(o.parts, most), level = all.map(p => p.levels.findLast(l => l.off <= Math.max(0, p.off)));
-    return {vao: o.vao, all, many: Int32Array.from(level, l => l.many), from: Int32Array.from(level, (l, k) => (l.from + side(all[k], o.every)) * 4)};
+  const pick = (o, most = Infinity) => {
+    const count = o.count = seen(o.where, most), {many, from} = o;
+    for (let k = 0; k < count; k++) {
+      const p = o.parts[which(k)], off = begins(k);
+      let n = p.levels.length - 1;
+      while (n && p.levels[n].off > off * near) n--;
+      many[k] = p.levels[n].many, from[k] = (p.levels[n].from + (o.every ? side(p, off, o.every) : 0)) * 4;
+    }
+    return o;
   };
-  const wander = ({vao, all, many, from}) => {
-    if (!all.length) return;
+  const wander = ({vao, count, many, from}) => {
+    if (!count) return;
     gl.bindVertexArray(vao);
-    if (card.many) card.many.multiDrawElementsWEBGL(gl.TRIANGLES, many, 0, gl.UNSIGNED_INT, from, 0, all.length);
-    else all.forEach((_, k) => gl.drawElements(gl.TRIANGLES, many[k], gl.UNSIGNED_INT, from[k]));
+    if (card.many) card.many.multiDrawElementsWEBGL(gl.TRIANGLES, many, 0, gl.UNSIGNED_INT, from, 0, count);
+    else for (let k = 0; k < count; k++) gl.drawElements(gl.TRIANGLES, many[k], gl.UNSIGNED_INT, from[k]);
   };
   gl.bindFramebuffer(gl.FRAMEBUFFER, card.frame);
   gl.viewport(0, 0, W * 2, H * 2);
@@ -194,31 +233,36 @@ function draw(s, dt) {
   count(), gl.depthRange(0, .01), card.cabin.draw(s, on, eye, dt, head => matrix({eye: head, ...seat}, wide, high), {tint, lamps, deep, slim: wide < .56});
   gl.depthRange(.01, 1);
 
-  const cities = seen(on.cities.values(), lost), [still, detailed, small, ground] = [picked(on.still, lost), picked(on.detailed, lost), picked(on.small, Math.min(SMALL, lost)), picked(on.ground)];
   let at;
   const place = (x, y, z, way, tilt = 0) => { gl.uniform4f(at('u_place'), x, y, z, way), gl.uniform1f(at('u_tilt'), tilt); };
   const mouths = () => { gl.uniform3fv(at('u_right'), eye.flat), gl.uniform1i(at('u_many'), on.mouths.length), on.mouths.length && gl.uniform4fv(at('u_mouths'), on.mouths.flat()), place(0, 0, 0, 0); };
   gl.disable(gl.STENCIL_TEST), gl.colorMask(false, false, false, false);
-  at = use(card.deepGround), wander(ground), at = use(card.deepThings), mouths(), wander(detailed);
+  at = use(card.deepGround), wander(pick(on.ground));
   gl.colorMask(true, true, true, true), count();
 
   at = use(card.things);
   [card.sheet, card.lights, on.album].forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k), gl.bindTexture(gl.TEXTURE_2D, t); });
   gl.uniform1i(at('u_sheet'), 0), gl.uniform1i(at('u_lights'), 1), gl.uniform1i(at('u_album'), 2);
-  mouths(), cities.forEach(o => { const m = o.off > PLAIN ? o.plain : o.near; show(m, side(o, m.every)); }), wander(still), wander(detailed), wander(small);
-  for (let n = 0; n < s.trains.many; n++) s.trains.coaches.forEach((art, k) => {
-    if (n === eye.n && !k) return;  // you're in this one
-    const p = on.at(s.trains.front(n) - k * s.trains.gap, .5);
-    if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z, p.way), show(card.models.get(art));
-  });
-  for (const t of s.moving) if (autos.includes(t.art) && Math.hypot(t.x - ex, t.y - ey) < SEEN && inView(t.x, t.y, .6)) place(t.x, t.y, t.z / 16, t.way), show(card.models.get(t.art));
+  mouths();
+  for (let k = 0, all = seen(on.towns, lost); k < all; k++) { const o = on.towns.all[which(k)], off = begins(k), m = off * near > PLAIN ? o.plain : o.near; show(m, side(o, off, m.every)); }
+  wander(pick(on.still, lost)); wander(pick(on.detailed, lost)); wander(pick(on.small, Math.min(SMALL, lost)));
+  for (let n = 0; n < s.trains.many; n++) {
+    const {coaches, gap} = s.trains, front = s.trains.front(n), reach = coaches.length / 2 * gap, middle = on.at(front - reach + gap / 2);
+    if (Math.hypot(middle.x - ex, middle.y - ey) > SEEN + reach) continue;  // most of them are somewhere else
+    coaches.forEach((art, k) => {
+      if (n === eye.n && !k) return;  // you're in this one
+      const p = on.at(front - k * gap, .5);
+      if (Math.hypot(p.x - ex, p.y - ey) < SEEN && inView(p.x, p.y, 1.2)) place(p.x, p.y, p.z, p.way), show(card.models.get(art));
+    });
+  }
+  on.traffic.each(s, (x, y) => Math.hypot(x - ex, y - ey) < SEEN && inView(x, y, 1), (art, x, y, z, way) => { place(x, y, z / 16, way), show(card.models.get(art)); });
   place(0, 0, 0, 0);
 
   at = use(card.ground);
   gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, on.streets);
   gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, on.shade);
   gl.uniform1i(at('u_streets'), 0), gl.uniform1i(at('u_shade'), 1), gl.uniform4fv(at('u_of'), on.of);
-  wander(ground);
+  wander(on.ground);
 
   at = use(card.sky);
   gl.depthMask(false);
@@ -250,12 +294,12 @@ function draw(s, dt) {
     gl.bindVertexArray(card.sparks.vao), gl.bindBuffer(gl.ARRAY_BUFFER, card.sparks.spots), gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots, 0, many * 8), gl.drawArrays(gl.POINTS, 0, many);
   }
   gl.bindVertexArray(null);
-  gl.depthRange(0, .01), card.cabin.pane(), gl.depthRange(0, 1);
+  gl.depthRange(0, .01), card.cabin.pane(deep), gl.depthRange(0, 1);
   if (debug() === 'overdraw') heatmap(card);
   if (on.told !== card.cabin.said) $('cab-said').textContent = on.told = card.cabin.said ?? '';
   // Drawn at twice the size, and every four of those make one pixel.
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, card.frame), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-  if (debug() !== 'depth') return void gl.blitFramebuffer(0, 0, W * 2, H * 2, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  if (debug() !== 'depth') return gl.blitFramebuffer(0, 0, W * 2, H * 2, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
   gl.viewport(0, 0, W, H), gl.disable(gl.DEPTH_TEST), gl.disable(gl.BLEND), gl.useProgram(card.away.p);
   gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, card.deep), gl.uniform1i(card.away.at('u_deep'), 0), gl.uniform2f(card.away.at('u_reach'), NEAR, FAR);
   gl.bindVertexArray(card.none), gl.drawArrays(gl.TRIANGLES, 0, 3), gl.bindVertexArray(null), gl.bindTexture(gl.TEXTURE_2D, null);
@@ -273,8 +317,10 @@ function heatmap({gl, flat, none}) {
 
 // ---------- getting on and off ----------
 
+// How large the view is on the page. That's only asked again once it has changed, as the page may have to be laid out to tell.
+const area = () => on.area ??= {w: $('cab').clientWidth, h: $('cab').clientHeight};
 function size() {
-  const {card, canvas} = on, {gl} = card, box = $('cab'), w = box.clientWidth, h = box.clientHeight, dot = dotted(h), [W, H] = [w, h].map(v => Math.max(2, Math.ceil(v / dot)));
+  const {card, canvas} = on, {gl} = card, {w, h} = area(), dot = dotted(h), [W, H] = [w, h].map(v => Math.max(2, Math.ceil(v / dot)));
   if (canvas.width === W && canvas.height === H && on.sized) return;
   on.sized = true;
   Object.assign(canvas, {width: W, height: H}), Object.assign(canvas.style, {width: `${W * dot}px`, height: `${H * dot}px`});
@@ -291,11 +337,11 @@ function tick(at) {
   if (!on) return;
   on.going = requestAnimationFrame(tick);
   const s = on.now(), {gl} = on.card;
-  if (!s?.trains || !$('cab').offsetParent || gl.isContextLost()) return void (on.last = at);  // the map is being made, or isn't on show
+  if (!s?.trains || !area().w || gl.isContextLost()) return void (on.last = at);  // the map is being made, or isn't on show
   if (!due('train', at, on.last)) return;
   const dt = Math.max(0, Math.min(.1, (at - on.last) / 1000));
   on.last = at;
-  during('train', () => { s.step(dt), s.ease(dt), drift(dt, s), settle(s), size(), draw(s, dt); }, gl);
+  during('train', () => { stir(s, dt), drift(dt, s), settle(s), size(), draw(s, dt); }, gl);
 }
 
 // Gets on train `n` of the map that `now()` gives. `names` has what each city is called. False where the browser can't draw it.
@@ -306,9 +352,10 @@ export function board(n, now, names) {
   try { card = setUp(canvas); } catch (e) { console.error(e); }
   if (!card) return false;
   box.prepend(canvas);
-  on = {train: n, now, names, card, canvas, cities: new Map(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, grey: +weather.gloomy, last: performance.now(), stop: new AbortController()};
+  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +weather.gloomy, last: performance.now(), stop: new AbortController()};
   box.hidden = false;
-  const {signal} = on.stop, mine = on;
+  const {signal} = on.stop, mine = on, watch = new ResizeObserver(() => { mine.area = null; });
+  watch.observe(box), signal.addEventListener('abort', () => watch.disconnect());
   box.addEventListener('pointerdown', e => {
     if (e.button) return;
     const {yaw, nod} = mine, reach = VIEW / box.clientHeight;

@@ -2,7 +2,8 @@
 import {markdown} from './markdown.js';
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const less = matchMedia('(prefers-reduced-motion:reduce)');  // asked once, as each time it's asked takes a while
+export const calm = () => less.matches;
 
 export const live = {chats: [], ver: null, detail: new Map(), draw() {}};  // detail: agent id -> recent actions and report
 

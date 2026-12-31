@@ -178,6 +178,19 @@ try {
       const one = s.moving.find(t => t.train !== undefined);  // pointing right at a coach finds its train
       if (one && s.train((s.left + (one.x - one.y) * 16) * s.zoom, (s.top + (one.x + one.y) * 8 - one.z - 5) * s.zoom) !== one.train) say(`${name}: a train can't be pointed at`);
     }
+    // From a train the cars are only worked out now and then, and go straight on in between. They're never far from where the map has them,
+    // but while one turns back at the end of a street, as it's on the other side of it at once.
+    const cars = new land.Traffic(), truth = new land.Traffic();
+    let astray = 0, driven = 0;
+    for (let k = 0; k < 90; k++) {
+      s.clock += k % 30 ? .07 : 41.3;  // a while on it all begins anew
+      const now = truth.at(s, s.clock), got = [];
+      cars.each(s, () => true, (art, x, y, z, way) => got.push({art, x, y, z, way}));
+      if (got.length !== now.length || got.some((c, n) => c.art !== now[n].art || ![c.x, c.y, c.z, c.way].every(Number.isFinite))) { say(`${name}: a car is lost from the train`); break; }
+      got.forEach((c, n) => { if (driven++, Math.cos(c.way - now[n].way) > 0) astray = Math.max(astray, Math.hypot(c.x - now[n].x, c.y - now[n].y)); });
+    }
+    if (n > 1 && !driven) say(`${name}: no cars from the train`);
+    if (astray > .3) say(`${name}: a car is ${astray.toFixed(2)} tiles from where the map has it`);
     if (s.train(-9999, -9999) !== undefined) say(`${name}: a train where there's none`);
     // From a train the land stays as it is, however the chats change, and it catches up once the map is back.
     const more = list.map((t, i) => i ? t : {...t, k: t.k + 1, states: [...t.states, 'working']});

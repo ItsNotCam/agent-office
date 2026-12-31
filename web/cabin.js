@@ -1,5 +1,6 @@
 // The inside of a train's cab, in 3D around you: the windscreen and its posts, the windows at the sides, and a desk with all that's on it.
 // Everything is in metres or so from where your head is: x to the front, y to the right and z up.
+import {DITHER} from './cabshaders.js';
 import {calm} from './common.js';
 import {STAGE} from './ground.js';
 import {dice} from './traffic.js';
@@ -29,11 +30,12 @@ precision highp float;
 in vec3 v_at, v_out, v_ink;
 in vec4 v_on;
 flat in vec2 v_kind;
-uniform sampler2D u_desk;
+uniform sampler2D u_desk, u_shine;
 uniform vec3 u_tint, u_sun;
+uniform vec4 u_glass;  // the light that slants over a window
 uniform vec4 u_light;  // how bright the sun is, the lamps in here, the lamps of a tunnel, and how much of the day gets in
 out vec4 o;
-float dots(vec2 p) { ivec2 q = ivec2(mod(floor(p), 4.)); int k = q.y * 4 + q.x; int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(b[k]) + .5) / 16.; }
+${DITHER}
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Whether the sun gets to this spot through a window.
 float sunny(vec3 p, vec3 n) {
@@ -49,15 +51,10 @@ float sunny(vec3 p, vec3 n) {
 void main() {
   int kind = int(v_kind.x + .5);
   float b = dots(gl_FragCoord.xy / 2.);
-  if (kind == 2) {  // glass, with the light slanting over it
-    float s = fract((v_on.x + v_on.y * .8) * 1.1);
-    float shine = s > .30 && s < .40 || s > .44 && s < .465 ? .1 : .012;
-    o = vec4(mix(vec3(.8, .9, 1.) * u_tint, vec3(1), .2), shine * u_light.w + .006);
-    return;
-  }
+  if (kind == 2) { o = u_glass; return; }
   vec3 n = normalize(v_out), c = v_ink;
   float glow = v_kind.y;
-  if (kind == 1) { vec4 t = texture(u_desk, v_on.xy / v_on.zw); c = t.rgb; glow = 1. - t.a; }
+  if (kind == 1) c = texture(u_desk, v_on.xy / v_on.zw).rgb, glow = texture(u_shine, v_on.xy / v_on.zw).r;
   else {
     vec2 q = floor(v_on.xy * 190.), to = min(v_on.xy, v_on.zw - v_on.xy);
     float edge = min(to.x, to.y);
@@ -87,14 +84,18 @@ void main() {
 
 const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a.reduce((s, v, k) => s + v * b[k], 0), long = a => Math.hypot(...a);
 const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d], mid = all => [0, 1, 2].map(k => all.reduce((s, p) => s + p[k], 0) / all.length);
+// How far your head moves as you turn it, see draw(): the corners of a box that it stays in.
+const HEADS = [-.06, .01].flatMap(x => [-.17, .17].flatMap(y => [-.01, .01].map(z => [x, y, z])));
 class Shape {
-  constructor() { this.v = [], this.i = [], this.up = 0; }  // `up` is how much higher all that follows goes
+  // `up` is how much higher all that follows goes. What's `still` leaves out the sides of its blocks that nobody can see.
+  constructor(still = false) { this.v = [], this.i = [], this.up = 0, this.still = still; }
   // Four corners from the bottom left round to the top left, that you see from `to`, or the other way than `from`.
-  side(four, ink, {from, to, kind = KIND.PLAIN, glow = 0} = {}) {
+  side(four, ink, {from, to, kind = KIND.PLAIN, glow = 0, shut = false} = {}) {
     let n = cross(sub(four[1], four[0]), sub(four[3], four[0]));
     if (!long(n)) n = cross(sub(four[2], four[1]), sub(four[3], four[1]));
     const at = mid(four);
     if (from ? dot(n, sub(at, from)) < 0 : dot(n, sub(to ?? [0, 0, 0], at)) < 0) n = n.map(v => -v);
+    if (shut && !HEADS.some(p => dot(n, sub(p, at)) > 0)) return;  // the back of a block, which can't be seen from any seat
     const size = long(n) || 1, w = Math.max(long(sub(four[1], four[0])), long(sub(four[2], four[3]))), h = Math.max(long(sub(four[3], four[0])), long(sub(four[2], four[1]))), c = typeof ink === 'string' ? rgb(ink) : ink, k = this.v.length / FLOATS;
     four.forEach((p, q) => this.v.push(p[0], p[1], p[2] + this.up, ...n.map(v => v / size), q === 1 || q === 2 ? w : 0, q > 1 ? h : 0, w, h, ...c, kind, glow));
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
@@ -102,10 +103,19 @@ class Shape {
   // A block by its four corners below and the four over them.
   block(low, high, ink, more = {}) {
     const from = mid([...low, ...high]);
+    more = {shut: this.still, ...more};
     for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; this.side([low[k], low[n], high[n], high[k]], ink, {from, ...more}); }
     this.side(high, more.top ?? ink, {from, ...more}), this.side(low, ink, {from, ...more});
   }
   box([x, y, z], [X, Y, Z], ink, more) { const four = h => [[x, y, h], [X, y, h], [X, Y, h], [x, Y, h]]; this.block(four(z), four(Z), ink, more); }
+  // Puts the nearest faces first, so that what they hide isn't worked out. A face is as far off as its furthest corner, as a wall reaches
+  // further than what hangs on it.
+  sort() {
+    const n = this.i.length / 6, far = Array.from({length: n}, (_, q) => Math.max(...[0, 1, 2, 5].map(c => { const k = this.i[q * 6 + c] * FLOATS; return Math.hypot(this.v[k], this.v[k + 1], this.v[k + 2]); })));
+    const at = [...far.keys()].sort((a, b) => far[a] - far[b]);
+    this.i = at.flatMap(q => this.i.slice(q * 6, q * 6 + 6));
+    return this;
+  }
   // A round thing that stands up.
   tube([x, y, z], r, h, ink, {sides = 10, top = ink, end = r} = {}) {
     const ring = (q, up) => Array.from({length: sides}, (_, k) => { const t = k / sides * 2 * Math.PI; return [x + Math.cos(t) * q, y + Math.sin(t) * q, z + up]; }), a = ring(r, 0), b = ring(end, h), from = [x, y, z + h / 2];
@@ -121,7 +131,7 @@ const lean = Math.hypot(LIP[0] - FOOT[0], LIP[1] - FOOT[1]), OUT = [-(LIP[1] - F
 const onDesk = (x, y, off = 0) => { const t = y / PH; return [LIP[0] + (FOOT[0] - LIP[0]) * t + OUT[0] * off, (x / PW * 2 - 1) * HALF, LIP[1] + (FOOT[1] - LIP[1]) * t + OUT[2] * off]; };
 
 function room() {
-  const s = new Shape(), both = f => { f(1), f(-1); };
+  const s = new Shape(true), both = f => { f(1), f(-1); };
   // The desk: a shelf under the windscreen, the front with the instruments, and a rounded edge over your knees.
   s.side([[LIP[0], -HALF, LIP[1]], [LIP[0], HALF, LIP[1]], [1.36, HALF, -.37], [1.36, -HALF, -.37]], DEEP, {to: [1, 0, 2]});
   s.side([onDesk(0, PH), onDesk(PW, PH), onDesk(PW, 0), onDesk(0, 0)], STEEL, {to: [0, 0, 1], kind: KIND.DESK});
@@ -179,20 +189,37 @@ function room() {
   for (let n = 0; n < 8; n++) { const y = .1 + n * .056, up = dice(`switch ${n}`) < .5; s.box([.7, y, .53], [.73, y + .026, .57], BLACK), s.box([.685, y + .007, up ? .55 : .527], [.715, y + .019, up ? .572 : .549], '#e6e3ee'), s.box([.703, y + .008, .588], [.72, y + .018, .598], up ? '#8fd672' : '#5b3a35', {glow: +up}); }
   // A visor to fold down against the sun.
   s.block([[.79, -.62, .455], [.79, -.1, .455], [.81, -.1, .455], [.81, -.62, .455]], [[.68, -.62, .575], [.68, -.1, .575], [.7, -.1, .585], [.7, -.62, .585]], BLACK);
-  return s;
+  return s.sort();
 }
 // The housings that the instruments sit in stand out from the desk. A narrow window has them closer together, and does without.
 function hoods() {
-  const s = new Shape();
+  const s = new Shape(true);
   const hood = (x, w, tall = PH - 6) => { const four = off => [onDesk(x - 3, 1, off), onDesk(x + w + 3, 1, off), onDesk(x + w + 3, 4, off), onDesk(x - 3, 4, off)]; s.block(four(-.002), four(.028), DEEP); for (const q of [x - 3, x + w]) { const f = off => [onDesk(q, 4, off), onDesk(q + 3, 4, off), onDesk(q + 3, tall, off), onDesk(q, tall, off)]; s.block(f(-.002), f(.012), DEEP); } };
   hood(240, 130, 58), hood(424, 100);
-  return s;
+  return s.sort();
 }
+// The windows. All of what's behind one is a little paler, which the shaders of the world outside see to, as painting that over it would be a second
+// time for most of the picture. Only the light that slants over the glass is here, cut out of it in stripes, as [from, to] of each `1 / SLANT`.
+const STRIPES = [[.3, .4], [.44, .465]], SLANT = 1.1;
 function glass() {
   const s = new Shape(), more = {kind: KIND.GLASS};
   s.side([[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]], '#ffffff', more);
   for (const k of [1, -1]) for (const [a, b] of [[BACK, POST[0]], [POST[1], .95]]) s.side([[a, k * .985, SILL], [b, k * .985, SILL], [b === .95 ? .74 : b, k * .985, TOP], [a, k * .985, TOP]], '#ffffff', more);
-  return s;
+  const v = [], i = [], along = p => (p[6] + p[7] * .8) * SLANT, corner = k => s.v.slice(k * FLOATS, k * FLOATS + FLOATS);
+  // What's left of a face past `at`, or before it.
+  const cut = (all, at, past) => all.flatMap((p, n) => {
+    const q = all[(n + 1) % all.length], a = (along(p) - at) * past, b = (along(q) - at) * past;
+    return [...a >= 0 ? [p] : [], ...a * b < 0 ? [p.map((w, k) => w + (q[k] - w) * a / (a - b))] : []];
+  });
+  for (let k = 0; k < s.i.length; k += 3) {
+    const face = s.i.slice(k, k + 3).map(corner), ends = face.map(along);
+    for (let n = Math.floor(Math.min(...ends)); n < Math.max(...ends); n++) for (const [from, to] of STRIPES) {
+      const left = cut(cut(face, n + from, 1), n + to, -1), at = v.length / FLOATS;
+      left.forEach(p => v.push(...p));
+      for (let c = 2; c < left.length; c++) i.push(at, at + c - 1, at + c);
+    }
+  }
+  return {v, i};
 }
 // A lever that stands out from the desk along x, and a wiper that lies along y from where it turns.
 function lever(ink, shine) {
@@ -225,13 +252,31 @@ function chart({rail, land: {track}, origin, size: [pw, ph], picture}, at, w, h)
   return {base, spot: d => { const p = at(d, 0), [x, y] = place(p.x, p.y, track(d)); return [Math.round(left + x * scale), Math.round(top + y * scale)]; }};
 }
 
+// The spot on a dial at x, y that a needle at `v` points to, `r` from its middle.
+const turned = (x, y, v, r) => { const a = Math.PI * (.75 + v * 1.5); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; };
+
+// A warning lamp, on or off, a button, of which it gives where, and a dot on the map.
+function sign(c, kind, x, lit) {
+  const [ink, ...rows] = SIGNS[kind], y = 58;
+  c.fillStyle = '#22212c', c.fillRect(x, y, 13, 12), c.fillStyle = lit ? '#33303a' : '#1b1a26', c.fillRect(x + 1, y + 1, 11, 10), c.fillStyle = lit ? ink : '#4a4957';
+  rows.forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '1') c.fillRect(x + 3 + i, y + 2 + j, 1, 1); });
+}
+function button(c, k, lit) {
+  const hue = ['#e0735a', '#ffc765', '#8fd672', '#7fd6bd', '#8fc7ff', '#efe7d9'][Math.floor(dice(`button ${k}`) * 6)], x = 85 + k % 5 * 10, y = 15 + (k > 4) * 11;
+  c.fillStyle = '#22212c', c.fillRect(x, y, 9, 9), c.globalAlpha = lit ? 1 : .35, c.fillStyle = hue, c.fillRect(x + 1, y + 1, 7, 6), c.globalAlpha = 1, c.fillStyle = lit ? '#fff' : '#75798a', c.fillRect(x + 2, y + 1, 3, 1);
+  return [x + 1, y + 1];
+}
+function mark(c, [a, b], x, y, r, ink) { c.fillStyle = '#0f0d16', c.fillRect(x + a - r - 1, y + b - r - 1, 2 * r + 3, 2 * r + 3), c.fillStyle = ink, c.fillRect(x + a - r, y + b - r, 2 * r + 1, 2 * r + 1); }
+
 export class Cabin {
   constructor(gl, program, load) {
     const put = s => load(gl, new Float32Array(s.v), new Uint32Array(s.i), SIZES);
-    Object.assign(this, {gl, program: program(gl, SHADERS), room: put(room()), hoods: put(hoods()), glass: put(glass()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, told: '', page: gl.createTexture()});
+    Object.assign(this, {gl, program: program(gl, SHADERS), room: put(room()), hoods: put(hoods()), stripes: put(glass()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
     this.canvas = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), this.c = this.canvas.getContext('2d', {willReadFrequently: true});
-    gl.bindTexture(gl.TEXTURE_2D, this.page), gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, PW, PH);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    for (const [t, kind] of [[this.page, gl.RGBA8], [this.shine, gl.R8]]) {
+      gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, kind, PW, PH);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
   }
   // Draws it all. `on` is the ride, `eye` where it is and `view(eyes)` how that looks from a spot in here. `slim` is for a narrow window.
   draw(s, on, eye, dt, view, {tint, lamps, deep, slim}) {
@@ -247,93 +292,112 @@ export class Cabin {
     this.sun += (!dug - this.sun) * Math.min(1, dt * 7);  // none gets into a tunnel
     const night = Math.max(lamps, deep), pass = dug ? Math.exp(-(((eye.dug % 1.6) - .8) ** 2) * 9) : 0;
     gl.uniform4f(at('u_light'), this.sun * (1 - lamps * .8) * Math.max(0, 1 - weather.cloud * 1.15) * (1 - weather.fog), .25 + night * .75, pass, 1 - deep * .85);
-    gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, this.page), gl.uniform1i(at('u_desk'), 0);
+    gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, this.page), gl.uniform1i(at('u_desk'), 0), gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, this.shine), gl.uniform1i(at('u_shine'), 1);
     const show = (o, turn = [1, 0, 0, 0, 1, 0, 0, 0, 1], place = [0, 0, 0]) => { gl.uniformMatrix3fv(at('u_turn'), false, turn), gl.uniform3fv(at('u_place'), place), gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, 0); };
     gl.disable(gl.BLEND), gl.depthMask(true);
-    show(this.room);
+    // What's nearer comes first, as it hides the rest.
     // A lever swings up and down the desk: columns are where its own x, y and z go.
     if (!slim) show(this.hoods), [[384, Math.max(0, push)], [403, this.press]].forEach(([x, on], k) => {
       const a = Math.atan2(OUT[2], OUT[0]) + .45 - on * .95, [q, r] = [Math.cos(a), Math.sin(a)];
       show(this.levers[k], [q, 0, r, 0, 1, 0, -r, 0, q], onDesk(x, 38));
     });
+    show(this.room);
     // The wipers rest along the bottom of the windscreen until something falls. That leans back as it goes up.
     const swing = .07 + (1 - Math.cos(this.wipe)) / 2 * 1.75, [q, r] = [Math.cos(swing), Math.sin(swing)], [a, b] = [-.369, .929];
     for (const y of [-.72, .02]) show(this.wiper, [b, 0, -a, a * r, q, b * r, a * q, -r, b * q], [1.315, y, -.335]);
     gl.bindVertexArray(null);
   }
-  // The glass, once there's something behind it. The rest of what it needs is still as it was for the cab.
-  pane() {
-    const {gl, glass} = this, {p, at} = this.program;
-    gl.useProgram(p), gl.uniformMatrix3fv(at('u_turn'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]), gl.uniform3f(at('u_place'), 0, 0, 0);
+  // How a window colours what's behind it: its own colour, and how much of that. `deep` is how far into a tunnel it is.
+  glass(tint, deep) { return this.pale = [...[.8, .9, 1].map((v, k) => v * tint[k] * .8 + .2), .012 * (1 - deep * .85) + .006]; }
+  // The light on the windows, once there's something behind them. The rest of what it needs is still as it was for the cab.
+  pane(deep) {
+    const {gl, stripes} = this, {p, at} = this.program, [r, g, b, a] = this.pale;
+    gl.useProgram(p), gl.uniformMatrix3fv(at('u_turn'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]), gl.uniform3f(at('u_place'), 0, 0, 0), gl.uniform4f(at('u_glass'), r, g, b, .088 * (1 - deep * .85) / (1 - a));
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
-    gl.bindVertexArray(glass.vao), gl.drawElements(gl.TRIANGLES, glass.many, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(stripes.vao), gl.drawElements(gl.TRIANGLES, stripes.many, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null), gl.disable(gl.BLEND), gl.depthMask(true);
   }
-  // What's on the desk, as a picture. What gives light is see-through by as much, which the drawing above goes by.
+  // What's on the desk, as a picture. It's only painted again when something on it looks different, on top of what never changes, see desk().
   paint(s, on, eye, leg, {push, wet, lamps, dug, slim}) {
-    const {c} = this, box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }, say = (text, x, y, ink, side = 'left') => { c.fillStyle = ink, c.textAlign = side, c.fillText(text, Math.round(x), Math.round(y)); }, shiny = [];
-    c.setTransform(1, 0, 0, 1, 0, 0), c.font = '10px "Office Pixel",system-ui,sans-serif', c.textBaseline = 'alphabetic';
+    const {picture, rail} = s.site, size = slim ? [58, 52] : [96, 60];
+    if (this.map?.of !== picture || this.map.w !== size[0]) this.map = {...chart(s.site, on.at, ...size), of: picture, w: size[0]}, this.shown = this.base = null;
+    const {spot} = this.map, stop = leg.stopped ? leg.from : leg.to, name = on.names.get(stop.key) ?? '', kmh = Math.round(on.pace * 45), lit = lamps > .1;
+    if (this.bound !== stop) this.bound = stop, this.whole = leg.left;
+    // The other trains are dots on the map that move every other second or so, and which buttons shine changes even less, so twice a second will do.
+    if (this.slow?.of !== picture || Math.abs(s.clock - this.slow.at) > .5) this.slow = {of: picture, at: s.clock, trains: Array.from({length: s.trains.many}, (_, n) => n === eye.n ? null : spot(s.trains.front(n))), buttons: slim ? [] : Array.from({length: 10}, (_, k) => dice(`lit ${k} ${Math.floor(s.clock / 7 + dice(`${k}`))}`) < .45)};
+    const {trains, buttons} = this.slow;
+    const [a, b] = spot(eye.d), [p, q] = spot(eye.d + 3), done = leg.stopped ? 1 : Math.max(0, Math.min(1, 1 - leg.left / Math.max(1, this.whole))), bar = Math.round(((slim ? 88 : 126) - 12) * done / 3) * 3, left = clock(leg.left), press = slim ? 0 : Math.round(this.press * 80) / 80;
+    const state = {doors: leg.stopped && leg.left > .8, lights: lit || dug, tunnel: dug, wipers: wet, power: push > .12, brake: push < -.12};
+    const key = [kmh, press, name, leg.stopped, left, bar, a, b, p, q, lit, ...Object.values(state), ...buttons, ...trains, document.fonts?.status].join();
+    if (key === this.shown) return;
+    this.shown = key;
+
+    const {c} = this, [dx, dy, R] = slim ? [222, 34, 18] : [204, 37, 27], [sx, sw] = slim ? [247, 88] : [242, 126], sy = 8, sh = 40, [mx, my, mw, mh] = slim ? [340, 8, 58, 52] : [426, 8, 96, 60];
+    const box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }, say = (text, x, y, ink, side = 'left') => { c.fillStyle = ink, c.textAlign = side, c.fillText(text, Math.round(x), Math.round(y)); }, shiny = [];
+    // Each dial has a needle at `v`, from 0 to 1.
+    const dial = (x, y, R, v) => {
+      for (let k = -3; k < R - 5; k++) { const [p, q] = turned(x, y, v, k); box(k > R - 10 ? '#ffce78' : '#ffab2e', p - 1, q - 1, k > R - 10 ? 1 : 2, 2); }
+      box('#75798a', x - 2, y - 2, 4, 4), box('#a9a3b0', x - 2, y - 2, 2, 2);
+      for (let j = -R; j < R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)); shiny.push([x - w, y + j, 2 * w, 1, .72]); }
+    };
+    this.base ??= this.desk(rail, {slim, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh});
+    c.setTransform(1, 0, 0, 1, 0, 0), c.font = '10px "Office Pixel",system-ui,sans-serif', c.textBaseline = 'alphabetic', c.drawImage(this.base, 0, 0);
+    if (!slim) dial(158, 26, 13, press), box(lit ? '#8fc7ff' : '#565969', 153, 53, 11, 6);
+    dial(dx, dy, R, Math.min(1, kmh / 140)), say(`${kmh}`, dx, dy + R - 3, '#efe7d9', 'center');
+
+    // Where it's going, and how far along it is.
+    c.save(), c.beginPath(), c.rect(sx, sy, sw - 4, sh), c.clip();
+    say(leg.stopped ? slim ? 'AT' : 'NOW AT' : slim ? 'NEXT' : 'NEXT STOP', sx + 6, sy + 13, '#64b5a4'), say(name, sx + 6, sy + 27, '#fff1c4');
+    c.restore();
+    box('#10292f', sx + sw - 34, sy + 3, 32, 12), say(left, sx + sw - 6, sy + 13, '#64b5a4', 'right');
+    box('#1d474c', sx + 6, sy + sh - 7, sw - 12, 3), box('#64b5a4', sx + 6, sy + sh - 7, bar, 3);
+    shiny.push([sx, sy, sw, sh, .92]);
+
+    // The warning lamps under it that are on, and the buttons at the left that are lit.
+    const wide = Math.floor(sw / 6);
+    Object.keys(SIGNS).forEach((kind, k) => { if (state[kind]) { const x = sx + k * wide + ((wide - 13) >> 1); sign(c, kind, x, true), shiny.push([x + 1, 59, 11, 10, 1]); } });
+    buttons.forEach((lit, k) => { if (lit) shiny.push([...button(c, k, true), 7, 6, 1]); });
+
+    // The station it goes to on the map, the trains, and you.
+    mark(c, spot(stop.at), mx, my, 1, '#ffab2e');
+    for (const at of trains) if (at) mark(c, at, mx, my, 0, '#fff');
+    const way = Math.atan2(q - b, p - a), tip = (r, turn) => [mx + a + Math.cos(way + turn) * r, my + b + Math.sin(way + turn) * r];
+    for (const [r, ink] of [[7, '#0f0d16'], [5, '#ff6b4a']]) c.fillStyle = ink, c.beginPath(), c.moveTo(...tip(r, 0)), c.lineTo(...tip(r, 2.4)), c.lineTo(...tip(r, -2.4)), c.fill();
+    shiny.push([mx, my, mw, mh, .9]);
+
+    // How much each spot shines is a picture of its own, as that changes much less. Reading back the first one to add it takes longer than painting it.
+    const {gl} = this, lights = shiny.join();
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true), gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, this.page), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.canvas), gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (lights !== this.lights) {
+      const all = new Uint8Array(PW * PH);
+      for (const [x, y, w, h, much] of shiny) for (let j = Math.max(0, y); j < Math.min(PH, y + h); j++) all.fill(255 - Math.floor(255 * (1 - much)), (PH - 1 - j) * PW + x, (PH - 1 - j) * PW + x + w);
+      this.lights = lights, gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1), gl.bindTexture(gl.TEXTURE_2D, this.shine), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PW, PH, gl.RED, gl.UNSIGNED_BYTE, all), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+    this.said = `${leg.stopped ? 'Now at' : 'Next stop'} ${name}`;
+  }
+  // What on the desk always looks the same: its plates and vents, the dials without their needles, the slots of the levers and the map.
+  desk(rail, {slim, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {
+    const all = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), c = all.getContext('2d', {willReadFrequently: true}), box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     box('#686c82', 0, 0, PW, PH), box('#8b90a6', 0, 0, PW, 1), box('#4d5064', 0, PH - 5, PW, 5);
     for (let k = 0; k < PW; k += 100) box('#4d5064', k, 0, 1, PH), box('#7c8098', k + 1, 0, 1, PH);
     const screw = (x, y) => { box('#3b3d4d', x - 1, y - 1, 4, 4), box('#c9ccd8', x, y, 2, 2), box('#75798a', x + 1, y + 1, 1, 1); };
     const plate = (x, y, w, h) => { box('#33343f', x - 1, y - 1, w + 2, h + 2), box('#4a4c5e', x, y, w, h), box('#5e6176', x, y, w, 1); for (const [p, q] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]]) screw(p, q); };
     const vent = (x, y, w, n) => { for (let k = 0; k < n; k++) box('#22212c', x, y + k * 5, w, 3), box('#8b90a6', x, y + k * 5 + 3, w, 1); };
-    // Each dial has a needle at `v`, from 0 to 1, and gets red after `most`.
-    const dial = (x, y, R, v, most, marks) => {
+    // A dial gets red after `most`.
+    const dial = (x, y, R, most, marks) => {
       for (const [ink, r] of [['#22212c', R + 4], ['#a6abbe', R + 3], ['#22212c', R + 1], ['#1b1a26', R]]) c.fillStyle = ink, c.beginPath(), c.arc(x, y, r, 0, 7), c.fill();
-      const spot = (v, r) => { const a = Math.PI * (.75 + v * 1.5); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; };
-      for (let k = 0; k <= marks; k++) for (let n = 0; n < (k % 2 ? 1 : 3); n++) { const [p, q] = spot(k / marks, R - 3 - n); box(k / marks > most ? '#e0735a' : '#c9c4d0', p - .5, q - .5, 1, 1); }
-      for (let k = -3; k < R - 5; k++) { const [p, q] = spot(v, k); box(k > R - 10 ? '#ffce78' : '#ffab2e', p - 1, q - 1, k > R - 10 ? 1 : 2, 2); }
-      box('#75798a', x - 2, y - 2, 4, 4), box('#a9a3b0', x - 2, y - 2, 2, 2);
-      for (let j = -R; j < R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)); shiny.push([x - w, y + j, 2 * w, 1, .72]); }
+      for (let k = 0; k <= marks; k++) for (let n = 0; n < (k % 2 ? 1 : 3); n++) { const [p, q] = turned(x, y, k / marks, R - 3 - n); box(k / marks > most ? '#e0735a' : '#c9c4d0', p - .5, q - .5, 1, 1); }
     };
-    const [dx, dy, R] = slim ? [222, 34, 18] : [204, 37, 27], [sx, sw] = slim ? [247, 88] : [242, 126], sy = 8, sh = 40, [mx, mw, mh] = slim ? [340, 58, 52] : [426, 96, 60], kmh = Math.round(on.pace * 45);
-    if (!slim) plate(76, 9, 66, 34), vent(78, 50, 62, 4), vent(20, 14, 44, 11), vent(538, 14, 44, 11), dial(158, 26, 13, this.press, .8, 8), box('#33343f', 150, 50, 17, 22), box(lamps > .1 ? '#8fc7ff' : '#565969', 153, 53, 11, 6), box('#c24a3b', 153, 63, 11, 6);
-    dial(dx, dy, R, Math.min(1, kmh / 140), .8, 14), say(`${kmh}`, dx, dy + R - 3, '#efe7d9', 'center');
-
-    // Where it's going, and how far along it is.
-    const stop = leg.stopped ? leg.from : leg.to, name = on.names.get(stop.key) ?? '';
-    if (this.bound !== stop) this.bound = stop, this.whole = leg.left;
+    if (!slim) plate(76, 9, 66, 34), vent(78, 50, 62, 4), vent(20, 14, 44, 11), vent(538, 14, 44, 11), dial(158, 26, 13, .8, 8), box('#33343f', 150, 50, 17, 22), box('#c24a3b', 153, 63, 11, 6);
+    dial(dx, dy, R, .8, 14);
     box('#22212c', sx - 3, sy - 3, sw + 6, sh + 6), box('#10292f', sx, sy, sw, sh);
     for (let k = 1; k < sh; k += 3) box('#0d2329', sx, sy + k, sw, 1);
-    c.save(), c.beginPath(), c.rect(sx, sy, sw - 4, sh), c.clip();
-    say(leg.stopped ? slim ? 'AT' : 'NOW AT' : slim ? 'NEXT' : 'NEXT STOP', sx + 6, sy + 13, '#64b5a4'), say(name, sx + 6, sy + 27, '#fff1c4');
-    c.restore();
-    box('#10292f', sx + sw - 34, sy + 3, 32, 12), say(clock(leg.left), sx + sw - 6, sy + 13, '#64b5a4', 'right');
-    box('#1d474c', sx + 6, sy + sh - 7, sw - 12, 3), box('#64b5a4', sx + 6, sy + sh - 7, (sw - 12) * Math.max(0, Math.min(1, leg.stopped ? 1 : 1 - leg.left / Math.max(1, this.whole))), 3);
-    shiny.push([sx, sy, sw, sh, .92]);
-
-    // The warning lamps under it, two rows of buttons at the left, and the slots of the levers.
-    const state = {doors: leg.stopped && leg.left > .8, lights: lamps > .1 || dug, tunnel: dug, wipers: wet, power: push > .12, brake: push < -.12}, wide = Math.floor(sw / 6);
-    Object.entries(SIGNS).forEach(([kind, [ink, ...rows]], k) => {
-      const x = sx + k * wide + ((wide - 13) >> 1), y = 58, lit = state[kind];
-      box('#22212c', x, y, 13, 12), box(lit ? '#33303a' : '#1b1a26', x + 1, y + 1, 11, 10), c.fillStyle = lit ? ink : '#4a4957';
-      rows.forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '1') c.fillRect(x + 3 + i, y + 2 + j, 1, 1); });
-      if (lit) shiny.push([x + 1, y + 1, 11, 10, 1]);
-    });
-    if (!slim) {
-      for (let k = 0; k < 10; k++) {
-        const hue = ['#e0735a', '#ffc765', '#8fd672', '#7fd6bd', '#8fc7ff', '#efe7d9'][Math.floor(dice(`button ${k}`) * 6)], lit = dice(`lit ${k} ${Math.floor(s.clock / 7 + dice(`${k}`))}`) < .45, x = 85 + k % 5 * 10, y = 15 + (k > 4) * 11;
-        box('#22212c', x, y, 9, 9), c.globalAlpha = lit ? 1 : .35, box(hue, x + 1, y + 1, 7, 6), c.globalAlpha = 1, box(lit ? '#fff' : '#75798a', x + 2, y + 1, 3, 1);
-        if (lit) shiny.push([x + 1, y + 1, 7, 6, 1]);
-      }
-      for (const x of [384, 403]) { box('#33343f', x - 5, 5, 10, 66), box('#15141c', x - 2, 8, 4, 60); for (let n = 0; n < 7; n++) box('#c9ccd8', x - 9, 10 + n * 9, 3, 1); }
-    }
-
-    // The map, with the stations, the trains, and you.
-    const {picture} = s.site, my = 8, dot = ([a, b], r, ink) => { box('#0f0d16', mx + a - r - 1, my + b - r - 1, 2 * r + 3, 2 * r + 3), box(ink, mx + a - r, my + b - r, 2 * r + 1, 2 * r + 1); };
-    if (this.map?.of !== picture || this.map.w !== mw) this.map = {...chart(s.site, on.at, mw, mh), of: picture, w: mw};
-    const {base, spot} = this.map;
-    box('#22212c', mx - 3, my - 3, mw + 6, mh + 6), c.drawImage(base, mx, my);
-    for (const t of s.site.rail.stops) dot(spot(t.at), 1, t === stop ? '#ffab2e' : '#64b5a4');
-    for (let n = 0; n < s.trains.many; n++) if (n !== eye.n) dot(spot(s.trains.front(n)), 0, '#fff');
-    const [a, b] = spot(eye.d), [p, q] = spot(eye.d + 3), way = Math.atan2(q - b, p - a), tip = (r, turn) => [mx + a + Math.cos(way + turn) * r, my + b + Math.sin(way + turn) * r];
-    for (const [r, ink] of [[7, '#0f0d16'], [5, '#ff6b4a']]) c.fillStyle = ink, c.beginPath(), c.moveTo(...tip(r, 0)), c.lineTo(...tip(r, 2.4)), c.lineTo(...tip(r, -2.4)), c.fill();
-    shiny.push([mx, my, mw, mh, .9]);
-
-    const image = c.getImageData(0, 0, PW, PH), {data} = image, {gl} = this;
-    for (const [x, y, w, h, much] of shiny) for (let j = Math.max(0, Math.floor(y)); j < Math.min(PH, y + h); j++) for (let i = Math.max(0, Math.floor(x)); i < Math.min(PW, x + w); i++) data[(j * PW + i) * 4 + 3] = 255 * (1 - much);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true), gl.bindTexture(gl.TEXTURE_2D, this.page), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image), gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    this.said = `${leg.stopped ? 'Now at' : 'Next stop'} ${name}`;
+    if (!slim) for (const x of [384, 403]) { box('#33343f', x - 5, 5, 10, 66), box('#15141c', x - 2, 8, 4, 60); for (let n = 0; n < 7; n++) box('#c9ccd8', x - 9, 10 + n * 9, 3, 1); }
+    box('#22212c', mx - 3, my - 3, mw + 6, mh + 6), c.drawImage(this.map.base, mx, my);
+    for (const t of rail.stops) mark(c, this.map.spot(t.at), mx, my, 1, '#64b5a4');
+    const wide = Math.floor(sw / 6);
+    Object.keys(SIGNS).forEach((kind, k) => sign(c, kind, sx + k * wide + ((wide - 13) >> 1), false));
+    if (!slim) for (let k = 0; k < 10; k++) button(c, k, false);
+    return all;
   }
 }
