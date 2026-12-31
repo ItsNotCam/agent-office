@@ -4,6 +4,7 @@ import {$, menu} from './common.js';
 import {dots, icon} from './icons.js';
 import {CHOICES, DEBUG, HEAT, LINES, debug, draws, limit, lines, set, shows} from './limits.js';
 import {time, timed} from './timing.js';
+import * as trains from './trains.js';
 
 const FPS = [['world', 'World FPS', 'The map and rooms, their weather, and what moves there'], ['train', 'Train FPS', 'The view from a train']];
 const gear = $('gear'), box = $('settings');
@@ -22,11 +23,14 @@ const fold = (name, all) => `<details><summary>${dots(PICTURES[name], INK)}${nam
 const video = `${FPS.map(([what, name, about]) => row(what, name, about, 'fps', CHOICES)).join('')}${row('lines', 'Train resolution', 'How fine the view from a train is. Full is hard on the graphics card', 'lines', LINES)}${row('timing', 'Frame times', 'What each picture takes, shown over the scene', 'timing', [['', 'Off'], ['1', 'On']])}${row('debug', 'Debug view', 'How often each spot from a train is painted, or how far away it is', 'debug', DEBUG)}<p>Lower is easier on the fans and battery. Both FPS slow down while another window has the focus.</p>`;
 // The same with a menu, for choices that have a picture. Its own id is the setting's.
 const picker = (id, name, about) => `<div class="set"><div><b id="set-${id}">${name}</b><p>${about}</p></div><select id="${id}" class="picker" aria-labelledby="set-${id}"></select></div>`;
-const world = picker('biome', 'Biome', 'The land the cities stand on');
+const world = picker('biome', 'Biome', 'The land the cities stand on') + picker('train-type', 'Train type', 'Trains on the map and in cities');
 box.innerHTML = `<h2 id="settings-name">Settings</h2>${fold('World', world)}${fold('Video', video)}`;
 menu($('biome'), biomes.BIOMES, biomes.icon);
 $('biome').value = biomes.picked();
 $('biome').onchange = e => biomes.pick(e.target.value);
+menu($('train-type'), trains.TYPES, trains.icon);
+$('train-type').value = trains.running();
+$('train-type').onchange = e => trains.run(e.target.value);
 const pressed = () => {
   for (const b of box.querySelectorAll('[data-fps]')) b.setAttribute('aria-pressed', limit(b.dataset.what) === +b.dataset.fps);
   for (const b of box.querySelectorAll('[data-lines]')) b.setAttribute('aria-pressed', lines() === +b.dataset.lines);

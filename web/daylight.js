@@ -195,14 +195,14 @@ export const hour = {
     }
     k.globalAlpha = 1, k.globalCompositeOperation = 'source-over';
   },
-  // The light in front of whatever drives: `beam` tiles ahead of it, the way it goes.
+  // The light in front of whatever drives: `beam` tiles ahead of it, the way it goes. It's on the `floor` under what hangs.
   beams(c, scene) {
     const on = lit(.25);
     if (!on) return;
     c.globalCompositeOperation = 'lighter', c.globalAlpha = on;
     for (const t of scene.moving) if (t.beam) {
       const img = pool(t.beam > 1 ? 22 : 12, .7), x = t.x + Math.cos(t.way) * t.beam, y = t.y + Math.sin(t.way) * t.beam;
-      c.drawImage(img, Math.round(scene.left + (x - y) * 16 - img.width / 2), Math.round(scene.top + (x + y) * 8 - t.z - img.height / 2));
+      c.drawImage(img, Math.round(scene.left + (x - y) * 16 - img.width / 2), Math.round(scene.top + (x + y) * 8 - (t.floor ?? t.z) - img.height / 2));
     }
     c.globalCompositeOperation = 'source-over', c.globalAlpha = 1;
   },

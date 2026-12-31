@@ -83,7 +83,7 @@ function packet(quick, whole, more) {
 // ---------- wild land, lifted to its height ----------
 
 // Each of its pixels is two by two of the map's. `from` says which row of the flat map each of them shows, so that later on it's known what's behind a hill.
-function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, green, sunk, biome: key}, {east, south, glow}, kind, quick) {
+function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, pond, green, sunk, biome: key}, {east, south, glow}, kind, quick) {
   const w = W / 2, h = H / 2, take = quick?.take ?? plain, {inks: INKS, pick, quick: variant} = biome(key).paint, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
   for (const q of fields) {
     const [u, v] = dot(q.x, q.y), wide = q.near * 23, high = wide / 2;
@@ -92,7 +92,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, spans, over, rise, pond, gr
       if (Math.abs(a) < q.long && Math.abs(b) < q.wide + Math.sin(a * .8 + q.x) * .25) crops[(j >> 1) * w + (i >> 1)] = 1 + q.crop * 2 + +((b / q.step % 1 + 1) % 1 >= .5);
     }
   }
-  for (const [a, b] of spans) for (let n = a; n <= b; n++) for (let side = -.55; side <= .55; side += .1) {  // under the bridges
+  if (!hung) for (const [a, b] of spans) for (let n = a; n <= b; n++) for (let side = -.55; side <= .55; side += .1) {  // under the bridges
     const [u, v] = over(n, side), i = u >> 1, j = v + 3 >> 1;
     if (i >= 0 && j >= 0 && i < w && j < h) shadow[j * w + i] = 1;
   }
@@ -181,7 +181,7 @@ function box(points, grow, dot) {
 }
 
 // Light comes from the left, so a shadow falls to the right of what casts it.
-const SUN = [.96, -.28];
+const SUN = [.96, -.28], BEAM_THROWS = .75;  // and how far away the shadow of a beam falls, in tiles
 // Darkens the ground at the foot of every building and where its shadow falls, and says in `kind` where that is.
 function* shade(c, land, kind) {
   const {W, H, dot, tile, rise, field, at, lots = []} = land, w = W / 2, h = H / 2, mask = new Uint8Array(w * h), noise = patches(), rows = new Set(), [x0, y0] = tile(0, 0);
@@ -280,9 +280,9 @@ function* streetsOf({W, H, dot, tile, yards, streets, awake: lively, lots = []},
   return flat;
 }
 
-// The streets lifted to the height of the land, and the railway on top.
+// The streets lifted to the height of the land, and the railway on top. Of one whose trains are `hung` there's only the shadow of its beam here.
 function* built(land, {east, south, glow}, from, kind, d, quick) {
-  const {W, H, cols, rise, pond, field, over, run, natural, bored, bridge, spans, line, sunk} = land, N = line.length;
+  const {W, H, cols, rise, pond, field, over, run, natural, bored, bridge, spans, line, hung, sunk} = land, N = line.length;
   const own = biome(land.biome).paint, take = quick?.take ?? plain, FLAT = [0, ...own.paving.flat(), own.dirt];
   // The streets are the biome's to draw, or to leave out.
   let flat = own.streets === false ? take(Uint8Array, W * H) : yield* (own.streets ? own.streets(land, take, {asleep: ASLEEP, awake: AWAKE, dirt: DIRTY, usual: streetsOf, footprint, outside, box, grain}) : streetsOf(land, take));
@@ -317,6 +317,16 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
   const about = quick && packet(quick, [W, H, cols, ...[rise, east, south, glow].map(f => quick.take(Float32Array, f)), flat, kind, quick.take(Uint8Array, KINDS), from, d, quick.take(Float64Array, parts)], [...STAGE, ...BAYER]);
   for (let j = 0; j < H; j += 64) quick ? quick.built(about, j, Math.min(H, j + 64)) : rowsOf(j, Math.min(H, j + 64)), yield;
   flat = null;  // as big as the map, and done with
+  if (hung) {
+    const seen = new Set(), [east, down] = [(SUN[0] - SUN[1]) * 16 * BEAM_THROWS, (SUN[0] + SUN[1]) * 8 * BEAM_THROWS];
+    for (let n = 0; n < N; n += .5) if (!bored[Math.floor(n)]) for (let side = -.12; side <= .12; side += .04) {
+      const m = Math.floor(n), [u1, v1] = over(m, side), [u2, v2] = over(m + 1, side), u = Math.round((u1 + u2 * (n > m)) / (1 + (n > m)) + east), v = (v1 + v2 * (n > m)) / (1 + (n > m)) + down;
+      const y = Math.round(v - field(rise, u, v) + (field(pond, u, v) > 0 ? sunk : 0)), k = y * W + u;
+      if (u < 0 || y < 0 || u >= W || y >= H || seen.has(k)) continue;
+      seen.add(k), d[k] = pack([0, 1, 2].map(i => Math.round(STAGE[i] + ((d[k] >> 8 * i & 255) - STAGE[i]) * .66)));
+    }
+    return;
+  }
 
   const spot = (u, v, p, f) => { if (u >= 0 && v >= 0 && u < W && v < H) d[v * W + u] = blend(p, f), kind[(v >> 1) * (W / 2) + (u >> 1)] = CLEAR; };
   if (own.railway) return yield* own.railway(land, {spot, glow, pack, grain});

@@ -101,9 +101,7 @@ which makes a colour for `spot`, and `grain(x, y)`.
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
-| `train: null` or `{front, middle, back}` | the coaches, each carved with `facing` of voxel.js, and as long as the meadow's (`CAR`) |
-| `station: null` or `(turn, side) => picture` | a platform, facing `turn` with the track on `side` |
-| `mouth: null` or `turn => picture` | the mouth of a tunnel, facing `turn` |
+| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, and `hung` whether it hangs from a beam |
 
 `art` and `picture` are `{img, ax, ay}`: a canvas, and the spot in it that stands on the ground. `z` is how high that is, in pixels, and what has a
 higher `order` is drawn over what has a lower one. A house has `x + y` of its tile plus 3, a train or car `x + y` of where it is. `cities` are
