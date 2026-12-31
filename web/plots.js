@@ -6,6 +6,7 @@ import {dice} from './traffic.js';
 // A block is [a, b] from the data center, which is at 0, 0. On screen it's `a - b` half columns across and `a + b` half rows down.
 let kit = null;  // the biome's part of the plan being made
 const beside = ([a, b]) => [[a + 1, b], [a, b + 1], [a, b - 1], [a - 1, b]];
+const round = p => kit.beside?.(p) ?? beside(p);
 const touch = (p, q) => !!p && !!q && Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) === 1;
 // Kept between visits, so a building keeps its place and its look while its chat is open. Every city has plans of its own, one for wide
 // windows and one for tall ones: `at` is each chat's block, and `tie` the chat whose block a subchat's joins onto. `look` is a building's style.
@@ -29,9 +30,9 @@ function shape(fam, p, others) {
   if (!fits(p)) return null;
   at[fam[0][0].id] = p;
   for (const [c] of fam.slice(1)) {
-    const to = [c.from?.id, ...Object.keys(at)].filter(id => at[id]).find(id => beside(at[id]).some(fits));
+    const to = [c.from?.id, ...Object.keys(at)].filter(id => at[id]).find(id => round(at[id]).some(fits));
     if (!to) return null;
-    at[c.id] = beside(at[to]).find(fits);
+    at[c.id] = round(at[to]).find(fits);
     tie[c.id] = to;
   }
   return {at, tie};
@@ -65,7 +66,7 @@ function arrange(fams, styles) {
   const others = but => cells(had, but);
   for (const fam of order) {  // whoever has a place keeps it
     const ids = fam.map(([c]) => c.id), at = Object.fromEntries(ids.map(id => [id, plan.at[id]])), tie = Object.fromEntries(ids.slice(1).map(id => [id, plan.tie[id]]));
-    if (ids.every(id => at[id]) && ids.slice(1).every(id => touch(at[id], at[tie[id]])) && !Object.values(at).some(p => others().some(o => kit.near(o, p)))) had.set(ids[0], {at, tie});
+    if (ids.every(id => at[id]) && (kit.keeps?.(at[ids[0]]) ?? true) && ids.slice(1).every(id => touch(at[id], at[tie[id]])) && !Object.values(at).some(p => others().some(o => kit.near(o, p)))) had.set(ids[0], {at, tie});
   }
   const fill = all => { for (const fam of order) if (!all.has(fam[0][0].id)) all.set(fam[0][0].id, best(fam, cells(all))); return all; };
   fill(had);
@@ -81,7 +82,7 @@ function arrange(fams, styles) {
   Object.assign(plan, {at: Object.assign({}, ...all.map(s => s.at)), tie: Object.assign({}, ...all.map(s => s.tie))});
   dress(plans.look, fams, plan.at, styles);
   localStorage.setItem(name, JSON.stringify(plans));
-  const used = [[0, 0], ...Object.values(plan.at)].flat(), lo = Math.min(...used), n = Math.max(...used) - lo + 1, move = ([a, b]) => [a - lo, b - lo];
+  const used = [[0, 0], ...Object.values(plan.at)], [lo, hi] = kit.frame?.(used) ?? [Math.min(...used.flat()), Math.max(...used.flat())], n = hi - lo + 1, move = ([a, b]) => [a - lo, b - lo];
   return {n: Math.max(2, n), dc: move([0, 0]), at: Object.fromEntries(Object.entries(plan.at).map(([id, p]) => [id, move(p)])), tie: plan.tie, look: plans.look};
 }
 // Each building starts from a look of its own and takes the next one if another building has it, the more so nearby.

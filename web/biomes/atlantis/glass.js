@@ -32,15 +32,34 @@ export const tunnel = lively => (s, t, i, j) => {
   if (Math.abs(s) > .84) return ICE[0];
   return s > .3 ? ink[lively ? 4 : 3] : s > -.35 ? ink[lively ? 3 : 2] : ink[1];
 };
-// Only the glass and its ribs, to lay over what goes through it.
-export const over = (every = 1, rib = .14, metal = GOLD) => (s, t) => {
+// Only the glass and its ribs, to lay over what goes through it. `shine` is how light the glass is.
+export const over = (every = 1, rib = .14, metal = GOLD, shine = 1) => (s, t) => {
   const bend = Math.sqrt(1 - s * s) * .1, k = (t + bend + 40 * every) % every;
   if (s < -.62) return null;
   if (Math.abs(s) > .88) return [...metal[0], 255];
   if (k < rib) return [...metal[s > .2 ? 2 : 1], 255];
-  if (s > .5 && s < .66) return [214, 246, 250, 170];
-  return [120, 190, 205, s > .66 ? 70 : 34];
+  if (s > .5 && s < .66) return [214 * shine, 246 * shine, 250 * shine, 170];
+  return [120 * shine, 190 * shine, 205 * shine, s > .66 ? 70 : 34];
 };
+// The hall over a platform and the track beside it, as in railway.js: half a pipe of glass on brass arches, `long` tiles along `way` and `r` from its middle
+// to the glass. Returns its far side and its near one, each {img, ax, ay} with the middle of its floor at ax, ay. Whoever is in it is drawn between those two.
+export function vault(way, long, r) {
+  const [u, v] = [Math.cos(way), Math.sin(way)], wide = Math.ceil((long / 2 * Math.abs(u - v) + r * Math.abs(u + v)) * 16) + 3, deep = Math.ceil((long / 2 * Math.abs(u + v) + r * Math.abs(u - v)) * 8) + 3, high = deep + Math.ceil(r * 16), W = 2 * wide, H = high + deep, every = long / Math.round(long / .62), k = u - v, m = u + v;
+  return [-1, 1].map(side => {
+    const img = sheetOf(W, H), c = pen(img), image = c.createImageData(W, H), d = image.data;
+    for (let j = 0, n = 0; j < H; j++) for (let i = 0; i < W; i++, n += 4) {
+      const p = (i + .5 - wide) / 16, q = (j + .5 - high) / 8, x = (p + q) / 2, y = (q - p) / 2, a = x * u + y * v, b = y * u - x * v, room = (1 + k * k) * r * r - b * b;  // where that dot is on the floor, along the hall and across it
+      if (room < 0) continue;
+      const h = (side * Math.sqrt(room) - b * k) / (1 + k * k), at = a + h * m, from = long / 2 - Math.abs(at);  // how high the glass is there, in tiles, and how far along
+      if (h < 0 || from < 0) continue;
+      const rib = from < .16 || (at + long / 2 + .065) % every < .13, foot = h < .11, up = h / r;
+      const ink = foot ? [...GOLD[side > 0 ? 1 : 0], 255] : rib ? [...GOLD[side < 0 ? 0 : up > .5 ? 2 : 1], 255] : side < 0 ? [30, 78, 88, 120] : up > .72 && up < .82 ? [214, 246, 250, 150] : [120, 190, 205, up > .9 ? 70 : 30];
+      d.set(ink, n);
+    }
+    c.putImageData(image, 0, 0);
+    return {img, ax: wide, ay: high};
+  });
+}
 // A round dome of glass where tunnels meet, `r` tiles across from its middle: {img, ax, ay}. Garden is what grows in it.
 export function dome(r, lively, seed = 0) {
   const a = Math.round(r * 22.6), h = Math.round(a * .92), w = 2 * a + 3, high = h + Math.round(a / 2) + 3, img = sheetOf(w, high), c = pen(img), image = c.createImageData(w, high), d = image.data, mid = a + 1, foot = h + 1;

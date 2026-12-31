@@ -1,7 +1,7 @@
 """The city under the sea: deco towers of light stone, the low buildings between them, its power house, and what lies and grows on the sea floor.
 
 Each kind of thing has colours of its own, so it's told from the rest at a glance: only the towers are light and warm, with brass on top. The low
-buildings are dull slate, the stages plain and dark with one light line round them, the tunnels pale glass (see glass.js), and what lies on the floor is
+buildings are dull slate, the ground plain and dark, the tunnels pale glass (see glass.js), and what lies on the floor is
 hardly lighter than the floor."""
 import numpy as np
 from PIL import Image
@@ -447,6 +447,26 @@ s.ball(20, 35.4, 20.4, 2.2, "slate", lit=1, ry=.8).box(19.4, 20, 26.4, 1.4, 1.4,
 keep(s)
 
 
+# Houses of the plain sort, which fill the terraces between the towers: tall enough to make it a city, and too dark to be taken for a chat's building.
+piers = lambda every, wide=1.6: lambda f, x, y, z: np.where((f != TOP) & (np.floor((x if f == LEFT else y) % every) < wide), 1, 0) - (f != TOP) * (np.floor(z) % 9 == 0)
+s = low("atl-flat-0").box(3, 3, 0, 34, 34, 24, "slate", piers(6), -1).box(2.2, 2.2, 24, 35.6, 35.6, 1.4, "slate", lit=0).box(8, 8, 25.4, 24, 24, 15, "slate", piers(6), -1).box(7.4, 7.4, 40.4, 25.2, 25.2, 1.4, "slate", lit=0)
+s.box(14, 14, 41.8, 12, 12, 7, "slate", piers(4), -1).box(19, 19, 48.8, 2, 2, 9, "slate", lit=1)
+lit_windows(lit_windows(s, 5, 35, 37, 12, 2.4, 3.6, 4, dark=(0, 2, 4)), 5, 35, 37, 3, 2.4, 3.6, 4, RIGHT, (1, 2, 4))
+keep(lit_windows(s, 10, 30, 32, 30, 2.4, 3.6, 4, dark=(0, 2)))
+s = low("atl-flat-1").box(2, 2, 0, 17, 36, 38, "slate", piers(5), -1).box(1.4, 1.4, 38, 18.2, 37.2, 1.4, "slate", lit=0).box(19, 8, 0, 19, 30, 20, "slate", piers(5), -1).box(18.6, 7.4, 20, 20, 31.2, 1.4, "slate", lit=0)
+for y in (8, 18, 28):
+    s.box(7, y, 39.4, 5, 5, 4 + (y == 18) * 8, "slate", lit=0)
+lit_windows(lit_windows(s, 21, 37, 38, 10, 2.4, 2.6, 4, dark=(1,)), 10, 37, 38, 4, 2.4, 2.6, 4, RIGHT, (0, 1, 3, 4))
+keep(lit_windows(s, 4, 18, 38, 26, 2.4, 2.6, 4, dark=(0, 2)))
+s = low("atl-flat-2").prism(ring(24, 18, 7.5, 20, 20), 0, 20, "slate", -1, coat(bars("slate", 6, 1.6, 1), band("slate", 18.4, 20, 2)), smooth=True).prism(ring(24, 12.6, 7.5, 20, 20), 20, 14, "slate", -1, coat(bars("slate", 5, 1.4, 1), band("slate", 12.4, 14, 2)), smooth=True)
+s.ball(20, 20, 34, 9.6, "slate", rz=8, lit=0, tex=lambda f, x, y, z: 1 * ((np.arctan2(y - 20, x - 20) / np.pi * 6 + 24) % 1 < .2)).box(19.2, 19.2, 41, 1.6, 1.6, 8, "slate", lit=1)
+keep(lit_windows(lit_windows(s, 14, 26, 38, 8, 2.4, 3, 5, dark=(0,)), 14, 26, 38, 8, 2.4, 3, 5, RIGHT, (1,)))
+s = low("atl-flat-3").box(0, 6, 0, 40, 15, 18, "slate", piers(7), -1).box(-.6, 5.4, 18, 41.2, 16.2, 1.4, "slate", lit=0).box(4, 21, 0, 32, 16, 8, "slate", piers(7), -1).box(3.4, 20.4, 8, 33.2, 17.2, 1.2, "slate", lit=0)
+for x in (5, 15, 25, 35):
+    s.box(x - 1, 21, 9.2, 2, 1.4, 17, "slate", lit=1).box(x - .6, 9, 19.4, 1.2, 8, 5, "slate", lit=0)
+keep(lit_windows(lit_windows(s, 6, 34, 37, 2, 2.6, 3, 4, dark=(1, 3)), 7, 20, 40, 8, 2.6, 3, 5, RIGHT, (1,)))
+
+
 # ---------- the power house ----------
 
 # Four coils on its front show what the machine is doing: each is six rings high, and they light up from the bottom.
@@ -710,44 +730,9 @@ for n, (ramp, r) in enumerate((("cyan", 6), ("violet", 5), ("coral", 4))):
         keep(Drawn(f"atl-jelly-{n}-{beat}", jelly(ramp, r, beat), lined=False))
 
 
-# ---------- what a city stands on, close by ----------
+# ---------- the city close by ----------
 
-# Every building has a stage of its own, high over the sea floor. The middle of a plot is 24, 24, and its floor is at 0.
-DEEP = 78
-
-
-class Stage(Sprite):
-    def slab(self, points, z, h, ramp, lit=0, skin=None, tex=engine.plain, smooth=False):
-        """An upright solid whose top is painted as well."""
-        self.prism(points, z, h, ramp, lit, skin, smooth)
-        kind, g, name, _, *rest = self.parts[-1]
-        self.parts[-1] = (kind, g, name, tex, *rest)
-        return self
-
-
-chess = lambda size, k=-1: lambda f, x, y, z: k * ((np.floor(x / size) + np.floor(y / size)) % 2) - 1 * ((np.floor(x) % size == 0) | (np.floor(y) % size == 0))
-sunburst = lambda f, x, y, z: -1 * ((np.floor((np.arctan2(y - 24, x - 24) / np.pi + 1) * 16) + np.floor(np.hypot(x - 24, y - 24) / 11)) % 2) - 1 * (np.hypot(x - 24, y - 24) % 11 < 1)
 arches = lambda every, wide, z0, z1, light="lamp", some=.25: lambda wall, a, length, z: ((np.abs((a - length / 2 + 40 * every) % every - every / 2) < wide / 2 - np.maximum(0, z - z1 + 2)) & (z > z0) & (z < z1), light, np.where(noise(np.floor((a - length / 2 + 40 * every) / every), wall, 5) > some, 1, -1))
-
-
-RIM = band("deck", 12.6, 14, 2)  # the one light line, by which a stage is told from the floor far below it
-for n, (deck, smooth) in enumerate(((lambda r: square(r, r * .4), False), (lambda r: ring(64, r + 2), True))):
-    s = Stage(f"atl-stage-{n}", (3, 3))
-    s.prism(square(30, 9), -DEEP, 5, "deck", -3)
-    for x, y in ((24, -2), (-2, 24), (50, 24), (24, 50)):
-        s.tube(x, y, 5 - DEEP, 3, DEEP - 24, "deck", lit=-2)
-    s.prism(ring(24, 10), 5 - DEEP, DEEP - 30, "deck", -2, coat(arches(12, 2, 34, 44, "lamp", 0)), smooth=True)  # the shaft of the lift
-    s.prism(deck(26), -26, 7, "deck", -2, None, smooth).prism(deck(33), -19, 7, "deck", -1, None, smooth)
-    s.slab(deck(39), -14, 14, "deck", 0, coat(RIM), engine.plain, smooth)
-    s.slab(deck(36.6), 0, .3, "deck", -1, None, sunburst if smooth else chess(12), smooth)
-    keep(s)
-s = Stage("atl-stage-2", (3, 3))  # a small round one on a single stem, for the low buildings
-s.prism(ring(32, 14, cx=21, cy=21), -DEEP, 5, "deck", -3, smooth=True).prism(ring(32, 7, cx=21, cy=21), 5 - DEEP, DEEP - 24, "deck", -2, smooth=True)
-s.prism(ring(48, 18, cx=21, cy=21), -20, 7, "deck", -2, smooth=True)
-s.slab(ring(64, 31, cx=21, cy=21), -9, 9, "deck", -1, coat(band("deck", 7.8, 9, 1)), engine.plain, True)
-keep(s)
-s = Stage("atl-pier").prism(square(6, 2, 0, 0), -DEEP, 4, "deck", -3).tube(0, 0, 4 - DEEP, 2.2, DEEP - 12, "deck", lit=-2)  # what holds a tunnel up
-keep(s.prism(square(5.4, 2, 0, 0), -8, 4, "deck", -1))
 disc = lambda c, r, k: lambda f, x, y, z: np.where(np.hypot((x if f == LEFT else y) - c, z - k) < r, np.where((np.abs((x if f == LEFT else y) - c) < .6) | (np.abs(z - k) < .6), 0, 2), -9)
 s = Sprite("atl-lock").tube(0, 0, 0, 9, 2, "slate", lit=0).prism(ring(8, 8.2, 22.5, 0, 0), 2, 9, "slate", 1, coat(lambda wall, a, length, z: (np.hypot(a - length / 2, z - 4.6) < 2.4, "tide", 1), band("slate", 8, 9, 2)))  # the airlock at a tunnel's end
 keep(s.ball(0, 0, 11, 7.4, "slate", rz=5, lit=1))
@@ -757,16 +742,16 @@ for n in (0, 1):  # someone in a diving suit, with a lamp on the helmet
     keep(s.ball(.1, .1, 10, 2.9, "brass", lit=0).dot(-.6, 2.6, 10.4, "tide", 4).dot(.6, 2.6, 10.4, "tide", 5).dot(.4, 2.4, 11.6, "lamp", 4).dot(1.6, 1.8, 12.4, "lamp", 5))
 
 # The city's own railway: legs for its tube, and the station it calls at, whose platform is 29 high.
-s = Stage("atl-metro-pier").prism(square(7, 2, 8, 8), -DEEP, 4, "deck", -3).tube(8, 8, 4 - DEEP, 2.8, DEEP + 10, "deck", lit=-2)
+s = Sprite("atl-metro-pier").prism(square(7, 2, 8, 8), 0, 3, "deck", -2).tube(8, 8, 3, 2.8, 11, "deck", lit=-1)
 keep(s.prism(square(6, 2, 8, 8), 14, 7, "deck", -1).box(6.6, -2.4, 21, 2.8, 2.6, 7, "deck", lit=0).box(6.6, 16, 21, 2.8, 2.6, 7, "deck", lit=0))
-s = Stage("atl-metro-station", (5, 2))
+s = Sprite("atl-metro-station", (5, 2))
 for x in (10, 52):
-    s.prism(square(7, 2, x, 12), -DEEP, 4, "deck", -3).tube(x, 12, 4 - DEEP, 3.2, DEEP + 14, "deck", lit=-2)
+    s.prism(square(7, 2, x, 12), 0, 3, "deck", -2).tube(x, 12, 3, 3.2, 14, "deck", lit=-1)
 s.box(4, 6, 17, 56, 12, 4, "deck", lit=-1).box(0, 1, 21, 66, 21, 7, "deck", lit=0).box(0, 1, 28, 66, 21, 1, "deck", lit=0).box(0, 21.6, 26.6, 66, .6, 1.6, "deck", lit=2, line=False)
-s.prism(ring(24, 9.4, cx=76, cy=11), -DEEP, 100, "deck", -1, coat(arches(12, 2.4, 60, 94, "lamp", 0)), smooth=True)  # the lift, which people come up in
+s.prism(ring(24, 9.4, cx=76, cy=11), 0, 22, "slate", -1, coat(arches(12, 2.4, 6, 18, "lamp", 0)), smooth=True)  # the lift, which people come up in
 s.prism(ring(24, 11, cx=76, cy=11), 22, 3, "slate", 0, smooth=True).prism(ring(24, 9.4, cx=76, cy=11), 25, 20, "slate", 1, coat(arches(5.6, 3.4, 3, 15), band("slate", 17, 20, 2)), smooth=True).ball(76, 11, 45, 9, "slate", rz=8, lit=1).ball(76, 11, 54, 2, "lamp", lit=1)
-for x in (3, 32, 60):  # ribs that carry the sign
-    s.box(x, 19.6, 29, 1.6, 1.6, 26, "slate", lit=1).box(x, 12, 55, 1.6, 9.2, 1.4, "slate", lit=0)
-s.box(12, 20.2, 52, 42, .8, 13, "deck", lit=-1, line=False)
-big(s, "METRO", 14, 21.4, 53.4, "cyan")
+for x in (12, 52):  # posts that carry the sign, which stands clear of the glass
+    s.box(x, 21, 29, 1.6, 1.6, 40, "slate", lit=1)
+s.box(12, 21.6, 62, 42, .8, 13, "deck", lit=-1, line=False)
+big(s, "METRO", 14, 22.8, 63.4, "cyan")
 keep(s)

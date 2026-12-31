@@ -1,7 +1,7 @@
 // What stands and moves on the map of the sea floor: the railway's glass tube, its trains and stations, searchlights, submarines, a whale, fish and bubbles.
 import {dice} from '../../dice.js';
 import {CAR, LONG, MOUTH, PLATFORM, WARM, carve, facing} from '../../voxel.js';
-import {over, pipe} from './glass.js';
+import {over, pipe, vault} from './glass.js';
 import {peak, vents} from './land.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {glowing, tide} from './tide.js';
@@ -74,6 +74,9 @@ function piece(way, climb, long) {
   return glass.get(id);
 }
 
+const HALL = 4.1, vaults = new Map();  // how long the hall at a stop is, in tiles
+const hallOf = way => { const n = (Math.round(way / Math.PI * 64) % 64 + 64) % 64; return vaults.get(n) ?? vaults.set(n, vault(n / 64 * Math.PI, HALL, 1.12)).get(n); };
+
 // ---------- light and life ----------
 
 // A pod that goes along the tunnels of a city, lit within.
@@ -81,11 +84,17 @@ const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - 
 
 export default {
   peak,
-  still(land, figure, cities, spot) {
+  still(land, figure, cities, spot, hub, stops) {
     const out = [], long = land.line.length * land.step, many = Math.round(long / 1.7);
+    // Where a train stops there's a hall of glass over the track and the platform, and the tube goes up to either end of it.
+    const halls = [], apart = (a, b) => Math.abs(((a - b) % long + long * 1.5) % long - long / 2);
+    for (const {at, dir} of stops) {
+      const p = spot(at, .5), [back, front] = hallOf(p.way), [x, y] = [p.x - dir[0] * .46, p.y - dir[1] * .46];
+      halls.push(at), out.push(figure(back, x, y, p.z + 1, p.order - .4), figure(front, x, y, p.z + 1, p.order + .4));
+    }
     for (let n = 0; n < many; n++) {
       const d = (n + .5) * long / many, p = spot(d, .5);
-      if (!p || p.lo > -8 || p.hi < 8 || p.over < .1) continue;  // not in the rock, nor where a train stops
+      if (!p || p.lo > -8 || p.hi < 8 || p.over < .02 || halls.some(at => apart(at, d) < HALL / 2)) continue;  // not in the rock, nor in a hall
       out.push(figure(piece(p.way, p.climb, long / many * 1.03), p.x, p.y, p.z + MIDDLE, p.order + p.over));
     }
     for (const c of cities) if (land.awake.has(c.key)) for (let n = 0; n < 2; n++) {

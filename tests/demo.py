@@ -117,10 +117,28 @@ def crowd():
         *(agent(f"a-kid-{k}", t, "working", "Reading", ["Look", "Change it", "Test it"], 1, 9, "shop") for k, t in enumerate(["Check gift card balance", "Split a payment", "Error wording"]))], ("c-crowd", "Checkout that never loses a cart")))
 
 
+
+CAPITAL = ["Plan the new release", "Speed up the start page", "Rework the settings", "Sort out the billing", "Move to the new database", "Clean up the build", "Write the user guide", "Check the backups", "Redraw the icons",
+           "Fix the time zones", "Test on old phones", "Answer the open questions", "Trim the pictures", "Translate the menus", "Look into the slow night job", "Tidy the test data", "Renew the certificates", "Count the visitors", "Sketch the next version", "Retire the old API"]
+
+
+def capital():
+    """A large city: twenty chats, of which three have two subchats each, and five others five subagents."""
+    WHERE["big-city"] = ("big-city", "main", "")
+    acts = [("working", "Editing list.ts"), ("idle", "Finished its turn"), ("working", "Running the tests"), ("needs", "Which of these two do you want?"), ("thinking", "Thinking"), ("dormant", "Not used for a while"), ("working", "Reading the notes")]
+    one = lambda aid, title, k, ago: agent(aid, title, *acts[k % 7], ["Look around", "Do it", "Check it"], k % 3, ago, "big-city")
+    for n, title in enumerate(CAPITAL):
+        team = [one(f"a-big-{n}-{k}", f"{word} for “{title}”", 2 * k, 8 + k) for k, word in enumerate(("Read up", "Try it out", "Write tests", "Compare", "Check"))] if 3 <= n < 8 else []
+        state = "working" if team else acts[n % 7][0]
+        CHATS.append(chat(f"c-big-{n}", title, state, [one(f"a-big-{n}", "", 0 if team else n, 15 + 4 * n), *team]))
+        for k, part in enumerate(("the first half", "the rest")) if n < 3 else ():
+            CHATS.append(chat(f"c-big-{n}-{k}", f"{title}: {part}", acts[n + k][0], [one(f"a-big-{n}-{k}-sub", "", n + k, 12 + n)], (f"c-big-{n}", title)))
+
 if __name__ == "__main__" and len(sys.argv) > 2:
     resize(int(sys.argv[2]))
 if __name__ == "__main__":
     crowd()
+    capital()
 
 REPORT = """Progress is good: **3 of 6 steps** are done and nothing is stuck.
 

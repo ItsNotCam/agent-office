@@ -105,7 +105,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | field | |
 |---|---|
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
-| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
+| `still: null` or `(land, figure, cities, spot, dc, stops) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, `dc` is the data center, see below, and `stops` is where trains call: `{at, dir}`, how far along the line, and which way is out of the city |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
@@ -211,6 +211,11 @@ A block is `[a, b]` counted from the data center's.
 | `slots(rows)` | the blocks a building may stand on. More rows must give more room |
 | `size(cells, tall)` | how large the city is with buildings on `cells`, in a window higher than wide (`tall`) or not. The smallest wins |
 | `out(p)` | how far a block is from the data center, which decides between plans of one size |
+| `beside: null` or `p => blocks` | the four blocks next to `p`, the best one first, for a building that's joined onto the one there |
+| `keeps: null` or `p => boolean` | a building that has a place keeps it. Or whether it may, for a biome whose places are others than they were |
+| `frame: null` or `cells => [first, last]` | the first and last row and column of the grid, which is otherwise as large as `cells` need. For a city whose data center must stay in the middle |
+
+A block needn't be a whole number, so a city needn't be a grid: Atlantis has rings. Keep to sixteenths, and `frame` must give whole ones.
 
 Each biome keeps its own note of where buildings stand, in the browser: `city` and `city:<repo>` for the meadow, `city <key>` and
 `city <key>:<repo>` for another. So changing back finds every building where it was.
