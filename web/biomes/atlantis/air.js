@@ -93,7 +93,7 @@ export default {
       }
     }
     for (let k = 0; k < 4; k++) {  // what always drifts there: grey in the back, pale in front
-      const near = k > 1, long = current ? near ? 9 : 5 : 1, fill = tile(`specks ${k} ${long}`, k, near ? 26 : 62, put => put(near ? 'rgba(206,246,230,.72)' : 'rgba(120,190,176,.5)', 0, 0, long, 1));
+      const near = k > 1, long = current ? near ? 9 : 5 : 1, fill = tile(`specks ${k} ${long}`, k, near ? 3 : 9, put => put(near ? 'rgba(190,236,222,.55)' : 'rgba(120,190,176,.4)', 0, 0, long, 1));
       over(c, part, u, fill, clock * (current ? 130 + 55 * k : 2 + 1.6 * k), Math.sin(clock * (.4 + k * .13) + k * 2) * 5 + clock * (current ? 20 + 5 * k : 1.4 + k * .5));
     }
     if (asked === 'snow') for (let k = 0; k < 6; k++) {

@@ -99,13 +99,13 @@ export default {
     const hot = vents(land), {W, H, tile, high} = land, [x0, y0] = tile(W * .5, H * .5), span = Math.hypot(...tile(W, H).map((v, k) => v - [x0, y0][k]));
     return () => {
       if (unseen()) return [];
-      const t = s.clock, out = [rippling(t, .62), rippling(t, .3, true)];
+      const t = s.clock, out = [rippling(t, .6)];
       for (const [n, [x, y, z]] of hot.entries()) for (let k = 0; k < 4; k++) {
         const u = (t * .22 + k / 4 + n * .37) % 1;
         out.push({...bubble[k % 3], x: x + Math.sin(u * 9 + n) * .22 * u, y: y - Math.sin(u * 7 + n) * .22 * u, z: z + 18 + u * 74, order: x + y + .4, moves: true, fade: 1 - u * u});
       }
       for (const [n, c] of cities.entries()) {
-        for (let k = 0; k < 2; k++) {  // fish go round the towers
+        for (let k = n % 2; k < 1; k++) {  // fish go round the towers of every other city
           const way = (n + k) % 2 ? 1 : -1, a = way * t * (.09 + k * .03) + n * 2.1 + k * 3, r = c.ext + 1 + k * 2.6, x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r, right = way * (-Math.sin(a) - Math.cos(a)) > 0 ? 1 : 0;
           out.push({name: `atl-shoal-${right}-${Math.floor(t * 5 + k) % 2}`, x: x - .5, y: y - .5, z: c.level + 34 + k * 30 + Math.sin(t * .4 + n) * 6, order: x + y + 1.5, moves: true, fade: 1});
         }

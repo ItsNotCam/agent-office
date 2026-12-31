@@ -27,7 +27,7 @@ export const towns = {across: 60, down: 40, gap: 10, level: [14, 14], plan(key, 
 
 // ---------- how it lies ----------
 
-const EDGE = .5, STEP = 1.15, FALL = 8, STEPS = 3, DEEP = 26;  // the terraces a city stands on: how far past its room the first ends, how wide and high each is, and how much lower the floor is out there
+const EDGE = .5, STEP = 1.7, FALL = 16, STEPS = 1, DEEP = 24;  // the terraces a city stands on: how far past its room the first ends, how wide and high each is, and how much lower the floor is out there
 // How far a spot is outside the nearest city's top terrace, and which city that is.
 const outside = levels => (x, y) => {
   let best = 99, at = null;
@@ -38,11 +38,11 @@ export const land = {
   shape(g, {rise, pond, green, clear, mean}, {levels, rail}) {
     const {cells, X, Y} = g, dune = hills('dunes', 5), crest = hills('crests', 9), where = hills('where the rock is', 15), gash = hills('trenches', 13), tone = hills('silt', 6), town = outside(levels), far = new Float32Array(cells), own = new Array(cells);
     for (let k = 0; k < cells; k++) {
-      const x = X[k], y = Y[k], [d, l] = town(x, y), free = ease((Math.min(clear[k], d) - 1.5) / 5), line = 1 - Math.abs(crest(x, y) - .5) * 2, rock = clamp((line - .8) * 5) * ease((where(x, y) - .4) * 6) * free, cut = ease(1 - Math.abs(gash(x, y) - .5) * 10) * ease((.62 - where(x, y)) * 6) * free;
+      const x = X[k], y = Y[k], [d, l] = town(x, y), free = ease((Math.min(clear[k], d) - 1.5) / 5), line = 1 - Math.abs(crest(x, y) - .5) * 2, rock = clamp((line - .8) * 5) * ease((where(x, y) - .56) * 6) * free, cut = ease(1 - Math.abs(gash(x, y) - .5) * 6) * ease((.62 - where(x, y)) * 6) * free;
       far[k] = d, own[k] = l;
-      rise[k] = mean(x, y) - DEEP * ease(d / 3) + (Math.sin((x * .9 + y * .4) * 1.3 + dune(x, y) * 8) * 3.4 + (dune(x, y) - .5) * 22) * free + rock * 46 - cut * 46;
+      rise[k] = mean(x, y) - DEEP * ease(d / 3) + (dune(x, y) - .5) * 11 * free + rock * 40 - cut * 20;
       pond[k] = -9 + rock * 5;  // how much of it is bare rock
-      green[k] = 3.5 + tone(x, y) * 2.6 - .8 + 3.6 * Math.exp(-Math.max(0, d) / 4.4) - cut * 5.5 - .9 * ease((d - 8) / 14);  // how light it is: by the towns their lamps shine on it
+      green[k] = 3.1 + (tone(x, y) - .5) * 1.5 + 3.7 * Math.exp(-Math.max(0, d) / 3.4) - cut * 1.6;  // how light it is: quiet and dark out there, and by the towns their lamps shine on it
     }
     return () => {  // once the cities are level, their terraces go down evenly, but not where a train stops. The steps are painted on
       const by = rail.stops.flatMap(s => [-24, -18, -12, -6, 0, 6, 12, 18, 24].map(n => rail.line[(Math.round(s.at / rail.step) + n + rail.line.length) % rail.line.length]));
@@ -57,47 +57,35 @@ export const land = {
     };
   },
   shore: false, lift: 6, aloft: 24, sunk: 0, cut: false, river: false, fields: false, bores: null, bare: () => () => -9,
-  tree: r => r() < .6 ? 'atl-lamp' : r() < .7 ? 'atl-planter' : 'atl-statue',
+  tree: r => r() < .16 ? 'atl-lamp' : null,
 };
 // Where hot water comes up, as [x, y, height, how it looks], clear of all that's built.
 export const vents = ({vents: all = [], W, H, tile, field, clear, rise, pond, edge}) => all.map(([a, b], n) => [a * W, b * H, n]).filter(([u, v]) => field(clear, u, v) > 2.6 && edge(u, v) > .4 && field(pond, u, v) < -6)
-  .slice(0, 22).map(([u, v, n]) => [...tile(u, v), field(rise, u, v), n % 2]);
+  .slice(0, 9).map(([u, v, n]) => [...tile(u, v), field(rise, u, v), n % 2]);
 
 // ---------- how it's painted ----------
 
-const SILT = [0x0a1f26, 0x0f3036, 0x174549, 0x215d5d, 0x2e7670, 0x429086, 0x5daa9a, 0x80c3ae, 0xa8d9bf, 0xd0ecd2].map(rgb), ROCK = [0x0c1f27, 0x15323a, 0x22494f, 0x356566, 0x51857f].map(rgb);
-const spots = patches();
+// Few colours, close together, and hardly any dots between them: the floor is what the eye rests on, and all that's on it stands out.
+const SILT = [0x0a2430, 0x0e2e39, 0x123843, 0x16434c, 0x1b4f56, 0x225e62, 0x2c7170, 0x3a877f, 0x51a090, 0x74bba4].map(rgb), ROCK = [0x0c2630, 0x12323b, 0x1a4048, 0x265256, 0x376a69].map(rgb);
 const pick = (deep, tint, i, v, b) => {
   const rock = (deep + 9) / 5;
-  if (rock > .3 + b * .3) return SILT.length + clamp(Math.floor(tint * .45 + rock * 1.3 - .7 + b), 0, 4);
-  const web = Math.abs(spots[tiled(i * 2 + (v >> 1), v * 4)] - .5) < .035 && tint > 3.4 ? .9 : 0;  // the light that ripples over the floor
-  return clamp(Math.floor(tint + web + b * .9), 0, SILT.length - 1);
+  return rock > .42 + b * .12 ? SILT.length + clamp(Math.floor(tint * .4 + rock * 1.2 - .5 + b * .4), 0, 4) : clamp(Math.floor(tint + b * .45), 0, SILT.length - 1);
 };
 const cities = ({streets, yards}) => {
   const all = new Map(streets.map(s => [s.key, {key: s.key, x: s.mid[0], y: s.mid[1], r: s.until - 1.9 + 3 + EDGE}]));
   for (const y of yards) if (y.key === null) all.set(null, {key: null, x: y[0], y: y[1], r: 6 + EDGE});
   return [...all.values()];
 };
-// What each city stands on: slabs in rings round its middle, brass along the edge of every terrace, and further out what's left of the old city's wall.
-function* terraces(land, take, {asleep, awake, dirt, grain}) {
-  const {W, H, dot, tile, awake: lively} = land, flat = take(Uint8Array, W * H), worn = hills('worn', 1.7);
+// What each city stands on: one plain floor with a line of brass round it, and a wide step below that.
+function* terraces(land, take, {asleep, awake}) {
+  const {W, H, dot, tile, awake: lively} = land, flat = take(Uint8Array, W * H);
   for (const {key, x, y, r} of cities(land)) {
-    const inks = key === null || lively.has(key) ? awake : asleep, all = r + STEP * STEPS + 3, [u, v] = dot(x, y), a = Math.ceil(all * 22.7);
+    const inks = key === null || lively.has(key) ? awake : asleep, all = r + STEP * STEPS, [u, v] = dot(x, y), a = Math.ceil(all * 22.7);
     for (let j = Math.max(0, v - (a >> 1)); j < Math.min(H, v + (a >> 1)); j++) for (let i = Math.max(0, u - a); i < Math.min(W, u + a); i++) {
-      const [p, q] = tile(i, j), e = p - x, f = q - y, d = Math.hypot(e, f), out = d - r, k = j * W + i;
-      if (out > STEP * STEPS) {  // the old wall, of which only parts still stand
-        const m = out - STEP * STEPS - 1.5;
-        if (Math.abs(m) < .42 && worn(p, q) + grain(i, j) * .14 > .54) flat[k] = dirt;
-        continue;
-      }
-      const turn = Math.atan2(f, e) / Math.PI * 8 + 16, front = (e + f) / d;
-      if (out <= 0) {  // a floor laid like the rays of a sun, light and dark by turns
-        const rays = (Math.floor(turn) + Math.floor(d / 2.1)) % 2, joint = Math.min(d % 2.1, Math.abs((turn + .5) % 1 - .5) * d * .39) < .055;
-        flat[k] = out > -.17 ? inks.curb : out > -.62 && out < -.5 ? inks.line : joint ? inks.pave[0] : inks.pave[+(rays * .5 + worn(p * 1.4, q * 1.4) * .7 > grain(i, j) * .5 + .4)];
-        continue;
-      }
-      const step = out % STEP / STEP, last = out > STEP * (STEPS - 1), wall = front > -.7 ? .46 : .8, along = turn * d * .39 % 1.9;  // each terrace: its floor, and then the wall that goes down to the next, here and there with a lit arch
-      flat[k] = step < wall - .08 ? inks.pave[+(worn(p, q) > grain(i, j) * .6 + .2)] : step < wall ? last ? inks.line : inks.pave[1] : step > .93 ? asleep.road : front > -.4 && step > wall + .14 && along > .8 && along < 1.04 ? inks.road : along % .95 < .07 ? inks.pave[1] : front > -.7 ? asleep.pave[1] : asleep.pave[0];
+      const [p, q] = tile(i, j), e = p - x, f = q - y, d = Math.hypot(e, f), out = d - r;
+      if (out > STEP * STEPS) continue;
+      const step = out % STEP / STEP, wall = (e + f) / d > -.7 ? .5 : .86;
+      flat[j * W + i] = out <= 0 ? out > -.6 && out < -.42 ? inks.curb : inks.pave[+(out > -.42)] : step < wall ? inks.line : inks.road;
     }
     yield;
   }
@@ -162,29 +150,18 @@ function* scatter(land, hidden, plain) {
     if (field(clear, u, v) > need && field(clear, u, v) < need + 7 && field(pond, u, v) < -7 && edge(u, v) > .7 && put(u, v, name, room)) n++;
   }
   yield;
-  for (const {x, y, r: wide} of cities(land)) {  // columns along what was the old city's wall
-    const d = wide + STEP * STEPS + 1.5, many = Math.round(d * 2.6), first = r();
-    for (let n = 0; n < many; n++) {
-      const a = (n + first) / many * 2 * Math.PI, luck = r();
-      if (luck < .42) continue;
-      const [u, v] = at(x + Math.cos(a) * d, y + Math.sin(a) * d);
-      if (field(clear, u, v) > 1) put(u, v, luck < .72 ? 'atl-column-0' : luck < .9 ? 'atl-column-1' : 'atl-column-2', 9);
-    }
-  }
-  yield;
   for (let py = 0; py < H; py += 12) for (let px = 0; px < W; px += 20) {
     const u = px + r() * 20, v = py + r() * 12, luck = r(), open = field(clear, u, v), hard = (field(pond, u, v) + 9) / 5;
     if (open < 1.5) continue;
     const [x, y] = tile(u, v), wood = woods(x, y), bed = reef(x, y);
     if (built.some(b => Math.hypot(x - b.x, y - b.y) < b.r + STEP * STEPS + .4)) continue;  // nothing grows on what's paved
-    if (wood > .58 && hard < .5 && luck < .5) put(u, v, `atl-kelp-${clamp(Math.floor((wood - .58) * 15 + r() * 2.2), 0, 3)}`);
-    else if (bed > .6 && open < 7 && luck < .3) put(u, v, pickOf(r, ['atl-coral-0', 'atl-coral-1', 'atl-coral-2', 'atl-coral-3', 'atl-coral-4', 'atl-weed']));
-    else if (luck > .965) put(u, v, `atl-rock-${Math.floor(r() * 3)}`);
-    else if (luck > .95) put(u, v, `atl-kelp-${Math.floor(r() * 2)}`);
+    if (wood > .69 && hard < .5 && open > 2.6) put(u, v, `atl-kelp-${clamp(Math.floor((wood - .69) * 17 + r() * 1.6), 0, 3)}`);  // in a few thick woods, with bare floor between them
+    else if (bed > .72 && open < 5 && luck < .12) put(u, v, pickOf(r, ['atl-coral-0', 'atl-coral-1', 'atl-coral-2', 'atl-coral-3', 'atl-coral-4', 'atl-weed']));
+    else if (luck > .997) put(u, v, `atl-rock-${Math.floor(r() * 3)}`);
   }
   yield;
   const m = rng('ridge'), range = hills('ridges', 10), peaks = [];
-  for (let tries = 0; tries < 900 && peaks.length < 34; tries++) {
+  for (let tries = 0; tries < 900 && peaks.length < 14; tries++) {
     const u = m() * W, v = m() * H, away = rim(u, v), wide = 58 + Math.floor(m() * m() * 90), high = Math.round(wide * (.34 + m() * .2)), [x, y] = tile(u, v);
     if (away < .5 || away > .97 || range(x, y) < .46 || field(clear, u, v) < wide / 20 + 1 || field(clear, u, v - high * 1.4) < 3.4 || field(clear, u, v - high * .7) < 3) continue;
     if (peaks.some(q => Math.abs(q.u - u) < (q.wide + wide) * .6 && Math.abs(q.v - v) < 30) || taken.some(t => Math.abs(t[0] - u) < t[2] + wide && Math.abs(t[1] - v) < 60 && t[1] < v + 10)) continue;
@@ -254,7 +231,7 @@ function* railway(land, {spot, glow, pack, grain}) {
 export const paint = {
   inks: [...SILT, ...ROCK], pick, quick: null, coarse: (deep, tint) => clamp(Math.floor(tint), 0, SILT.length - 1),
   grass: SILT.slice(2, 6), water: SILT.slice(1, 4), crops: [[SILT[2], SILT[3]], [SILT[3], SILT[4]], [ROCK[1], ROCK[2]], [SILT[4], SILT[5]]],
-  paving: [[0x15292f, 0x1b343a, 0x4a3b24, 0x0b1a20, 0x2c5a5a], [0x22464c, 0x30605f, 0xc08a3a, 0xf0b04a, 0x7fd8c4]], dirt: 0x3f6f6c,
+  paving: [[0x18323a, 0x1c3941, 0x3d3a2e, 0x0f2229, 0x152c34], [0x2a5a60, 0x316468, 0xa87e42, 0x173c44, 0x22505a]], dirt: 0x3f6f6c,
   rails: {sleeper: 0x7f5421, rail: 0xe2b04e, cope: 0xb57f2f, ballast: [0x183038, 0x24454d]}, bridge: {stone: [0x376169, 0x24454d, 0x183038], dim: [0x12262d, 0x0f2027]},
   scatter, grows: ['atl-kelp-0', 'atl-kelp-1', 'atl-kelp-2', 'atl-kelp-3', 'atl-coral-0', 'atl-coral-1', 'atl-coral-2', 'atl-coral-3', 'atl-coral-4', 'atl-weed', 'atl-rock-0', 'atl-rock-1', 'atl-rock-2', 'atl-vent-0', 'atl-vent-1', 'atl-column-0', 'atl-column-1', 'atl-column-2', 'atl-temple', 'atl-colossus', 'atl-wreck', 'atl-ribs'],
   over, streets: terraces, lamps: false, railway,
