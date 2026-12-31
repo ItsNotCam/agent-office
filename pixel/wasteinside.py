@@ -123,7 +123,7 @@ def chamber(kind="desks", state="open", wide=WIDE, tall=TALL, deep=DEEP):
 def sign(state, wide=WIDE, tall=TALL):
     """How a room's chat is, on the rim over it, told by its shape as well as its colour, so that it's read from far off: a long white bar = at work, two amber blocks = waiting,
     one short green bar = done, a small dark one = asleep."""
-    c, bars = {"open": ("wslight", ((-.34, .68),)), "ajar": ("wsmust", ((-.3, .22), (.08, .22))), "shut": ("wsglow", ((-.13, .26),)), "asleep": ("wsblack", ((-.07, .14),))}[state]
+    c, bars = {"open": ("wslight", ((-.34, .68),)), "ajar": ("wsamber", ((-.3, .22), (.08, .22))), "shut": ("wsglow", ((-.13, .26),)), "asleep": ("wsblack", ((-.07, .14),))}[state]
     out = []
     for a, b in bars:
         u, w = wide * (.5 + a), wide * b
