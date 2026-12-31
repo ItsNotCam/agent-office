@@ -151,7 +151,7 @@ What a ground may set on `s`:
 | `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker. It must stay a function, as the snow asks it too |
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
-| `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
+| `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
 | `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
 | `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
 
