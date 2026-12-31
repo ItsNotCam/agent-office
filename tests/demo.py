@@ -1,7 +1,7 @@
-"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port] [how many repos, 0 to 40]
+"""An office full of made-up chats, for trying out the page: python3 -B tests/demo.py [port] [how many repos, 0 to 40] [biome]
 
 It reads nothing about this computer's chats or its load, and nothing sent from the page leaves it. The page reloads when a file in
-web/ changes. A small box in the corner switches between light and dark.
+web/ changes. A small box in the corner switches between light and dark. With a biome, the page starts in that until another is picked.
 """
 import json
 import os
@@ -19,6 +19,7 @@ import office  # noqa: E402
 import usage  # noqa: E402
 
 PORT = int(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else 8871
+BIOME = sys.argv[3] if __name__ == "__main__" and len(sys.argv) > 3 else ""
 MIN, GB = 60_000, 2 ** 30
 START = int(time.time() * 1000)
 WHERE = {"shop": ("web-shop", "sign-in-redesign", "sign-in"), "sales": ("sales-reports", "main", ""), "docs": ("docs-site", "move-to-new-site", ""),
@@ -409,12 +410,14 @@ class Page(office.Handler):
         path = self.path.split("?")[0]
         if path == "/demo.js":
             return self.reply(200, SWITCH, "text/javascript; charset=utf-8")
+        if self.path == "/demo-biome.js":
+            return self.reply(200, f"if (!localStorage.getItem('biome')) localStorage.setItem('biome', {json.dumps(BIOME)});" if BIOME else "", "text/javascript; charset=utf-8")
         if path == "/demo.css":
             return self.reply(200, ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}"
                               ".demo{position:fixed;left:420px;bottom:14px;z-index:4;display:flex;gap:8px}@media(max-width:820px){.demo{left:4px;bottom:4px}}", "text/css; charset=utf-8")
         if path == "/" and self.ours() is True:
             with open(office.WEB + "/index.html", encoding="utf-8") as f:
-                return self.reply(200, f.read().replace("</head>", '<link rel="stylesheet" href="/demo.css"></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")
+                return self.reply(200, f.read().replace("</head>", '<link rel="stylesheet" href="/demo.css"><script src="/demo-biome.js"></script></head>').replace("</body>", '<script type="module" src="/demo.js"></script></body>'), "text/html; charset=utf-8")
         super().do_GET()
 
 
