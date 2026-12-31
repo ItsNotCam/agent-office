@@ -28,16 +28,20 @@ function strips(land, d, key) {
   return shining({lit, ax: wide, ay: high});
 }
 // A dome is in pieces, as trains pass before its wall and behind it: stretches of the wall, each as near as it stands, and the glass over all that's inside.
-function still(land, figure, cities) {
+// All of that takes a while to draw, so it goes piece by piece, and the page stays quick meanwhile.
+function* still(land, figure, cities) {
   const out = [];
   for (const d of domes(land)) {
     const key = named(d, cities), town = d.center ? undefined : `town:${key}`, near = d.x + d.y;
     for (let k = 0; k < 32; k++) {
       const from = -Math.PI / 4 + k / 32 * Math.PI, w = wall(d, from, from + Math.PI / 32, land.high);
       out.push({...figure(shining(w), w.x, w.y, w.z, w.x + w.y), town});
+      if (k % 4 === 3) yield;
     }
     if (!d.center) out.push({...figure(strips(land, d, key), d.x, d.y, d.level, -1e5), town});
+    yield;
     out.push({...figure(glass(d), d.x, d.y, d.level + WALL, near + d.R * AHEAD - .05), town});
+    yield;
   }
   return out;
 }

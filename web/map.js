@@ -245,7 +245,8 @@ function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
   const spot = running(rail, track, platforms, holes);
   if (hung) yield* overhead(rail, land, still, spot);
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
-  still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
+  const more = own.still?.(land, figure, all, spot, hub(dc)) ?? [];  // which says itself what snow can lie on
+  still.push(...more.next ? yield* more : more);  // it may work in slices too
   return {still, platforms, holes};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.

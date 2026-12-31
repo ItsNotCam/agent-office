@@ -65,6 +65,7 @@ function ground(s, plan) {
   const share = [0, 1].map(k => Math.min(1, [s.w, s.h][k] * .5 / (sides[k] + sides[k + 2] || 1)));
   plan.widen(...sides.map((v, k) => Math.round(v * share[k % 2])));
   s.backdrop = picture(garden, plan, s.bounds, s.left, s.top);
+  s.domes = [dome], s.wild = garden.made.waste;  // for the weather, see air.js, and the snow
 
   const order = (x, y) => y > track + .6 ? ORDER.before + (x + y) * .01 : x + y, {within, beyond, path} = garden.grown ??= growth(garden, plan), turning = [];
   const back = (a, b) => a.x + a.y - b.x - b.y, put = ({name, x, y, turns}) => {

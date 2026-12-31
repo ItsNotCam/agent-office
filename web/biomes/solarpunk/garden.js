@@ -140,12 +140,14 @@ export function picture(garden, plan, [l, t, r, b], left, top) {
   if (garden.made?.size === `${W} ${H}`) return garden.made.img;
   const img = sheetOf(W, H), c = img.getContext('2d'), image = c.createImageData(W, H), d = new Uint32Array(image.data.buffer), p = patches(), ox = left - l, oy = top - t, inks = INKS.map(k => u32(k)), dim = [];
   const spot = (x, y, z = 0) => [Math.round(ox + (x - y) * 16), Math.round(oy + (x + y) * 8 - z)], tile = (i, j) => { const a = (i - ox + .5) / 16, e = (j - oy + .5) / 8; return [(a + e) / 2, (e - a) / 2]; };
+  const dry = new Uint8Array((W + 1 >> 1) * (H + 1 >> 1));  // where there's land out there, at half its size
   // The waste, two pixels at a time, as it's further off, and darker the further.
   for (let f = 0; f <= 8; f++) dim.push(INKS.map(k => u32(k, .74 - f * .05)));
   for (let j = 0; j < H; j += 2) for (let i = 0; i < W; i += 2) {
     const [x, y] = tile(i, j), far = Math.hypot(x - cx, y - cy);
     if (far < R - .6) continue;
     const [deep, green] = outside(x + at, y + at, far - R, ((x - cx) * .8 + (y - cy) * .9) / 9 - R / 9 - 1.1), ink = dim[Math.max(0, Math.min(8, Math.floor((far - R) / 5)))][pick(deep, green, i >> 1, j >> 1)];
+    if (deep <= 0 && far > R + .4) dry[(j >> 1) * (W + 1 >> 1) + (i >> 1)] = 1;
     d[j * W + i] = d[j * W + i + 1] = ink;
     if (j + 1 < H) d[(j + 1) * W + i] = d[(j + 1) * W + i + 1] = ink;
   }
@@ -200,7 +202,7 @@ export function picture(garden, plan, [l, t, r, b], left, top) {
   for (const part of [0, 1]) for (const q of bridges) bridge(q, part);
   c.putImageData(image, 0, 0);
   inside(c, dome, mx, my);
-  garden.made = {size: `${W} ${H}`, img};
+  garden.made = {size: `${W} ${H}`, img, waste: (u, v) => dry[(v - t >> 1) * (W + 1 >> 1) + (u - l >> 1)] ? 'land' : 'clear'};
   return img;
 }
 

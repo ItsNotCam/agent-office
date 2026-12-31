@@ -111,15 +111,23 @@ function* render(bed, step) {
 }
 function work(bed, step) { if ((bed.job ??= render(bed, step)).next().done) bed.job = null; }
 
+// The same spots, with those bare that are under a roof, as in a city beneath a dome.
+function roofed({kind, wide, high}, land) {
+  const dry = biome(land.biome).air.shelter?.ground(land);
+  if (!dry) return kind;
+  const out = kind.slice();
+  for (let j = 0, k = 0; j < high; j++) for (let i = 0; i < wide; i++, k++) if (out[k] && dry(i * 2, j * 2)) out[k] = CLEAR;
+  return out;
+}
 function mapBed(of, land) {
-  const {kind, wide, high} = of.spots, soft = t => t * t * (3 - 2 * t), bed = bedOf(of, wide, high, x => (x * 2 / wide - 1) ** 4, y => (y * 2 / high - 1) ** 4, d => dimmed(soft(cap((1 - d ** .25) / .3)), false));
+  const {wide, high} = of.spots, kind = roofed(of.spots, land), soft = t => t * t * (3 - 2 * t), bed = bedOf(of, wide, high, x => (x * 2 / wide - 1) ** 4, y => (y * 2 / high - 1) ** 4, d => dimmed(soft(cap((1 - d ** .25) / .3)), false));
   bed.job = survey(bed, kind, land);
   return bed;
 }
 // What a city's floor is made of, as the biomes say, and everything else is a street.
 const MADE = {paved: PAVED, land: LAND, clear: CLEAR, street: BUSY}, INSIDE = 8;
 const FLOORS = Object.fromEntries(Object.entries(looks.tiles).filter(([, of]) => of !== 'bare').map(([name, of]) => [name, MADE[of]]));
-function cityBed({ground: of, floor, land, left, top, fade}) {
+function cityBed({ground: of, floor, land, left, top, fade, wild}) {
   const [l, t, r, b] = of.reach, wide = Math.ceil((r - l) / 2), high = Math.ceil((b - t) / 2), around = land(l, t, r, b), kinds = new Map();
   for (const {name, x, y} of around.filter(f => f.z === undefined && !f.name.startsWith('bank-'))) kinds.set(`${x},${y}`, FLOORS[name] ?? BUSY);
   for (const {name, x, y} of floor) if (name in FLOORS) kinds.set(`${x},${y}`, FLOORS[name] | INSIDE);
@@ -129,7 +137,7 @@ function cityBed({ground: of, floor, land, left, top, fade}) {
   const kind = new Uint8Array(wide * high), inside = new Uint8Array(wide * high);
   for (let j = 0, k = 0; j < high; j++) for (let i = 0; i < wide; i++, k++) {
     const a = (l + i * 2 + 1 - left) / 16, e = (t + j * 2 + 1 - top) / 8, x = Math.floor((a + e) / 2) - x0, y = Math.floor((e - a) / 2) - y0, v = x >= 0 && y >= 0 && y < deep ? tiles[x * deep + y] ?? 0 : 0;
-    kind[k] = v & 7, inside[k] = v & INSIDE;
+    kind[k] = v ? v & 7 : wild ? MADE[wild(l + i * 2, t + j * 2)] : 0, inside[k] = v & INSIDE;
   }
   const bed = bedOf(of, wide, high, x => ((l + x * 2 - fade.x) / fade.r) ** 2, y => ((t + y * 2 - fade.y) * 2 / fade.r) ** 2, d => dimmed(cap(fade.at(Math.min(1, Math.sqrt(d)))), true)), {data} = bed;
   const outside = v => v & 31 | (v >> 5 > 1 ? FAR + 1 : FAR) << 5;
@@ -169,12 +177,12 @@ export function* cover(painting, land) {
   return picture;
 }
 // Puts the snow that lies on a coarse picture of the land, which has a pixel for each of its cells.
-export function dust(picture, {cols, rows, pond, edge}) {
-  const to = goal();
+export function dust(picture, land) {
+  const {cols, rows, pond, edge} = land, to = goal(), dry = to && biome(land.biome).air.shelter?.ground(land);
   if (!to) return picture;
   const {width: wide, height: high} = picture, c = picture.getContext('2d'), image = c.getImageData(0, 0, wide, high), d = image.data, p = patches(), ink = [INKS[2] >> 16, INKS[2] >> 8 & 255, INKS[2] & 255];
   for (let j = 0; j < Math.min(rows, high); j++) for (let i = 0; i < Math.min(cols, wide); i++) {
-    if (pond[j * cols + i] > 0 || turns(STICKS[LAND], patchAt(p, i * 4, j * 4), grain(i, j)) > to) continue;
+    if (pond[j * cols + i] > 0 || dry && dry(i * 8, j * 8) || turns(STICKS[LAND], patchAt(p, i * 4, j * 4), grain(i, j)) > to) continue;
     const k = (j * wide + i) * 4, f = edge(i * 8, j * 8);
     for (let n = 0; n < 3; n++) d[k + n] += (ink[n] * f + STAGE[n] * (1 - f) - d[k + n]) * .85;
   }

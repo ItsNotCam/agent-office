@@ -63,10 +63,27 @@ function easel(w, h) {
   };
 }
 // The spot on the page of a point of the glass, from the middle of the city at the foot of its glass: `t` is how far up it is as an angle, and `a` where round it.
-const onGlass = ({R, high}, a, t) => { const r = R * Math.cos(t); return [(Math.cos(a) - Math.sin(a)) * r * 16, (Math.cos(a) + Math.sin(a)) * r * 8 - high * Math.sin(t)]; };
+export const onGlass = ({R, high}, a, t) => { const r = R * Math.cos(t); return [(Math.cos(a) - Math.sin(a)) * r * 16, (Math.cos(a) + Math.sin(a)) * r * 8 - high * Math.sin(t)]; };
 // Whether that's on the side we see from outside. The rest we see from within, through the glass.
-const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Math.cos(t) / R + Math.sin(t) / high * SLANT > 0;
+export const front = ({R, high}, a, t) => (Math.cos(a) + Math.sin(a)) / Math.SQRT2 * Math.cos(t) / R + Math.sin(t) / high * SLANT > 0;
 
+// How near a point of the glass is to its outline: 1 there, and 0 where we look straight in. The steel fades away by it, so that nothing runs across the offices.
+export function rim({R, high}, a, t) {
+  const u = Math.cos(t) * Math.cos(a) / R, v = Math.cos(t) * Math.sin(a) / R, w = Math.sin(t) / high * 16;
+  return Math.max(0, Math.min(1, (.62 - ((u + v) * .612 + w * .5) / Math.hypot(u, v, w)) / .3));
+}
+// The outline of a dome with its wall, as spots on the page round the middle of the city: the smallest shape round all of it.
+export function outline({R, high, wall: tall = WALL}) {
+  const all = [];
+  for (let k = 0; k < 96; k++) {
+    const a = k / 96 * 2 * Math.PI, [x, y] = onGlass({R, high}, a, 0);
+    all.push([x, y]);
+    for (let n = 0; n < 14; n++) { const [u, v] = onGlass({R, high}, a, n / 13 * Math.PI / 2); all.push([u, v - tall]); }
+  }
+  all.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = list => { const out = []; for (const p of list) { while (out.length > 1 && (out.at(-1)[0] - out.at(-2)[0]) * (p[1] - out.at(-2)[1]) <= (out.at(-1)[1] - out.at(-2)[1]) * (p[0] - out.at(-2)[0])) out.pop(); out.push(p); } return out.slice(0, -1); };
+  return [...half(all), ...half(all.reverse())];
+}
 // The glass in front, `{img, ax, ay}`: hardly there in the middle, thicker where it curves away, with the sun on its shoulder and ribs of steel that meet at a
 // round hub. At night it's full of the light of the city, and there's a lamp wherever a rib crosses a ring.
 export function glass(dome, faint = false) {
@@ -114,8 +131,7 @@ function pane(dome, lit, faint) {
     if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = [250, 250, 240];
     put(i, j, ink, Math.min(200, a) * (faint ? .55 : .8));
   }
-  // Where we look straight in, the steel fades away, so that nothing runs across the offices: 1 at the outline, 0 in the middle.
-  const seen = (a, t) => { const u = Math.cos(t) * Math.cos(a) / R, v = Math.cos(t) * Math.sin(a) / R, w = Math.sin(t) / high, l = Math.hypot(u, v, w * 16), look = (u * .612 + v * .612 + w * 16 * .5) / l; return Math.max(0, Math.min(1, (.62 - look) / .3)); };
+  const seen = (a, t) => rim(dome, a, t);
   const line = (a, from, to, ink, alpha, thick) => {
     const steps = Math.ceil((to - from) * (R * OVER + high));
     for (let n = 0; n <= steps; n++) {
