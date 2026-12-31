@@ -24,6 +24,6 @@ export default {
     },
   },
   plants: {}, tiles: {},
-  others: {'ws-': {snow: null, glow: `${LIGHT} ${AMBER} ${GREEN} ${FIRE}`}},
+  others: {'ws-': {snow: null, glow: `${LIGHT} ${AMBER} ${GREEN} ${FIRE} ff5442`}},
   shine: 'ffd682 ff5442',
 };

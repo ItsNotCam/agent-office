@@ -2,7 +2,7 @@
 // What its parts mean is told in ../meadow/plane.js.
 export default {
   called: 'flying camper',
-  ink: {shell: [240, 226, 190], band: [51, 163, 154], tin: [150, 162, 166], patch: [176, 98, 58], sign: [228, 162, 38], case: [150, 84, 60], strap: [226, 200, 150], pale: [120, 180, 196]},
+  ink: {shell: [179, 168, 143], band: [72, 102, 90], tin: [125, 118, 106], patch: [129, 64, 42], sign: [150, 118, 52], case: [95, 62, 46], strap: [150, 132, 100], pale: [120, 146, 162]},
   parts: [
     {tube: [[-6.4, .9, 1, .1], [-5.6, 1.7, 1.8, .1], [-4, 2.1, 2.2, .1], [2.6, 2.1, 2.2, .1], [4.6, 1.8, 1.9, 0], [6, 1.1, 1.2, -.1], [6.5, .5, .6, -.2]], ink: ['band', 'shell', 'shell', 'shell', 'shell', 'band'], stripe: 'band'},
     // Its windows, with curtains

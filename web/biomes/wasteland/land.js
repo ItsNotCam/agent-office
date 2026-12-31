@@ -1,4 +1,5 @@
-// Where the wasteland's places are, how its land lies and how the map is painted: wide, dull, nearly even ground, a river that has dried up, tracks of sand, and the old road.
+// Where the wasteland's places are, how its land lies and how the map is painted: wide, dull, nearly even ground, burnt patches, a river of sludge, and the ruts of a cart path.
+import {WHERE} from '../../atlas.js';
 import {hills, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
 import {way} from './places.js';
@@ -8,23 +9,40 @@ const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
 
 // ---------- the lie of it ----------
 
-// `green` says what kind of ground a spot is: dry grass below -.6, bare round 0, a darker bare above that, and from 2.5 on the bed of the river, whose middle is at 4. Grass and dark ground
-// are on either side of the bare, so that neither has a rim of the other.
-const GRASS = -.6, BED = 2.5;
+// `green` says what kind of ground a spot is, from dark to light: soot below -2, burnt, dark earth, earth round 0, dust, and dead straw above 2. Below BED it's the river: mud, and then sludge.
+const BED = -3.4;
 export function lie(g, {clear, rise, pond, green, wet, mean}, {rail, cities}) {
-  const {cells, X, Y} = g, swell = hills('waste swells', 15), dull = hills('waste ground', 9), dry = hills('waste grass', 8);
+  const {cells, X, Y} = g, swell = hills('waste swells', 15), dull = hills('waste ground', 11), dry = hills('waste grass', 5), rag = hills('waste rags', 1.6);
   const all = cities.map(c => [c.x, c.y, c.ext + 1.5, /^(shelter|shanty)$/.test(c.kind) ? 0 : c.ext + .4]);  // and how far the river's bed keeps from its middle: only a fence or a wall stops it
+  const more = {...wilds(g, {clear, wet}, rail, cities), tracks: tracks(rail, cities)}, path = rail.line.filter((_, n) => n % 3 === 0);
+  // Where it burnt, and where many feet go, as [x, y, how far, how much].
+  const marks = [...more.burnt, ...cities.map(c => [c.x, c.y, c.ext + 2.2, c.kind === 'shelter' ? .5 : -.7])], near = squares(path, 1.3), by = squares(marks.flatMap(m => cover(m)), 0);
   for (let k = 0; k < cells; k++) {
     const x = X[k], y = Y[k];
     let off = 9, dam = 9;
     for (const [a, b, r, w] of all) { const d = hypot(x - a, y - b); off = min(off, d - r), w && (dam = min(dam, d - w)); }  // it's level under a place
-    const free = ease(off / 7);
-    rise[k] = mean(x, y) + (swell(x, y) - .5) * 26 * free, pond[k] = -9;
-    const silt = ease(dam / 5);  // it silts up towards a place in its way
-    green[k] = wet[k] < .95 && dam > .2 ? 4 - max(0, wet[k]) - 1.9 * (1 - silt) : min(1.1, max(0, (.42 - dull(x, y)) * 9)) - min(1.6, max(0, (dry(x, y) - .58) * 16));
+    rise[k] = mean(x, y) + (swell(x, y) - .5) * 26 * ease(off / 7), pond[k] = -9;
+    const frayed = rag(x, y) - .5;
+    let tint = (dull(x, y) - .5) * 7 + (dry(x, y) - .5) * 4.4 + frayed * 1.3;
+    for (const [a, b, r, much] of by.get(key(x, y)) ?? []) { const d = hypot(x - a, y - b) / r + frayed * .9; if (d < 1) tint += much * min(1, (1 - d) * 2.2); }
+    if (near.has(key(x, y))) { let d = 9; for (const [a, b] of near.get(key(x, y))) d = min(d, hypot(x - a, y - b)); if (d < 1.1) tint += (.7 - tint) * .55 * (1.1 - d); }  // trodden along the path
+    tint = max(-3, min(2.7, tint));
+    const silt = ease(dam / 5), deep = 1.5 - wet[k] + frayed * 1.1;  // the river silts up towards a place in its way
+    green[k] = deep > 0 && dam > .3 ? BED - .3 - min(4, deep * 2.2) * silt : tint;
   }
-  return {...wilds(g, {clear, wet}, rail, cities), tracks: tracks(rail, cities)};
+  return more;
 }
+// Points by the square of 2 tiles they're in or next to, so that only a few are asked for each spot.
+const key = (x, y) => floor(x / 2) * 1e5 + floor(y / 2);
+function squares(points, reach) {
+  const out = new Map();
+  for (const p of points) {
+    const at = p.at ?? p, seen = new Set(reach ? [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, b]) => key(at[0] + a * reach, at[1] + b * reach)) : [key(at[0], at[1])]);
+    for (const k of seen) out.has(k) ? out.get(k).push(p.of ?? p) : out.set(k, [p.of ?? p]);
+  }
+  return out;
+}
+const cover = of => { const out = [], [x, y, r] = of, R = r * 1.5; for (let a = floor((x - R) / 2) * 2 + 1; a <= x + R + 2; a += 2) for (let b = floor((y - R) / 2) * 2 + 1; b <= y + R + 2; b += 2) out.push({at: [a, b], of}); return out; };
 // From the way into every place round it to where the wagons stop, and there onto the road.
 function tracks({stops}, cities) {
   return cities.flatMap(c => {
@@ -40,84 +58,121 @@ function tracks({stops}, cities) {
     return [{key: c.key, line: out}];
   });
 }
-// What lies and stands out there, few things and far apart: ridges, glowing craters toward one corner, wrecks, and small scenes to come upon.
+// What stands out there: the dead city at the back, a motorway that fell, suburbs that burnt down, ridges of boulders, a line of pylons, and wrecks and dead trees all over.
+const size = name => WHERE[`ws-m-${name}`];
 function wilds({W, H, tile, at, edge, field}, {clear, wet}, {line, stops}, cities) {
-  const r = rng('waste wilds'), taken = [], area = W * H / 1e6, far = line.filter((_, n) => n % 8 === 0);
-  const free = (x, y, room) => taken.every(([u, v, d]) => hypot(x - u, y - v) > d + room) && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + room + .8) && far.every(([u, v]) => hypot(u - x, v - y) > room + 1.2);
-  // What stands on the map as [u, v, how far to either side, how far up, how far down], and whether something `wide` and `high` at u, v would hide a place, the road or a small scene, or be
-  // hidden itself.
-  const road = [...far, ...stops.map(s => [s.x, s.y])].map(([x, y]) => at(x, y)), tall = cities.map(c => [...at(c.x, c.y), c.ext * 17, c.kind === 'shelter' ? 230 + c.size * 26 : c.ext * 9, c.ext * 11.4 + 8]);
-  const open = (u, v, wide, high) => !(high > 40 && road.some(([a, b]) => Math.abs(a - u) < wide + 14 && b < v + 12 && b > v - high - 10)) && !tall.some(([a, b, w, h, down]) => Math.abs(a - u) < w + wide && v > b - h && v - high < b + down);
-  const seek = (many, room, what, near = () => true, tries = 900, rim = .15, wide = 12, high = 30) => {
-    const out = [];
-    for (let n = 0; n < tries && out.length < many; n++) {
-      const u = r() * W, v = r() * H, [x, y] = tile(u, v);
-      if (edge(u, v) < rim || field(clear, u, v) < room || field(wet, u, v) < room * .7 + .8 || !near(u / W, v / H) || !free(x, y, room) || !open(u, v, wide, high)) continue;
-      taken.push([x, y, room]), out.push({u: round(u), v: round(v), x, y, name: typeof what === 'function' ? what(out.length) : what});
-    }
-    return out;
+  const r = rng('waste wilds'), area = W * H / 1e6, far = line.filter((_, n) => n % 6 === 0), wild = [], burnt = [], boxes = [];
+  const road = [...far, ...stops.map(s => [s.x, s.y])].map(([x, y]) => at(x, y)), tall = cities.map(c => [...at(c.x, c.y), c.ext * 22.6, c.up ?? c.ext * 14, c.ext * 11.3]);
+  const span = hills('waste rim', 3);
+  // Whether a picture with its foot at u, v hides no place, path or other picture, and is hidden by none. `loose` ones may stand partly before one another.
+  const fits = (u, v, name, {loose = 0, rim = .55, room = 1.1} = {}) => {
+    const [, , w, h, ax, ay] = size(name), l = u - ax, t = v - ay, R = l + w, b = t + h, [x, y] = tile(u, v);
+    if (l < 30 || t < 20 || R > W - 30 || b > H - 20 || edge(u, v) < rim || edge(l + 20, v) < rim * .5 || edge(R - 20, v) < rim * .5 || field(clear, u, v) < max(room, w / 45 + .6) || field(wet, u, v) < w / 45 + 1.7) return false;
+    if (road.some(([a, c]) => a > l - 16 && a < R + 16 && c > t - 6 && c < b + 14)) return false;
+    if (tall.some(([a, c, wide, up, down]) => R > a - wide - 6 && l < a + wide + 6 && b > c - up - 18 && t < c + down + 8)) return false;
+    return !boxes.some(([l2, t2, R2, b2]) => R > l2 + loose && l < R2 - loose && b > t2 + loose && t < b2 - loose);
   };
-  // The small scenes first, on open ground of their own, which nothing tall may stand before.
-  const scenes = seek(6, 2.6, n => ['ws-saucer', 'ws-lovers', 'ws-gnomes', 'ws-drive', 'ws-deckchair', 'ws-stargazer'][n], () => true, 1400, .7, 30, 40);
-  for (const p of scenes) road.push([p.u, p.v], [p.u - 26, p.v - 20], [p.u + 26, p.v - 20]);
-  const peaks = seek(round(3 + area * 3), 5.6, () => `ws-peak${floor(r() * 5)}`, (u, v) => v < .42 || u < .2 || r() < .12, 1600, .8, 100, 210);
-  const pits = [...seek(round(1 + area * .8), 2.6, 'ws-pit2', (u, v) => u > .6 && v > .4), ...seek(round(2 + area * 2), 1.7, () => `ws-pit${floor(r() * 2)}`, (u, v) => u > .6 && v > .35 || r() < .06)];
-  const wrecks = seek(round(2 + area * 1.6), 1.2, () => `ws-wreck${floor(r() * 3)}`), pylons = seek(round(3 + area * 2), 1.4, 'ws-pylon', () => true, 900, .3, 20, 100), barrels = seek(round(2 + area), .8, () => `ws-barrel${floor(r() * 2)}`);
-  const trees = seek(round(10 + area * 11), .9, () => r() < .28 ? `ws-autumn${floor(r() * 2)}` : `ws-dead${floor(r() * 4)}`, () => true, 1800, .15, 16, 54);
-  return {pits, wild: [...peaks, ...scenes, ...wrecks, ...pylons, ...barrels, ...trees]};
+  const add = (u, v, name, how) => {
+    u = round(u), v = round(v);
+    if (!fits(u, v, name, how)) return false;
+    const [, , w, h, ax, ay] = size(name), [x, y] = tile(u, v);
+    return wild.push({u, v, x, y, name: `ws-m-${name}`}), boxes.push([u - ax, v - ay, u - ax + w, v - ay + h]), burnt.push([x, y, max(.8, w / 45), how?.soot ?? 0]), true;
+  };
+  const seek = (many, name, how = {}, near = () => true, tries = 500) => { for (let n = 0, k = 0; n < tries && k < many; n++) { const u = r() * W, v = r() * H; if (near(u / W, v / H) && add(u, v, typeof name === 'function' ? name(k) : name, how)) k++; } };
+  // The motorway first, as it's the longest: pieces one after another, with what fell between them. A piece that would hide something is one that's gone.
+  const DECKS = ['deck1', 'deck0', 'deck1', 'deck2', 'deck0'];
+  let best = null;
+  for (let n = 0; n < 160; n++) {
+    let u = W * (.08 + r() * .5), v = H * (.1 + r() * .32), had = [];
+    for (const name of DECKS) { const w = size(name)[2]; u += w / 2, v += w * .185; if (fits(u, v, name)) had.push([u, v, name]); u += w / 2 + 6, v += w * .185 + 3; }
+    const score = had.reduce((a, [, , name]) => a + size(name)[2], 0);
+    if (!best || score > best.score) best = {score, had};
+  }
+  for (const [u, v, name] of best.had) add(u, v, name, {soot: -1});
+  // The dead city stands close together, some way into the haze at the back.
+  const [cu, side] = [.5 + r() * .22, r() < .5 ? -1 : 1];
+  for (let n = 0, k = 0; n < 700 && k < 9 + area * 3; n++) { const u = W * (cu + side * (r() - .3) * .42), v = H * (.13 + r() * .14); if (add(u, v, `tower${floor(r() * 8)}`, {loose: 46, rim: .3, room: 2, soot: -2.4})) k++; }
+  // Suburbs, a few houses each, in rows.
+  for (let k = 0, n = 0; k < round(2 + area * 1.9) && n < 260; n++) {
+    const u = W * (.1 + r() * .8), v = H * (.2 + r() * .68), many = 3 + floor(r() * 3), first = floor(r() * 9);
+    let had = 0;
+    for (let i = 0; i < 6 && had < many; i++) had += add(u + ((i % 3) - (i / 3 | 0)) * 92 + r() * 16, v + ((i % 3) + (i / 3 | 0)) * 46 + r() * 10, `ruin${(first + i * 4) % 9}`, {loose: 22, soot: -2.7});
+    if (had) k++;
+  }
+  seek(1, 'dish', {soot: -1}, (u, v) => v < .5), seek(1, 'tank', {soot: -.6});
+  seek(round(1 + area * .4), 'crag'), seek(round(1 + area * .5), 'ridge'), seek(round(2 + area * .7), 'heap');
+  // Pylons go in a line, and some have fallen.
+  for (let n = 0, k = 0; n < 200 && k < 2; n++) {
+    const u = W * (.05 + r() * .6), v = H * (.2 + r() * .7), dv = (r() < .5 ? -1 : 1) * 62, all = Array.from({length: 5}, (_, i) => [u + i * 164, v + i * dv, r() < .3 ? 'fallen' : 'pylon']).filter(p => fits(...p));
+    if (all.length > 3) all.forEach(p => add(...p)), k++;
+  }
+  seek(round(4 + area * 3.4), k => ['bus', 'car0', 'car1', 'tyres', 'board', 'rubble'][k % 6], {soot: -1.3, room: .6}), seek(round(1 + area), 'bones', {}), seek(round(1 + area), 'fence', {});
+  seek(round(20 + area * 18), () => r() < .14 ? 'stump' : `dead${floor(r() * 4)}`, {room: .5, rim: .2}, (u, v) => span(u * W / 60, v * H / 40) > .46, 1500);
+  return {pits: [], wild, burnt: burnt.filter(b => b[3])};
 }
 
 // ---------- its colours ----------
 
 const hex = list => list.map(rgb);
+// The ride still has these.
 export const GROUND = hex([0x6f654c, 0x807558, 0x918666]), DRY = hex([0x6c643e, 0x80774b]), SAND = hex([0xa3936c, 0xb3a37c]);
-const INKS = [...GROUND, ...DRY, ...SAND];
-export function pick(deep, tint, i, v, b) {
-  if (tint > 1.3) return tint < BED + .5 && b > (tint - 1.6) / 1.4 ? 1 : tint > 3.25 + (b - .5) * .12 ? 6 : 5;
-  if (tint < GRASS - b * .3) return 4;
-  return tint > .1 + b * .35 ? 0 : 1;
+const SOIL = hex([0x3f362c, 0x51463a, 0x64573f, 0x766649, 0x867654, 0x958560]), RIVER = hex([0x4e4431, 0x4a4f33, 0x5d6440]);
+const INKS = [...SOIL, ...RIVER], LEVELS = [-2, -1.1, -.2, 1, 2];
+const least = (tint, soft) => { let n = 0; while (n < 5 && tint > LEVELS[n] + soft) n++; return n; };
+// Grit: a dot here and there that's a step darker or lighter, some of them two or three side by side.
+const hash = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+export function pick(deep, tint, i, v, b, crop, face, j) {
+  if (tint < BED) return tint < BED - 1.5 - (b - .5) * .3 ? tint < BED - 2.4 - (b - .5) * .8 && hash(i >> 4, v) < .35 ? 8 : 7 : 6;
+  const n = least(tint, (b - .5) * .34), grit = hash(i >> 1, v), much = hash(i >> 4, v >> 3);
+  if (grit < .012 + much * .05) return max(0, n - 1);
+  if (grit > .985) return min(5, n + 1);
+  return n;
 }
-export const coarse = (deep, tint) => tint > BED ? 6 : tint < GRASS - .15 ? 4 : tint > .28 ? 0 : 1;
+export const coarse = (deep, tint) => tint < BED ? tint < BED - 1.5 ? 7 : 6 : least(tint, 0);
 
-// ---------- the road ----------
+// ---------- the path ----------
 
-const ROAD = .6, LANE = .3;  // how far the road and a track reach to either side, in tiles
-// The tracks, on the flat map. There are no streets.
-function* streets(land, take, {box}) {
+// There's none: only where wagons have gone for two hundred years. Two faint ruts, worn away in places, in the colour of the ground they're in, a step darker.
+const RUT = .23;
+const worn = (n, side) => hash(floor(n / 7) + 5000, side) > .2;
+// The tracks to the places, on the flat map: the same ruts, fainter.
+function* streets(land, take) {
   const {W, H, dot, tracks: all = []} = land, flat = take(Uint8Array, W * H);
   for (const {line} of all) {
-    for (const [x, y] of line) {
-      const [u, v] = dot(x, y), a = LANE * 22;
-      for (let j = -a / 2; j <= a / 2; j += 1) { const w = Math.sqrt(max(0, 1 - (j / a * 2) ** 2)) * a; for (let i = round(u - w); i < u + w; i++) { const q = round(v + j) * W + i; if (i >= 0 && i < W && q >= 0 && q < W * H) flat[q] = 11; } }
-    }
+    line.forEach(([x, y], n) => {
+      const [p, q] = line[max(0, n - 2)], [g, h] = line[min(line.length - 1, n + 2)], long = hypot(g - p, h - q) || 1;
+      for (const side of [-1, 1]) {
+        if (hash(floor(n / 6), side + 9) < .35) continue;
+        const [u, v] = dot(x - (h - q) / long * RUT * side, y + (g - p) / long * RUT * side), k = (v & ~1) * W + (u & ~1);
+        if (u > 1 && v > 1 && u < W - 2 && v < H - 2) flat[k] = flat[k + 1] = flat[k + W] = flat[k + W + 1] = 11;
+      }
+    });
     yield;
   }
   return flat;
 }
-// The old road: grey, cracked, with a worn yellow line down its middle, and bits of it gone at the edges. It takes the place of the railway.
-function* railway(land, {spot, glow, pack, grain}) {
-  const {field, over, run, line} = land, N = line.length, ink = h => pack(rgb(h)), [TAR, OLD, EDGE, SIDE, YELLOW, CRACK] = [0x6c7174, 0x62676b, 0x858a89, 0x41454b, 0xcab07a, 0x565b60].map(ink), r = rng('waste road');
-  const gone = Array.from({length: N}, () => [r() < .1 ? r() * .2 : 0, r() < .1 ? r() * .2 : 0]), split = Array.from({length: N}, (_, n) => n % 26 === 0 && r() < .5);
-  const at = (n, w) => { const m = floor(n), f = n - m, [a, b] = over(m, w), [c, d] = over(m + 1, w), i = (m % N + N) % N, j = (i + 1) % N; return [a + (c - a) * f, b + (d - b) * f - run[i] - (run[j] - run[i]) * f]; };
-  for (let n = 0; n < N; n += .5) {
-    const m = floor(n), near = [gone[floor(m / 3) * 3], gone[(floor(m / 3) * 3 + 3) % N]], f = (m % 3) / 3, from = -ROAD + near[0][0] * (1 - f) + (near[1] ?? near[0])[0] * f, to = ROAD - near[0][1] * (1 - f) - (near[1] ?? near[0])[1] * f;
-    for (let w = from; w <= to; w += .035) {
-      const [u, v] = at(n, w), x = round(u), y = round(v), rim = w < from + .07 || w > to - .07, dash = Math.abs(w) < .035 && m % 14 < 8, q = field(glow, u, v);
-      const colour = dash ? YELLOW : rim ? EDGE : split[m] && Math.abs(w) < .45 ? CRACK : floor(m / 40) % 5 === 2 ? OLD : TAR;
-      spot(x, y, colour, q), spot(x + 1, y, colour, q);
+// It takes the place of the railway. Where it goes through the river's bed there are planks across.
+function* railway(land, {spot, glow, pack}) {
+  const {field, over, run, line, green} = land, N = line.length, inks = INKS.map(pack), [PLANK, GAP] = [0x6e5a41, 0x3e2f23].map(h => pack(rgb(h)));
+  const dab = (u, v, ink, q) => { const x = u & ~1, y = v & ~1; spot(x, y, ink, q), spot(x + 1, y, ink, q), spot(x, y + 1, ink, q), spot(x + 1, y + 1, ink, q); };
+  for (let n = 0; n < N; n++) {
+    const [mu, mv] = over(n, 0), kind = coarse(-9, field(green, mu, mv)), up = run[n];
+    if (kind > 6) {
+      for (let w = -.44; w <= .44; w += .05) { const [u, v] = over(n, w); dab(round(u), round(v - up), n % 3 ? PLANK : GAP, field(glow, u, v)); }
+      continue;
     }
+    for (const side of [-1, 1]) {
+      if (!worn(n, side)) continue;
+      const [u, v] = over(n, RUT * side);
+      dab(round(u), round(v - up), inks[kind > 5 ? 0 : max(0, kind - 1)], field(glow, u, v));
+    }
+    // Trodden between them, a dot here and there.
+    if (kind < 6 && hash(n, 77) < .3) { const [u, v] = over(n, (hash(n, 78) - .5) * .7); dab(round(u), round(v - up), inks[min(5, kind + 1)], field(glow, u, v)); }
     if (n % 256 === 0) yield;
-  }
-  // The side of it that faces us lies a little higher than the ground.
-  for (let n = 0; n < N; n += .5) {
-    const m = floor(n), w = over(m, ROAD)[1] >= over(m, -ROAD)[1] ? ROAD : -ROAD;
-    if (gone[floor(m / 3) * 3][w > 0 ? 1 : 0]) continue;
-    const [u, v] = at(n, w), q = field(glow, u, v);
-    for (let k = 1; k < 3; k++) spot(round(u), round(v) + k, SIDE, q), spot(round(u) + 1, round(v) + k, SIDE, q);
   }
 }
 
-// What grows and lies out there, and the craters, which are flat enough to be drawn with it.
+// What stands and lies out there.
 function* scatter(land) {
   const {pits = [], wild = [], field, rise} = land;
   yield;
@@ -127,9 +182,9 @@ function* scatter(land) {
 export const towns = {across: 26, down: 26, gap: 2, level: [10, 14], plan: null, hut: false};
 export const land = {...meadow.land, shape: lie, shore: false, lift: 4, sunk: 0, cut: false, river: true, fields: false, bores: () => [], bare: null, tree: () => null};
 export const paint = {
-  ...meadow.paint, inks: INKS, pick, coarse, quick: null, lights: [.88, .92, .96, 1, 1.03, 1.05, 1.07],
-  paving: [[0x6f654c, 0x807558, 0x5d5440, 0x565b60, 0x8d8778], [0x6f654c, 0x807558, 0x5d5440, 0x6c7174, 0xb3a37c]], dirt: 0xa3936c,
+  ...meadow.paint, inks: INKS, pick, coarse, quick: null, lights: [.86, .91, .96, 1, 1.03, 1.06, 1.08],
+  paving: [[0x6f654c, 0x807558, 0x5d5440, 0x565b60, 0x8d8778], [0x6f654c, 0x807558, 0x5d5440, 0x6c7174, 0xb3a37c]], dirt: 0x5d5039,
   crops: [[0x546638, 0x697d44], [0x80774b, 0x958b5b], [0x40502d, 0x546638], [0x6d584c, 0x54423a]].map(hex), grass: hex([0x595233, 0x6c643e, 0x80774b, 0x958b5b]), water: hex([0x33668f, 0x5b93b6, 0x94c3d6]),
-  scatter, grows: [...[0, 1, 2, 3, 4].map(n => `ws-peak${n}`), ...[0, 1, 2].flatMap(n => [`ws-pit${n}`, `ws-wreck${n}`]), ...[0, 1, 2, 3].map(n => `ws-dead${n}`), 'ws-autumn0', 'ws-autumn1', 'ws-pylon', 'ws-barrel0', 'ws-barrel1', 'ws-saucer', 'ws-lovers', 'ws-gnomes', 'ws-drive', 'ws-deckchair', 'ws-stargazer'],
+  scatter, grows: Object.keys(WHERE).filter(name => name.startsWith('ws-m-') && !/-(on|calm|red|off)$/.test(name)),
   over: null, streets, lamps: false, railway,
 };

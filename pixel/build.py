@@ -30,17 +30,19 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key, in the order they came. A new one goes last. Each gets a block of the sheet below those before
 # it, so nothing that was there moves when a biome is added or changed, and the train view only takes its own biome's block to the graphics card.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled")}
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled", "wastemap")}
 # The large pictures that the train view never shows, as it has shapes for them, by how their names begin. They go below all blocks: a block and what's shared are one picture for the
 # graphics card, and many take none higher than 8192.
-SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|room)")
+SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|room|m-)")
+# What wastemap.py has taken the place of. A sheet can't be higher than 16383, so these aren't in it any more.
+GONE = re.compile("ws-(rock|ball|arches|seats|green|bowl|peak|pool)")
 groups, solid = [list(ALL)], []
 for names in BIOMES.values():
     had = len(ALL)
     for name in names:
         importlib.import_module(name)
     groups.append([s for s in ALL[had:] if not SOLID.match(s.name)])
-    solid += [s for s in ALL[had:] if SOLID.match(s.name)]
+    solid += [s for s in ALL[had:] if SOLID.match(s.name) and not GONE.match(s.name)]
 groups.append(solid)
 
 WEB = os.path.join(os.path.dirname(HERE), "web")

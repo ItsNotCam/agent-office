@@ -28,9 +28,9 @@ export default {
     const {tracks = [], wild = [], pits = [], clear, field, high, tile, W, H, edge, awake} = land, r = rng('waste folk');
     const spinning = s.things.map(t => { const name = /^ws-(pump|drum)/.exec(t.name ?? '')?.[0]; return name && {t, name, from: r() * 9}; }).filter(Boolean);
     const walkers = tracks.filter(t => t.line.length > 30 && (!awake || awake.has(t.key))).flatMap(({line}, n) => Array.from({length: line.length > 120 ? 2 : 1}, (_, k) => stroll(line, .12, FOLK[(n + k * 2) % 4], r)));
-    // The great horned lizard, the suit of plate, the one with a garden on its back, the knight and his dog, and a few more go round out there, where nothing stands in their way.
-    const roomy = (x, y, room) => { const [u, v] = land.at(x, y); return edge(u, v) > .75 && field(clear, u, v) > room && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + 2) && [...wild, ...pits].every(p => hypot(p.x - x, p.y - y) > (p.name.startsWith('ws-peak') ? 5 : 1.4)); }, beasts = [];
-    for (let n = 0, all = ['horned', 'armour', 'moss', 'windup', 'butler', 'knight', 'dog', 'horned', 'urn']; n < 900 && all.length; n++) {
+    // A few go round out there by themselves, where nothing stands in their way. The other creatures come back once they're drawn like the rest.
+    const roomy = (x, y, room) => { const [u, v] = land.at(x, y); return edge(u, v) > .75 && field(clear, u, v) > room && cities.every(c => hypot(c.x - x, c.y - y) > c.ext + 2) && [...wild, ...pits].every(p => hypot(p.x - x, p.y - y) > (/tower|ruin|crag|ridge|deck|dish/.test(p.name) ? 4 : 1.4)); }, beasts = [];
+    for (let n = 0, all = ['wanderer', 'dog', 'wanderer']; n < 900 && all.length; n++) {
       const [x, y] = tile(r() * W, r() * H), who = all[0], long = /moss|horned/.test(who) ? 3 : 2, way = r() < .5, path = way ? [[x - long, y], [x + long, y]] : [[x, y - long], [x, y + long]];
       if ([...path, [x, y]].every(([a, b]) => roomy(a, b, 1.6))) beasts.push(walker(who, path, `wild ${n}`)), all.shift();
     }

@@ -48,7 +48,7 @@ export function litter(s, plan, {x: X, y: Y, r: R, road}, taken = () => false) {
   for (let i = floor((X - R - FAR + off) / STEP); i * STEP - off < X + R + FAR; i++) for (let j = floor((Y - R - FAR + off) / STEP); j * STEP - off < Y + R + FAR; j++) {
     const roll = k => dice(`waste ${i} ${j} ${k}`), x = (i + roll('x')) * STEP - off, y = (j + roll('y')) * STEP - off, d = hypot(x - X, y - Y), fade = left(d, R);
     if (roll('is') > .42 || d < R + 2.6 || abs(y - road) < 2.4 || fade < .08 || taken(x, y)) continue;
-    const name = roll('peak') < .1 && y + x < X + Y - R ? `ws-peak${floor(roll('what') * 5)}` : LITTER[floor(roll('what') * (x + y > X + Y ? LITTER.length - 3 : LITTER.length))];  // nothing tall in front of the place
+    const name = roll('peak') < .1 && y + x < X + Y - R ? `ws-m-${['crag', 'ridge', 'heap'][floor(roll('what') * 3)]}` : LITTER[floor(roll('what') * (x + y > X + Y ? LITTER.length - 3 : LITTER.length))];  // nothing tall in front of the place
     place(s, name, x, y, {moves: true, fade: fade * .86});
   }
 }

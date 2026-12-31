@@ -2,11 +2,11 @@
 import {CAR, carve, facing} from '../../voxel.js';
 
 const {abs, floor, hypot, max} = Math;
-const BLACK = [40, 36, 46], WOOD = [122, 92, 66], PLANK = [150, 116, 82], IRON = [88, 101, 113], CLOTH = [230, 216, 181], HOOP = [196, 176, 142], RED = [202, 70, 50], CREAM = [245, 233, 198], TIN = [168, 180, 182], AMBER = [228, 162, 38];
+const BLACK = [36, 31, 34], WOOD = [84, 65, 48], PLANK = [112, 91, 68], IRON = [82, 75, 67], CLOTH = [163, 148, 118], HOOP = [120, 104, 80], RED = [98, 48, 34], CREAM = [163, 156, 139], TIN = [145, 135, 115], AMBER = [125, 97, 50];
 const LAMP = [255, 214, 130, 1], TAIL = [255, 84, 66, 1], PANE = [62, 84, 104];
 
 // It goes along u, on four short legs: two necks and two heads, horns out and up, a patched hide, and a strap and shafts for the wagon.
-const DARK = [44, 32, 34], HORN = [236, 222, 186], STRAP = [122, 92, 66], PINK = [226, 158, 146];
+const DARK = [44, 32, 34], HORN = [179, 168, 143], STRAP = [62, 47, 35], PINK = [146, 100, 86];
 const cow = (hide, patch) => facing([CAR, 15, 17], (u, v, z) => {
   const a = abs(v), near = (p, b, h, r) => hypot(u - p, a - b, z - h) < r;
   if (z < 6 && a > 1.4 && a < 4 && [-8, 2.4].some((p, n) => abs(u - p - (n + (v > 0)) % 2 * 1.4) < 1.3)) return z < 1.5 ? DARK : hide;
@@ -48,8 +48,8 @@ const trailer = (band, end) => facing([CAR, 11, 14], (u, v, z) => {
   if (z > 6 && z < 10 && t > .4) return PANE;
   return z > 3 && z < 6 ? band : TIN;
 });
-const covered = {front: cow([168, 88, 78], [206, 152, 130]), middle: wagon(0), back: wagon(-1)};
-const modern = {front: cow([128, 100, 92], [196, 176, 150]), middle: trailer(RED, 0), back: trailer([51, 163, 154], -1)};
+const covered = {front: cow([112, 66, 52], [140, 100, 80]), middle: wagon(0), back: wagon(-1)};
+const modern = {front: cow([98, 74, 62], [145, 125, 100]), middle: trailer(RED, 0), back: trailer([72, 102, 90], -1)};
 
 // A halt: a deck of planks by the road, a bench under a roof of tin on crooked posts, and a lamp. `v` counts across, towards the road.
 const HALT = [46, 13, 20], halt = side => (u, v, z) => {
