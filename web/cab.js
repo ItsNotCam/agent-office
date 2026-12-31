@@ -107,13 +107,13 @@ function setUp(canvas, key) {
 }
 // Gives the card the shaders and models of a biome. They're made again should you ride on another one's map.
 function dress(card, key) {
-  const {gl} = card, {key: known, train: look, map} = biome(key);
+  const {gl} = card, {key: known, train: look, map, air} = biome(key);
   if (card.key === known) return card;
   for (const o of [card.ground, card.deepGround, card.things, card.sky, card.glass]) if (o) gl.deleteProgram(o.p);
   for (const m of card.models?.values() ?? []) m.free();
   const ground = groundShader(look);
   card.cabin.fit(look.cabin);
-  return Object.assign(card, {key: known, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look)), glass: look.glass && program(gl, glassShader(look)),
+  return Object.assign(card, {key: known, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look, air.clouds)), glass: look.glass && program(gl, glassShader(look)),
     models: new Map([...map.autos, ...map.afloat].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.

@@ -19,8 +19,8 @@
 //            `v_foot`, `v_kind`, `v_at`, `far`, and SNOW
 //   horizon  what's far off all round, under .17 of the way up: may change `c`. At hand are `w` (the way you look), `round` (which way round) and `b`
 //   sky      null, or all of the sky's fragment shader after what every shader has, in place of the built-in one, and then `horizon` isn't used.
-//            It gets `in vec3 v_way` and `uniform vec4 u_air` (how much cloud, how grey, and how far it has blown), and writes `out vec4 o`,
-//            through behind()
+//            It gets `in vec3 v_way` and `uniform vec4 u_air` (how much cloud, none without air.clouds, how grey, and how far it has blown),
+//            and writes `out vec4 o`, through behind()
 //   over     null, or `vec3 over(vec3 c, vec3 p, float open) {…}`: the last word on the finished colour `c` of ground and things at `p`, to which
 //            `open` of the sky gets (less than 1 in a tunnel). It comes after the haze and the window's colouring isn't in it yet. What's
 //            see-through goes through it too, so it has to do the same to a sum as to its parts: `c * a + b`, not powers of `c`. It doesn't

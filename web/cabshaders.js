@@ -280,7 +280,7 @@ void main() {
   o = vec4(behind(${over(look, 'hazy(c, v_at, most)', 'v_at', 'open')}), 1);
 }`];
 
-export const sky = look => [`${HEAD}
+export const sky = (look, clouds) => [`${HEAD}
 uniform vec3 u_side, u_up;
 uniform vec2 u_wide;
 out vec3 v_way;
@@ -294,10 +294,10 @@ uniform vec4 u_air;  // how much cloud, how grey, and how far it has blown
 out vec4 o;
 ${COMMON}
 ${own(look)}
-${look.sky ?? heavens(look)}`];
+${look.sky ?? heavens(look, clouds)}`];
 
-// The sky as it is unless a biome has one of its own: clouds, stars, the sun or the moon, and what's far off all round.
-const heavens = look => `float puffs(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .28 + noise(p * 4.3 + 3.) * .17; }
+// The sky as it is unless a biome has one of its own: clouds, if its air has any, stars, the sun or the moon, and what's far off all round.
+const heavens = (look, clouds) => `float puffs(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .28 + noise(p * 4.3 + 3.) * .17; }
 void main() {
   vec3 w = normalize(v_way);
   float b = dots(gl_FragCoord.xy / 2.), up = max(0., w.z), dark = smoothstep(.45, .9, u_on.x) * (1. - u_air.x * .8), round = dark > 0. || w.z < .17 ? atan(w.y, w.x) : 0.;
@@ -308,7 +308,7 @@ void main() {
   vec3 orb = normalize(vec3(-.55, .62, .42));
   float near = dot(w, orb);
   if (near > .9975 && u_air.y < .5) c = mix(mix(vec3(1., .97, .8), vec3(.87, .9, 1.) * (noise(w.xy * 90.) > .6 ? .84 : 1.), step(.5, u_on.x)), c, u_air.x * .6);
-  if (w.z > .02) {
+  if (${clouds ? 'w.z > .02' : 'false'}) {  // even with no cloud in the weather, a few puffs would show
     vec2 p = w.xy / (w.z + .12) * 1.3 + u_air.zw;
     float v = puffs(floor(p * 26.) / 26.) - (.72 - u_air.x * .42), thick = v * 9. + b * .7;
     if (thick > .8) {

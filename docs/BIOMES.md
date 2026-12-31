@@ -103,7 +103,8 @@ biome's map.
 
 What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
 whether the line is a beam overhead. `map.autos` and `map.afloat` are what drives and floats, `paint.paving`, `dirt` and `crops` colour streets
-and fields, and `air` tints the light, scales the haze and says whether there are clouds. A coach whose art has an `end` is built as the smooth
+and fields, and `air` tints the light, scales the haze and says whether there are clouds. `air.draw` isn't called from a train: what should be
+in the air or over the view there, such as bubbles or dust, is `falls`, `glass` or `over`. A coach whose art has an `end` is built as the smooth
 tube of today's hanging train, not from its cubes.
 
 ## `city`: the city you zoom into (city.js, plots.js, streets.js)
