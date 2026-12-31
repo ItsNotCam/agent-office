@@ -1,7 +1,7 @@
 // What stands and moves on the map: the glass and the walls of the domes, the lights along the paths, and all that flies and sails.
 import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 import meadow from '../meadow/map.js';
-import {BOATS, DRONES, airship, bird, glider, trains} from './craft.js';
+import {BOATS, DRONES, airship, bird, trains} from './craft.js';
 import {WALL, domes, glass, shining, wall} from './domes.js';
 
 const AHEAD = Math.SQRT2;
@@ -46,6 +46,9 @@ function* still(land, figure, cities) {
   return out;
 }
 
+// What the plane has to fly over, a bit wider than it is, as the wall goes straight up at its foot.
+const tall = land => domes(land).map(d => ({x: d.x, y: d.y, r: d.R + .9, tall: (d.high + WALL) / 16, dome: true, order: d.x + d.y + d.R * AHEAD - .05}));
+
 // ---------- what moves ----------
 
 // A round line through these points, asked for how far along it is, from 0 to 1 a lap: [x, y, which way].
@@ -74,7 +77,6 @@ function moving(s, land, unseen) {
   const mids = towns.map((d, n) => { const e = towns[(n + 1) % towns.length]; return towns.length < 3 ? [d.x + Math.cos(n * 2.1) * (d.R + 6), d.y + Math.sin(n * 2.1) * (d.R + 6)] : [(d.x + e.x) / 2, (d.y + e.y) / 2]; });
   while (mids.length < 4) { const d = towns[0], a = mids.length * 1.6 + .6; mids.push([d.x + Math.cos(a) * (d.R + 7), d.y + Math.sin(a) * (d.R + 7)]); }
   const line = loop(mids), ships = Array.from({length: Math.min(3, Math.ceil(towns.length / 3))}, (_, n, all) => ({from: n / Math.min(3, Math.ceil(towns.length / 3)), z: 86 + r() * 30}));
-  const gliders = towns.filter((_, n) => n % 2 === 0).map(d => ({d, out: d.R + 1.5 + r() * 2, from: r() * spin, z: 70 + r() * 60, way: r() < .5 ? -1 : 1}));
   const flocks = towns.filter((_, n) => n % 3 !== 1).map(d => ({d, from: r() * spin, out: d.R * (.3 + r() * .4), z: d.high + 20, many: 5 + Math.floor(r() * 4)}));
   // Each drone has a few spots along the foot of a wall, where it goes down to set out a tree.
   const drones = towns.map(d => { const a = r() * spin, turn = .16 + r() * .1; return {d, from: r() * 40, spots: Array.from({length: 5}, (_, n) => { const b = a + n * turn, q = d.R + 2 + r() * 1.6; return [d.x + Math.cos(b) * q, d.y + Math.sin(b) * q]; })}; });
@@ -86,7 +88,6 @@ function moving(s, land, unseen) {
     for (const q of lakes) { const a = q.from + t * q.way * .22 / q.r, x = q.x + Math.cos(a) * q.r, y = q.y + Math.sin(a) * q.r; out.push(show(q.art, x, y, q.z, a + q.way * Math.PI / 2, x + y, {ahead: 1})); }
     if (unseen()) return out;
     for (const q of ships) { const u = q.from + t * .8 / line.long, [x, y] = course(u), [a, b] = course(u + .6 / line.long), way = Math.atan2(b - y, a - x); out.push(show(airship, x, y, high(x, y) + q.z + Math.sin(t * .5 + q.from * 9) * 2, way, x + y + 9)); }
-    for (const q of gliders) { const a = q.from + t * q.way * 1.5 / q.out, x = q.d.x + Math.cos(a) * q.out, y = q.d.y + Math.sin(a) * q.out; out.push(show(glider, x, y, q.d.level + q.z + Math.sin(a * 3) * 9, a + q.way * Math.PI / 2, x + y + 4)); }
     for (const {d, from, spots} of drones) {
       const u = (t + from) / 8, n = Math.floor(u) % (2 * spots.length), f = u % 1, k = n < spots.length ? n : 2 * spots.length - 1 - n, m = n + 1 < spots.length ? n + 1 : Math.min(spots.length - 1, Math.max(0, 2 * spots.length - 2 - n));
       const go = Math.max(0, Math.min(1, (f - .5) / .5)), soft = go * go * (3 - 2 * go), [a, b] = spots[k], [p, q] = spots[m], x = a + (p - a) * soft, y = b + (q - b) * soft, down = Math.sin(Math.min(1, f / .5) * Math.PI);
@@ -100,4 +101,4 @@ function moving(s, land, unseen) {
   };
 }
 
-export default {...meadow, still, moving, autos: [], afloat: BOATS, trains};
+export default {...meadow, still, tall, moving, autos: [], afloat: BOATS, trains};

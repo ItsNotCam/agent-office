@@ -78,14 +78,6 @@ export const airship = facing([52, 30, 26], (u, v, z) => {
   if (z === 12 && a > 6 && a < 14.6 && u > -7 && u < 9 - (a - 6) * .5) return Math.floor(u + 40) % 4 === 0 || Math.floor(a) % 4 === 0 ? GOLD : PANEL;
   return null;
 });
-// A glider: one long thin wing, and hardly anything else.
-export const glider = facing([11, 23, 5], (u, v, z) => {
-  const a = Math.abs(v);
-  if (a < .9 && z < 3 && u > -5 && u < 4.6) return u > 1.5 && z === 2 ? GLASS : MARBLE;
-  if (z === 2 && a < 11 && u > -.6 - a * .12 && u < 2 - a * .16) return a > 9 ? GOLD : a > 2 && a < 7 ? CELL : MARBLE;
-  if (u < -3.6 && z < 5 && a < .6) return GOLD;
-  return z === 3 && u < -3.8 && a < 2.6 ? MARBLE : null;
-});
 // A drone that plants trees, with a young one in its arms, or without.
 const drone = full => facing([9, 9, 9], (u, v, z) => {
   const a = Math.abs(u), b = Math.abs(v);

@@ -45,6 +45,8 @@ function hat(d) {
 const lying = scene => (scene.caps?.step ?? 0) / 31;
 
 export default {
+  // No meteor storm: it would be the end of so much glass.
+  kinds: {clear: 'Clear skies', cloudy: 'Cloudy', fog: 'Sea mist', rain: 'Rain', storm: 'Storm', snow: 'Snow', meteors: 'Meteor shower'},
   tint: null, weather: {}, clouds: true, haze: 1.1,
   shelter: {
     // Within its wall no snow lies, on the floor or on the wall behind it.

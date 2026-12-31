@@ -1,11 +1,11 @@
 // Snow that lies. While it snows it builds up on the land, the streets, the houses and the trees, in patches, and afterwards it melts again.
 import {WHERE} from './atlas.js';
-import {biome, looks, picked} from './biomes.js';
+import {looks} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
 import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
 import {sheet} from './scene.js';
-import {now} from './weather.js';
+import {local, now} from './weather.js';
 
 const cap = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 const blank = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
@@ -31,8 +31,7 @@ const toward = (at, to) => Math.abs(to - at) < 4 ? at + Math.sign(to - at) : at 
 
 // Lets snow build up and melt.
 export function fall(dt) {
-  const instead = biome(picked()).air.weather.snow;
-  if (instead && instead !== 'snow') lying = 0;  // where it never snows, none is left lying
+  if (local('snow') !== 'snow') lying = 0;  // where it never snows, none is left lying
   else if (calm()) lying = now.snow ? .6 : 0;
   else lying = cap(lying + dt * (now.kind === 'snow' ? 1 / 150 : now.kind === 'off' ? -1 / 3 : -(1 + now.rain * 1.5) / 110));
 }
