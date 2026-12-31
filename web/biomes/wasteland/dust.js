@@ -80,7 +80,7 @@ export function walker(who, line, seed, more = {}) {
 }
 // The caravan on the road: one from either side by turns, from dark to dark.
 export function caravan({x: X, r: R, road}, hung) {
-  const {train} = KITS[hung ? 'futuristic' : 'default'], coaches = [train.front, train.middle, train.middle, train.back], reach = R + FAR + 4, PACE = 2.4, trip = (2 * reach + 14) / PACE + 6;
+  const {train} = KITS[hung ? 'futuristic' : 'default'], coaches = [train.front, train.back], reach = R + FAR + 4, PACE = 2.4, trip = (2 * reach + 14) / PACE + 6;
   return clock => {
     const t = clock + trip * .32, n = floor(t / trip), go = (t - n * trip) * PACE - reach, way = n % 2 ? -1 : 1;
     return coaches.map((coach, k) => { const d = go - k * 1.72, x = X + way * d, y = road + way * .5; return {...coach(way > 0 ? 0 : PI), x, y, z: 0, order: x + y, moves: true, fade: left(abs(d), R)}; }).filter(f => f.fade > .03);

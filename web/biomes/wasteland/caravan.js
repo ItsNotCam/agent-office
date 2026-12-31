@@ -1,4 +1,4 @@
-// What travels the road, carved out of small cubes: a cow with two heads in front, and behind it covered wagons, or round old holiday trailers. And the halts where they stop.
+// What travels the road, carved out of small cubes: a cow with two heads, and behind it a single covered wagon, or a round old holiday trailer. And the halts where they stop.
 import {CAR, carve, facing} from '../../voxel.js';
 
 const {abs, floor, hypot, max} = Math;
@@ -24,32 +24,32 @@ const cow = (hide, patch) => facing([CAR, 15, 17], (u, v, z) => {
   return null;
 });
 const wheel = (u, z, at, r) => at.some(p => { const d = hypot(u - p, z - r + .5); return d < r + .2 && (d > r - 1.2 || d < 1 || abs(u - p) < .6 || abs(z - r + .5) < .6); });
-// `end` is 1 for the first, 0 for one in the middle and -1 for the last, which carries the lantern.
-const wagon = end => facing([CAR, 11, 17], (u, v, z) => {
+// It carries a lantern at its back.
+const wagon = facing([CAR, 11, 17], (u, v, z) => {
   const a = abs(v), long = CAR / 2 - 2.2;
   if (a > 3.8 && z < 7) return wheel(u, z, [-6.5, 6.5], 3.3) ? RED : null;
   if (z < 3) return null;
   if (z === 3 && u > long && u < CAR / 2 && a < 1) return WOOD;  // the shaft
   if (abs(u) > long || a > 4.6) return null;
   if (z < 7) return z === 3 ? WOOD : a > 3.4 || abs(u) > long - 1 ? (u + 40) % 4 < 1 ? WOOD : PLANK : null;
-  if (end < 0 && u < -long + 1 && z > 7 && z < 10 && a < 1) return TAIL;
+  if (u < -long + 1 && z > 7 && z < 10 && a < 1) return TAIL;
   const over = hypot(v / 4.8, (z - 7) / 8.6);
   if (over < 1) return abs(u) > long - 1 && over < .7 ? BLACK : (u + 40) % 5 < 1 ? HOOP : CLOTH;
   return null;
 });
 // A round holiday trailer of tin with a band of colour and curtains in its windows.
-const trailer = (band, end) => facing([CAR, 11, 14], (u, v, z) => {
+const trailer = band => facing([CAR, 11, 14], (u, v, z) => {
   const a = abs(v), long = CAR / 2 - 2, t = max(0, abs(u) - long + 5) / 5, top = 12.6 - t * t * 5, half = 4.6 - t * t * 1.4;
   if (z < 4 && a > 3.4 && wheel(u, z, [-2, 3], 2)) return BLACK;
   if (z === 3 && u > long && a < 1) return IRON;
   if (z < 2 || abs(u) > long || z > top || a > half || a > half - .8 && z > top - 1) return null;
-  if (end < 0 && u < -long + 1.5 && z < 5 && a > 2) return TAIL;
+  if (u < -long + 1.5 && z < 5 && a > 2) return TAIL;
   if (z > 6 && z < 10 && a > half - 1 && t < .6) return (u + 40) % 7 < 4 ? LAMP : TIN;
   if (z > 6 && z < 10 && t > .4) return PANE;
   return z > 3 && z < 6 ? band : TIN;
 });
-const covered = {front: cow([112, 66, 52], [140, 100, 80]), middle: wagon(0), back: wagon(-1)};
-const modern = {front: cow([98, 74, 62], [145, 125, 100]), middle: trailer(RED, 0), back: trailer([72, 102, 90], -1)};
+const covered = {front: cow([112, 66, 52], [140, 100, 80]), middle: null, back: wagon};
+const modern = {front: cow([98, 74, 62], [145, 125, 100]), middle: null, back: trailer([72, 102, 90])};
 
 // A halt: a deck of planks by the road, a bench under a roof of tin on crooked posts, and a lamp. `v` counts across, towards the road.
 const HALT = [46, 13, 20], halt = side => (u, v, z) => {

@@ -1,5 +1,5 @@
 // The wasteland, long after the bombs, and people who made the best of it. Vaults behind a great cog in grey mountains, a town round a bomb that never went off, one in an old ball field,
-// tidy settlements, some of them at a red filling station, and leaning shanty towns. Between them goes a cracked road on which cows with two heads pull covered wagons.
+// tidy settlements, some of them at a red filling station, and leaning shanty towns. Between them goes a cracked road on which cows with two heads each pull a covered wagon.
 import air from './air.js';
 import city from './city.js';
 import {land, paint, towns} from './land.js';

@@ -6,7 +6,7 @@ import * as burrow from './burrow.js';
 import {red} from './dust.js';
 import {ground} from './yard.js';
 
-const {PI, abs, cos, floor, hypot, max, min, round, sin} = Math;
+const {PI, abs, ceil, cos, floor, hypot, max, min, round, sin} = Math;
 export const GATE = PI / 3;  // where a round place has its way in, seen from its middle
 export const HALF = [92, 122, 156, 190];  // half a side of the ball field, as the ride has it
 const step = (sizes, k) => max(0, sizes.filter(n => k >= n).length - 1);
@@ -59,33 +59,55 @@ const FIELD = [1, 9, 16, 25], fair = {
   often: 900, once: true, least: 6,
   towns: {hut: false, grown: k => step(FIELD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(`park${size}`)) + .3, up: high(`park${size}`)})},
   map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), w = wide(`park${c.size}`), side = c.size + 3, half = w * .118, r = rng(`${c.key} rows`), all = [];
+    const put = placer(tools, c), w = wide(`park${c.size}`), side = c.size + 3, half = w * .142, r = rng(`${c.key} rows`), all = [];
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const p = (i + .5) / side * 2 - 1, q = (j + .5) / side * 2 - 1;
-      if (hypot(p, q) > .3) all.push([(p - q) * half * 1.12 + r() * 8 - 4, (p + q) * half * .56 + r() * 6 - 1]);
+      if (hypot(p, q) > .3) all.push([(p - q) * half * 1.12 + r() * 12 - 6, (p + q) * half * .56 + r() * 8 - 2]);
     }
     all.sort((a, b) => a[1] - b[1]);  // along the seats at the back first
     put(`park${c.size}`, 0, 0, -w / 32), put('camp', 0, 4), shacks(put, c, all, looks);
+    all.slice(looks.length).forEach(([u, v], i) => { if (i % 2 === 0) put(`junk${(i / 2 * 5 + 1) % JUNK}`, u, v); });
     return {top: high(`park${c.size}`) - 16, hut: spot(c, -w * .24, w * .2, tools.ground)};
   }},
 };
 
 // ---------- the small ones ----------
 
-const YARD = [1, 4, 9, 16];
-// Within a wall of scrap, round the old red filling station, a tower of junk or a water tank.
-const heart = c => red(c.key) ? 'station' : dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', yard = (key, size) => min(3, red(key) ? size + 1 : size);
+const YARD = [1, 4, 9, 16, 26];
+// Within a wall of scrap, round the old red filling station, a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
+const heart = c => red(c.key) ? 'station' : c.size > 1 || dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
 const settlement = {
   often: 4,
-  towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(`yard${yard(key, size)}`)) + .3, up: high(`yard${yard(key, size)}`) + 60})},
+  towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(walls(key, size))) + .3, up: high(walls(key, size)) + (size > 2 ? 20 : 60)})},
   map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), n = yard(c.key, c.size), w = wide(`yard${n}`), what = heart(c), tall = high(what), broad = wide(what) / 2 + 20, u0 = what === 'station' ? w * .06 : 0, v0 = what === 'station' ? -w * .03 : w * .01;
-    const clear = ([u, v]) => abs(u - u0) > broad || v < v0 - tall - 6 || v > v0 + 26;  // neither behind it nor in it
-    const all = [...arc(w * .35, 185, 355, 52), ...arc(w * .35, 20, 60, 52), ...arc(w * .2, 0, 360, 52)].filter(clear);
-    put(`yard${n}`, 0, 0, -w / 32), put(what, u0, v0), shacks(put, c, some(all, looks.length), looks);
-    return {top: max(high(`yard${n}`), tall - v0) + 8, hut: spot(c, -w * .3, w * .3, tools.ground)};
+    const put = placer(tools, c), name = walls(c.key, c.size), w = wide(name), what = heart(c), tall = high(what), [broad, hides] = {station: [108, 84], mast: [58, 104], tank: [50, 70]}[what], u0 = what === 'station' ? w * .05 : 0, v0 = what === 'station' ? -w * .05 : -w * .02;
+    const clear = ([u, v]) => abs(u - u0) > broad || v < v0 - hides || v > v0 + 26;  // neither behind it nor in it
+    put(name, 0, 0, -w / 32), put(what, u0, v0);
+    if (c.size < 2) shacks(put, c, some([...arc(w * .35, 185, 355, 52), ...arc(w * .35, 20, 60, 52), ...arc(w * .2, 0, 360, 52)].filter(clear), looks.length), looks);
+    else crowd(put, c, w * .345, clear, [u0, v0], looks, c.size > 2 ? [['tank', -w * .23, -w * .05]] : []);
+    return {top: max(high(name), tall - v0) + 8, hut: spot(c, -w * .3, w * .3, tools.ground)};
   }},
 };
+// Shacks close together round something, most of them near it, and stalls, washing and scrap wherever there's room between and round them. `reach` is how far to either side there's ground,
+// and `also` what else stands there, as [name, u, v].
+const JUNK = 12;
+function crowd(put, c, reach, clear, [u0, v0], looks, also = []) {
+  const r = rng(`${c.key} crowd`), all = [], [A, B] = [51, 27], near = ([u, v]) => hypot(u - u0, (v - v0) * 2);
+  for (let j = -ceil(reach / 2 / B); j <= reach / 2 / B; j++) for (let i = -ceil(reach / A); i <= reach / A; i++) {
+    const u = (i + (j % 2 ? .5 : 0)) * A + r() * 13 - 6.5, v = j * B + r() * 9 - 4.5;
+    if (hypot(u, v * 2) < reach && clear([u, v]) && also.every(([, a, b]) => abs(u - a) > 50 || v < b - 90 || v > b + 22)) all.push([u, v]);
+  }
+  const by = new Map(all.map(p => [p, near(p) + r() * 150]));
+  all.sort((a, b) => by.get(a) - by.get(b));
+  for (const [name, u, v] of also) put(name, u, v);
+  // Every fifth spot is kept for what isn't a shack, so that there's life between them too.
+  const homes = [], rest = [];
+  all.forEach((p, i) => (i % 5 === 3 || homes.length >= looks.length ? rest : homes).push(p));
+  while (homes.length < looks.length && rest.length) homes.push(rest.shift());
+  shacks(put, c, homes, looks);
+  const from = floor(r() * JUNK);
+  rest.forEach(([u, v], i) => { if (i < 5 || r() < .6) put(`junk${(from + i * 5) % JUNK}`, u, v); });
+}
 // No plan at all: shacks in two rows and a fire, under a broken motorway or by a plane that came down.
 const long = n => 60 + n * 30, shanty = {
   often: 4, most: 12,
@@ -108,6 +130,6 @@ export const way = ({kind, key, size = 0}) => {
   const from = (u, v) => [(u / 16 + v / 8) / 2, (v / 8 - u / 16) / 2];
   if (kind === 'shelter') { const [u, v] = ramp(size); return from(u - 6, v + 8); }
   if (kind === 'shanty' || !kind) return from(0, 78);
-  const w = wide(kind === 'crater' ? `bowl${size}` : kind === 'fair' ? `park${size}` : `yard${yard(key, size)}`);
+  const w = wide(kind === 'crater' ? `bowl${size}` : kind === 'fair' ? `park${size}` : walls(key, size));
   return kind === 'fair' ? from(-w * .235, w * .19) : from(-w * .27, w * .24);
 };

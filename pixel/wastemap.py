@@ -11,7 +11,8 @@ from wastecut import HERE, RAMPS
 LAMP, INK = [np.array(c) for c in RAMPS["lamp"]], [np.array(c) for c in RAMPS["ink"]]
 # How a window looks in each state, the darker of its two colours first. The bright ones shine at night, see looks.js.
 WINDOWS = {"on": ("#eba93b", "#ffd571"), "calm": ("#5f4a36", "#eba93b"), "red": ("#7c2724", "#ff5442"), "off": ("#15111d", "#241f22")}
-MOUTHS = {"on": ("#eba93b", "#ffd571"), "calm": ("#5a2a1a", "#81402a"), "red": ("#7c2724", "#ff5442"), "off": ("#15111d", "#15111d")}
+# In a vault's mouth it's dark at the top, and lighter towards the light on the floor.
+MOUTHS = {"on": ("#5f4a36", "#b87a2c", "#eba93b", "#ffd571"), "calm": ("#241f22", "#38241c", "#5a2a1a", "#81402a"), "red": ("#381c14", "#7c2724", "#c23a30", "#ff5442"), "off": ("#15111d",) * 4}
 # Where the mouth of a vault is, in parts of its picture: left, top, right, bottom.
 MOUTH = {"hill0": (.24, .34, .56, .82)}
 DOOR = (.19, .2, .4, .7)
@@ -56,17 +57,17 @@ def mouth(px, box):
 
 
 # Where the middle of a place is in its picture, in parts of it: the ground within its walls, not the picture.
-MIDDLE = {"bowl": (.504, .529), "park": (.4926, .623), "yard": (.497, .55), "hill": (.5, .62), "deck": (.5, .8), "plane": (.45, .66), "station": (.5, .68)}
+MIDDLE = {"bowl": (.504, .529), "park": (.4926, .623), "yard": (.497, .55), "town": (.488, .56), "hill": (.5, .62), "deck": (.5, .8), "plane": (.45, .66), "station": (.5, .68)}
 for path in sorted(glob.glob(HERE + "/wasteart/*.png")):
     name = os.path.basename(path)[:-4]
     kind, px = name.rstrip("0123456789"), np.asarray(Image.open(path).convert("RGBA")).copy()
     if kind == "hill":
         spot = mouth(px, MOUTH.get(name, DOOR))
-        rows = np.nonzero(spot.any(1))[0]
-        low = np.arange(px.shape[0])[:, None] > rows[0] + (rows[-1] - rows[0]) * .3  # it's brightest near the floor
-        for look, (dim, bright) in MOUTHS.items():
+        ys, xs = np.nonzero(spot)
+        far = (ys - ys.min()) / (ys.max() - ys.min()) * 4.1 + np.where((ys // 2 + xs // 2) % 2, .22, -.22) - .35
+        for look, inks in MOUTHS.items():
             new = px.copy()
-            new[spot & ~low, :3], new[spot & low, :3] = rgb(dim), rgb(bright)
+            new[ys, xs, :3] = np.array([rgb(c) for c in inks])[np.clip(far.astype(int), 0, 3)]
             keep(Drawn(f"ws-m-{name}-{look}", new, MIDDLE[kind]))
     elif kind == "shack":
         for look, inks in WINDOWS.items():

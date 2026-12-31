@@ -13,7 +13,7 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 # All that stands on the map is made of these, dark to light.
 INKS = {
-    "ink": "#15111d #241f22", "rock": "#38332f #524b43 #70675a #918773 #b3a88f", "earth": "#33271c #4c3b28 #685238 #85694a #a3865f", "rust": "#381c14 #5a2a1a #81402a #a95c36", "wood": "#3e2f23 #5f4a36 #80684c",
+    "ink": "#15111d #241f22", "rock": "#38332f #524b43 #70675a #918773 #b3a88f", "earth": "#33271c #4c3b28 #685238 #85694a #a3865f", "rust": "#381c14 #5a2a1a #81402a #a95c36", "wood": "#3e2f23 #5f4a36 #80684c", "ochre": "#745834 #8f6e42",
     "red": "#4d1819 #7c2724 #ab3f33", "green": "#1c2a24 #2f463a #48665a #6f8b78", "blue": "#2c3c4a #48647a #7892a2", "pale": "#a39c8b #c9c2ad #e6dfc9", "must": "#7d6126 #b08c37",
     "glow": "#2f4a17 #55801f #8bbb2f #c1f360", "lamp": "#eba93b #ffd571", "fire": "#dc6a24 #f8a63c",
 }
@@ -24,7 +24,11 @@ W = np.array([.9, 1.2, .8])
 # name: the sheet, its box there [left, top, right, bottom], how many dots across it becomes, and the ramps it may use
 PIECES = {
     "hill0": ("hills", (1064, 192, 1508, 484), 196, ROCK), **{f"hill{k + 1}": ("vault", (8, 164, 1528, 892), wide, ROCK) for k, wide in enumerate((260, 320, 385, 450))},
-    **{f"yard{k}": ("yard", (44, 40, 1500, 920), wide, JUNK) for k, wide in enumerate((260, 340, 430, 530))},
+    **{f"yard{k}": ("yard", (44, 40, 1500, 920), wide, JUNK + " ochre") for k, wide in enumerate((260, 340, 400))},
+    **{f"town{k}": ("town", (16, 20, 1520, 928), wide, JUNK + " ochre") for k, wide in enumerate((450, 560, 670))},
+    **{f"junk{k}": ("clutter", box, round((box[2] - box[0]) / 5.4), JUNK) for k, box in enumerate((
+        (40, 108, 308, 328), (376, 68, 644, 328), (708, 96, 960, 332), (1072, 88, 1272, 328), (52, 380, 296, 616), (352, 428, 664, 616), (696, 408, 976, 620), (1032, 400, 1316, 632),
+        (44, 736, 328, 916), (372, 700, 664, 920), (760, 668, 912, 956), (1008, 724, 1320, 928)))},
     "ridge": ("hills", (24, 648, 528, 936), 200, ROCK), "crag": ("hills", (568, 556, 976, 980), 150, ROCK), "heap": ("hills", (1060, 688, 1496, 940), 130, ROCK),
     **{f"bowl{k}": ("crater", (52, 84, 1484, 924), wide, JUNK + " glow") for k, wide in enumerate((330, 450, 590))},
     **{f"park{k}": ("ball", (96, 48, 1440, 972), wide, JUNK) for k, wide in enumerate((330, 420, 530, 650))},
