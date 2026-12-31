@@ -16,6 +16,37 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
                  plane.js      the plane that flies over it, and that you can ride in
 ```
 
+## How to add a biome
+
+1. **Decide what it's about, and its colours, before drawing anything.** Write the table of roles below for it, with numbers.
+2. **Make `web/biomes/<key>/index.js`** with `{key, name, picture, ink}` and nothing else, and add it to `ALL` in `web/biomes.js`. That's a whole biome already: every
+   part and every field you leave out is the meadow's. Give a file per part when you change that part, and say only what differs. There's nothing to copy from the meadow.
+3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`, as the last one. Build
+   with `python3 -B pixel/build.py`. Every biome has a block of the sheet of its own, so nobody else's sprites move.
+4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
+   `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
+5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
+6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing and what no biome may do. All the tests come last.
+
+### Looks: what the first six taught
+
+- **A colour family for each role, chosen by lightness first.** The commonest fault was one family for everything: each part fine by itself, and together nobody could tell the
+  ground from the buildings. Fill this in, and hold every sprite to it:
+
+  | role | lightness, 0 to 100 | |
+  |---|---|---|
+  | wild ground | one narrow band, at most 10 apart | the quietest thing on the page, with little saturation |
+  | streets, tracks, tubes | 15 or more from the ground | one colour, so the eye can follow them |
+  | small houses, plants, whatever fills up | near the ground's | must not compete with the offices |
+  | offices | the farthest from the ground, 25 or more | what people come to look at |
+  | what shines: windows, signs, states | the brightest | red, on and calm have to be told apart on these walls |
+
+  What's round a city is darkened by `rgba(21,17,29,.42)` in the city view, and not on the map: colours there have to be about 1.45 times brighter to come out as meant.
+- **Rest as well as richness.** Large plain stretches with a few strong things on them. When everything has detail, nothing is seen. No more of it than the meadow has.
+- **Look at it at the widest zoom**, with twelve repos, and again at the closest. A dot smaller than `1 / zoom` vanishes, so what moves or falls has to grow as `1 / zoom` does.
+- **By night, in snow and with reduced motion** as well: windows have to light up, and nothing may move or flash that wasn't asked for.
+- **Something should happen now and then.** Drifting specks alone were called boring. One event every few seconds is remembered.
+
 `biome(key)` gives one of them, and the meadow when nobody knows the key. `land.biome` and `map.biome` are always a key, never undefined.
 
 ## Rules
@@ -28,16 +59,59 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
 - A function that's `null` means: do what the meadow does.
 
+## Several kinds of city in one land
+
+A biome whose cities are all alike says nothing of it. Another has `kinds` beside its parts:
+
+```js
+export default {key: 'waste', name: 'Wasteland', land, map, city, kinds: {
+  vault: {often: 5, towns: {grown: k => k, plan: vaultPlan}, map: {town: rock}, city: vaultCity},
+  crater: {often: 2, once: true, least: 6, towns: {grown: steps, plan: craterPlan}},
+  camp: {often: 3, most: 13},
+}};
+```
+
+| field | |
+|---|---|
+| `often` | how often it comes up beside the others, 1 unless said |
+| `once` | at most one of them on a map |
+| `least`, `most` | how many chats a repo has to have, or may have, to become one |
+| `towns`, `land`, `map`, `city` | what's different in a city of this kind, field by field. All else is the biome's |
+
+A repo's kind comes from its name and how many chats it has when it's first seen, the largest first, and then it's kept in the browser: it doesn't change as chats come and go, not
+even below `least` or above `most`. Have one kind with neither `once`, `least` nor `most`, so that every repo can be something: `test_biomes.py` asks for it.
+
+Whatever is about **one city** goes by its kind: all of `towns` but `level` of the data center, `land.tree`, `map.town`, `round`, `autos` and `glow`, and all of `city`.
+What's about **the land as a whole** is asked of the biome, and told the cities with their `kind`, `k` (chats) and `size`: `land.shape`, `map.still`, `tall`, `moving` and
+`train.stand`, whose `map.all` they are. When all chats are in one city, for all repos together, that's of no kind, and so just the biome's.
+
+**A kind that shows its chats in its own way**, such as windows in a mountain, has two hooks:
+
+- `map.town(tools, city, now)` draws one city on the map. `tools` are `stand(name, x, y, z, more)` for a sprite, `show(art, x, y, z, order, more)` for a picture `{img, ax, ay}`,
+  `houses()` and `center()` for the usual ones (`center` only where `towns.hut` has one), `group`, `ground` (how high the city lies) and `high(x, y)`. `now.looks` has one of `on`, `calm`, `red` and `off` for each chat, `now.awake` how many
+  are awake, and `now.run` what they run. It returns `top`, how many pixels above the ground the sign goes, and without `center()` also `hut`, the spot `[x, y, z]` where it says what runs.
+- `city.building(s, plan, b, usual)` draws one chat in the city: push things with `group: b.group` to `s.things`, or with `s.put`. It returns `roof`, how high it is, and `sign`, `[x, y, z]`.
+  `usual()` draws the office building and returns the same.
+
+Whatever is given the `group`, sprite or picture, is what can be clicked, to the dot, and is lit up when pointed at. A picture may have a `dark` one, shown when all in it are asleep.
+A train's passengers see the sprites, by what `looks` says of their shape, and no pictures: a mountain of a kind is built for them in `train.stand`.
+
 ## `towns`: where the cities are, and their streets (towns.js)
 
 | field | |
 |---|---|
 | `across`, `down`, `gap` | how much room there is between two cities, on the page and on the ground |
 | `level: [least, span]` | how high a city lies, in pixels |
-| `plan: null` or `(key, r, LOTS) => ({streets, lots})` | its streets, `[main, main, ring]` as lines of tiles from its middle, and up to LOTS building plots from the middle out. `key` is the repo, and `r` its dice |
-| `keep: null` or `city => tiles` | how far from its middle a city has something round it that the railway may not cut into, such as a dome. It's asked of the data center too, whose `key` is null. The line stays 1.3 tiles further out, and a station 2.4. With null the line only keeps clear of the buildings |
+| `plan: null` or `(key, r, LOTS, size) => ({streets, lots, ext, up})` | its streets, `[main, main, ring]` as lines of tiles from its middle, and up to LOTS building plots from the middle out. `key` is the repo, and `r` its dice. A plot, and a point of a street, may be `[x, y, rise]`: so many pixels higher or lower than the city, with the land under it, as on the terraces of a crater. `ext` and `up` can be left out: see below |
+| `grown: null` or `k => size` | how large a city with `k` chats is, which `plan` then gets. See below |
+| `hut` | whether a city's own data center stands among its houses on the map, on one of its first five plots. Without it every plot is for chats, and a plan with an `ext` may have none |
+| `keep: null` or `city => tiles` | how far from its middle a city has something round it that the railway may not cut into, such as a dome. It's asked of the data center too, whose `key` is null. The line stays 1.3 tiles further out, and a station 2.4. With null, for all or for one city, the line only keeps clear of the buildings, or of `ext` where the plan has one |
 
 The buildings themselves come from `city.one`, and the small ones between them from `city.low`.
+
+**A place of a given size**, such as a mountain or a stadium, has a plan with `ext`, how far it reaches in tiles, and `up`, how high in pixels. Then that's the room it takes, for the
+line and the neighbours too, and it has to hold all its plots. `grown` says how it follows from the chats: `k => k` for one that grows with each, or
+`k => [6, 14, 24].filter(n => k >= n).length` for steps. Within a step, no other city and no bit of the line moves because of a new chat.
 
 A plan of its own has to give at least one plot, and the city's own data center goes on one of the first five. A line of a street is many points,
 close together (.16 tiles apart as the meadow has them). The third is taken to be the ring, which only has a gap where the railway crosses it, while
@@ -48,7 +122,7 @@ more than 30 points within the city, and where there's none there are no cars.
 
 | field | |
 |---|---|
-| `shape: null` or `(g, made, about, quick) => more` | fills `made.rise` (height), `made.pond` (how deep the water is, below 0 on land) and `made.green` (how lush) for every cell of `g`. `made` also has `clear` and `wet` (how far to anything built, and to the river) and `mean(x, y)`, the height the cities round a spot ask for. `about` is `{levels, streets, rail}`. What it returns is added to the land, for its other hooks. It may return a function instead, which is called once the cities are level, and what that returns is added |
+| `shape: null` or `(g, made, about, quick) => more` | fills `made.rise` (height), `made.pond` (how deep the water is, below 0 on land) and `made.green` (how lush) for every cell of `g`. `made` also has `clear` and `wet` (how far to anything built, and to the river) and `mean(x, y)`, the height the cities round a spot ask for. `about` is `{levels, streets, rail, cities, lots}`, where `cities` are as in `map.still` and `lots` is every building as `{x, y, name, up}`. What it returns is added to the land, for its other hooks. It may return a function instead, which is called once the cities are level, and what that returns is added |
 | `shore` | whether `pond` is water that laps round the cities, as the sea does with its islands: it's then held off their paving, and the land falls to it |
 | `lift` | how high the railway crosses water |
 | `aloft` | how high it keeps above the land everywhere else, as on pylons |
@@ -106,13 +180,15 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 
 | field | |
 |---|---|
+| `town: null` or `(tools, city, now) => ({top, hut})` | draws a city's chats in place of houses. See *Several kinds of city* |
+| `round: null` or `(land, figure, city) => [figures]` | what stands round one city, as `still` has it for all of them. Each city asks its own kind |
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
 | `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
 | `still: null` or `(land, figure, cities, spot, dc, stops) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, `dc` is the data center, see below, and `stops` is where trains call: `{at, dir}`, how far along the line, and which way is out of the city. It may be a generator that yields now and then and returns the list, if drawing it all takes long |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
 | `pools: null` or `land => [{x, y, r, much, at}]` | more light on the ground after sunset, besides that of windows and street lamps: how far it reaches in pixels, how strong it is and which share of all lamps is on when it comes on, both from 0 to 1 |
-| `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
+| `moving: null` or `(scene, land, unseen, cities) => now => [figures]` | what moves besides trains and cars. `now` is the weather, as `weather.now` has it |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
@@ -202,6 +278,7 @@ tube of today's hanging train, not from its cubes.
 | `low` | six small buildings for the map, from the middle of a city out |
 | `center` | what the sprites of its data centers begin with, see below |
 | `plots` | how buildings are spread over the grid of blocks, for plots.js |
+| `building: null` or `(s, plan, b, usual) => ({roof, sign})` | draws one of `plan.blocks` in place of an office building. See *Several kinds of city* |
 | `ground(s, plan)` | lays everything that isn't a chat's building. `streets(…)` from streets.js makes the meadow's, with what you want different |
 | `link(s, plan, span)` | joins two blocks of one building: floors over the street, a bridge, a glass tube |
 
@@ -238,7 +315,7 @@ Each biome keeps its own note of where buildings stand, in the browser: `city` a
 
 ### `ground(s, plan)`
 
-Called once for each drawing of the city, when the buildings already stand on `s`, a `Scene`. It returns `{step(dt), moving()}`: `step` moves
+Called once for each drawing of the city, when the buildings already stand on `s`, a `Scene`. It returns `{step(dt), moving(now)}`: `step` moves
 on by `dt` seconds, and `moving` gives what to show now, as `{name, x, y, z, order, moves: true, fade}`, where `fade` is how solid it is.
 A picture made at run time has `img, ax, ay` instead of `name`: a canvas, and the spot in it that stands on the floor.
 

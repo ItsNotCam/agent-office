@@ -34,78 +34,20 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "skin2": "#3a2023 #59322b #7c4a36 #9d6645 #bd865d #d9a97f",
     "black": "#0f0d16 #1a1722 #282430 #393442 #4f4957 #6d6673",
     "sand": "#6b5a3c #8f7a50 #b59a66 #d8bd84 #e9d6a2 #f6ebc8",
-    "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
-    "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
-    "tropic": "#3c6145 #517e54 #689861 #84b16f #a4c981 #cae19f",
-    # The desert's own, chosen by what a thing is: the ground is pale and quiet, lanes and bridges are one warm earth family, small buildings and walls
-    # are dull mud, and only the offices are bright: gold, turquoise, white, rose and cobalt.
-    "dzground": "#a68b6c #b99e7c #ccb18d #ddc29c #e5cfac #edddbd",
-    "dzway": "#4a3226 #654536 #825b46 #9e7258 #ba8c6c #d0a987",
-    "dzmud": "#33241f #49352c #604739 #775a47 #8d6f59 #a5866d",
-    "dzsage": "#5d5c3e #77764f #918f60 #aaa672 #bcb783 #cfca97",   # a garden
-    "dzgold": "#4d220c #7e3b0c #b4610f #e28f17 #ffbd2e #ffe37c",
-    "dzsand": "#76544c #a27a65 #c8a07c #dfc092 #edd4a6 #f9e8c0",
-    "dzclay": "#280d1c #461624 #681f29 #8c2d2a #ae4430 #d0663e",   # mud brick
-    "dzrose": "#3a1036 #611c48 #8d2c58 #b84468 #dd687c #f49894",   # rose plaster
-    "dzlime": "#585670 #8a8698 #bcb6ba #e4ded6 #f8f4ea #ffffff",   # lime plaster
-    "dztile": "#0c2c40 #0f4b5b #14706f #1f9688 #43bea3 #8fe3c4",   # glazed turquoise
-    "dzblue": "#121338 #1b2156 #253479 #324d9e #4a72bf #73a0da",   # cobalt
-    "dzwood": "#1d0f12 #33191a #4e2a1f #6d4026 #8e5a31 #ad7a45",
-    "dzbrass": "#3c2110 #654013 #8f641a #bb8f26 #e3bb44 #fbe58a",
-    "dzleaf": "#0e2624 #153a32 #20563a #317a3c #529a40 #92bf4e",
-    "dzred": "#3b0f20 #651a2b #8f2633 #bb3b3b #da5c48 #f08b66",
-    "dzsoil": "#2c2c1e #444028 #5e5532 #766b3e #8d824c #a5995e",    # watered ground
-    "dzsun": "#5a2414 #8c3d13 #c06216 #e68a22 #f8b23c #ffd873",    # saffron
-    "dzink": "#141232 #221e4e #332e70 #474295 #625fb8 #8a8bd6",    # indigo
-    "shell": "#363a4e #5f657c #9197a9 #c3c6cf #e8e7e4 #ffffff",
-    "flame": "#401a1c #76301f #ab4a21 #d96f2c #f29a4d #fccb8c",
-    "foil": "#37210f #684315 #9c6a1d #cc9833 #eec45d #fff0ae",
-    "solar": "#0b1030 #141d52 #1f2f7d #2f4aa8 #5577cf #9cb9f0",
-    "dust": "#1a1826 #383548 #57546a #7a788b #a5a3b2 #d6d4dc",
-    "frost": "#17324a #265676 #3f8bad #76c2d8 #b4e6ef #f2ffff",
-    # under the sea: the towers' stone, iron, brass, old marble and copper gone green, what grows there, and the lights
-    "deco": "#0e1d24 #18313a #274b54 #3b6a71 #5a8f91 #94c4ba",
-    "iron": "#081318 #0f2027 #183038 #24454d #376169 #5b8c8e",
-    "brass": "#2a1a14 #503219 #7f5421 #b57f2f #e2b04e #ffe295",
-    "marble": "#22383d #3a5759 #5b7f7a #88a99d #b9cfbe #e7f1dc",
-    "verdi": "#0c2a2b #154543 #22685f #37907e #67b99d #aee3c4",
-    "wine": "#1d1118 #371b25 #592c35 #7f4346 #a5645c #cb9585",
-    "silt": "#0c2427 #143639 #1f4e4d #326b66 #56908a #8dbfae",
-    "kelp": "#06201c #0b322a #14503a #24704a #4a9a56 #8cc86a",
-    "coral": "#2a1220 #5a1f38 #963650 #d25a5e #f29068 #ffc890",
-    "tide": "#0c2c31 #174f53 #27817d #4dbdae #97ead2 #e2fff2",
-    "lamp": "#231d1c #4a3420 #a06a28 #f0b04a #ffd884 #fff2c4",
-    "neon": "#3a0f1a #7c1c28 #c92f34 #ff5442 #ff8d68 #ffd0b0",
-    "cyan": "#0b3340 #14677a #22a9b4 #5fe9e0 #a9fbf0 #f0fffb",
-    # and what tells its parts apart: towers of light, warm stone, small buildings of dull slate, plain dark stages, tunnels of pale glass, and ruins no lighter than the mud
-    "lime": "#4a3d33 #6f5c49 #9a8262 #c4aa80 #e2cd9f #f8ebcb",
-    "bronze": "#2c1912 #522f1c #7f4e2a #ab7039 #d09a55 #f0c888",
-    "jade": "#2a4a42 #48746a #6d9e8c #98c5ab #c2e2c6 #e6f7e2",
-    "claret": "#34141b #5e222c #8f353c #b9504e #d97f6e #f3b89f",
-    "rose": "#45292d #6e464a #9b6c6a #c69890 #e4c2b2 #f8e6d8",
-    "chalk": "#3d474a #667374 #929d98 #bcc5ba #dce2d3 #f6f7ea",
-    "gun": "#17161c #2a282f #433f47 #625c63 #857e82 #b0a9a8",
-    "slate": "#111c24 #1b2a34 #2a3c47 #3c515b #546b74 #7a9198",
-    "deck": "#0e171e #162129 #202e37 #2c3c46 #3d505a #8fb4b8",
-    "ruin": "#0b2029 #102c36 #193b44 #254c54 #356066 #4b7779",
-    "moor": "#0d1f1f #142f2c #1f443c #2f5c4c #48785e #6b9a76",
-    "violet": "#261a48 #4a2f8c #7f55dc #b085ff #d6bfff #f6efff",
-    "marble": "#70748a #a6aabb #d2d5dd #ecedf0 #faf9f7 #ffffff",
-    "gold": "#6b4512 #a06f1c #cf9a2e #ecc04f #ffe08a #fff4c9",
-    "pane": "#1b3549 #2b5a77 #4a8dab #7fbdd2 #b7e2ec #f0fbfb",
-    "aqua": "#0e4650 #137078 #1f9c98 #4cc6b6 #90e4d1 #d9faf0",
-    "verd": "#12332a #1a5037 #2a7440 #4a9a48 #7fc04e #bfe06c",
-    "bloom": "#5c1d4a #932a69 #ca3f8b #ea6cab #f8a4ca #ffdbe9",
-    "flag": "#87775f #a8977b #c5b494 #dacbad #ebdec4 #f8f0dd",
-    "ash": "#2c282a #433d3c #5b534f #756b63 #918577 #ada08d",
-    "rust": "#331a1b #58291f #83412a #ad6139 #cc8853 #e5b382",
-    "solar": "#10223d #193860 #25558c #3c7db8 #74b0d9 #bde0f1",
-    "cast": "#3a393f #535258 #706e73 #8e8c8f #adaaaa #cdc9c4",
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
 TOP, LEFT, RIGHT = 0, 1, 2
 LIT = {TOP: 4, LEFT: 3, RIGHT: 2}  # which step of a ramp each face starts from
 NAMES = list(RAMPS)
+
+
+def colours(**ramps):
+    """Adds the colours that only one biome has, which it says at the top of its own file. Two that share a name would be drawn in each other's colours, so there can't be."""
+    for name, ramp in ramps.items():
+        if name in RAMPS:
+            sys.exit(f"There are two colours called {name}")
+        RAMPS[name], PAL[name] = ramp, [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in ramp.split()]
+        NAMES.append(name)
 
 
 def noise(*v):
@@ -310,13 +252,15 @@ class Sprite:
 
 
 def pack(groups, width=512):
-    """One picture with every sprite in it, one group below the other, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]}"""
+    """One picture with every sprite in it, one group below the other, and where each one is: {name: [x, y, w, h, foot x, foot y, tiles x, tiles y]},
+    and where each group begins, with the end of the last."""
     seen = set()
     twice = sorted({s.name for sprites in groups for s in sprites if s.name in seen or seen.add(s.name)})
     if twice:
         sys.exit(f"Two sprites each are called {', '.join(twice)}")  # such as those of two biomes: one would take the other's place
-    drawn, where, y = [], {}, 1
+    drawn, where, tops, y = [], {}, [], 1
     for sprites in groups:
+        tops.append(y)
         x, row = 1, 0
         for s, im, foot in sorted(((s, *s.draw()) for s in sprites), key=lambda d: -d[1].height):
             if x + im.width + 1 > width:
@@ -329,4 +273,4 @@ def pack(groups, width=512):
     for s, im, (ax, ay) in drawn:
         sheet.paste(im, tuple(where[s.name]))
         where[s.name] += [im.width, im.height, ax, ay, *s.foot]
-    return sheet, dict(sorted(where.items()))
+    return sheet, dict(sorted(where.items())), [*tops, y]

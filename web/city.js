@@ -8,6 +8,7 @@ import {beat, planeOf} from './planes.js';
 import {lit} from './streets.js';
 import {PITCH, clear, reach} from './traffic.js';
 import {hung} from './trains.js';
+import {now as weather} from './weather.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
@@ -63,9 +64,9 @@ function overhead(s, of) {
 
 // `blocks` is [{group, style, i, j, floors}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
 // Everything else is the biome's `ground`, and the scene is cut to where the buildings are. `own` is for the city of one repo, whose data
-// center only shows what its chats run: {group, busy, failed}. `key` is the biome's.
-export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) {
-  const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), {mid, to} = reach(n), wide = to * 16 * Math.SQRT2, kit = biome(key).city;
+// center only shows what its chats run: {group, busy, failed}. `key` is the biome's, and `kind` which kind of city it is, where that has several.
+export function build(canvas, n, dc, blocks, spans, own = null, key = picked(), kind) {
+  const W = PITCH * n - 2, s = new Scene(canvas, W, W, 112), {mid, to} = reach(n), wide = to * 16 * Math.SQRT2, kit = biome(key, kind).city;
   const used = new Set([dc, ...blocks.map(b => [b.i, b.j])].map(String)), roofs = new Map();  // the blocks with buildings, and how high each one's roof is
   crop(s, blocks, dc);
   s.tops = {};
@@ -79,24 +80,28 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
   if (own) s.own = hut.sign;
   else hall(s, ...plot(...dc), kit.center);
   roofs.set(String(dc), (own ? s.own : s.center.sign)[2] - 12);
-  for (const b of blocks) {
+  // One building as most have it, from the ground up. Gives how high its roof is, and its sign.
+  const usual = b => {
     const [x, y] = plot(b.i, b.j), {style} = b;
     let z = 1;
     for (const [name, tall, k, dark] of storeys(style, b.floors, Math.round(b.i + b.j))) {
       Object.assign(stand(name, x, y, z), {group: b.group, order: x + y + 3 + k * .001, dark});
       z += tall;
     }
-    roofs.set(`${b.i},${b.j}`, z - 2);
-    const over = z + top(style), up = (b.i + b.j) * PITCH * 8 - over;  // a building's sign goes on its highest roof
-    if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: [x + 1.5, y + 1.5, over]};
-  }
+    return {roof: z - 2, sign: [x + 1.5, y + 1.5, z + top(style)]};
+  };
 
   // Makes room round the buildings for something big, such as a dome: so many pixels more on each side of what's shown when you come in.
   const widen = (left, top = left, right = left, bottom = top) => {
     Object.assign(s, {w: s.w + left + right, h: s.h + top + bottom, left: s.left + left, top: s.top + top, bounds: s.bounds.map((v, k) => v + (k % 2 ? top : left))});
     if (s.fade) s.fade = {...s.fade, x: s.fade.x + left, y: s.fade.y + top};
   };
-  const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null, widen};
+  const plan = {biome: key, kind, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null, widen};
+  for (const b of blocks) {
+    const {roof, sign} = kit.building?.(s, plan, b, () => usual(b)) ?? usual(b), up = (sign[0] + sign[1] - 3) * 8 - sign[2];  // a building's sign goes on its highest roof
+    roofs.set(`${b.i},${b.j}`, roof);
+    if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: sign};
+  }
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in
@@ -105,7 +110,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
     if (hut) hut.spin();
     else s.center.roof.name = `${s.center.name}-roof-${turn(s)}`;
     if (dt) ground.step(dt);
-    s.moving = [...ground.moving(), ...flying()];
+    s.moving = [...ground.moving(weather), ...flying()];
   };
   s.tick(0);
   return s;

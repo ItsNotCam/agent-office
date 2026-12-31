@@ -470,16 +470,32 @@ def launch(url):
 
 
 STATIC = {}  # path -> (when changed and size, {encoding: (bytes, ETag)})
+PAGE = WEB + "/index.html"
+
+
+def biome_files():
+    """Every biome's files, as the page asks for them."""
+    home = os.path.join(WEB, "biomes")
+    return [f"/biomes/{key}/{f}" for key in sorted(os.listdir(home)) if os.path.isdir(os.path.join(home, key)) for f in sorted(os.listdir(os.path.join(home, key))) if f.endswith(".js")]
+
+
+def read_page(files=None):
+    """The page, which asks for the files of every biome at once. So a new one needs no lines of its own there."""
+    with open(PAGE, encoding="utf-8") as f:
+        return f.read().replace("<!-- biomes -->", "\n".join(f'<link rel="modulepreload" href="{f}">' for f in files or biome_files()))
 
 
 def static(path):
     """A page's file as {"": (bytes, ETag)}, with "gzip" too where that makes it smaller. Read again only after it changed."""
-    st = os.stat(path)
-    stamp = st.st_mtime_ns, st.st_size
+    st, files = os.stat(path), biome_files() if path == PAGE else None
+    stamp = st.st_mtime_ns, st.st_size, files
     kept = STATIC.get(path)
     if not kept or kept[0] != stamp:
-        with open(path, "rb") as f:
-            raw = f.read()
+        if files:
+            raw = read_page(files).encode()
+        else:
+            with open(path, "rb") as f:
+                raw = f.read()
         tag = hashlib.sha256(raw).hexdigest()[:16]
         found = {"": (raw, f'"{tag}"')}
         small = None if path.endswith(".webp") else gzip.compress(raw, 6, mtime=0)

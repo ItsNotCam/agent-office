@@ -14,6 +14,7 @@
 //   ground(s, plan)   lays everything that isn't a chat's building: the ground, what stands there and what moves. Here it's
 //                     streets.js with one thing said: the greens with ponds keep the dice they've always had, so they
 //                     come up where they did. docs/BIOMES.md says what `s` and `plan` are and what it returns.
+//   building    null, or (s, plan, b, usual) => ({roof, sign}), which draws what one chat has, in place of an office building
 //   link(s, plan, span)   joins two blocks of one building. Here the floors carry on over the street.
 //
 // Another biome changes what it likes: `{...meadow, ground: streets({lamps: null}), link: myTubes}`.
@@ -41,5 +42,5 @@ export default {
   center: 'dc',
   plots,
   ground: streets({parks: {dicedAs: {green: 'meadow'}}}),
-  link: floorsOver,
+  building: null, link: floorsOver,
 };

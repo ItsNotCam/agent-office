@@ -50,15 +50,16 @@ function best(fam, others) {
 }
 
 // The plan as {n, dc, at, tie, look}, on an n by n grid with the data center on block `dc`. `upright` is whether the window is taller than
-// wide, `town` the repo whose city it is, or null when everyone is in one, and `key` the biome's.
+// wide, `town` the repo whose city it is, or null when everyone is in one, `key` the biome's, and `kind` which kind of city it is, where that has several.
 let last = {};  // it's asked for on every redraw, even while zooming
-export function spread(fams, upright, town = null, key = picked()) {
+export function spread(fams, upright, town = null, key = picked(), kind) {
   if (file(town, key) !== name) plans = read(name = file(town, key));
-  kit = biome(key).city.plots;
+  const {city} = biome(key, kind);
+  kit = city.plots;
   tall = !!upright;
   plan = plans[tall ? 'tall' : 'wide'];
-  const same = JSON.stringify([name, tall, fams.map(f => f.map(([c]) => [c.id, c.from?.id]))]);
-  return last.same === same ? last.plan : (last = {same, plan: arrange(fams, biome(key).city)}).plan;
+  const same = JSON.stringify([name, kind, tall, fams.map(f => f.map(([c]) => [c.id, c.from?.id]))]);
+  return last.same === same ? last.plan : (last = {same, plan: arrange(fams, city)}).plan;
 }
 function arrange(fams, styles) {
   const order = [...fams].sort((p, q) => q.length - p.length), cells = (all, but) => [[0, 0], ...[...all].filter(([id]) => id !== but).flatMap(([, s]) => Object.values(s.at))];

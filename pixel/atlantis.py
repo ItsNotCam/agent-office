@@ -7,8 +7,34 @@ import numpy as np
 from PIL import Image
 
 import engine
-from engine import INK, LEFT, NAMES, PAL, RIGHT, TOP, noise
+from engine import INK, LEFT, NAMES, PAL, RIGHT, TOP, colours, noise
 from tiles import keep
+
+# What's under the sea has colours of its own: stone, iron and brass gone green, what grows there, and the lights. And what tells its parts apart: towers of light,
+# warm stone, small buildings of dull slate, plain dark stages, tunnels of pale glass, and ruins no lighter than the mud.
+colours(
+    iron="#081318 #0f2027 #183038 #24454d #376169 #5b8c8e",
+    brass="#2a1a14 #503219 #7f5421 #b57f2f #e2b04e #ffe295",
+    silt="#0c2427 #143639 #1f4e4d #326b66 #56908a #8dbfae",
+    kelp="#06201c #0b322a #14503a #24704a #4a9a56 #8cc86a",
+    coral="#2a1220 #5a1f38 #963650 #d25a5e #f29068 #ffc890",
+    tide="#0c2c31 #174f53 #27817d #4dbdae #97ead2 #e2fff2",
+    lamp="#231d1c #4a3420 #a06a28 #f0b04a #ffd884 #fff2c4",
+    neon="#3a0f1a #7c1c28 #c92f34 #ff5442 #ff8d68 #ffd0b0",
+    cyan="#0b3340 #14677a #22a9b4 #5fe9e0 #a9fbf0 #f0fffb",
+    lime="#4a3d33 #6f5c49 #9a8262 #c4aa80 #e2cd9f #f8ebcb",
+    bronze="#2c1912 #522f1c #7f4e2a #ab7039 #d09a55 #f0c888",
+    jade="#2a4a42 #48746a #6d9e8c #98c5ab #c2e2c6 #e6f7e2",
+    claret="#34141b #5e222c #8f353c #b9504e #d97f6e #f3b89f",
+    rose="#45292d #6e464a #9b6c6a #c69890 #e4c2b2 #f8e6d8",
+    chalk="#3d474a #667374 #929d98 #bcc5ba #dce2d3 #f6f7ea",
+    gun="#17161c #2a282f #433f47 #625c63 #857e82 #b0a9a8",
+    slate="#111c24 #1b2a34 #2a3c47 #3c515b #546b74 #7a9198",
+    deck="#0e171e #162129 #202e37 #2c3c46 #3d505a #8fb4b8",
+    ruin="#0b2029 #102c36 #193b44 #254c54 #356066 #4b7779",
+    moor="#0d1f1f #142f2c #1f443c #2f5c4c #48785e #6b9a76",
+    violet="#261a48 #4a2f8c #7f55dc #b085ff #d6bfff #f6efff",
+)
 
 A, B, FLOOR, BASE = 3, 45, 11, 14  # the same room as in city.py: a building fills this much of its 3 by 3 tiles, and a storey is this high
 STATES = ("on", "on2", "on3", "off", "red", "calm")
