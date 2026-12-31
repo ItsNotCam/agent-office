@@ -1,6 +1,6 @@
 // The archipelago: open sea with an island under every city, and small ones between them. It's another lie of the land for ground.js, and other
 // colours and other things that grow for paint.js. What moves on the water is in boats.js.
-import {BAYER, STAGE, hills, patches, pen, rgb, rng, sheetOf, tiled} from './ground.js';
+import {BAYER, LUSH, STAGE, hills, patches, pen, rgb, rng, sheetOf, tiled} from './ground.js';
 import {even} from './railway.js';
 
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); }, cap = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -78,7 +78,7 @@ export const ashore = (bores, levels) => bores.filter(b => strait(levels, b.x, b
 const HIGH = {volcano: () => 11, rock: () => 3, atoll: () => 1.5, isle: r => 1 + r * 2};  // how high each kind of small island is
 export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quick) {
   const {W, H, cells, X, Y, at, field} = g, line = rail.line.filter((_, n) => n % 8 === 0), {all, peaks} = scattered(g, clear, line);
-  const track = Float32Array.from(line.flat()), noise = [hills('coast', 5.5), hills('inlets', 2.2), hills('shelf', 11), hills('meadow', 6), hills('hills', 4)], [coast, inlet, shelf, tone, bump] = noise;
+  const track = Float32Array.from(line.flat()), noise = [hills('coast', 5.5), hills('inlets', 2.2), hills('shelf', 11), hills(LUSH, 6), hills('hills', 4)], [coast, inlet, shelf, tone, bump] = noise;
   if (quick) {
     const {take} = quick, small = all.flatMap(q => [q.x, q.y, q.r, q.c, q.s, q.long, q.turn, q.gap, HIGH[q.kind](q.r), +(q.kind === 'atoll')]);
     const them = [...quick.at(X, Y, clear, take(Float64Array, levels.flat())), levels.length * 4, ...quick.at(take(Float64Array, line.length % 2 ? [...track, ...track.slice(-2)] : track)), line.length + line.length % 2, ...quick.at(take(Float64Array, small)), small.length, ...quick.at(...noise.map(f => take(Float32Array, f.at)), rise, pond, green)];
