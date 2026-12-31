@@ -144,6 +144,7 @@ more than 30 points within the city, and where there's none there are no cars.
 | `shore` | whether `pond` is water that laps round the cities, as the sea does with its islands: it's then held off their paving, and the land falls to it |
 | `lift` | how high the railway crosses water |
 | `aloft` | how high it keeps above the land everywhere else, as on pylons |
+| `float` | how many pixels the line floats over where it would lie, the ground staying down |
 | `sunk` | how far below its banks water lies |
 | `cut`, `river`, `fields` | whether water is cut into the land, a river runs through it, and there are fields |
 | `bores: null` or `(bores, levels) => bores` | which mountains the railway goes through are left |

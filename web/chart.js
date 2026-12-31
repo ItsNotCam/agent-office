@@ -92,7 +92,7 @@ const keeper = (all, key) => all.some(c => c.set) || [undefined, ...all.map(c =>
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
-  const {all, dc, edges: [l, t, r, b], origin, area, biome: key} = map, {shape, shore, lift, aloft, sunk, cut, river: flows, fields, bores: kept} = biome(key).land, rail = yield* plan(all, dc, keeper(all, key));
+  const {all, dc, edges: [l, t, r, b], origin, area, biome: key} = map, {shape, shore, lift, aloft, float, sunk, cut, river: flows, fields, bores: kept} = biome(key).land, rail = yield* plan(all, dc, keeper(all, key));
   if (kept) rail.bores = kept(rail.bores, levels(map));
   const {line, stops, bores} = rail;
   yield;
@@ -115,7 +115,7 @@ export function* lay(map) {
   yield;
   const river = flows ? flow([l - PAD[0], t - PAD[1], r + PAD[0], b + PAD[1]], [t + (b - t) * .86, t + (b - t) * .24], pads.flatMap(p => p.spots), rail) : [];
   yield;
-  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), pads, biome: key, shape, shore, lift, aloft, sunk, cut, fields, cities: all, lots: lots(map)});
+  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map), pads, biome: key, shape, shore, lift, aloft, float, sunk, cut, fields, cities: all, lots: lots(map)});
   yield;
   const wild = [], tracks = near(line.filter((_, n) => n % 3 === 0), 1.9);
   for (const c of all) {

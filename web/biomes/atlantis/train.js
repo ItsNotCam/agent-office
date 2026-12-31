@@ -185,9 +185,9 @@ export default {
   }`,
   pane: `vec4 pane(vec3 p, vec3 n, vec2 uv, float kind, float side) {
     vec3 to = normalize(u_eye - p);
-    float face = abs(dot(n, to)), rim = pow(1. - face, 3.), b = dots(gl_FragCoord.xy / 2.), a = .02 + floor(rim * 4. + b * .9) / 4. * .17;
+    float face = abs(dot(n, to)), rim = pow(1. - face, 3.), b = dots(gl_FragCoord.xy / 2.), a = (kind < .5 ? .08 : .02) + floor(rim * 4. + b * .9) / 4. * (kind < .5 ? .24 : .17);
     vec3 c = mix(u_sky, u_high, .7) * 1.15 * a;
-    float along = fract(uv.y / 8.) * 8., line = kind < .5 ? step(abs(along - 5.62), .07) * .3 + step(abs(along - 5.86), .025) * .22 : step(abs(fract(uv.y * .5) - .5), .02) * .2;  // light lies along the glass in thin lines
+    float along = fract(uv.y / 8.) * 8., line = kind < .5 ? step(abs(along - 5.62), .07) * .42 + step(abs(along - 5.86), .025) * .3 : step(abs(fract(uv.y * .5) - .5), .02) * .2;  // light lies along the glass in thin lines
     return vec4(c + (u_high * .7 + vec3(.12, .16, .15) * (.4 + u_on.x)) * line * (side > 0. ? 1. : .5), a * .75);
   }`,
   glass() {},  // railway.js puts the panes in as it lays the line

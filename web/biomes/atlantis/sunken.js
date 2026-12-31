@@ -2,6 +2,9 @@
 import {dice} from '../../dice.js';
 import {ICE} from './glass.js';
 import {network, relics} from './land.js';
+import {towersOf} from './map.js';
+import {INK} from './railway.js';
+import {walks} from './walks.js';
 
 const TAU = 2 * Math.PI, DULL = [[27, 52, 56], [36, 69, 74], [47, 90, 94], [60, 104, 106]], STONE = [[70, 98, 100], [92, 122, 120], [116, 146, 138]];
 
@@ -54,6 +57,16 @@ const RUINS = {
     box([-26, -8], [-5, 5], [12, 21], hull, 5), box([-23, -12], [-4, 4], [21, 26], rust, 5), post(face, -2, 0, 3, 12, 30, rust, 3.2), post(face, 24, 0, .9, 8, 44, hull, .5), post(face, -34, 0, .9, 12, 40, hull, .5);
   },
 };
+// A walkway between two towers, `z` tiles up: an eight sided tube of lit glass with a brass rib every so often.
+function bridge({mesh, KIND}, [x0, y0], [x1, y1], z) {
+  const long = Math.hypot(x1 - x0, y1 - y0), u = (x1 - x0) / long, v = (y1 - y0) / long, many = Math.max(1, Math.round(long / .55));
+  const at = (d, k, r) => { const a = (k + .5) / 8 * 2 * Math.PI, side = Math.cos(a) * r; return [x0 + u * d - v * side, y0 + v * d + u * side, z + Math.sin(a) * r]; };
+  for (let n = 0; n < many; n++) for (const [from, to, r, rib] of [[n, n + .22, .29, true], [n + .22, n + 1, .25, false]]) for (let k = 0; k < 8; k++) {
+    const [d, e] = [from, to].map(f => f * long / many), high = Math.sin((k + 1) / 8 * 2 * Math.PI), glass = !rib && Math.abs(high) < .8;
+    mesh.quad(KIND.BANK, [at(d, k, r), at(e, k, r), at(e, k + 1, r), at(d, k + 1, r)], {uv: [[0, 0], [1, 0], [1, 1], [0, 1]], up: 0, data: [glass ? INK.LAMP : INK.BRASS, .8 + .25 * high, glass ? .75 : 0, 1]});
+  }
+}
+
 export function stand(tools, map) {
   const {mesh, small, plant, builder, high, at, inside, across} = tools, {land, rail} = map;
   // None of them goes on into a station or the railway's tube.
@@ -63,6 +76,10 @@ export function stand(tools, map) {
     const seen = new Set();
     for (const [u, v] of knots) { const key = `${u.toFixed(1)} ${v.toFixed(1)}`; if (!seen.has(key) && free(u, v, .5)) seen.add(key), bulb(tools, u, v, .5, lively); }
     if (many > 1) bulb(tools, x, y, 1.35, lively);
+  }
+  for (const c of map.all) {
+    const z = high(c.x, c.y) + 1;  // the foot of its towers, in pixels
+    for (const w of walks(towersOf(c), c.hut ? [{x: c.x + c.hut[0], y: c.y + c.hut[1]}] : [])) bridge(tools, w.from, w.to, (z + 14 + 11 * w.k + 7) / 16);
   }
   for (const [x, y, name, z] of relics.get(land) ?? []) RUINS[name]?.(builder(mesh, x, y, z / 16, dice(`${x} ${y} turn`) * TAU), n => dice(`${x} ${y} ${n}`));
   // Stones along the line, and shoals a little way off on either side, none of them in the tube.

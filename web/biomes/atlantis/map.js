@@ -2,7 +2,8 @@
 import {dice} from '../../dice.js';
 import {CAR, LONG, MOUTH, PLATFORM, WARM, carve, facing} from '../../voxel.js';
 import meadow from '../meadow/map.js';
-import {over, pipe, vault} from './glass.js';
+import {duct, pipe, vault, walkway} from './glass.js';
+import {walks} from './walks.js';
 import {peak, vents} from './land.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {glowing, tide} from './tide.js';
@@ -16,7 +17,7 @@ const IRON = [0x0f2027, 0x1d3a42, 0x2f5a62].map(rgb), BRASS = [0x7f5421, 0xb57f2
 // The usual one is riveted from brass and iron, with round windows and one great lamp in its nose. `end` is 1 at the front and -1 at the back.
 const brass = end => facing([CAR, 9, 10], (u, v, z) => {
   const t = end ? Math.max(0, (u * end - CAR / 2 + 8) / 8) : 0, r = 4.7 * Math.sqrt(1 - t * t * .72), h = z - 4.4, d = v * v + h * h;
-  if (d > r * r || Math.abs(u) > CAR / 2 - (end ? 0 : .5)) return z === 0 && Math.abs(v) > 1.6 && Math.abs(v) < 3 && Math.abs(Math.abs(u) - 7) < 2.4 ? IRON[0] : null;
+  if (d > r * r || Math.abs(u) > CAR / 2 - (end ? 0 : .5)) return null;
   if (t > .74) return v * v + (z - 4) ** 2 < 4.4 ? end > 0 ? HEAD : TAIL : BRASS[1];
   if (t > .2 && t < .42) return BRASS[2];
   if (z < 2) return IRON[0];
@@ -61,22 +62,25 @@ const bore = (u, v, z) => {  // a round bore in the rock, with a brass collar bo
   if (d < 10.8 && a < 11) return z > 14 ? IRON[2] : IRON[1];
   return null;
 };
-const kit = coach => ({train: {front: coach(1), middle: coach(0), back: coach(-1)}, station: (turn, side) => carve(turn, PLATFORM, berth(side)), mouth: turn => carve(turn, MOUTH, bore), up: 0, hung: false});
+const kit = coach => ({train: {front: coach(1), middle: coach(0), back: coach(-1)}, station: (turn, side) => carve(turn, PLATFORM, berth(side)), mouth: turn => carve(turn, MOUTH, bore), up: 2, hung: false});
 const kits = {default: kit(brass), futuristic: kit(pearl)};
 
 // ---------- the glass tube over the track ----------
 
 const THICK = .56, MIDDLE = 6, WAYS = 128, glass = new Map();  // how far from its middle to the panes in tiles, how high that is above the track, and how many ways a piece may point
-function piece(way, climb, long) {
-  const n = (Math.round(way / 2 / Math.PI * WAYS) % WAYS + WAYS) % WAYS, up = Math.round(climb * 16 * long), id = `${n} ${up} ${long.toFixed(2)}`;
+function piece(way, climb, long, ringed) {
+  const n = (Math.round(way / 2 / Math.PI * WAYS) % WAYS + WAYS) % WAYS, up = Math.round(climb * 16 * long), id = `${n} ${up} ${long.toFixed(2)} ${ringed}`;
   if (glass.has(id)) return glass.get(id);
-  const turn = n / WAYS * 2 * Math.PI, end = [Math.cos(turn) * long, Math.sin(turn) * long, up], p = pipe([0, 0, 0], end, THICK, over(long / Math.max(1, Math.round(long)), .13));
+  const turn = n / WAYS * 2 * Math.PI, end = [Math.cos(turn) * long, Math.sin(turn) * long, up], p = pipe([0, 0, 0], end, THICK, duct(ringed));
   glass.set(id, {img: p.img, ax: p.ax + (end[0] - end[1]) * 8, ay: p.ay + (end[0] + end[1]) * 4 - up / 2});
   return glass.get(id);
 }
 
 const HALL = 4.1, vaults = new Map();  // how long the hall at a stop is, in tiles
 const hallOf = way => { const n = (Math.round(way / Math.PI * 64) % 64 + 64) % 64; return vaults.get(n) ?? vaults.set(n, vault(n / 64 * Math.PI, HALL, 1.12)).get(n); };
+
+const BASE = 14, FLOOR = 11;
+export const towersOf = c => c.used.filter(q => q.tall).map(q => ({x: c.x + q.x, y: c.y + q.y, n: q.tall, style: q.style}));
 
 // ---------- light and life ----------
 
@@ -85,6 +89,11 @@ const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - 
 
 export default {
   ...meadow, peak,
+  // A city's towers as they are anywhere, and the walkways between them.
+  town({houses, center, show, ground}, c) {
+    houses(), c.hut && center();
+    for (const w of walks(towersOf(c), c.hut ? [{x: c.x + c.hut[0], y: c.y + c.hut[1]}] : [])) for (const {x, y, z, order, ...art} of walkway(w.from, w.to, ground + BASE + FLOOR * w.k + 7)) show(art, x, y, z, order);
+  },
   still(land, figure, cities, spot, hub, stops) {
     const out = [], long = land.line.length * land.step, many = Math.round(long / 1.7);
     // Where a train stops there's a hall of glass over the track and the platform, and the tube goes up to either end of it.
@@ -96,7 +105,7 @@ export default {
     for (let n = 0; n < many; n++) {
       const d = (n + .5) * long / many, p = spot(d, .5);
       if (!p || p.lo > -8 || p.hi < 8 || p.over < .02 || halls.some(at => apart(at, d) < HALL / 2)) continue;  // not in the rock, nor in a hall
-      out.push(figure(piece(p.way, p.climb, long / many * 1.03), p.x, p.y, p.z + MIDDLE, p.order + p.over));
+      out.push(figure(piece(p.way, p.climb, long / many * 1.03, n % 4 === 0), p.x, p.y, p.z + MIDDLE, p.order + p.over));
     }
     for (const c of cities) if (land.awake.has(c.key)) for (let n = 0; n < 2; n++) {
       const a = dice(`${c.key} beam ${n}`) * 2 * Math.PI, x = c.x + Math.cos(a) * (c.ext + 2.4), y = c.y + Math.sin(a) * (c.ext + 2.4);

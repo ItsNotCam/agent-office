@@ -13,7 +13,7 @@ export const towns = {across: 34, down: 26, gap: 0, level: [8, 60], plan: null, 
 export const land = {
   shape: null, bare: null, bores: null,
   shore: false, sunk: 8, cut: true, river: true, fields: true,
-  lift: 5, aloft: 0,
+  lift: 5, aloft: 0, float: 0,
   tree: r => r() < .75 ? 'tree' : 'bush',
 };
 export const paint = {
