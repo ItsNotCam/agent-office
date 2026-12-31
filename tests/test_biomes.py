@@ -27,10 +27,10 @@ for (const b of all) {
     for (const k of Object.keys(b[part])) if (first[part][k] === undefined) say(`${b.key}: ${part}.${k} is nothing that a biome has`);
   }
   // Its weather: only kinds that there are, with clear skies among them, and nothing shown instead that it doesn't have.
-  const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);
+  const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);  // but for the first two, random and real
   for (const [k, own] of Object.entries(kinds ?? {})) {
     const [name, picture] = [own].flat();
-    if (!sorts.includes(k) || !name) say(`${b.key}: ${k} is no kind of weather, or has no name`);
+    if (k !== 'real' && !sorts.includes(k) || !name) say(`${b.key}: ${k} is no kind of weather, or has no name`);
     if (picture && (picture.length !== 9 || picture.some(row => row.length !== 9))) say(`${b.key}: the picture of its ${name} isn't nine by nine`);
   }
   if (kinds && !kinds.clear) say(`${b.key}: its skies are never clear`);
@@ -61,7 +61,7 @@ for (const b of all) {
   for (const name of [center, `${center}-hot`, `${center}-roof-0`, `${center}-roof-1`, `${center}-up-0-0`, `${center}-up-4-1`, `${center}-cpu-0`, `${center}-disk-hot-6`]) has(b, name, 'a part of its data center');
   for (const name of b.paint.grows) has(b, name, 'something that grows');
   let r = 0;
-  for (let k = 0; k < 60; k++) has(b, b.land.tree(() => (r = (r + .37) % 1)), 'a tree');
+  for (let k = 0; k < 60; k++) { const name = b.land.tree(() => (r = (r + .37) % 1)); if (name !== null) has(b, name, 'a tree'); }  // null is nothing there
 }
 // Every sprite that a biome says something about exists too.
 for (const style of Object.keys(looks.styles)) if (!Object.keys(WHERE).some(name => name.startsWith(`${style}-base`))) say(`there's no building ${style}`);

@@ -2,7 +2,7 @@
 import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 import meadow from '../meadow/map.js';
 import {BOATS, DRONES, airship, bird, trains} from './craft.js';
-import {green, seeds, spots} from './bloom.js';
+import {best, flower, green, growing, seeds, spots} from './bloom.js';
 import {WALL, domes, glass, shining, wall} from './domes.js';
 
 const AHEAD = Math.SQRT2;
@@ -33,9 +33,7 @@ function strips(land, d, key) {
 // What's done is kept, as the map starts over whenever a city wakes up or falls asleep.
 const built = new WeakMap();
 function* still(land, figure, cities) {
-  const out = [], {field, pond, at, high, line} = land, all = domes(land);
-  // Where something can grow, and how high the land is there: out of the water, the domes and the way of the trains.
-  const free = (x, y) => field(pond, ...at(x, y)) > -.25 || all.some(d => Math.hypot(x - d.x, y - d.y) < d.R + 1.2) || line.some(([u, v]) => Math.abs(u - x) < 2.2 && Math.abs(v - y) < 2.2) ? null : high(x, y);
+  const out = [], free = growing(land);
   for (const d of domes(land)) {
     if (!built.has(d)) built.set(d, []);
     const kept = built.get(d);
@@ -51,7 +49,8 @@ function* still(land, figure, cities) {
     yield;
     out.push({...figure(once(() => glass(d)), d.x, d.y, d.level + WALL, near + d.R * AHEAD - .05), town});
     const list = once(() => spots(d, free));
-    out.push({...figure(once(() => green(list)), d.x, d.y, 0, -1e5 + 1), town}, figure(once(() => seeds(d, list)), d.x, d.y, 0, 1e5));
+    out.push({...figure(once(() => green(list)), d.x, d.y, 0, -1e5 + 1), town}, figure(once(() => seeds(d, best(list))), d.x, d.y, 0, 1e5));
+    for (const p of best(list)) out.push(figure(once(() => flower(p)), p.x, p.y, p.z, p.x + p.y));
     yield;
   }
   return out;

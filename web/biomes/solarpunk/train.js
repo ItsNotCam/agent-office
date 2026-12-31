@@ -11,8 +11,34 @@ const LEAVES = [[18, 62, 48], [30, 92, 58], [44, 124, 64], [72, 156, 70], [116, 
 
 // What grows, as balls that the view of a spot runs into, with a ragged edge. `what` in `plants` below says which: 0 a tree, 1 a bush, 2 a stone, 3 a palm,
 // 4 a tree in blossom, 5 a cypress, 6 a tree with fruit, and 7 a bush in flower.
+// 8 is a tall flower of the seed storm: a stem, and petals round a heart that lie a little hollow. It shoots up as the storm goes on, and shines at night.
 const plant = `float size = v_data.x, seed = v_data.y, best = 1e9;
     int what = int(v_data.z + .5);
+    if (what == 8) {
+      float up = clamp((u_weather.y - .03 - seed * .5) * 9., 0., 1.), high = 1.9 * size * up, many = 3. + floor(seed * 37.) - 4. * floor(seed * 9.25), w = .66 * size * up;
+      if (up <= 0.) discard;
+      vec3 way = normalize(v_at - u_eye), to = u_eye - v_foot - vec3(sin(u_on.w * .8 + seed * 40.) * .05, cos(u_on.w * .7 + seed * 30.) * .05, high);
+      bool open = false;
+      float side = seed * 211.;  // each head leans its own way, so that you look into some of them from the side
+      vec3 e = normalize(vec3(cos(side) * .85, sin(side) * .85, .75)), f = vec3(-sin(side), cos(side), 0), g = cross(e, f);
+      vec3 T = vec3(dot(to, f), dot(to, g), dot(to, e)), W = vec3(dot(way, f), dot(way, g), dot(way, e));
+      for (int k = 0; k < 2; k++) {  // two rings of petals, the inner one higher and smaller
+        float r = k == 0 ? w * .62 : w, t = -(T.z - (k == 0 ? .1 * size : 0.)) / W.z;
+        for (int m = 0; m < 2; m++) { vec2 q = (T + W * t).xy; t = -(T.z - (k == 0 ? .1 * size : 0.) - dot(q, q) / w * .42) / W.z; }  // they rise towards their tips
+        vec3 q = T + W * t;
+        float out_ = length(q.xy) / r, lobe = abs(cos(atan(q.y, q.x) * many * .5 + float(k) * 1.57));
+        if (t < 0. || out_ > .5 + .5 * pow(lobe, .5) || t > best) continue;
+        best = t, open = true;
+        vec3 ink = seed < .25 ? vec3(1., .48, .69) : seed < .5 ? vec3(1., .74, .2) : seed < .75 ? vec3(.38, .85, .8) : vec3(.95, .93, 1.);
+        c = k == 0 && out_ < .4 ? vec3(1., .8, .3) * (seed > .25 && seed < .5 ? .6 : 1.) : ink * (.56 + .16 * floor(out_ * 2.4 + lobe * .8 + dots(gl_FragCoord.xy / 2.) * .6));
+      }
+      vec2 d = way.xy, foot = to.xy;
+      float r = .045 * size, A = dot(d, d), B = dot(foot, d), h = B * B - A * (dot(foot, foot) - r * r), t = (-B - sqrt(max(h, 0.))) / A, z = to.z + way.z * t;
+      if (h > 0. && t < best && z < 0. && z > -high - .1) best = t, open = false, c = LEAF[2 + int(dot(normalize(foot + d * t), normalize(vec2(-.55, .62))) > .2)];
+      if (best > 1e8) discard;
+      at = u_eye + way * best;
+      if (open) c *= 1. + u_on.x * 1.1;
+    } else {
     bool palm = what == 3, stone = what == 2, tall = what == 5, tree = what == 0 || what == 4 || what == 6, trunk = false;
     vec3 way = normalize(v_at - u_eye), n = vec3(0, 0, 1), sway = vec3(sin(u_on.w * 1.1 + seed * 40.), cos(u_on.w * .9 + seed * 30.), 0) * (tree || palm ? .012 : 0.);
     int many = palm ? 0 : tall ? 2 : far > 20. ? 2 : stone ? 2 : tree ? 5 : 3;
@@ -73,6 +99,7 @@ const plant = `float size = v_data.x, seed = v_data.y, best = 1e9;
       c = pink ? PETALS[ink] : LEAF[ink] * (tall ? vec3(.8, .92, 1.) : mix(vec3(.9, .98, 1.02), vec3(1.2, 1.04, .82), fract(seed * 13.7)));
       if (what == 6 && spots > .9 && far < 26.) c = vec3(1., .6, .2) * (.6 + light * .5);
       if (rim < .12) c *= .66;
+    }
     }`;
 
 // ---------- the sky ----------
@@ -106,6 +133,22 @@ void main() {
       if (tower || w.z < hills) c = mix(vec3(.42, .37, .36) * u_tint + STAGE * (1. - u_tint), u_sky, k == 0 ? .74 : .55 + .3 * smoothstep(.04, .0, w.z));
     }
     c = mix(c, u_sky, smoothstep(.02, -.03, w.z));
+  }
+  // The bursts of a seed storm, ten of them at a time, each somewhere else all round: up in a streak, and then a ball of petals that sinks.
+  if (u_weather.y > .02 && w.z > 0.) for (int k = 0; k < 10; k++) {
+    float T = u_on.w / 5. + float(k) * .37, n = floor(T), s = (T - n) * 5., i = float(k) * 7.3, high = .13 + .2 * hash(vec2(n, i)), a = s - 1., off = round - 6.28318 * hash(vec2(n + 3., i + 1.));
+    vec2 d = vec2((off - 6.28318 * floor(off / 6.28318 + .5)) * sqrt(1. - high * high), w.z - high);
+    if (abs(d.x) > .34) continue;
+    d = floor(d * 260. + .5) / 260.;
+    vec3 ink = hash(vec2(n, i + 5.)) > .5 ? vec3(1., .5, .72) : hash(vec2(n, i + 6.)) > .5 ? vec3(1., .82, .4) : vec3(.55, .95, .9);
+    if (a < 0.) { float top = -high * (1. - s) * (1. - s); if (abs(d.x) < .004 && d.y < top && d.y > top - .07) c = mix(c, vec3(1., .93, .7), 1. + (d.y - top) / .07); continue; }
+    float R = (.1 + .1 * hash(vec2(n, i + 2.))) * (1. - exp(-a * 4.)), fade = clamp((4. - a) / 1.4, 0., 1.);
+    d.y += .009 * a * a;
+    float r = length(d), turn = atan(d.y, d.x), spoke = floor(turn / 6.28318 * 18. + .5) / 18. * 6.28318;
+    if (a < .6) c += ink * .5 * (1. - a / .6) * max(0., 1. - r / .26);
+    for (int m = 0; m < 3; m++) { float q = R * (1. - float(m) * .3), arm = m == 1 ? floor(turn / 6.28318 * 18.) / 18. * 6.28318 + .1745 : spoke; vec2 e = abs(d - q * vec2(cos(arm), sin(arm))); if (max(e.x, e.y) < .0062) c = mix(c, m == 1 ? vec3(1., .96, .85) : ink, fade); }
+    float line = abs(sin(turn - spoke)) * r;
+    if (line < .0022 && r < R && r > R * .72) c = mix(c, ink, fade * .45);
   }
   o = vec4(behind(c), 1);
 }`;
@@ -187,7 +230,7 @@ export default {
       else if (fine > .05 && abs(noise(p * 1.9 + 60.) - .5) < .016 && broad > .42) c = mix(c, vec3(.22, .195, .185), fine);  // cracks
       if (speck > .992) c = vec3(.49, .29, .2);
       // Where seeds came down in a bloom, thickest by the domes
-      float lush = u_weather.y * (1.15 + g * .05) - noise(p * .42 + 9.) * .95 - tuft * .22 - b * .06;
+      float lush = u_weather.y * (.64 + max(0., g - 6.) * .1) - noise(p * .42 + 9.) * .95 - tuft * .22 - b * .06;
       if (lush > 0. && deep < -.2) {
         c = LAWN[clamp(int(floor(1.2 + lush * 5. + (blade - .5) * 2. - bump)), 0, 3)] * 1.12;
         if (lush > .1 && noise(p * 2.3 + 30.) > .5 && speck * .7 + tuft * .5 > .78) c = BLOOM[int(hash(floor(p * 3.) + 5.) * 3.99)] * 1.2;

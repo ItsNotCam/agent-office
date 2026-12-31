@@ -32,6 +32,7 @@
 //
 // Numbers, and what stands there.
 //   colours  the sky's colours as [low, high], each [r, g, b] from 0 to 1: `clear`, `grey` when it's gloomy, and `fog`. The haze is the low one
+//            `night` can be there too: what each of the two is multiplied by at night, as [r, g, b], for a sky that isn't blue then
 //   haze     how thick the air is: `still`, and what `rain`, `snow` and `fog` add. All of it is multiplied by the biome's air.haze, 0 for none
 //   edge     (pond, low) => [height, pond] past the edge of the map, where `pond` and `low` are how deep the water is there and how high the ground
 //   dry      grass, stones and poles only stand where the water's depth is below this, which is under 0 on land
@@ -39,6 +40,9 @@
 //            a flower head or null
 //   stone    null, or the stones in the grass, as one of `plants`
 //   poles    whether there are poles with wires along the line
+//   indoors  null, or `([x, y, z], {land}) => 0..1`: how far your eyes are under a roof, such as a dome, where the air is clear and nothing comes down
+//   own      null, or `weather.now => 0..1`: how far on something is that only this biome has. The shaders have it as `u_weather.y`, and how thick the
+//            fog is as `u_weather.x`, which `pane` can use, as the haze isn't on the glass itself
 //   falls    null: rain and snow come down as the weather says. Or `({rain, snow, …weather.now}) => ({much, speed, long, ink, near})` for
 //            what's in the air instead, at any weather: how much of it from 0 to 1, how fast it comes down in tiles a second (below 0 it
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
@@ -203,7 +207,7 @@ export default {
   tufts: {greens: [['#2b5531', '#42733c', '#6a9c4b'], ['#23472c', '#356336', '#4f8a45'], ['#4a6b35', '#7d8f45', '#b9ad5c']], tips: [null, null, null, null, '#e8c266', '#e9e6f2', '#d98aa0', '#9fb4e8']},
   stone: {size: 1, what: 2, reach: [.56, .56], shadow: [.2, .12]},
   poles: true,
-  falls: null,
+  falls: null, indoors: null, own: null,
   tunnel: 0,
   plants: {
     tree: {size: 1, what: 0, reach: [.8, 1.5], shadow: [.55, 1]},

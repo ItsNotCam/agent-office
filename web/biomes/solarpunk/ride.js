@@ -1,4 +1,5 @@
 // What you see from a train, built in 3D: the white viaduct, the domes with their walls and gates, the stations, and what's left of the old world.
+import {best, growing, spots} from './bloom.js';
 import {rng} from '../../ground.js';
 import {RIBS, WALL, domes, ribAt, within} from './domes.js';
 
@@ -225,6 +226,13 @@ export function stand(tools, map) {
   const lit = land.domes;
   for (const s of land.streets) if (s.awake) for (let k = 8; k < s.points.length; k += 15) { const [x, y] = s.points[k]; if (lit.some(d => Math.hypot(d.x - x, d.y - y) < d.R - 2.4)) pool(pools, x, y, high(x, y) / 16 + .07, 1.05, .1 + k / s.points.length * .4); }
   for (const d of lit) for (let k = 0, many = Math.round(d.R * 1.1); k < many; k++) { const a = k * 2.4, q = d.R * Math.sqrt((k + .5) / many) * .92, x = d.x + Math.cos(a) * q, y = d.y + Math.sin(a) * q; pool(pools, x, y, high(x, y) / 16 + .1, 2.4, .1); }  // and of the lamps in the glass
+  // The tall flowers of a seed storm, which aren't seen until it comes: those of the map, and more by the line.
+  const free = growing(land), tall = (x, y, z, size) => plant(mesh, size, {what: 8, reach: [.72, 2.6]}, x, y, z / 16);
+  for (const d of domes(land)) for (const p of best(spots(d, free))) tall(p.x, p.y, p.z, 2.1);
+  for (let n = 0; n < map.rail.line.length; n += 9) {
+    const luck = rng(`tall ${n}`), [x, y] = map.rail.line[n], a = x + (luck() - .5) * 14, b = y + (luck() - .5) * 14, z = free(a, b);
+    if (z !== null) tall(a, b, z, 1 + luck() * .8);
+  }
   // Along the line: dry stalks on the waste, and flowers in the gardens.
   const {line, stops} = map.rail, r = rng('beside the line'), inside = within(lit), clear = (x, y) => { const [u, v] = land.at(x, y); return land.field(land.clear, u, v) > .2 && land.field(land.pond, u, v) < -.3; };
   for (let n = 0; n < line.length - 1; n++) {
