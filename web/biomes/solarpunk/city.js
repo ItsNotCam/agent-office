@@ -9,7 +9,7 @@ import {BOATS, DRONES, airship, bikes, bird} from './craft.js';
 import {glass, wall} from './domes.js';
 import {LIFT, growth, lay, picture} from './garden.js';
 
-const TURN = 2 * Math.PI, DUSK = .16, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
+const TURN = 2 * Math.PI, DUSK = .07, SOFT = .1, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
 // How far the middle of a sprite's foot is from where it's put.
 const HALF = [['sol-fountain', 1.5], ['sol-fall', 1.4], ['sol-stall', .95], ['sol-bikes', .8], ['sol-hives', .8], ['sol-ruin', 1.3], ['sol-wreck', 1.2], ['sol-rotunda', 1.25], ['sol-villa', 1.25], ['sol-row', 1.25], ['sol-glass', 1.25]], half = name => HALF.find(([n]) => name.startsWith(n))?.[1] ?? .5;
 
@@ -66,7 +66,7 @@ function ground(s, plan) {
   const share = [0, 1].map(k => Math.min(1, [s.w, s.h][k] * .5 / (sides[k] + sides[k + 2] || 1)));
   plan.widen(...sides.map((v, k) => Math.round(v * share[k % 2])));
   s.backdrop = picture(garden, plan, s.bounds, s.left, s.top);
-  s.over = dome.high + dome.wall + 14;  // the plane passes above the glass
+  s.lid = dome.high + dome.wall + 14;  // the plane passes above the glass
   s.domes = [dome];  // for the weather, see air.js
 
   const order = (x, y) => y > track + .6 ? ORDER.before + (x + y) * .01 : x + y, {within, beyond, path} = garden.grown ??= growth(garden, plan), turning = [];
@@ -109,6 +109,7 @@ function ground(s, plan) {
   if (!(kept.train?.n === n)) kept.train = new metro.Metro(n);
   const {train, boats} = kept, people = kept.crowd;
   const moving = () => {
+    for (const t of s.things) if (t.group && t.name && !t.dim) t.dim = SOFT;  // white towers in full light would be too bright to look at
     const out = [], add = (name, x, y, z, order, fade = 1) => {
       const out2 = x + 1 < cx && Math.hypot(x + 1 - cx, y + .5 - cy) > R ? Math.max(0, 1 - (Math.hypot(x + 1 - cx, y + .5 - cy) - R) * .5) : 1;  // it's lost from sight behind the far wall
       out.push({name, x, y, z: z > 1 ? 1 + (z - 1) * (PLATFORM - 1) / 28 : z, order, moves: true, fade: fade * out2});

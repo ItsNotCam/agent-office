@@ -247,7 +247,6 @@ What a ground may set on `s`:
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
 | `s.gloom` | how dark what's round the city is, from 0 to 1, .42 unless said. `dim` on something in `s.things` or from `stand` is the same for that alone |
-| `s.over` | how high something is that's above all roofs, for the plane, see below |
 | `s.lights` | push lamps: `{kind: 'lamp', where: 'floor', flat: true, x, y, r}` |
 | `s.put(name, x, y, {solid: false, z})`, `s.things` | what stands there and doesn't move. Push `{img, ax, ay, x, y, z, order}` for a picture made now |
 
