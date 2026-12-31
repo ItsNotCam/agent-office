@@ -9,7 +9,7 @@ const GREEN = 5, PAUSE = 1, AMBER = .7; // seconds: how long green lasts at leas
 const STOP = 2.9, DWELL = 4.5, BOARD = .9;  // where in a block a bus stops, and seconds: how long for, and to get on
 const KERB = 4.85;  // where people wait to cross
 const KINDS = {car: {long: .88, top: 1.15}, moto: {long: .86, top: 1.35}, bus: {long: 1.75, top: 1}};
-const LOOKS = {car: ['car-red', 'car-white', 'car-blue', 'car-taxi', 'car-white', 'car-blue'], moto: ['moto-red', 'moto-teal'], bus: ['bus']};
+export const LOOKS = {car: ['car-red', 'car-white', 'car-blue', 'car-taxi', 'car-white', 'car-blue'], moto: ['moto-red', 'moto-teal'], bus: ['bus']};
 export {dice};
 const pick = (all, r) => all[Math.floor(r * all.length)];
 
@@ -25,8 +25,9 @@ const safe = (room, speed, dt) => Math.sqrt((BRAKE * dt) ** 2 + speed * speed + 
 
 export class Traffic {
   // `shut(way, k, b)` says whether road k is gone where it passes block b. What drives there turns off before it.
-  constructor(n, shut = () => false) {
-    Object.assign(this, {n, shut, time: 0, lanes: [], junctions: new Map(), stops: [], walkers: []});
+  // `looks` are the sprites of each kind of vehicle, and a kind without any doesn't drive. With no `stops` the buses just pass.
+  constructor(n, shut = () => false, {looks = LOOKS, walkers = true, stops = true} = {}) {
+    Object.assign(this, {n, shut, looks, serves: stops, time: 0, lanes: [], junctions: new Map(), stops: [], walkers: []});
     const {mid, to} = reach(n);
     // Roads are numbered by the block before them. Road -1 and n - 1 run along the city's edges, and one more on each side is out in the haze.
     for (let i = -2; i <= n; i++) for (let j = -2; j <= n; j++) this.junctions.set(`${i},${j}`, {i, j, green: dice(`${i} ${j}`) < .5 ? 'x' : 'y', left: dice(`${j},${i}`) * GREEN, asked: false, inside: new Set(), turner: null, turns: 0});
@@ -37,7 +38,7 @@ export class Traffic {
       // Along a lane `s` always grows the way it drives, and blocks start at every multiple of PITCH.
       const id = `${way}${back ? '-' : '+'}${k}`, at = v => back ? 5 - v : v;
       const lane = {id, way, back, k, across, at, from: Math.min(at(mid - half), at(mid + half)), to: Math.max(at(mid - half), at(mid + half)), all: [], next: dice(id) * 45, made: 0, stops: []};
-      if (k >= 0 && k < n && back === (way === 'x')) {  // stops are on the far side of the street, where the bus doesn't hide them all the time
+      if (stops && k >= 0 && k < n && back === (way === 'x')) {  // stops are on the far side of the street, where the bus doesn't hide them all the time
         const b = Math.floor(dice(`stop ${id}`) * n), s = (back ? -b : b) * PITCH + STOP;
         const stop = {way, s, b, k, people: [], next: dice(`wait ${id}`) * 4, made: 0}, before = [...Array(n + 2).keys()].map(v => v - 1).filter(v => back ? v >= b : v <= b);
         if (!before.some(v => shut(way, k, v))) lane.stops.push(stop), this.stops.push(stop);  // where the bus gets to
@@ -45,7 +46,7 @@ export class Traffic {
       this.lanes.push(lane);
     }
     // People walk round a block, or round two or three, but not through the middle of a park.
-    for (let c = 0, tries = 0; c < n * 3 && tries < n * 30; tries++) {
+    for (let c = 0, tries = 0; walkers && c < n * 3 && tries < n * 30; tries++) {
       const r = k => dice(`walk ${tries} ${k}`), i = Math.floor(r(0) * n), j = Math.floor(r(1) * n), i2 = Math.min(n - 1, i + Math.floor(r(2) * 3)), j2 = Math.min(n - 1, j + Math.floor(r(3) * 3));
       const to = (a, b) => Array.from({length: b - a + 1}, (_, k) => a + k);
       if (to(i, i2).some(v => shut('x', j - 1, v) || shut('x', j2, v)) || to(j, j2).some(v => shut('y', i - 1, v) || shut('y', i2, v))) continue;
@@ -161,8 +162,9 @@ export class Traffic {
     l.next -= dt;
     const last = l.all.at(-1);
     if (l.next > 0 || last && last.s - last.long < l.from + 2.5) return;
-    const r = k => dice(`${l.id} ${l.made} ${k}`), kind = l.stops.length && l.made % 3 === 1 ? 'bus' : r(0) < .27 ? 'moto' : 'car', {long, top} = KINDS[kind];
-    l.all.push({kind, art: pick(LOOKS[kind], r(1)), long, top: top * (.92 + r(2) * .16), s: l.from, speed: top * .8, stop: kind === 'bus' ? l.stops[0] : null, wait: 0, calls: 0, still: 0});
+    const has = kind => this.looks[kind]?.length, r = k => dice(`${l.id} ${l.made} ${k}`);
+    const kind = (l.stops.length || !this.serves) && l.made % 3 === 1 && has('bus') ? 'bus' : r(0) < .27 && has('moto') ? 'moto' : 'car', {long, top} = KINDS[kind];
+    if (has(kind)) l.all.push({kind, art: pick(this.looks[kind], r(1)), long, top: top * (.92 + r(2) * .16), s: l.from, speed: top * .8, stop: kind === 'bus' && l.stops[0] || null, wait: 0, calls: 0, still: 0});
     l.next = (l.k < -1 || l.k >= this.n ? 54 : 27) + r(3) * 45;  // quieter further out
     l.made++;
   }

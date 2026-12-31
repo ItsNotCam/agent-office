@@ -1,17 +1,21 @@
-"""The city as chats open and close: its plan, parks, traffic and metro, worked out by the page's own code. Skipped where there's no browser."""
+"""The city as chats open and close: its plan, parks, traffic and metro, and what a biome can make of it, worked out by the page's own
+code. Skipped where there's no browser."""
 import unittest
 
 from test_rooms import CHROME, result
 
 PLAN = """
+import {BIOMES, biome, named} from '/biomes.js';
 import {families} from '/families.js';
 import {forget, spread} from '/plots.js';
 const bad = new Set(), say = m => bad.add(m);
+let key = 'meadow';  // whose plan is being tried
 const chat = (id, from) => ({id, title: id, state: 'working', from: from ? {id: from, title: from} : null, agents: [{id, state: 'working', steps: [], name: id}]});
 const far = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
 const hides = (p, q) => Math.abs((p[0] - p[1]) - (q[0] - q[1])) < 2 && Math.abs((p[0] + p[1]) - (q[0] + q[1])) < 3;
 function run(chats, label, tall = false) {
-  const fams = families(chats), p = structuredClone(spread(fams, tall)), used = new Set(chats.map(c => `${p.at[c.id]}`));
+  const fams = families(chats), p = structuredClone(spread(fams, tall, null, key)), used = new Set(chats.map(c => `${p.at[c.id]}`));
+  label = `${key}: ${label}`;
   if (used.size !== chats.length) say(`${label}: two chats share a block`);
   if (chats.some(c => Math.min(...p.at[c.id]) < 0 || Math.max(...p.at[c.id]) >= p.n)) say(`${label}: someone is outside the city`);
   for (const f of fams) for (const [c] of f.slice(1)) if (!p.at[p.tie[c.id]] || far(p.at[c.id], p.at[p.tie[c.id]]) !== 1) say(`${label}: ${c.id} is not joined to its building`);
@@ -20,7 +24,8 @@ function run(chats, label, tall = false) {
   return p;
 }
 const home = (p, id) => `${p.at[id].map((v, k) => v - p.dc[k])}`, singles = [...Array(120).keys()].map(i => chat(`s${i}`));
-for (const tall of [false, true]) {
+// What a building looks like and where it stands is the biome's, but in every biome each one stands clear and keeps its place.
+for ([key] of BIOMES) for (const tall of [false, true]) {
   let was = run(singles.slice(0, 1), 'one', tall);
   for (let k = 2; k <= 24; k++) {
     const now = run(singles.slice(0, k), `${k} chats`, tall);
@@ -34,7 +39,7 @@ for (const tall of [false, true]) {
 }
 let s = 1, pool = [];
 const dice = () => (s = s * 16807 % 2147483647) / 2147483647, pick = () => pool[Math.floor(dice() * pool.length)];
-for (let k = 0; k < 120; k++) {
+for ([key] of BIOMES) for (let k = (pool = [], s = 1, 0); k < 120; k++) {
   if (pool.length < 2 || dice() < .55) pool.push(chat(`z${k}`, pool.length && dice() < .5 ? pick().id : null));
   else pool.splice(pool.indexOf(pick()), 1);
   if (pool.length > 30) pool.splice(0, 20);
@@ -46,6 +51,25 @@ const first = seen(0, '/a'), second = seen(3, '/b'), whole = seen(0, null);
 if (seen(0, '/a') !== first || seen(3, '/b') !== second || seen(0, null) !== whole) say('a city has changed while another one was on show');
 forget(['/b']);
 if (localStorage.getItem('city:/a') || !localStorage.getItem('city:/b') || !localStorage.getItem('city')) say('the plans of the wrong cities are gone');
+// Every biome keeps plans of its own, and the meadow's are under the names there always were, so nobody's city moves.
+localStorage.clear();
+for (const [k] of BIOMES) spread(fams(3), false, '/b', k), spread(fams(0), false, '/a', k), spread(fams(0), false, null, k);
+const kept = BIOMES.flatMap(([k]) => [named('city', k), `${named('city', k)}:/a`, `${named('city', k)}:/b`]);
+if (!['city', 'city:/a'].every(name => localStorage.getItem(name))) say('the meadow has lost its cities');
+if (new Set(kept).size !== kept.length || Object.keys(localStorage).sort().join() !== kept.sort().join()) say(`the plans are under ${Object.keys(localStorage)}`);
+forget(['/b']);
+const left = BIOMES.flatMap(([k]) => [named('city', k), `${named('city', k)}:/b`]);
+if (Object.keys(localStorage).sort().join() !== left.sort().join()) say(`after a city has gone: ${Object.keys(localStorage)}`);
+// A style that a biome hasn't got, such as one left over from another, is replaced, and the building stays where it is.
+for (const [k] of BIOMES) {
+  const name = `${named('city', k)}:/c`, was = spread(fams(0), false, '/c', k).at, stored = JSON.parse(localStorage.getItem(name));
+  for (const id in stored.look) stored.look[id] = 'no-such-style';
+  localStorage.setItem(name, JSON.stringify(stored));
+  spread(fams(3), false, '/b', k);  // so that it's read again
+  const again = spread(fams(0), false, '/c', k);
+  if (Object.values(again.look).some(style => !biome(k).city.one.includes(style))) say(`${k}: a style it hasn't got stays`);
+  if (JSON.stringify(again.at) !== JSON.stringify(was)) say(`${k}: a building moves when its style is replaced`);
+}
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 
@@ -132,6 +156,87 @@ for (const n of [2, 3, 7]) {
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
 
+# The city drawn with a ground that leaves everything out, with another that has a sea past its edge, and with the one there is, after
+# and before another biome. What a biome can leave out or replace is every sprite with a name, but the buildings' and the data center's.
+HOOKS = """
+import {biome, looks, BIOMES} from '/biomes.js';
+import {build} from '/city.js';
+import {families} from '/families.js';
+import {spread} from '/plots.js';
+import {floorsOver, streets} from '/streets.js';
+import {ready} from '/scene.js';
+await ready;
+const bad = new Set(), say = m => bad.add(m);
+const chat = (k, from) => ({id: `c${k}`, title: `${k}`, state: 'working', from: from === undefined ? null : {id: `c${from}`}, agents: []});
+const chats = [...Array(12).keys()].map(k => chat(k, {3: 0, 5: 0}[k])), fams = families(chats), {n, dc, at, tie, look} = spread(fams, false);
+const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: ['on', 'off']})));
+const block = new Map(blocks.map(b => [b.id, b])), spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = block.get(c.id), b = block.get(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors}; }));
+const city = (key = 'meadow', seconds = 20) => { const s = build(document.createElement('canvas'), n, dc, blocks, spans, null, key); for (let k = 0; k < seconds * 10; k++) s.step(.1); return s; };
+const shown = s => [...s.floor, ...s.land(...s.bounds), ...s.things, ...s.moving];
+const own = name => name.startsWith(`${biome('meadow').city.center}`) || Object.keys(looks.styles).some(style => name.startsWith(`${style}-`));
+const rest = s => new Set(shown(s).map(f => f.name).filter(name => !own(name)));
+const kinds = names => new Set([...names].map(name => name.split('-')[0]));
+
+const all = kinds(rest(city()));
+for (const want of ['road', 'zebra', 'pave', 'grass', 'dirt', 'water', 'bank', 'tree', 'bush', 'bench', 'pond', 'bays', 'lamppost', 'shelter', 'signal', 'car', 'walker', 'metro', 'low', 'bay'])
+  if (!all.has(want)) say(`the city of the meadow has no ${want}`);
+
+const kit = biome('meadow').city, usual = kit.ground;
+const gone = Object.fromEntries(['tree', 'bush', 'bench-r', 'pond', 'court', 'bays'].map(name => [name, null]));
+kit.ground = streets({tiles: {road: null, zebra: null, pave: null, grass: null, dirt: null, water: null, bank: null}, props: gone, low: [],
+  trees: null, lamps: null, stops: null, signals: null, metro: null, vehicles: null, walkers: null});
+const bare = city(), left = rest(bare);
+if (left.size) say(`left out, but there: ${[...left]}`);
+if (bare.lights.some(l => l.kind === 'lamp')) say('a lamp that was left out still shines');
+if (bare.things.length < blocks.length) say('the buildings have gone too');
+
+// Past its edge, anything else, or nothing at all.
+for (const there of ['dirt', '']) {
+  kit.ground = streets({beyond: () => there, metro: null});
+  const s = city(), W = 7 * n - 2, past = f => Math.max(-f.x, -f.y, f.x - W + 1, f.y - W + 1) > 2;
+  const out = s.land(...s.bounds).filter(past), names = new Set(out.map(f => f.name));
+  if (there ? [...names].some(name => !['dirt', 'bank-1', 'bank-2', 'bank-3', 'bank-4', 'bank-5', 'bank-6', 'bank-7'].includes(name)) || !names.has('dirt') : out.length) say(`past the edge, with '${there}': ${[...names]}`);
+  const driving = s.moving.filter(past);
+  if (driving.length) say(`past the edge, with '${there}', there are still ${driving.map(f => f.name)}`);
+}
+
+// A biome's own small houses stand on the empty blocks and in the parks of homes, instead of the meadow's.
+kit.ground = streets({low: ['core'], metro: null});
+const houses = rest(city());
+if (!houses.has('core') || [...houses].some(name => name.startsWith('low-'))) say(`its own small houses: ${[...houses].filter(name => name.startsWith('low-') || name === 'core')}`);
+
+// And what's on a block that's neither a building's nor in a park is the biome's to say, in the city and past its edge.
+const asked = new Set();
+kit.ground = streets({metro: null, low: ['core'], parks: {kinds: [], edge: []}, outside: (i, j, from, inTown, {low}) => { asked.add(inTown); return {ground: 'dirt', put: [{name: low[0], x: i * 7 + 1.5, y: j * 7 + 1.5, z: 1}]}; }});
+const plain = city(), lies = kinds(new Set(plain.land(...plain.bounds).map(f => f.name)));
+if (asked.size !== 2 || !lies.has('dirt') || !lies.has('core') || ['pave', 'grass', 'water', 'low', 'bays', 'pond'].some(k => lies.has(k))) say(`its own empty blocks: ${[...lies]}, asked of ${[...asked]}`);
+
+// A ground can ask for more room round the buildings, for a dome. Everything keeps its place in it.
+kit.ground = streets({metro: null});
+const narrow = city('meadow', 0);
+kit.ground = (s, plan) => { plan.widen(300, 200, 100, 50); return streets({metro: null})(s, plan); };
+const wide = city('meadow', 0), moved = (a, b) => JSON.stringify(a.map((v, k) => v + (k % 2 ? 200 : 300))) === JSON.stringify(b);
+if (wide.w !== narrow.w + 400 || wide.h !== narrow.h + 250) say(`widened to ${[wide.w, wide.h]} from ${[narrow.w, narrow.h]}`);
+if (!moved(narrow.bounds, wide.bounds)) say('the edge of the drawing stays behind');
+if (!moved([narrow.fade.x, narrow.fade.y], [wide.fade.x, wide.fade.y])) say('the dark stays behind');
+for (const id in narrow.tops) if (!moved(narrow.box(id), wide.box(id)) || !moved(narrow.spot(...narrow.tops[id].at), wide.spot(...wide.tops[id].at))) say(`the building of ${id}, or its sign, is left behind`);
+
+// What moves carries on when a city is drawn again, but not into another biome, which has the same ground hook or one of its own.
+kit.ground = usual;
+for (const [key] of BIOMES.slice(1)) {
+  const ground = biome(key).city.ground;
+  biome(key).city.ground = usual;
+  const fresh = k => { city(k === 'meadow' ? key : 'meadow', 0); return JSON.stringify(city(k, 0).moving); };
+  const first = fresh(key);
+  city('meadow', 60);
+  if (JSON.stringify(city(key, 0).moving) !== first) say(`${key}: traffic comes over from the meadow`);
+  city(key, 60);
+  if (JSON.stringify(city(key, 0).moving) === first) say(`${key}: the traffic starts over when the city is drawn again`);
+  biome(key).city.ground = ground;
+}
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class CityTest(unittest.TestCase):
@@ -146,6 +251,9 @@ class CityTest(unittest.TestCase):
 
     def test_the_metro_calls_both_ways(self):
         result(self, METRO)
+
+    def test_a_biome_can_change_all_of_it(self):
+        result(self, HOOKS)
 
 
 if __name__ == "__main__":
