@@ -155,6 +155,8 @@ biome's map.
 | `falls: null` or `now => ({much, speed, long, ink, near})` | what's in the air in place of rain and snow, such as bubbles or dust |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
+| `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
+| `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |

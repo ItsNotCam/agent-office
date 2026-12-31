@@ -141,8 +141,8 @@ export class Scene {
 
   // A thing with a picture of its own, `img`, instead of a sprite: `ax`, `ay` is the spot in it that stands on the floor.
   figure({img, ax, ay, x, y, z = 0}) {
-    const [a, b] = px(x, y, z);
-    this.c.drawImage(img, this.snap(this.left + a - ax, true), this.snap(this.top + b - ay, true));
+    const [a, b] = px(x, y, z), [l, t, r, d] = this.part, u = this.snap(this.left + a - ax, true), v = this.snap(this.top + b - ay, true);
+    if (u < r && v < d && u + img.width > l && v + img.height > t) this.c.drawImage(img, u, v);
   }
 
   // A thing in the light of the hour, where it shows.
