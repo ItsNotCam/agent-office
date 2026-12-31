@@ -268,7 +268,7 @@ biome's map.
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
-| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. Without it they're in plain clothes |
+| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. `null` is those in plain clothes |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
@@ -453,6 +453,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of those in `KINDS` in `weather.js`. A key that isn't in there is a kind that only this biome has |
 | `sorts: {kind: {…}}` | what a kind is made of here, where that differs from `SORTS` in `weather.js`, and what one of its own is made of. See below |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
+| `hits` | whether the rocks in a storm of meteors come down on the land. With `false` they all fly past, as in space |
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `glow: null` or `(c, part, unit, clock, now, scene) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |

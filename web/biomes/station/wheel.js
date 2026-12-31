@@ -8,7 +8,7 @@ const {abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, PI} = Math, TA
 // For so many chats: the plots on the ring, how far from the middle these are, and the plots of a second ring inside it. A wheel only grows when it's full.
 const SIZES = [[1, 7, 6.6], [2, 8, 6.8], [3, 10, 8.2], [4, 11, 8.6], [6, 14, 9.6], [9, 18, 11.6], [12, 22, 14], [16, 24, 15.4, 14]];
 export const grown = k => SIZES.findIndex(([most]) => k <= most) < 0 ? SIZES.length - 1 : SIZES.findIndex(([most]) => k <= most);
-export const HUB = 2.3, HALL = 5.1, SPOKE = .62, GARDEN = 1.9;  // how far out the hub reaches, and the data center's platform, half as wide as a spoke, and as the garden round a tower
+export const HUB = 2.3, HALL = 5.1, SPOKE = .62, GARDEN = 1.8;  // how far out the hub reaches, and the data center's platform, half as wide as a spoke, and as the platform under what hangs over the edge of a city's rings
 const INNER = 6;  // from one ring of plots to the other
 // Its measures: the edges of the deck, `road` the middle of the road on it, or null for a wheel too small for one.
 export function measures(size) {

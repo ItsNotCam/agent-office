@@ -159,7 +159,7 @@ export function drift(dt, scene) {
   if (!now.fog) bank = null;
   if (!now.thunder) flash.next = clock + 5;
   else if (clock > flash.next) flash.at = clock, flash.next = clock + 16 + Math.random() * 34;
-  meteors.drift(dt, now.meteors, scene);
+  meteors.drift(dt, now.meteors, scene, biome(picked()).air.hits);
 }
 
 // ---------- drawing ----------

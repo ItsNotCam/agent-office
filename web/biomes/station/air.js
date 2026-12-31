@@ -54,7 +54,7 @@ function drifting(c, [l, t, r, b], unit, clock, much) {
 const WIDE = 210, HIGH = 130, KINDS = 4, bolt = k => drawn(`bolt ${k}`, WIDE, HIGH, (x, y, b) => {
   const r = kept[`way ${k}`] ??= (r => { let at = WIDE / 2 - 20 + r() * 40; const way = Array.from({length: HIGH}, () => at += (r() - .5) * 5.4 + (r() < .1 ? (r() - .5) * 15 : 0)); return {way, side: r() < .5 ? -1 : 1, from: 40 + r() * 25}; })(rng(`ion ${k}`));
   if (y > 22 && y < HIGH - 24) { const a = r.way[y], n = r.way[y - 1]; if (x >= min(a, n) - .8 && x <= max(a, n) + .8) return [255, 250, 255, 255]; if (y > r.from && y < r.from + 28 && abs(x - r.way[floor(r.from)] - r.side * (y - r.from) * 1.3) < 1) return [214, 206, 255, 255]; }
-  const u = (x / WIDE - .5) * 2, v = (y / HIGH - .5) * 2, puff = 1 - hypot(u, v) + .13 * sin(x * .11 + k * 2) * cos(y * .13 + k) + .08 * sin(x * .23 + y * .19), step = floor(puff * 4.4 + b * 1.1);
+  const u = (x / WIDE - .5) * 2, v = (y / HIGH - .5) * 2, puff = 1 - hypot(u, v) + .16 * sin(x * .045 + k * 2) * cos(y * .07 + k) + .07 * sin(x * .06 - y * .09 + k), step = floor(puff * 4.4 + b * 1.1);
   return step > 0 ? [[112, 96, 214, 70], [136, 126, 236, 105], [170, 166, 250, 140], [206, 206, 255, 170]][min(3, step - 1)] : null;
 });
 // How bright it is `t` seconds after it struck: twice in a row, and then it fades.
@@ -72,11 +72,11 @@ function lightning(c, [l, t, , b], clock, much, scene) {
   }
 }
 
-const WIND = ['bb    bbb ', '  bbbb  b', '         ', 'www   ww ', '   www  w', '         ', 'rr    rrr', '  rrrr   ', '         '], IONS = ['  ddddd  ', ' ddddddd ', 'dddddwddd', 'ddddwdddd', ' ddwwwdd ', '    w    ', '   ww    ', '   w     ', '  w      '];
+const WIND = ['bb   bbb ', '  bbbb  b', '         ', 'www   ww ', '   www  w', '         ', 'rr    rrr', '  rrrr   ', '         '], IONS = ['  ddddd  ', ' ddddddd ', 'dddddwddd', 'ddddwdddd', ' ddwwwdd ', '    w    ', '   ww    ', '   w     ', '  w      '];
 export default {
-  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false,
+  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, hits: false,
   kinds: {clear: 'Calm', solarwind: ['Solar wind', WIND], storm: ['Ion storm', IONS], fog: 'Drifting gas', meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
-  sorts: {solarwind: {as: 'clear', solar: 1, often: 1}, storm: {as: 'clear', ions: 1}, fog: {as: 'clear', gas: 1}},
+  sorts: {solarwind: {as: 'clear', solar: 1, often: 1}, storm: {as: 'clear', ions: 1}, fog: {as: 'clear', gas: 1}, meteorstorm: {gloomy: false}},
   draw(c, part, unit, clock, {solar: wind = 0, ions = 0, gas: thick = 0}, scene) {
     if (!wind && !ions && !thick) return;
     if (ions) { const [l, t, r, b] = part; c.globalAlpha = .34 * ions, c.fillStyle = '#0c0a2c', c.fillRect(l, t, r - l, b - t); }

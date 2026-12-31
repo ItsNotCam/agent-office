@@ -174,7 +174,8 @@ function hush(soon) {
 }
 const older = (list, dt) => list.filter(p => (p.age += dt) < p.life);
 // Moves everything on, and sends the next one when it's time. `to` is 1 for a shower and 2 for a storm, and `over` the scene it's above.
-export function drift(dt, to, over) {
+// Where there's no ground none of them `hits` any: they all go past.
+export function drift(dt, to, over, hits = true) {
   const place = [!!over.site, ...over.bounds].join();
   scene = over;
   if (place !== where) clear(), where = place;
@@ -186,7 +187,7 @@ export function drift(dt, to, over) {
   }
   if (!dot) return;  // until it has been drawn once
   clock += dt, wait -= dt;
-  if (on && wait <= 0) storm ? strike() : shower();
+  if (on && wait <= 0) !storm ? shower() : hits ? strike() : swarm();
   for (const s of stars) s.x += GLIDE[0] * s.v * dot * dt, s.y += GLIDE[1] * s.v * dot * dt;
   for (const r of rocks) {
     r.far -= r.v * dt, r.left -= r.v * dt;
@@ -226,6 +227,12 @@ function strike() {
   star(true, Math.floor(Math.random() * 3));
   const [l, t, r] = scene.part;
   if (Math.random() < .4 && bright()) glows.push({x: any(l, r), y: t, age: 0, life: .5});
+}
+
+// A storm of them where there's nothing to hit: large ones, close together.
+function swarm() {
+  wait = any(.05, .28);
+  star(Math.random() < .7, 1 + Math.floor(Math.random() * 2));
 }
 
 // ---------- drawing ----------

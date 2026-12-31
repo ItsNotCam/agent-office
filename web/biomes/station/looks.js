@@ -1,5 +1,5 @@
 // What there is to know about the sprites that only the station has, see looks.js of the meadow. The shapes are those of pixel/station.py.
-import {ball, box, tube} from '../../solids.js';
+import {ball, box, square, tube} from '../../solids.js';
 
 const {min} = Math, LOBBY = 'fbd07d fff1c4 eba349';
 const octo = (half, cut, at = 24) => { const a = at - half, b = at + half; return [[b, b - cut], [b - cut, b], [a + cut, b], [a, b - cut], [a, a + cut], [a + cut, a], [b - cut, a], [b, a + cut]]; };
@@ -10,8 +10,9 @@ const DISH = () => [...near([box(17, 17, 2, 14, 14, 4)]), ball(24, 24, 18, 13, 1
 // The three kinds of towers there are, as pixel/station.py builds them.
 const block = (above, roof) => style(above, k => `-${k % 2}`, {outline: (k, o) => octo(20 + o, 7), roof});
 const rack = () => style(28, k => `-${k % 4}`, {
+  outline: () => square(9, 9, 30, 30),
   base: () => [box(8, 8, 0, 32, 32, 14)], floor: k => [box(12, 12, 0, 24, 24, 11), ...PLACES[k % 2].map(([x, y, w, d], n) => ({...box(x, y, 1, w, d, 9), layer: n < 2 ? 4 : 5}))],
-  roof: () => [box(9, 9, 0, 30, 30, 2.4), ...near([box(12, 12, 2.4, 13, 13, 7), box(28, 16, 2.4, 8, 16, 4)]), box(17, 17, 9, 6, 6, 14), box(14, -10, 16, 12, 24, 1), box(14, 26, 16, 12, 24, 1)],
+  roof: () => [...near([box(12, 12, 2.4, 13, 13, 7), box(28, 16, 2.4, 8, 16, 4)]), box(17, 17, 9, 6, 6, 14), box(14, -10, 16, 12, 24, 1), box(14, 26, 16, 12, 24, 1)],
 });
 const spire = () => style(32, k => `-${min(7, k)}`, {outline: (k, o) => octo(SLIM[min(7, k)] + o, SLIM[min(7, k)] * .42), roof: () => [box(17, 17, 3, 14, 14, 8), ...near([box(20, 20, 11, 8, 8, 6)])]});
 

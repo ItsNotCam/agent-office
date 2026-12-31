@@ -81,16 +81,14 @@ def sparks(wall, seed, look):
 
 
 def plates(s):
-    """The square of deck a tower is bolted on, with a line of yellow along the side where you arrive."""
+    """The square of deck that a garden is laid out on. No tower has one: they stand right on the ring, which is as wide as they are."""
     seams = lambda f, x, y, z: np.where((f == TOP) & ((np.floor(x) % 12 == 6) | (np.floor(y) % 12 == 6)), -1, 0)
-    s.box(-6, -6, 0, 60, 60, 2, "sthull", seams, 0)
-    for x in range(-6, 54, 6):
-        s.box(x, 51, 1.9, 3, 3, .2, "amber", lit=-1, line=False)
+    s.box(-1, -1, 0, 50, 50, 2, "sthull", seams, 0)
 
 
 def hatch(s, y, frame="stcream", door="storange"):
-    s.box(18, y - 3, 2, 12, 8, 10, frame, lit=0).box(20, y + 5, 2.6, 8, .4, 8, door, lit=0, line=False)
-    s.box(21.4, y + 5.3, 3.4, 5.2, .3, 6.4, "sthull", lit=-1, line=False).box(22.6, y + 5.5, 6.6, 2.8, .2, 1.8, "amber", lit=1, line=False)
+    s.box(18, y - 3, 0, 12, 8, 10, frame, lit=0).box(20, y + 5, .6, 8, .4, 8, door, lit=0, line=False)
+    s.box(21.4, y + 5.3, 1.4, 5.2, .3, 6.4, "sthull", lit=-1, line=False).box(22.6, y + 5.5, 4.6, 2.8, .2, 1.8, "amber", lit=1, line=False)
 
 
 def mast(s, x, y, z, h):
@@ -117,9 +115,7 @@ def keep_all(name, turns, floor, base, roof):
         for j, state in enumerate(STATES):
             keep(floor(Sprite(f"{name}-{state}-{k}", (3, 3)), k, windows(state), len(name) * 91 + k * 40 + j * 17))
         keep(roof(Sprite(f"{name}-roof-{k}", (3, 3)), k))
-    s = Sprite(f"{name}-base", (3, 3))
-    plates(s)
-    keep(base(s))
+    keep(base(Sprite(f"{name}-base", (3, 3))))
 
 
 def block(name, wall, accent, foot, top):
@@ -129,7 +125,7 @@ def block(name, wall, accent, foot, top):
         return s if k else s.box(41, 14, 1, 4.6, 9, 8, "sthull", lit=1).box(10, 43, 2, 12, 3, 7, foot, lambda f, x, y, z: -1 * (np.floor(x) % 3 == 0), 0)
 
     def base(s):
-        hatch(s.prism(octo(22, 8), 2, 12, foot, -1, armour(foot, accent, 60 + len(name), windows("on"), 5, 8.6)), 46, door=accent)
+        hatch(s.prism(octo(22, 8), 0, 14, foot, -1, armour(foot, accent, 60 + len(name), windows("on"), 5, 8.6)), 46, door=accent)
         return s
 
     def roof(s, k):
@@ -155,14 +151,12 @@ def rack(name, inks, accent):
         return s
 
     def base(s):
-        hatch(s.box(8, 8, 2, 32, 32, 12, "sthull", lambda f, x, y, z: -1 * (np.floor(z) % 4 == 3), 0), 40, door=accent)
+        hatch(s.box(8, 8, 0, 32, 32, 14, "sthull", lambda f, x, y, z: -1 * (np.floor(z) % 4 == 3), 0), 40, door=accent)
         return s
 
     def roof(s, k):  # solar wings on a truss
         s.box(9, 9, 0, 30, 30, 2.4, "sthull", lit=1).box(12, 12, 2.4, 13, 13, 7, "stcream", lit=-1).box(28, 16, 2.4, 8, 16, 4, accent, lit=-1)
-        for x in (17, 21.4):
-            for y in (17, 21.4):
-                s.box(x, y, 9, 1.6, 1.6, 14, "sthull", lit=1, line=False)
+        s.box(17, 17, 9, 6, 6, 14, "sthull", lattice, 0)
         s.box(14, -10, 16, 12, 24, 1, "stslate", cells, -1).box(14, 26, 16, 12, 24, 1, "stslate", cells, -1)
         return s.box(16, 16, 22, 8, 8, 1.4, "sthull", lit=1).dot(20, 20, 24.6, "red", 4)
     keep_all(name, 4, floor, base, roof)
@@ -179,7 +173,7 @@ def spire(name, wall, accent):
         return s.prism(octo(h, h * .42, 1.4), 9, 2, "sthull", 1) if k % 2 else s
 
     def base(s):
-        hatch(s.prism(octo(23, 9), 2, 12, "sthull", 0, sparks("sthull", 5 + len(name), windows("on"))), 47, accent, "stcream")
+        hatch(s.prism(octo(23, 9), 0, 14, "sthull", 0, sparks("sthull", 5 + len(name), windows("on"))), 47, accent, "stcream")
         return s
 
     def roof(s, k):
@@ -291,14 +285,14 @@ def pad(name, at, half):
     keep(s)
 
 
-pad("stn-low-pad", 21, 21), pad("stn-pad", 24, 30)
+pad("stn-low-pad", 21, 21), pad("stn-pad", 24, 25)
 
 
 # ---------- on the decks of a city ----------
 
 s = Sprite("stn-park", (3, 3))  # gardens to walk in, with a hall between them
 plates(s)
-glasshouse(s, -3, -2, 2, 54, 20, 7), glasshouse(s, -3, 29, 2, 54, 20, 7)
+glasshouse(s, 0, 0, 2, 48, 18, 7), glasshouse(s, 0, 30, 2, 48, 18, 7)
 keep(s.box(18, 18.6, 2, 12, 10.4, 9, "stcream", lit=0).box(17, 18.2, 11, 14, 11, 1.6, "storange", lit=0))
 keep(Sprite("stn-lamp").box(7.4, 7.4, 0, 1.2, 1.2, 11, "sthull", lit=0).ball(8, 8, 12.4, 1.8, "amber", lit=1).dot(8, 8, 13, "amber", 5))
 s = Sprite("stn-planter").box(1.6, 3, 0, 13, 10, 2, "stcream", lit=-1).box(2.6, 4, 2, 11, 8, 4.4, "leaf", lambda f, x, y, z: (noise(np.floor(x / 2), np.floor(y / 2), np.floor(z / 2)) > .6) * 1, -1)

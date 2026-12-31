@@ -3,7 +3,7 @@
 import {dice} from '../../dice.js';
 import {CREAM, CYAN, DARK, EMBER, GREY, LINE, LONG, ORANGE, PALE, STEEL, TAIL, WARM} from './cars.js';
 import {CABLE, HUBS, PAVING} from './land.js';
-import {ARM, DOCK, GARDEN, SPOKE, TALL} from './wheel.js';
+import {ARM, DOCK, SPOKE, TALL} from './wheel.js';
 
 const {atan2, cos, floor, hypot, max, min, round, sin, PI} = Math, TAU = 2 * PI;
 const WALL = [240, 208, 170], INSIDE = [168, 138, 134], FOOT = [112, 90, 106], GAP = [196, 160, 140], HOLE = [122, 98, 112], SHUT = [59, 63, 99], GLOW = [255, 184, 78, 1], HOT = [255, 214, 122, 1], HULL = [111, 113, 134], KEEL = [69, 70, 92];
@@ -52,21 +52,16 @@ function wall({face}, edge, middle, {awake, inks = CREAMY, inside = false, seed 
     BANDS.slice(1).forEach((low, k) => face([at(p, low), at(q, low), at(q, BANDS[k]), at(p, BANDS[k])], k === 0 ? lip : k === 4 ? foot : k !== 2 ? main : !window ? between : !lit ? SHUT : n % 4 === 1 ? HOT : GLOW, back));
   }
 }
-// Those corners along a circle and along a straight edge: windows of WIDE tiles with gaps between them, or as near to that as comes out.
+// The corners along a circle: windows of WIDE tiles with gaps between them, or as near to that as comes out.
 const WIDE = .55, EVERY = .8, PART = WIDE / EVERY;
 const circle = (x, y, r) => { const many = max(8, round(TAU * r / EVERY)); return [0, ...Array.from({length: many}, (_, k) => [k + PART, k + 1]).flat()].map(k => [x + cos(k / many * TAU) * r, y + sin(k / many * TAU) * r]); };
-const straight = ([x, y], [X, Y]) => { const many = max(1, round(hypot(X - x, Y - y) / EVERY)); return [0, ...Array.from({length: many}, (_, k) => [k + PART, k + 1]).flat()].map(k => [x + (X - x) * k / many, y + (Y - y) * k / many]); };
 function wheel(k, land, w) {
-  const {x, y, rings, hub, plots, docks} = w, look = {awake: lively(land, w.key)}, mid = [x, y], low = -.35;  // just under the deck, which has the last word on its own edge
+  const {x, y, rings, hub, docks} = w, look = {awake: lively(land, w.key)}, mid = [x, y], low = -.35;  // just under the deck, which has the last word on its own edge
   let from = hub;
   for (const ring of rings) {
     wall(k, circle(x, y, ring.out), mid, {...look, seed: 1}), wall(k, circle(x, y, ring.in), mid, {...look, inks: INNER, inside: true, seed: 2});
     for (let q = 0; q < 4; q++) k.box(here(x, y, 0, q * PI / 2), [(from - .3) * 16, (ring.in + .3) * 16], [-SPOKE * 16, SPOKE * 16], [-TALL[ARM], low], WALL, CREAM);
     from = ring.out;
-  }
-  for (const [px, py] of plots) {
-    const c = [x + px, y + py], G = GARDEN, all = [[-G, -G], [G, -G], [G, G], [-G, G]].map(([a, b]) => [c[0] + a, c[1] + b]);
-    all.forEach((p, n) => wall(k, straight(p, all[(n + 1) % 4]), c, {...look, seed: 3 + n}));
   }
   for (const [u, v, far] of docks) k.box(here(x, y, 0, atan2(v, u)), [(from - .6) * 16, far * 16], [-8, 8], [-TALL[DOCK], low], WALL, CREAM);
   // The hub is of steel, and hangs down in steps to a point with a red light on it.
@@ -128,13 +123,12 @@ export function people(seed) {
 export function streets(c, land) {
   const css = h => `#${h.toString(16).padStart(6, '0')}`, RIM = .16;
   for (const w of land.wheels) {
-    const [pave, seam, curb, road, dash] = PAVING[+lively(land, w.key)].map(css), {rings, hub, plots, docks} = w;
+    const [pave, seam, curb, road, dash] = PAVING[+lively(land, w.key)].map(css), {rings, hub, docks} = w;
     c.save(), c.translate(w.x, w.y), c.lineCap = 'butt';
     const band = (r, R) => { c.beginPath(), c.arc(0, 0, R, 0, 7), c.arc(0, 0, max(.01, r), 7, 0, true), c.fill('evenodd'); }, round = (r, wide, ink, dashes = []) => { c.strokeStyle = ink, c.lineWidth = wide, c.setLineDash(dashes), c.beginPath(), c.arc(0, 0, r, 0, TAU), c.stroke(), c.setLineDash([]); };
     const shape = o => {
       let from = hub;
       for (const q of rings) { band(q.in + o, q.out - o); for (let n = 0; n < 4; n++) c.save(), c.rotate(n * PI / 2), c.fillRect(from - .4, -SPOKE + o, q.in - from + .8, 2 * (SPOKE - o)), c.restore(); from = q.out; }
-      for (const [x, y] of plots) c.fillRect(x - GARDEN + o, y - GARDEN + o, 2 * (GARDEN - o), 2 * (GARDEN - o));
       for (const [u, v, far] of docks) c.save(), c.rotate(atan2(v, u)), c.fillRect(from - .5, -.5 + o, far - from + .5 - o, 1 - 2 * o), c.restore();
     };
     c.fillStyle = curb, shape(-.02), c.fillStyle = pave, shape(RIM);

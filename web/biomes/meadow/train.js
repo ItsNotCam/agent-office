@@ -229,7 +229,7 @@ export default {
   board: ['#0c1f17', '#5d9a63', '#25503a', '#f3f8e6'],
   shadow: 'vec3(.52, .58, .74)',
   falls: null, indoors: null, tell: null,
-  tunnel: 0,
+  tunnel: 0, holes: false, people: null,
   bore: null,
   murk: null,
   plants: {

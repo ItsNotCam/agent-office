@@ -676,12 +676,12 @@ function person(seed) {
   };
 }
 // Those on a platform, who face the track, and from afar the map's own figures.
-function crowd({mesh, parts}, all, way, looks = person) {
+function crowd({mesh, parts}, all, way, looks) {
   if (!all.length) return;
   const from = mesh.i.length, SMALLER = 48;
   for (const t of all) {
     const seed = `${t.x} ${t.y}`, turn = way + (dice(`${seed} turn`) - .5) * 1.3, [c, s] = [Math.cos(turn), Math.sin(turn)], size = SMALLER / (.94 + dice(`${seed} tall`) * .14);
-    carved(mesh, [8, 14, 25], looks(seed), (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size]);
+    carved(mesh, [8, 14, 25], (looks ?? person)(seed), (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size]);
   }
   const half = mesh.i.length, mid = k => all.reduce((sum, t) => sum + t[k] + .5, 0) / all.length;
   for (const t of all) sprite(mesh, t.name, t.x + .5, t.y + .5, t.z);

@@ -78,6 +78,7 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 # Nothing rains or snows out there, and it has weather of its own.
 WEATHER = """
 import {biome, pick as land} from '/biomes.js';
+import {Meteors} from '/cabmeteors.js';
 const {kinds, sort, now, pick, drift} = await import('/weather.js'), bad = new Set(), say = m => bad.add(m);
 try {
   land('station');
@@ -92,6 +93,10 @@ try {
     if (murk(now).thick > .1 !== (own === 'gas')) say(`with ${k} the gas is ${murk(now).thick} thick`);
     if (tell(now, false).length > 4 || !tell(now, true).every(Number.isFinite)) say('the shaders are told nonsense');
   }
+  // There's nothing out there for a meteor to hit: they fly past.
+  const storm = key => { const m = new Meteors({land: {biome: key, high: () => 0, field: () => 0, at: () => [0, 0]}, rail: {line: []}}); let many = 0; for (let n = 0; n < 400; n++) m.step(.1, 2, [0, 0, 1], 0), many += m.rocks.length + m.bits.length; return many; };
+  if (storm('station')) say('meteors hit outer space');
+  if (!storm('meadow')) say('meteors no longer hit the meadow');
 } catch (e) { say(e.stack); }
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].join('|')}|END`;
 """

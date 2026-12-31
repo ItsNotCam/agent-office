@@ -13,7 +13,7 @@ export const towns = {across: 64, down: 34, gap: 5, level: [0, 0], plan, grown, 
 function shape({cells, cols}, {pond, green}, {rail, cities, levels}) {
   const thick = cloud();
   for (let k = 0; k < cells; k++) pond[k] = -9, green[k] = thick(k % cols * 8, floor(k / cols) * 8);
-  const [dx, dy] = levels.at(-1), wheels = [...cities.map(c => ({key: c.key, x: c.x, y: c.y, size: c.size, plots: c.used.filter(q => q.tall).map(q => [q.x, q.y])})), {key: null, x: dx, y: dy, plots: []}];
+  const [dx, dy] = levels.at(-1), wheels = [...cities.map(c => ({key: c.key, x: c.x, y: c.y, size: c.size})), {key: null, x: dx, y: dy}];
   return () => ({wheels: wheels.map(w => ({...plain(w.size), ...w, docks: rail.stops.filter(s => s.key === w.key).map(s => [s.dir[0], s.dir[1], hypot(s.x - w.x, s.y - w.y) - DOCK + .9])}))});
 }
 export const land = {...meadow.land, shape, shore: false, sunk: 0, cut: false, river: false, fields: false, lift: 0, aloft: 0, bores: () => [], bare: null, tree: () => null};

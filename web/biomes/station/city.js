@@ -17,7 +17,7 @@ const TOWERS = ['stnband', 'stnteal', 'stncoral', 'stnrose', 'stndish', 'stnslat
 // ---------- where the buildings stand ----------
 
 // Ring k is this far from the hub to the middle of its plots, in tiles. Its road is inside those.
-const far = k => 3 + 12 * k, ringed = k => ({R: far(k), out: far(k) + 2.3, in: far(k) - 3.9, road: far(k) - 3.12});
+const far = k => 3 + 12 * k, ringed = k => ({R: far(k), out: far(k) + 2.6, in: far(k) - 3.9, road: far(k) - 3.12});
 const across = ([a, b]) => a - b, down = ([a, b]) => a + b, out = ([a, b]) => hypot(a, b) * PITCH;
 const near = (p, q) => abs(across(p) - across(q)) < 2 && abs(down(p) - down(q)) < 3;
 const ringOf = p => max(1, ceil((out(p) - 9) / 12));  // a block that's joined onto another sticks out by up to 6 tiles
@@ -137,7 +137,7 @@ function ground(s, plan) {
   const clash = (x, y, r) => towers.some(([a, b]) => max(abs(a - x), abs(b - y)) < r), roll = id => dice(`station ${id}`);
 
   // Between the towers are small buildings and parks, and one place has the shuttle that's in.
-  const free = [], greens = [], half = GARDEN + 2.1;
+  const free = [], greens = [], half = 4;
   for (let k = 1; k <= most; k++) {
     const all = [...places(k).slice(places(k - 1).length).map(p => p.map(v => v * PITCH)), ...Array.from({length: round(far(k) * 1.5)}, (_, m) => m / round(far(k) * 1.5) * TAU).map(a => [cos(a) * far(k), sin(a) * far(k)])];
     for (const [x, y] of all) if (!clash(x, y, half) && !free.some(([a, b]) => max(abs(a - x), abs(b - y)) < half + 1.4)) free.push([x, y]);
@@ -150,7 +150,10 @@ function ground(s, plan) {
     else if (luck < .55 && last !== 'park') last = 'park', greens.push(p), stand('stn-park', x + cx - 1.5, y + cy - 1.5).order = x + y + cx + cy;
     else last = '', stand(LOW[(k + floor(luck * 50)) % LOW.length], x + cx - 1.3, y + cy - 1.3).order = x + y + cx + cy;
   }
-  const reachOut = railway(s, n, cy), wheel = {rings: Array.from({length: most}, (_, k) => ringed(k + 1)), hub: HUB, thick: 1.5, towers, plots: [...towers, ...greens, ...spans.map(({a, b}) => [0, 1].map(k => (plot(...a)[k] + plot(...b)[k]) / 2 + 1.5 - [cx, cy][k]))], docks: [[0, 1, reachOut]]};
+  const reachOut = railway(s, n, cy), rings = Array.from({length: most}, (_, k) => ringed(k + 1));
+  // Whatever fits on its ring stands right on it. Only what's joined on beyond the edge has a platform of its own.
+  const over = ([x, y]) => [-1.15, 1.15].some(a => [-1.15, 1.15].some(b => { const r = hypot(x + a, y + b); return !rings.some(q => r < q.out - .1 && r > q.in + .1); }));
+  const wheel = {rings, hub: HUB, thick: 1.5, towers, plots: [...towers, ...greens, ...spans.map(({a, b}) => [0, 1].map(k => (plot(...a)[k] + plot(...b)[k]) / 2 + 1.5 - [cx, cy][k]))].filter(over), docks: [[0, 1, reachOut]]};
   const put = (name, x, y) => { stand(name, x + cx - .5, y + cy - .5).order = x + y + cx + cy; }, room = (x, y, r) => !clash(x, y, r) && !free.some(([a, b]) => max(abs(a - x), abs(b - y)) < r);
   const spots = [];  // open deck between the plots, where people are
   for (const {R, out: rim, road} of wheel.rings) {
