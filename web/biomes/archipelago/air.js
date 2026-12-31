@@ -75,4 +75,4 @@ function draw(c, part, unit, clock, now, scene) {
 
 // No snow on these islands: mist off the sea, warm rain, and a hurricane in place of a storm.
 export default {...meadow, draw, look: (clock, now) => blowing(now) ? clock : 'still',
-  kinds: {clear: 'Clear skies', cloudy: 'Cloudy', fog: 'Sea mist', rain: 'Tropical rain', storm: 'Hurricane', meteors: 'Meteor shower'}};
+  kinds: {clear: 'Clear skies', cloudy: 'Cloudy', fog: 'Sea mist', rain: 'Tropical rain', storm: 'Hurricane', meteors: 'Meteor shower', real: 'Real time'}};
