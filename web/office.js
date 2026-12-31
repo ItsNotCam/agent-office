@@ -340,6 +340,7 @@ function drawMap() {
   forget(all.map(t => t.key));
   const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
   make(['map', hung(), biomes.picked(), from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
+  if (boarding && scene.plane) setTimeout(() => { if (boarding) fly(); });
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
@@ -621,6 +622,7 @@ function light() {
 export function draw() {
   fams = families(rooms());
   const c = room();
+  if (!onMap()) boarding = false;
   if (cab.riding() && !onMap()) getOff();  // they went somewhere else, or the last chat closed
   if (cur && !inCenter() && !c) return go(null);  // the chat left while we were in its room
   if (grouped && c) moveTo(homeOf(c.id));  // however we got to its room, it's in its own repo's city
@@ -635,6 +637,7 @@ export function draw() {
   $('to-map').hidden = !cab.riding() && (!!cur || town === null);
   views();
   $('by-repo').hidden = !!cur || town !== null;
+  $('fly').hidden = !onMap();
   $('hour').hidden = !onMap();
   $('weather').hidden = $('weather-on').hidden = !outside();
   for (const id of ['tags', 'side']) $(id).toggleAttribute('data-fade', grouped);
@@ -764,8 +767,8 @@ function under(e) {
     return {chat: on.chat, agent: ours || on.agent !== rack.ID ? on.agent : undefined, drawn: true};
   }
   const id = cur && !inCenter() ? scene.who(x, y) ?? scene.what(x, y) : scene.what(x, y);  // in a room, what is furniture you can point at
-  const train = id === undefined && onMap() ? scene.train?.(x, y) : undefined;
-  if (train !== undefined) return {chat: TRAIN + train, drawn: true};
+  const ride = cur ? undefined : scene.train?.(x, y);
+  if (ride === cab.PLANE || ride !== undefined && id === undefined) return {chat: TRAIN + ride, drawn: true};  // the plane is above the cities, and the trains are behind them
   return id === undefined ? null : cur ? {chat: cur, agent: id, drawn: true} : {chat: id, agent: id === TOWN + town ? RUNS : undefined, drawn: true};
 }
 function point(e) {
@@ -773,7 +776,7 @@ function point(e) {
   const on = /out|leave/.test(e.type) || e.target.closest?.('.wins') ? null : under(e), button = !!e.target.closest?.('.tbtns,.badge-pic'), same = on?.chat === hover?.chat && on?.agent === hover?.agent && !!tip === (!!on?.drawn && !button);
   $('view').classList.toggle('on', !!on?.drawn);
   $('view').classList.toggle('out', on?.agent === exit.ID);
-  $('view').title = on?.chat.startsWith(TRAIN) ? 'Ride this train' : '';
+  $('view').title = on?.chat === TRAIN + cab.PLANE ? `Ride this ${flier()}` : on?.chat.startsWith(TRAIN) ? 'Ride this train' : '';
   if (same) return;
   hover = on;
   tip = on?.drawn && !button && on.agent !== exit.ID && !(scene?.wing && !on.agent) &&  // a room there has its sign, and needs no card
@@ -783,6 +786,7 @@ function point(e) {
 }
 function pick({chat: c, agent: a}) {
   if (a === exit.ID) return leave();
+  if (c === TRAIN + cab.PLANE) return fly();
   if (c.startsWith(TRAIN)) return getOn(+c.slice(TRAIN.length));
   if (c.startsWith(TOWN)) return c === TOWN + town ? undefined : go(null, c.slice(TOWN.length));
   if (a?.startsWith('run:') && c === center.ID) return a.length > 4 ? visit(a.slice(4), rack.ID) : undefined;  // a task server: that chat's own rack
@@ -790,9 +794,18 @@ function pick({chat: c, agent: a}) {
   a ? visit(c, a) : c === cur ? undefined : go(c);
 }
 
-// The button that shows a train from outside while you're on it, or from its cab again.
-const views = () => { $('train-view').hidden = !cab.riding(), $('train-view').textContent = cab.outside() ? 'CAB VIEW' : 'OUTSIDE VIEW'; };
-// Into the cab of a train on the map, and out again.
+// The button that shows a train or the plane from outside while you're on it, or from within again.
+const views = () => { $('train-view').hidden = !cab.riding(), $('train-view').textContent = !cab.outside() ? 'OUTSIDE VIEW' : cab.flying() ? 'COCKPIT VIEW' : 'CAB VIEW'; };
+// What flies here, which isn't always a plane.
+const flier = () => biomes.biome(biomes.picked()).plane.called, named = () => { $('fly').textContent = `${flier()[0].toUpperCase()}${flier().slice(1)} ride`; };
+// Into the plane, from inside a city too. That's by way of the map, once it's there.
+let boarding = false;
+function fly() {
+  if (!onMap()) go(null, null);
+  boarding = onMap() && !scene?.plane;
+  if (scene?.plane) getOn(cab.PLANE);
+}
+// Into the cab of a train on the map, or the plane above it, and out again.
 function getOn(n) {
   hover = tip = null;
   $('view').title = '';
@@ -800,7 +813,7 @@ function getOn(n) {
   $('view').parentElement.classList.toggle('riding', could);
   map.hide(could);
   $('no-cab').hidden = could;
-  if (!could) $('no-cab').textContent = "This browser can't show the view from the train. It needs WebGL 2.", setTimeout(() => { $('no-cab').hidden = true; }, 6000);
+  if (!could) $('no-cab').textContent = `This browser can't show the view from the ${n === cab.PLANE ? flier() : 'train'}. It needs WebGL 2.`, setTimeout(() => { $('no-cab').hidden = true; }, 6000);
   live.draw();
 }
 function getOff() {
@@ -953,6 +966,7 @@ export function start() {
   $('to-map').onclick = leave;
   const turn = () => { cab.step(!cab.outside()), views(); };
   $('train-view').onclick = turn;
+  $('fly').onclick = fly;
   addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'v' && cab.riding() && !o.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select')) turn();
   });
@@ -966,9 +980,13 @@ export function start() {
     go(null, null);
     fade();
   };
-  menu($('weather'), weather.KINDS, weather.icon);
-  $('weather').value = localStorage.getItem('weather') ?? 'random';
-  weather.pick($('weather').value);
+  // The weather that there is in this biome. What was chosen is kept for where it makes sense, and elsewhere it's left to chance.
+  const offer = () => {
+    const kept = localStorage.getItem('weather') ?? 'random';
+    menu($('weather'), weather.kinds(), weather.icon);
+    $('weather').value = weather.kinds().some(([k]) => k === kept) ? kept : 'random';
+  };
+  offer(), weather.pick($('weather').value);
   const play = on => {
     localStorage.setItem('weather-on', on);
     $('weather-on').setAttribute('aria-pressed', on);
@@ -979,12 +997,19 @@ export function start() {
   play(localStorage.getItem('weather-on') !== 'false');
   $('weather-on').onclick = () => play($('weather-on').getAttribute('aria-pressed') !== 'true');
   $('weather').onchange = e => { localStorage.setItem('weather', e.target.value); weather.pick(e.target.value); play(true); };
+  document.addEventListener('biome', () => {
+    const had = $('weather').value;
+    offer();
+    if ($('weather').value !== had) weather.pick($('weather').value), $('weather-on').getAttribute('aria-pressed') === 'true' || weather.play(false);
+  });
   menu($('daylight'), daylight.TIMES, clock.icon);
   $('daylight').value = localStorage.getItem('daylight') ?? 'real';
   daylight.pick($('daylight').value);
   $('daylight').onchange = e => { localStorage.setItem('daylight', e.target.value); daylight.pick(e.target.value); };
+  named();
   document.addEventListener('biome', () => {  // the cities have other places on other land, so the train that's ridden there is gone too
     if (cab.riding()) getOff();
+    named();
     if (o.hidden || cur) return;  // in a room nothing changes
     const fade = dissolve($('picture'));
     go(null);

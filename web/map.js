@@ -1,13 +1,16 @@
-// The map: one city per repo, as big as it has chats, and a railway that runs through all of them. Which chats they are is inside.
+// The map: one city per repo, as big as it has chats, and a railway that runs through all of them, with a plane above it. Which chats they are is inside.
 import {biome, named, picked} from './biomes.js';
 import {HALL, PAD, lay, levels, wake} from './chart.js';
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
+import {plan} from './flight.js';
 import {alive, bare, rng, still} from './ground.js';
 import {save, saved} from './mapcache.js';
 import * as monorail from './monorail.js';
 import {mountain} from './mountain.js';
-import {paint, sketch} from './paint.js';
+import {paint, scatter, sketch} from './paint.js';
+import {FALLS, plane, sized} from './plane.js';
+import {planeOf} from './planes.js';
 import {STEP, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
@@ -217,9 +220,9 @@ const along = ({line, long}, d) => {
   const N = line.length, u = (d % long + long) % long / STEP, n = Math.floor(u), f = u - n, a = line[n % N], b = line[(n + 1) % N];
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 };
-// What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
-function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
-  const still = [], platforms = [], holes = [], {high, track} = land, {station, mouth, up} = kit(key, type), own = biome(key).map;
+// What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks. And the way of the plane.
+function* works(map) {
+  const {all, dc, rail, hung, type, land, hills, biome: key} = map, still = [], platforms = [], holes = [], {high, track} = land, {station, mouth, up} = kit(key, type), own = biome(key).map;
   for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
@@ -246,7 +249,7 @@ function* works({all, dc, rail, hung, type, land, hills, biome: key}) {
   if (hung) yield* overhead(rail, land, still, spot);
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
   still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
-  return {still, platforms, holes};
+  return {still, platforms, holes, flight: yield* plan(map, yield* scatter(land, undefined, true), (up ?? 0) / 16)};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
 export function* overhead(rail, land, still, spot) {
@@ -311,14 +314,23 @@ function moving(s, map, drives) {
   const times = timetable(rail), trains = Math.max(1, Math.min(stops.length, Math.round(long / 52))), coaches = [train.front, train.middle, train.middle, train.back];
   const when = n => (s.clock + times.total * (n + .13) / trains) % times.total, front = n => times.where(when(n)) + 1.5 * COACH;
   s.trains = {many: trains, coaches, gap: COACH, up: up / 16, climb: d => (track(d + COACH / 2) - track(d - COACH / 2)) / COACH / 16, front, leg: n => times.leg(when(n)), at: d => along(rail, d)};
-  // Which train is at this spot on the page, measured from the canvas's corner. They're small, so close by will do.
+  // The plane, and its shadow on the ground.
+  const {flight} = map.works, flier = plane(planeOf(map.biome)), ground = (x, y) => (high(x, y) - (wet(land, x, y) ? land.sunk : 0)) / 16;
+  s.plane = {at: flight.at, over: flight.over, now: () => flight.where(s.clock), ground};
+  const flying = () => {
+    if (unseen) return [];
+    const {x, y, z, way, climb, lean, order} = flight.at(flight.where(s.clock)), high = z - ground(x, y), by = sized(s.zoom), [u, v] = FALLS.map((off, k) => [x, y][k] + off * high * (1 + by) / 2);  // a larger one hides less of its shadow if that's further off
+    return [figure({...flier.shadow(way, by), moves: true, fade: .34}, u, v, ground(u, v) * 16, -1e6), figure({...flier.art(way, climb, lean, by), way, floor: ground(x, y) * 16, plane: true, bright: true, rim: 'train:plane'}, x, y, z * 16, by > 1 ? 1e6 : order)];
+  };
+  // Which train is at this spot on the page, or 'plane', measured from the canvas's corner. They're small, so close by will do. The plane is above the trains, so it comes first.
   s.train = (left, top) => {
-    const near = t => Math.hypot(s.left + (t.x - t.y) * 16 - left / s.zoom, s.top + (t.x + t.y) * 8 - t.z - 5 - top / s.zoom);
-    const best = s.moving.filter(t => t.train !== undefined).reduce((p, q) => !p || near(q) < near(p) ? q : p, null);
-    return best && near(best) < Math.max(13, 12 / s.zoom) ? best.train : undefined;
+    const near = (t, up) => Math.hypot(s.left + (t.x - t.y) * 16 - left / s.zoom, s.top + (t.x + t.y) * 8 - t.z - up - top / s.zoom), closest = all => all.reduce((p, q) => !p || near(q, 5) < near(p, 5) ? q : p, null);
+    const flown = s.moving.find(t => t.plane), best = closest(s.moving.filter(t => t.train !== undefined));
+    if (flown && near(flown, 0) < flier.span * sized(s.zoom) + 3) return 'plane';
+    return best && near(best, 5) < Math.max(13, 12 / s.zoom) ? best.train : undefined;
   };
   return () => {
     const all = [...Array(trains).keys()].flatMap(n => coaches.flatMap((art, k) => coach(art, front(n) - k * COACH, n)));
-    return [...still, ...all, ...drives.map(car), ...others()];
+    return [...still, ...all, ...drives.map(car), ...others(), ...flying()];
   };
 }
