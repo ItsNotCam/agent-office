@@ -20,24 +20,24 @@ function everywhere([l, t, r, b], x, y, unit, each) {
   const wide = round(SIDE * unit), left = l + wrap(round(x * unit) - l, wide), top = t + wrap(round(y * unit) - t, wide);
   for (let v = top; v < b; v += wide) for (let h = left; h < r; h += wide) each(h, v);
 }
-// A storm from the sun: curtains of green and violet light that sway over it all, and glowing specks between them.
-const TALL = 128;
-function curtain() {
-  const img = sheetOf(SIDE, TALL), c = pen(img), image = c.createImageData(SIDE, TALL), wave = (x, n, p) => sin(x / SIDE * 2 * PI * n + p);
-  for (let x = 0; x < SIDE; x++) {
-    const foot = 92 + wave(x, 2, 0) * 16 + wave(x, 5, 1) * 6, much = max(0, .5 + .3 * wave(x, 3, 2) + .22 * wave(x, 11, 0) + .16 * wave(x, 24, 4));
+// A storm from the sun: wide ribbons of green and violet light that drift over it all, and glowing specks between them.
+const LONG = 960, TALL = 150, APART = 2.1;  // a ribbon in dots, and how many times its height the next one is further down
+function ribbon() {
+  const img = sheetOf(LONG, TALL), c = pen(img), image = c.createImageData(LONG, TALL), wave = (x, n, p) => sin(x / LONG * 2 * PI * n + p);
+  for (let x = 0; x < LONG; x++) {
+    const foot = 104 + wave(x, 1, 0) * 22 + wave(x, 3, 1) * 13 + wave(x, 7, 4) * 5, much = max(0, .42 + .34 * wave(x, 2, 2) + .2 * wave(x, 5, 5) + .14 * wave(x, 23, 0) + .1 * wave(x, 61, 4));
     for (let y = 0; y < TALL; y++) {
-      const up = (foot - y) / 88, v = up < 0 ? max(0, 1 + up * 9) : (1 - up) ** 1.4;
-      if (up < 1 && v * much > BAYER[(y & 3) * 4 + (x & 3)] * .9 + .08) image.data.set(up < .16 ? [170, 255, 214, 150] : up < .5 ? [84, 214, 168, 130] : [150, 104, 226, 120], (y * SIDE + x) * 4);
+      const up = (foot - y) / 96, v = up < 0 ? max(0, 1 + up * 9) : (1 - up) ** 1.4;
+      if (up < 1 && v * much > BAYER[(y & 3) * 4 + (x & 3)] * .9 + .08) image.data.set(up < .16 ? [170, 255, 214, 150] : up < .5 ? [84, 214, 168, 130] : [150, 104, 226, 120], (y * LONG + x) * 4);
     }
   }
   return c.putImageData(image, 0, 0), img;
 }
 function solar(c, part, unit, u, clock) {
-  const [l, t, r, b] = part, img = kept.curtain ??= curtain(), wide = SIDE * u, high = TALL * u;
-  for (let n = 0, y = t - 40 * u; y < b; n++, y += round(high * .86)) {
+  const [l, t, r, b] = part, img = kept.ribbon ??= ribbon(), dot = 2 * u, wide = LONG * dot, high = TALL * dot;
+  for (let n = 0, y = t - 30 * dot; y < b; n++, y += round(high * APART)) {
     c.globalAlpha = amount.solar * (.46 + .14 * sin(clock * .7 + n * 2));
-    for (let x = l - wrap(l - round(clock * (n % 2 ? -16 : 11) + n * 190) * u, wide); x < r; x += wide) c.drawImage(img, x, y, wide, high);
+    for (let x = l - wrap(l - round(clock * (n % 2 ? -6 : 5) + n * 590) * dot, wide); x < r; x += wide) c.drawImage(img, x, y, wide, high);
   }
   // Specks that drift by and light up now and then
   specks('solar', 90).forEach(([x, y, a, b], n) => {
@@ -47,14 +47,25 @@ function solar(c, part, unit, u, clock) {
   });
 }
 
+// Wipes it out towards the end of the land, so that none of it hangs over the black beyond.
+const EDGE = 260;
+function ends(c, [l, t, r, b], {part, bounds}) {
+  const k = (r - l) / (part[2] - part[0]), [L, T, R, B] = bounds.map(v => v * k), deep = EDGE * k;
+  c.globalAlpha = 1, c.globalCompositeOperation = 'destination-out';
+  for (const [x, y, dx, dy, near] of [[L, 0, 1, 0, l - L], [R, 0, -1, 0, R - r], [0, T, 0, 1, t - T], [0, B, 0, -1, B - b]]) if (near < deep) {
+    const fade = c.createLinearGradient(x, y, x + dx * deep, y + dy * deep);
+    fade.addColorStop(0, '#000'), fade.addColorStop(1, '#0000'), c.fillStyle = fade, c.fillRect(l, t, r - l, b - t);
+  }
+  c.globalCompositeOperation = 'source-over';
+}
 const stormy = ({kind, asked}) => kind !== 'off' && asked === 'storm';
 const FLARE = ['    y    ', '  y y  y ', '   yyy  o', ' yyyyyoor', '  yyyoor ', ' yyyyyoor', '   yyy  o', '  y y  y ', '    y    '];
 export default {
   ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, weather: {storm: 'clear'},
   kinds: {clear: 'Clear skies', storm: ['Solar storm', FLARE], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
-  draw(c, part, unit, clock, now) {
+  draw(c, part, unit, clock, now, scene) {
     ease(clock, stormy(now));
-    if (amount.solar) solar(c, part, unit, max(1, round(unit)), clock);
+    if (amount.solar) solar(c, part, unit, max(1, round(unit)), clock), scene?.site && ends(c, part, scene);
     c.globalAlpha = 1;
   },
   look: (clock, now) => stormy(now) || amount.solar ? clock : '',

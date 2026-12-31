@@ -17,7 +17,7 @@ const EDGE = 5, NEAR = 7, FAR = 27;  // how far out the dust starts to go into t
 
 // Where buildings may stand, for plots.js: in staggered rows all round the data center, and rather close together, as a dome is round and as large as whatever
 // is furthest out makes it. A block is [a, b] from the data center, which on screen is `a - b` half columns across and `a + b` half rows down.
-const DIAGONAL = PITCH / Math.SQRT2;
+const DIAGONAL = PITCH / Math.SQRT2, GAIN = 1.5;  // no building moves to make the dome smaller by less than so many tiles
 export const plots = {
   near: ([a, b], [c, d]) => abs(a - b - c + d) < 2 && abs(a + b - c - d) < 3,
   slots(rows) { const out = []; for (let v = -rows; v <= rows; v++) for (let u = -rows - 1; u <= rows + 1; u++) if ((u + v) % 2 === 0) out.push([(u + 3 * v) / 2, (3 * v - u) / 2]); return out; },
@@ -26,7 +26,7 @@ export const plots = {
     for (const [a, b] of cells) lo = min(lo, a, b), hi = max(hi, a, b);
     const all = [...cells, [floor((hi - lo) / 2) + lo + .1, hi + .7]].map(([a, b]) => [(a - b) * DIAGONAL, (a + b) * DIAGONAL]);
     for (const [x, y] of all) l = min(l, x), r = max(r, x), t = min(t, y), b = max(b, y);
-    return max(...all.map(([x, y]) => hypot(x - (l + r) / 2, y - (t + b) / 2))) * WIDE;
+    return ceil(max(...all.map(([x, y]) => hypot(x - (l + r) / 2, y - (t + b) / 2))) / GAIN) * GAIN * WIDE;
   },
   out: ([a, b]) => hypot(a, b) * PITCH,
 };
