@@ -66,7 +66,7 @@ function puff(R, old) {
 }
 // ---------- what it covers ----------
 
-const feet = new Map(), flooded = new WeakMap(), pictures = new Map();
+const feet = new WeakMap(), flooded = new WeakMap(), pictures = new Map();
 // The picture of something in a scene, and the spot in it that stands on the floor. The scene draws those of its own itself, as only it has them all.
 function picture(scene, {img, ax, ay, name}) {
   if (img) return {img, ax, ay};
@@ -77,8 +77,9 @@ function picture(scene, {img, ax, ay, name}) {
   return pictures.get(name);
 }
 // The lower part of a picture of something that stands on the floor, up to `high` dots over where its walls meet it, as white: what's under the tide of it.
-function foot(id, from, high) {
-  if (feet.has(id)) return feet.get(id);
+function foot(from, high) {
+  const mine = feet.get(from) ?? feet.set(from, new Map()).get(from);  // by how high
+  if (mine.has(high)) return mine.get(high);
   const {width: w, height: h} = from, img = sheetOf(w, h), c = pen(img);
   c.drawImage(from, 0, 0);
   const image = c.getImageData(0, 0, w, h), d = image.data, low = Array.from({length: w}, (_, x) => { for (let y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 90) return y; return -1; }), base = Math.max(...low), mid = low.reduce(([sum, n], y, x) => y > base - 3 ? [sum + x, n + 1] : [sum, n], [0, 0]).reduce((a, b) => a / b);
@@ -86,22 +87,22 @@ function foot(id, from, high) {
     const wall = base - Math.abs(x - mid) / 2, edge = h > 2 * high && low[x] < wall - 14 ? wall : low[x];  // where a roof reaches out over the walls, it isn't its edge that counts
     for (let y = 0; y < h; y++) { const n = (y * w + x) * 4, seen = d[n + 3] > 90 && y > edge - high; d[n] = d[n + 1] = d[n + 2] = 255, d[n + 3] = seen ? 255 : 0; }
   }
-  c.putImageData(image, 0, 0), feet.set(id, img);
+  c.putImageData(image, 0, 0), mine.set(high, img);
   return img;
 }
 // All that stands in a scene and is under the tide where it shows, as one picture in large dots of `u`. What's further in front hides it, so they're put in one by one.
 function under(scene, u, high) {
   const {left, top, bounds: [l, t, r, b], things} = scene, had = flooded.get(scene);
-  if (had?.u === u && had.many === things.length) return had;
+  if (had?.u === u && had.high === high && had.many === things.length) return had;
   const x0 = Math.floor((l - left) / u), y0 = Math.floor((t - top) / u), img = sheetOf(Math.ceil((r - l) / u) + 2, Math.ceil((b - t) / u) + 2), c = pen(img), clear = new Set(beams().map(o => o.img));
   c.imageSmoothingEnabled = false;
   for (const o of [...things].sort((p, q) => p.order - q.order)) {
     if (clear.has(o.img) || !o.img && !WHERE[o.name]) continue;
     const {img: from, ax, ay} = picture(scene, o), at = [((o.x - o.y) * 16 - ax) / u - x0, ((o.x + o.y) * 8 - (o.z ?? 0) - ay) / u - y0, from.width / u, from.height / u], up = high - (o.z ?? 0);
     c.globalCompositeOperation = 'destination-out', c.drawImage(from, ...at);
-    if (up > 0) c.globalCompositeOperation = 'source-over', c.drawImage(foot(o.img ?? `${o.name} ${up}`, from, up), ...at);
+    if (up > 0) c.globalCompositeOperation = 'source-over', c.drawImage(foot(from, up), ...at);
   }
-  const made = {u, many: things.length, img, x0, y0};
+  const made = {u, high, many: things.length, img, x0, y0};
   flooded.set(scene, made);
   return made;
 }
