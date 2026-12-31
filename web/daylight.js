@@ -263,7 +263,8 @@ const lamps = new WeakMap();
 function lampsOf({left, top, site: {biome: key, all: cities, rail, land}}) {
   if (lamps.has(land)) return lamps.get(land);
   const {high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), cool: () => pool(r, much, deep, true), at});
-  for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
+  const falls = c => awake.has(c.key) && biome(key, c.kind).map.glow !== false, stops = biome(key).map.glow === false ? [] : rail.stops;
+  for (const c of cities) if (falls(c)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
   // What the windows and doors throw onto the ground, in front of the two walls that show.
   for (const lot of land.lots ?? []) {
     const spots = awake.has(lot.key) ? footprint(lot).flat() : [];
@@ -281,7 +282,7 @@ function lampsOf({left, top, site: {biome: key, all: cities, rail, land}}) {
     }
   });
   for (const {x, y, r, much, at} of biome(key).map.pools?.(land) ?? []) add(x, y, r, much, at);
-  for (const {key, x, y, dir, along} of rail.stops) if (awake.has(key)) for (const u of [-1.1, 0, 1.1]) add(x - dir[0] * .7 + along[0] * u, y - dir[1] * .7 + along[1] * u, 24, .5, .2);
+  for (const {key, x, y, dir, along} of stops) if (awake.has(key)) for (const u of [-1.1, 0, 1.1]) add(x - dir[0] * .7 + along[0] * u, y - dir[1] * .7 + along[1] * u, 24, .5, .2);
   lamps.set(land, all);
   return all;
 }

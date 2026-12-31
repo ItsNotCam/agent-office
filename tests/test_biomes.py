@@ -12,7 +12,8 @@ WEB = os.path.join(os.path.dirname(HERE), "web")
 KEYS = sorted(os.listdir(WEB + "/biomes"))
 
 # Words for something else that a biome has for a name too: the moon that shows on the clock at night, and the moon base, a theme for a chat's room.
-ELSEWHERE = {"moon": {"clock.js", "private.js", "rack.js", "room.js"}}
+# And the stations of the railway.
+ELSEWHERE = {"moon": {"clock.js", "private.js", "rack.js", "room.js"}, "station": {"map.js", "metro.js", "monorail.js", "streets.js", "voxel.js"}}
 
 START = """
 import {WHERE} from '/atlas.js';

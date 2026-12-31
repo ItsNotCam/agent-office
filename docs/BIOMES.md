@@ -211,7 +211,7 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `autos` | what drives in the streets, as things from voxel.js |
 | `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
-| `glow: null` or `'r,g,b'` | the colour of the light that lies round a city and its stations at night, null for that of street lamps |
+| `glow: null`, `'r,g,b'` or `false` | the colour of the light that lies round a city and its stations at night, null for that of street lamps. `false` for none, where there's no ground for it to fall on |
 | `carved` | the same for what goes on the ground or in the air, or stands there and moves, such as a door: no wake, and `autos` doesn't have to have it, whose things drive in the streets by themselves |
 | `trains: null` or `type => ({train, station, mouth, up, hung, called})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, which makes four coaches, or a list of as many as there are, from the first on, in which you sit. An animal that pulls wagons can be the first, as in the wasteland. `called` is what the page calls it, in small letters: "Ride this train". `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 
@@ -267,6 +267,8 @@ biome's map.
 | `storm` | GLSL for what the weather does to the built-in sky, over the clouds and behind the horizon. See the archipelago's hurricane |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
+| `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
+| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. `null` is those in plain clothes |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
@@ -454,6 +456,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of those in `KINDS` in `weather.js`. A key that isn't in there is a kind that only this biome has |
 | `sorts: {kind: {…}}` | what a kind is made of here, where that differs from `SORTS` in `weather.js`, and what one of its own is made of. See below |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
+| `hits` | whether the rocks in a storm of meteors come down on the land. With `false` they all fly past, as in space |
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `glow: null` or `(c, part, unit, clock, now, scene) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |

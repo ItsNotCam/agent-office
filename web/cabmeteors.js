@@ -1,4 +1,5 @@
 // Meteors as you see them from a train's cab: shooting stars across the sky, and in a storm, burning rocks that hit the land. The map has its own, see meteors.js.
+import {biome} from './biomes.js';
 import {calm} from './common.js';
 import {HOT, TAILS, WET} from './meteors.js';
 
@@ -10,7 +11,7 @@ const SKY = 260, PULL = 9, TAIL = 26;  // how far off the stars are, in tiles, h
 // All that flies over one map. `line` is where the rails are, which nothing hits.
 export class Meteors {
   constructor({land, rail: {line}}) {
-    Object.assign(this, {land, line: line.filter((_, k) => k % 6 === 0), stars: [], rocks: [], bits: [], wait: .3, more: 3, clock: 0, flash: 0, dots: new Float32Array(MOST * 8), many: 0});
+    Object.assign(this, {land, hits: biome(land.biome).air.hits, line: line.filter((_, k) => k % 6 === 0), stars: [], rocks: [], bits: [], wait: .3, more: 3, clock: 0, flash: 0, dots: new Float32Array(MOST * 8), many: 0});
   }
   star(way, warm) {
     this.stars.push({round: way + any(-.85, .85), up: any(.2, .5), turn: any(.28, .6) * (Math.random() < .75 ? -1 : 1), sink: any(.08, .24), size: any(.8, 2), age: 0, life: any(.8, 1.5), inks: STARS[+warm]});
@@ -41,7 +42,7 @@ export class Meteors {
     this.clock += dt, this.flash *= Math.exp(-dt * 5);
     const storm = kind > 1, on = !calm() && kind > 0;
     if (on && (this.wait -= dt) <= 0) {
-      if (storm && Math.random() < .72) this.rock(eye, way);
+      if (storm && this.hits && Math.random() < .72) this.rock(eye, way);
       else this.star(way, storm || Math.random() < .2);
       this.wait = this.more > 0 ? any(.06, .3) : storm ? any(.18, .7) : any(.15, .7);
       this.more = this.more > 0 ? this.more - 1 : Math.random() < .16 ? Math.floor(any(3, 8)) : 0;

@@ -234,8 +234,8 @@ function* lay(all, dc, stops, keep) {
 }
 
 // The whole railway: its line, the stations in the order the trains reach them, `at` being how far along it, and its tunnels.
-export function railway(all, dc) {
-  const job = plan(all, dc);
+export function railway(all, dc, keep) {
+  const job = plan(all, dc, keep);
   let step = job.next();
   while (!step.done) step = job.next();
   return step.value;

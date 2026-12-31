@@ -520,7 +520,7 @@ export function build(map, names, things = [], up = 0) {
     const [u, v] = s.along, way = Math.atan2(v, u), side = Math.sign(u * s.dir[1] - v * s.dir[0]), x = s.x - s.dir[0] * .98, y = s.y - s.dir[1] * .98, z = land.track(s.at) / 16 - .06 + up;
     if (look.platform) look.platform(tools, {x, y, z, way, side, stop: s}, map);
     else platform(mesh, x, y, z, way, side), up && legs(mesh, x, y, z, way, up * 16);
-    crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
+    crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2, look.people);
     const sign = board(album, names.get(s.key) ?? '', look.board);
     if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
   }
@@ -564,7 +564,7 @@ export function build(map, names, things = [], up = 0) {
     if (lit.length) look.lamps ? look.lamps(tools, lit) : lamps(detailed, lit);
   }
   look.stand?.(tools, map), look.glass?.(tools, map);
-  for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
+  if (biome(land.biome).map.glow !== false) for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15 + up, 1.5, .2);
   return {mesh, small, detailed, pools, glass: tools.glass?.n ? tools.glass : null, mouths, inside, at, ground: ground(map, look.edge), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
 }
 // Puts something together from boxes, in sixteenths of a tile from its foot and turned `way`. The graphics card draws what each is made of.
@@ -676,12 +676,12 @@ function person(seed) {
   };
 }
 // Those on a platform, who face the track, and from afar the map's own figures.
-function crowd({mesh, parts}, all, way) {
+function crowd({mesh, parts}, all, way, looks) {
   if (!all.length) return;
   const from = mesh.i.length, SMALLER = 48;
   for (const t of all) {
     const seed = `${t.x} ${t.y}`, turn = way + (dice(`${seed} turn`) - .5) * 1.3, [c, s] = [Math.cos(turn), Math.sin(turn)], size = SMALLER / (.94 + dice(`${seed} tall`) * .14);
-    carved(mesh, [8, 14, 25], person(seed), (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size]);
+    carved(mesh, [8, 14, 25], (looks ?? person)(seed), (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size]);
   }
   const half = mesh.i.length, mid = k => all.reduce((sum, t) => sum + t[k] + .5, 0) / all.length;
   for (const t of all) sprite(mesh, t.name, t.x + .5, t.y + .5, t.z);

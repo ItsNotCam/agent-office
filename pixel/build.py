@@ -30,7 +30,7 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key. They become a picture and a list of places in the biome's own folder, web/biomes/<key>/, so what one biome changes
 # touches no other's files, and the page only loads those of the biome on show.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wastefolk", "wastecity", "wastemap", "vault")}
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wastefolk", "wastecity", "wastemap", "vault"), "station": ("station",)}
 # The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all else in their biome's picture: what all share and what the
 # train view shows of a biome are one picture for the graphics card, and many take none higher than MOST.
 SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-")
