@@ -1,4 +1,5 @@
 // The weather over the map and the cities: which kind it is, and the rain, snow, fog and lightning themselves.
+import {biome, picked} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, patches, rng, tiled} from './ground.js';
 import {dots} from './icons.js';
@@ -43,25 +44,26 @@ const CHANGE = 2;  // seconds from one kind of weather to the next
 const OFTEN = {clear: 3, cloudy: 3, rain: 2, snow: 2, fog: 1, storm: 1, meteors: 1, meteorstorm: 1};  // how likely each is when it's left to chance
 
 // How it is right now.
-export const now = {kind: 'clear', ...SORTS.clear, gloomy: false};
+export const now = {kind: 'clear', asked: 'clear', ...SORTS.clear, gloomy: false};  // `asked` is the kind it would be, had the biome none of its own instead
 let until = Infinity;  // when random weather turns into something else
 let was = 'clear';  // what it was before it was turned off
 
 const toward = (v, goal, most) => v + Math.max(-most, Math.min(most, goal - v));
 // Moves everything towards this kind of weather, by a share of all the way there.
 function turn(share) {
-  const to = SORTS[now.kind];
-  for (const k of ['cloud', 'rain', 'snow', 'fog']) now[k] = toward(now[k], to[k], share);
+  const to = SORTS[now.kind], clouds = biome(picked()).air.clouds;
+  for (const k of ['cloud', 'rain', 'snow', 'fog']) now[k] = k === 'cloud' && !clouds ? 0 : toward(now[k], to[k], share);
   now.wind = now.wind.map((v, n) => toward(v, to.wind[n], 20 * share));
 }
-function become(kind) {
-  Object.assign(now, {kind, gloomy: GLOOMY.includes(kind)});
+function become(asked) {
+  const kind = biome(picked()).air.weather[asked] ?? asked;  // some make no sense in this biome
+  Object.assign(now, {kind, asked, gloomy: GLOOMY.includes(kind)});
   if (calm()) turn(99);
 }
 // Random weather holds for 4 to 6 minutes and is then something else.
 const hold = () => { until = performance.now() + (4 + Math.random() * 2) * 60_000; };
 function chance() {
-  const all = Object.keys(OFTEN).filter(k => k !== now.kind).flatMap(k => Array(OFTEN[k]).fill(k));
+  const all = Object.keys(OFTEN).filter(k => k !== now.asked).flatMap(k => Array(OFTEN[k]).fill(k));
   hold();
   become(all[Math.floor(Math.random() * all.length)]);
 }
@@ -77,6 +79,12 @@ export function pick(kind) {
     else calm() ? become('clear') : chance();
   }
 }
+
+// Another biome has rules of its own, which hold at once.
+globalThis.document?.addEventListener('biome', () => {
+  if (now.kind !== 'off') become(now.asked);
+  turn(99);
+});
 
 // ---------- the weather there really is ----------
 
@@ -102,7 +110,7 @@ async function look_outside() {
 // Turns the weather off, clouds and lying snow and all, or back on as it was.
 export function play(on) {
   if (on === (now.kind !== 'off')) return;
-  if (!on) was = now.kind;
+  if (!on) was = now.asked;
   else if (until < Infinity) hold();
   else if (real) look_outside();
   become(on ? was : 'off');
@@ -114,6 +122,7 @@ const POUR = [400, 540, 700], SINK = [24, 38, 58];  // how fast rain and snow co
 const flown = {rain: [[0, 0], [0, 0], [0, 0]], snow: [[0, 0], [0, 0], [0, 0]], fog: [0, 0]};  // how far it has all moved
 const flash = {at: -9, next: 0};
 let clock = 0;
+export const time = () => clock;  // seconds it has moved on
 const lean = () => Math.round(now.wind[0] * .28) / 20;  // how slanted the rain falls
 
 // Moves on the weather, and what falls and drifts over this scene.

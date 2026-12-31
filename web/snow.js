@@ -1,5 +1,6 @@
 // Snow that lies. While it snows it builds up on the land, the streets, the houses and the trees, in patches, and afterwards it melts again.
 import {WHERE} from './atlas.js';
+import {biome, looks, picked} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
 import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
@@ -30,7 +31,9 @@ const toward = (at, to) => Math.abs(to - at) < 4 ? at + Math.sign(to - at) : at 
 
 // Lets snow build up and melt.
 export function fall(dt) {
-  if (calm()) lying = now.snow ? .6 : 0;
+  const instead = biome(picked()).air.weather.snow;
+  if (instead && instead !== 'snow') lying = 0;  // where it never snows, none is left lying
+  else if (calm()) lying = now.snow ? .6 : 0;
   else lying = cap(lying + dt * (now.kind === 'snow' ? 1 / 150 : now.kind === 'off' ? -1 / 3 : -(1 + now.rain * 1.5) / 110));
 }
 // Does that, and brings the snow on this scene up to date. With no time passed it only does the latter.
@@ -113,12 +116,13 @@ function mapBed(of, land) {
   bed.job = survey(bed, kind, land);
   return bed;
 }
-// What a city's floor is made of, and everything else is a street.
-const FLOORS = {pave: PAVED, grass: LAND, dirt: LAND, water: CLEAR}, INSIDE = 8;
+// What a city's floor is made of, as the biomes say, and everything else is a street.
+const MADE = {paved: PAVED, land: LAND, clear: CLEAR, street: BUSY}, INSIDE = 8;
+const FLOORS = Object.fromEntries(Object.entries(looks.tiles).filter(([, of]) => of !== 'bare').map(([name, of]) => [name, MADE[of]]));
 function cityBed({ground: of, floor, land, left, top, fade}) {
   const [l, t, r, b] = of.reach, wide = Math.ceil((r - l) / 2), high = Math.ceil((b - t) / 2), around = land(l, t, r, b), kinds = new Map();
   for (const {name, x, y} of around.filter(f => f.z === undefined && !f.name.startsWith('bank-'))) kinds.set(`${x},${y}`, FLOORS[name] ?? BUSY);
-  for (const {name, x, y} of floor) if (name in FLOORS || /^(road|zebra)/.test(name)) kinds.set(`${x},${y}`, (FLOORS[name] ?? BUSY) | INSIDE);
+  for (const {name, x, y} of floor) if (name in FLOORS) kinds.set(`${x},${y}`, FLOORS[name] | INSIDE);
   const spots = [...kinds.keys()].map(k => k.split(',').map(Number)), [x0, y0, x1, y1] = [Math.min, Math.min, Math.max, Math.max].map((f, n) => spots.reduce((m, p) => f(m, p[n % 2]), 0));
   const deep = y1 - y0 + 1, tiles = new Uint8Array((x1 - x0 + 1) * deep);  // the same in one row, since it's looked up for every spot
   for (const [x, y] of spots) if (Number.isInteger(x) && Number.isInteger(y)) tiles[(x - x0) * deep + y - y0] = kinds.get(`${x},${y}`);
@@ -133,7 +137,7 @@ function cityBed({ground: of, floor, land, left, top, fade}) {
     yield* survey(bed, kind, null);
     for (let k = 0; k < data.length; k++) if (!inside[k] && data[k] & 31) data[k] = outside(data[k]);
     // Houses and trees out there are painted onto the ground, so their snow is too.
-    const standing = [...around.filter(f => f.z || f.z === 0 && f.name === 'pond'), ...floor.filter(f => f.name === 'pond')];
+    const standing = [...around.filter(f => f.z || f.z === 0 && looks.tiles[f.name] === 'bare'), ...floor.filter(f => looks.tiles[f.name] === 'bare')];
     for (const {name, x, y, z = 0} of standing) {
       const [, , w, h, ax, ay] = WHERE[name], from = mark(name), u = Math.round(left + (x - y) * 16 - ax) - l, v = Math.round(top + (x + y) * 8 - z - ay) - t;
       for (let j = v + 1 >> 1; j * 2 < v + h; j++) for (let i = u + 1 >> 1; i * 2 < u + w; i++) {
@@ -181,12 +185,12 @@ export function dust(picture, {cols, rows, pond, edge}) {
 // ---------- on what stands ----------
 
 // The colours that face up on each kind of building and tree, or null when any may, and how far down from the top of its picture they do.
+// The biomes say, see biomes/meadow/looks.js. The longer a beginning of a name, the sooner it counts.
+const facing = (is, {snow, part}) => snow === undefined ? [] : [[new RegExp(`^${is}`), snow, part]];
 const FACES = [
-  [/^round-roof/, 'd8f6fb cbe4e9 9fe0f3 e6f4f3 3f3e4d'], [/^facet-roof/, 'a3dcc4 3f3e4d'], [/^twist-roof/, '6d6673 a3dcc4 64b5a4 3f3e4d'], [/^curve-roof/, '74a850 478244 3f3e4d'],
-  [/^fan-roof/, 'fffbf0 fbd07d 3f3e4d'], [/^glass-roof/, '53769b 3f3e4d'], [/^sand-roof/, 'a3dcc4 64b5a4 3f3e4d'], [/^brick-roof/, 'ecca94 9ca1b0 3f3e4d'], [/^stone-roof/, '9ca1b0 efe7d9 3f3e4d'],
-  [/^white-roof/, '3f3e4d'], [/-over-.-roof/, '3f3e4d'], [/^dc-roof/, '9ca1b0 c9ced8 3f3e4d'],
-  [/^low-(shops|flats)/, '383a49'], [/^low-houses/, '905236 c5742e 385070 775592 553a70'], [/^low-school/, '334a3a'], [/^low-depot/, '53769b 8bb0cf'],
-  [/^(tree|bush)/, '74a850 478244 2c5e38', .46], [/^shelter/, 'a3dcc4'], [/^bench/, 'd49a68'], [/^site/, 'c9ced8 9ca1b0'], [/^metro-station/, '9ca1b0 c9ced8'], [/^car-/, null, .4],
+  ...Object.entries(looks.styles).flatMap(([name, v]) => [...facing(`${name}-roof`, v), ...facing(`${name}-over-.-roof`, {snow: v.bridge})]),
+  ...Object.entries(looks.centers).flatMap(([name, v]) => facing(`${name}-roof`, v)),
+  ...Object.entries({...looks.low, ...looks.plants, ...looks.others}).sort(([a], [b]) => b.length - a.length).flatMap(([name, v]) => facing(name, v)),
 ];
 const LINE = STAGE[0] << 16 | STAGE[1] << 8 | STAGE[2];  // the dark outline of everything
 const marks = new Map(), pad = document.createElement('canvas');

@@ -19,7 +19,7 @@ export const icon = key => dots(biome(key).picture, biome(key).ink);
 
 // What there is to know about sprites, of all biomes together, as a sprite is only known by its name.
 const all = part => Object.assign({}, ...ALL.map(b => b.looks[part]));
-export const looks = {styles: all('styles')};
+export const looks = {styles: all('styles'), low: all('low'), centers: all('centers'), plants: all('plants'), tiles: all('tiles'), others: all('others'), shine: ALL.map(b => b.looks.shine ?? '').join(' ')};
 // Which data center a sprite belongs to, as what its name begins with, or undefined when it's something else.
-const CENTERS = [...new Set(ALL.map(b => b.city.center))];
+const CENTERS = [...new Set([...ALL.map(b => b.city.center), ...Object.keys(looks.centers)])];
 export const central = name => CENTERS.find(c => name === c || name.startsWith(`${c}-`));
