@@ -146,7 +146,7 @@ export function drift(dt, scene) {
   flown.snow.forEach((at, n) => move(at, now.wind[0] * [1, 1.6, 2.6][n], SINK[n]));
   move(flown.fog, now.wind[0] + 4, now.wind[1]);
   if (!now.fog) bank = null;
-  if (now.kind !== 'storm') flash.next = clock + 5;
+  if (now.kind !== 'storm' && !(now.asked === 'storm' && biome(picked()).air.thunder)) flash.next = clock + 5;  // a biome's storm may be a dry one
   else if (clock > flash.next) flash.at = clock, flash.next = clock + 16 + Math.random() * 34;
   meteors.drift(dt, now.kind, scene);
 }

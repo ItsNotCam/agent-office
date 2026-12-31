@@ -60,7 +60,7 @@
 //            there are none here either
 //   railway  null, or (tools, map) => …, which lays the line in place of the rails, banks, bridges and, for trains that hang, the beam and
 //            its pylons. It has the same `tools`, but `shady` and `outcrops` are still empty. tools.railway() lays the rails, banks and bridges,
-//            and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
+//            with bridges of other stone if it's given [theirs, their arches', their coping's] as [r, g, b] up to 1, and tools.beam() the beam and pylons, for one that only wants to add to them. `map.hung` says whether the train hangs
 //   platform null, or (tools, {x, y, z, way, side, stop}, map) => …, which builds a station in place of the platform and what holds it up:
 //            its middle, the way of the line, at which side of it (1 or -1), and the stop. The people who wait and the name are put there anyway
 //   mouth    null, or (tools, {x, y, z, way}, map) => …, which builds the end of a tunnel in place of the stone one: where the track goes in,
@@ -70,6 +70,8 @@
 //            z, 0], for all four corners or for each, which rounds it off; without it, it's as flat as it is. It's drawn after all that's
 //            solid and all that's in the air, both sides of it, and hides nothing: only what's solid and nearer hides it. The faces are drawn
 //            furthest first, sorted by their middles for every picture, so cut what's large into small ones: a few tiles at most
+//   lamps    null, or (tools, all) => …, which puts up the lamps of a street in place of the iron posts, as [x, y, how high the ground is,
+//            when it comes on, which way the street goes]. Simpler ones for far off go in `tools.detailed` too. The light under them is put there anyway
 //   cabin    null: the cab of cabin.js, or capsule.js's for a train that hangs. Or the biome's own, round the same desk and instruments:
 //            {panes(hung): [[four corners], …] of the windscreen, for the light that slants over the glass,
 //             room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher, capsule}): builds the room into `s`, see Shape in cabin.js, which
@@ -217,5 +219,6 @@ export default {
   railway: null,
   platform: null,
   mouth: null,
+  lamps: null,
   cabin: null,
 };

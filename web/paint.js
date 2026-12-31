@@ -84,7 +84,7 @@ function packet(quick, whole, more) {
 
 // Each of its pixels is two by two of the map's. `from` says which row of the flat map each of them shows, so that later on it's known what's behind a hill.
 function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, pond, green, sunk, biome: key}, {east, south, glow}, kind, quick) {
-  const w = W / 2, h = H / 2, take = quick?.take ?? plain, {inks: INKS, pick, quick: variant} = biome(key).paint, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
+  const w = W / 2, h = H / 2, take = quick?.take ?? plain, {inks: INKS, pick, quick: variant, lights} = biome(key).paint, crops = take(Uint8Array, w * h), shadow = take(Uint8Array, w * h);
   for (const q of fields) {
     const [u, v] = dot(q.x, q.y), wide = q.near * 23, high = wide / 2;
     for (let j = Math.max(0, v - high & ~1); j < Math.min(H, v + high); j += 2) for (let i = Math.max(0, u - wide & ~1); i < Math.min(W, u + wide); i += 2) {
@@ -100,7 +100,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, po
   const dots = take(Uint32Array, w * h).fill(pack(STAGE)), from = take(Int32Array, w * h).fill(-1), done = {i: 0};
   // Every ink in every light, in the shadow of a bridge and out of it: how it is where nothing has faded, and its three parts.
   const parts = take(Float64Array, INKS.length * 14 * 3), whole = take(Uint32Array, INKS.length * 14), one = new Uint8ClampedArray(3);
-  INKS.forEach((ink, n) => LIGHTS.forEach((l, m) => [1, .66].forEach((s, q) => {
+  INKS.forEach((ink, n) => (lights ?? LIGHTS).forEach((l, m) => [1, .66].forEach((s, q) => {
     const k = n * 14 + m * 2 + q;
     for (let i = 0; i < 3; i++) parts[k * 3 + i] = Math.min(255, ink[i] * (l * s)), one[i] = STAGE[i] + (parts[k * 3 + i] - STAGE[i]);
     whole[k] = pack(one);
@@ -129,7 +129,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, po
         for (let v = Math.max(0, Math.min(row, last + 1)); v <= (row > last ? row : last) && v < h; v++) {
           const b = BAYER[(v & 3) * 4 + (i & 3)], m = v * w + i;
           const face = sunk && deep > 0 && !pool && last >= 0 && v < row ? v - last : 0;  // how far down the far bank, seen from across sunken water
-          const ink = pick(deep, tint, i, v, b, crop, face);
+          const ink = pick(deep, tint, i, v, b, crop, face, j);
           const q = ink * 14 + (deep > 0 ? 3 : Math.max(0, Math.min(6, Math.round(slope * 6 + (b - .5) * .3) + 3))) * 2 + dark;
           if (f === 1) dots[m] = whole[q];
           else {
@@ -294,7 +294,7 @@ function* built(land, {east, south, glow}, from, kind, d, quick) {
     return (255 << 24 | one(p >> 16 & 255, STAGE[2]) << 16 | one(p >> 8 & 255, STAGE[1]) << 8 | one(p & 255, STAGE[0])) >>> 0;
   };
   // Every colour in every light.
-  const [S0, S1, S2] = STAGE, w = W / 2, parts = Float64Array.from(FLAT.flatMap(ink => LIGHTS.flatMap(l => rgb(ink).map(v => Math.min(255, v * l)))));
+  const [S0, S1, S2] = STAGE, w = W / 2, parts = Float64Array.from(FLAT.flatMap(ink => (own.lights ?? LIGHTS).flatMap(l => rgb(ink).map(v => Math.min(255, v * l)))));
   const rowsOf = (from0, to) => {
     for (let j = from0; j < to; j++) {
       const first = (j >> 3) * cols, b = (j & 7) / 8;

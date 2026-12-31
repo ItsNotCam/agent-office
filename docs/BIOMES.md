@@ -23,7 +23,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 - Every part is **whole**: it has every field that the meadow's has. Start from it: `export default {...meadow, sunk: 0}`.
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
-  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
+  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
   `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
 - A function that's `null` means: do what the meadow does.
@@ -71,8 +71,9 @@ likes: without one, it's water.
 | field | |
 |---|---|
 | `inks` | every colour of the wild land, as `[r, g, b]` |
-| `pick(deep, tint, i, v, b, crop, face)` | which of them a dot has, as its place in `inks`: how deep the water is, how lush, where it is, its place in the dither pattern, the field it's in, and the far bank of water. `crop` is 0 outside the fields, and else 1 + 2 × which of `crops` + which of its two colours. `face` is 0, or how many dots down the far bank of sunken water a dot is |
+| `pick(deep, tint, i, v, b, crop, face, j)` | which of them a dot has, as its place in `inks`: how deep the water is, how lush, where it is, its place in the dither pattern, the field it's in, and the far bank of water. `crop` is 0 outside the fields, and else 1 + 2 × which of `crops` + which of its two colours. `face` is 0, or how many dots down the far bank of sunken water a dot is. `v` is the dot's row in the picture and `j` its row before the land was lifted, for what lies on the ground and has to follow its height, such as a dune's crest. The loops of `wasm/land.c` don't have `j` |
 | `coarse(deep, tint, i, v)` | the same for the rough picture that shows while the real one is painted, a dot for every cell |
+| `lights: null` or seven numbers | what a slope multiplies its colour by, from the one facing most away from the sun to the one facing it most. `null` runs from about half to almost one and a half, which turns pale sand cream |
 | `quick: null` or a number | which `pick` of `wasm/land.c` does the same, faster: 0 is the meadow's, 1 the archipelago's. Without one, `pick` is asked for every dot |
 | `paving`, `dirt`, `crops` | streets and squares `[paving, paler, curb, road, line]` asleep and awake, tracks out of town, and fields |
 | `rails: {sleeper, rail, cope, ballast}`, `bridge: {stone, dim}` | the railway and its bridges. `ballast` and `dim` are two colours, `stone` three |
@@ -104,13 +105,15 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | field | |
 |---|---|
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
+| `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
 | `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
+| `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
-| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
+| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 
 `train.front`, `.middle` and `.back` are each `(way, lo, hi, climb) => picture`, as `facing` of voxel.js makes them, and as long as the meadow's
 (`CAR`). A coach going into a tunnel shows only between `lo` and `hi` pixels along it.
@@ -159,6 +162,7 @@ biome's map.
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
+| `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
 | `cabin: null` or `{panes, room, desk, plates, wipers}` | the cab you sit in |
 
 What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
@@ -237,7 +241,8 @@ What a ground may set on `s`:
 | | |
 |---|---|
 | `s.lay(name, x, y)` | a tile of the floor, painted once |
-| `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker. It must stay a function, as the snow asks it too |
+| `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker, see `s.outskirts`. It must stay a function, as the snow asks it too |
+| `s.outskirts` | the colour that darkens what's round the city, backdrop and all. Left out: `rgba(21,17,29,.42)`. A biome whose ground is pale dims less, or it turns to mud |
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |
@@ -323,6 +328,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
+| `thunder` | whether lightning flashes in a storm also where `weather` shows something else for one, as in a sandstorm. Where the storm is a storm, it always does |
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |

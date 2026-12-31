@@ -35,6 +35,26 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
     "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
     "tropic": "#3c6145 #517e54 #689861 #84b16f #a4c981 #cae19f",
+    # The desert's own, chosen by what a thing is: the ground is pale and quiet, lanes and bridges are one warm earth family, small buildings and walls
+    # are dull mud, and only the offices are bright: gold, turquoise, white, rose and cobalt.
+    "dzground": "#a68b6c #b99e7c #ccb18d #ddc29c #e5cfac #edddbd",
+    "dzway": "#4a3226 #654536 #825b46 #9e7258 #ba8c6c #d0a987",
+    "dzmud": "#33241f #49352c #604739 #775a47 #8d6f59 #a5866d",
+    "dzsage": "#5d5c3e #77764f #918f60 #aaa672 #bcb783 #cfca97",   # a garden
+    "dzgold": "#4d220c #7e3b0c #b4610f #e28f17 #ffbd2e #ffe37c",
+    "dzsand": "#76544c #a27a65 #c8a07c #dfc092 #edd4a6 #f9e8c0",
+    "dzclay": "#280d1c #461624 #681f29 #8c2d2a #ae4430 #d0663e",   # mud brick
+    "dzrose": "#3a1036 #611c48 #8d2c58 #b84468 #dd687c #f49894",   # rose plaster
+    "dzlime": "#585670 #8a8698 #bcb6ba #e4ded6 #f8f4ea #ffffff",   # lime plaster
+    "dztile": "#0c2c40 #0f4b5b #14706f #1f9688 #43bea3 #8fe3c4",   # glazed turquoise
+    "dzblue": "#121338 #1b2156 #253479 #324d9e #4a72bf #73a0da",   # cobalt
+    "dzwood": "#1d0f12 #33191a #4e2a1f #6d4026 #8e5a31 #ad7a45",
+    "dzbrass": "#3c2110 #654013 #8f641a #bb8f26 #e3bb44 #fbe58a",
+    "dzleaf": "#0e2624 #153a32 #20563a #317a3c #529a40 #92bf4e",
+    "dzred": "#3b0f20 #651a2b #8f2633 #bb3b3b #da5c48 #f08b66",
+    "dzsoil": "#2c2c1e #444028 #5e5532 #766b3e #8d824c #a5995e",    # watered ground
+    "dzsun": "#5a2414 #8c3d13 #c06216 #e68a22 #f8b23c #ffd873",    # saffron
+    "dzink": "#141232 #221e4e #332e70 #474295 #625fb8 #8a8bd6",    # indigo
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
 TOP, LEFT, RIGHT = 0, 1, 2

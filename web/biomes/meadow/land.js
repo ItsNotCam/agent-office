@@ -12,7 +12,7 @@ const pick = (deep, tint, i, v, b, crop, face) => face ? BARE + +(face > 1 + b) 
 export const towns = {across: 34, down: 26, gap: 0, level: [8, 60], plan: null};
 export const land = {shape: null, shore: false, lift: 5, sunk: 8, cut: true, river: true, fields: true, bores: null, bare: null, tree: r => r() < .75 ? 'tree' : 'bush'};
 export const paint = {
-  inks: INKS, pick, quick: 0,
+  inks: INKS, pick, quick: 0, lights: null,
   coarse: (deep, tint) => deep > 0 ? WET + 1 : GREEN + Math.max(0, Math.min(3, Math.floor(tint + .5))),
   grass: GRASS, water: WATER, crops: CROPS,
   // Paving stones, paler ones, curb, road and the line on it: asleep, and awake.

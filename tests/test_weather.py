@@ -180,6 +180,37 @@ drawn.length = 0;
 await until('the sky over a city drawn by the biome', moving);
 """
 
+DRY = """
+const {biome, pick: land} = await import('/biomes.js'), {pick, drift: move, glow, kinds, now} = await import('/weather.js');
+const say = m => bad.add(m), scene = {bounds: [0, 0, 900, 600], part: [0, 0, 900, 600]};
+localStorage.clear(), sessionStorage.clear();
+// How often the sky lights up in a minute of this kind.
+const flashes = kind => {
+  let lit = 0;
+  const sky = new Proxy({fillRect: () => lit++}, {get: (o, k) => o[k] ?? (() => ({})), set: () => true});
+  pick(kind);
+  for (let n = 0; n < 120; n++) move(.5, scene), glow(sky, [0, 0, 1, 1], 1);
+  return lit;
+};
+land('meadow');
+if (!flashes('storm') || flashes('fog')) say("the meadow's lightning has changed");
+land('desert');
+if (kinds().some(([k]) => k === 'real')) say('the desert offers the real weather');
+for (const [kind, name] of kinds().filter(([k]) => k !== 'random')) {
+  const lit = flashes(kind);
+  if (now.rain || now.snow || now.cloud) say(`${name} brings ${JSON.stringify(now)} over the desert`);
+  if (!!lit !== (kind === 'storm')) say(`${name} has ${lit} flashes`);
+}
+// On the map its sand ends where the land does, and in a city, where there's no such edge, it covers the view.
+for (const [site, outside] of [[{}, false], [undefined, true]]) {
+  const c = Object.assign(document.createElement('canvas'), {width: 1200, height: 900}).getContext('2d', {willReadFrequently: true});
+  biome('desert').air.draw(c, [0, 0, 1200, 900], 2, 1, {fog: 1, asked: 'storm'}, {site, part: [0, 0, 1200, 900], bounds: [100, 100, 1100, 800]});
+  const solid = (x, y) => c.getImageData(x, y, 1, 1).data[3] > 60;
+  if ([[10, 10], [1190, 450], [600, 890]].some(([x, y]) => solid(x, y) !== outside)) say(`past the land's edge the storm is ${outside ? 'missing from a city' : 'still there'}`);
+  if (!solid(600, 450)) say('there is no storm in the middle');
+}
+"""
+
 
 @unittest.skipUnless(test_labels.CHROME, "needs Chrome or Chromium")
 class WeatherTest(unittest.TestCase):
@@ -190,6 +221,9 @@ class WeatherTest(unittest.TestCase):
 
     def test_real_time_weather_is_what_open_meteo_says(self):
         self.check(REAL)
+
+    def test_the_desert_never_rains_and_its_storm_is_a_dry_one(self):
+        self.check(DRY)
 
     def test_an_answer_is_kept_and_a_bad_place_is_not_asked_about(self):
         asked = []
