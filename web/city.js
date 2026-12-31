@@ -82,7 +82,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
   for (const b of blocks) {
     const [x, y] = plot(b.i, b.j), {style} = b;
     let z = 1;
-    for (const [name, tall, k, dark] of storeys(style, b.floors, b.i + b.j)) {
+    for (const [name, tall, k, dark] of storeys(style, b.floors, Math.round(b.i + b.j))) {
       Object.assign(stand(name, x, y, z), {group: b.group, order: x + y + 3 + k * .001, dark});
       z += tall;
     }

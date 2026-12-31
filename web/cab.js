@@ -238,18 +238,20 @@ function matrix({eye, go, side, up}, wide, high) {
   return new Float32Array([row[0][0], row[1][0], go[0] * p, go[0], row[0][1], row[1][1], go[1] * p, go[1], row[0][2], row[1][2], go[2] * p, go[2], dot(side) / wide, dot(up) / high, dot(go) * p - q, dot(go)]);
 }
 
+// How foggy it is, from 0 to 1, and whether that's gloomy: what the weather says, unless the biome knows better. And `more`, for its own shaders.
+const murky = key => ({thick: weather.fog, gloomy: weather.gloomy, more: 0, ...biome(key).train.murk?.(weather)});
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, out = outside(), high = Math.tan(VIEW / 2), wide = high * W / H;
   aim(dt);
   const inner = flying() ? fly(s, dt) : look(s, dt), eye = out && !flying() ? chase(s, dt, inner) : inner, view = matrix(eye, wide, high), cab = !out && !flying();
-  const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
+  const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((murky(on.land.biome).gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
   const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
-  const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
-  const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, gale = calm() ? 0 : feel.gale?.(weather) ?? 0;
+  const thick = on.thick = feel.murk ? on.thick + (murky(on.land.biome).thick - on.thick) * Math.min(1, dt / 2) : weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
+  const more = on.more += (murky(on.land.biome).more - on.more) * Math.min(1, dt / 2), haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0, gale = calm() ? 0 : feel.gale?.(weather) ?? 0;
   const glass = cab ? card.cabin.glass(tint, deep) : [0, 0, 0, 0], use = ({p, at}) => {
     gl.useProgram(p);
     gl.uniform3fv(at('u_eye'), eye.eye), gl.uniform3fv(at('u_ahead'), p === card.sky.p ? eye.go : eye.ahead), gl.uniform3fv(at('u_tint'), tint), gl.uniform3fv(at('u_sky'), sky), gl.uniform3fv(at('u_high'), top);
-    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_gale'), gale), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
+    gl.uniform4f(at('u_on'), lamps, Math.max(lamps * .75, deep * .8), depth(), s.clock % 3600), gl.uniform1f(at('u_fog'), haze), gl.uniform1f(at('u_more'), more), gl.uniform1f(at('u_gale'), gale), gl.uniform4fv(at('u_glass'), glass), gl.uniformMatrix4fv(at('u_view'), false, view);
     return at;
   };
   const show = (o, from = 0) => { gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.many, gl.UNSIGNED_INT, from * 4); };
@@ -460,7 +462,7 @@ export function board(n, now, names) {
   try { card = setUp(canvas, now()?.site?.land.biome); } catch (e) { console.error(e); }
   if (!card) return false;
   box.prepend(canvas);
-  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +weather.gloomy, last: performance.now(), stop: new AbortController()};
+  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +murky(now().site.land.biome).gloomy, thick: murky(now().site.land.biome).thick, more: murky(now().site.land.biome).more, last: performance.now(), stop: new AbortController()};
   box.hidden = false, box.classList.toggle('flying', flying()), box.setAttribute('aria-label', `View from the ${ride()}`);
   const {signal} = on.stop, mine = on, watch = new ResizeObserver(() => { mine.area = null; });
   watch.observe(box), signal.addEventListener('abort', () => watch.disconnect());

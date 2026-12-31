@@ -80,7 +80,8 @@ import {build} from '/city.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
 import {ready} from '/scene.js';
-await ready;
+let read = false;
+for (ready.then(() => read = true); !read;) await fetch('/wait');  // reading the sheet of pictures takes longer than the browser's clock would run
 const bad = new Set(), say = m => bad.add(m), kit = biome('archipelago').city, usual = kit.ground;
 const chats = [...Array(40).keys()].map(k => ({id: `c${k}`, title: `${k}`, state: 'working', from: null, agents: []}));
 for (const count of [0, 1, 2, 5, 12, 40]) {

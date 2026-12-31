@@ -160,7 +160,7 @@ export function coarse(deep, tint) {
 }
 
 
-export const towns = {across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
+export const towns = {...meadow.towns, across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
 export const land = {
   ...meadow.land, shape: lie, lift: 9, sunk: 22, cut: false, river: true, fields: false,
   tree: r => { const k = r(); return k < .3 ? `dz-palm-${Math.floor(k * 10)}` : k < .38 ? 'dz-acacia-1' : null; },  // a few, and often none

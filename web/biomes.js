@@ -2,11 +2,12 @@
 // A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
 import archipelago from './biomes/archipelago/index.js';
 import desert from './biomes/desert/index.js';
+import atlantis from './biomes/atlantis/index.js';
 import meadow from './biomes/meadow/index.js';
 import moon from './biomes/moon/index.js';
 import {dots} from './icons.js';
 
-const ALL = [meadow, archipelago, desert, moon];
+const ALL = [meadow, archipelago, desert, atlantis, moon];
 export const BIOMES = ALL.map(b => [b.key, b.name]);
 export const biome = key => ALL.find(b => b.key === key) ?? meadow;
 export const picked = () => biome(localStorage.getItem('biome')).key;

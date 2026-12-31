@@ -379,7 +379,8 @@ export class Scene {
       if (this.glow.has(t.group) && !edged.has(t.group)) edged.add(t.group), this.edge(t.group, all.filter(o => o.group === t.group), this.glow.get(t.group));
       if (this.glow.has(t.rim) && !edged.has(t.rim)) edged.add(t.rim), this.rim(all.filter(o => o.rim === t.rim), this.glow.get(t.rim));
       if (t.moves) c.globalAlpha = t.fade;
-      if (hour && !t.bright) this.lighted(hour, t);  // what's `bright` looks the same at night
+      if (t.draw) t.draw(c, this, hour);  // it paints itself, such as light over all of the picture, for which figures side by side would take far too long
+      else if (hour && !t.bright) this.lighted(hour, t);  // what's `bright` looks the same at night
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
@@ -416,7 +417,7 @@ export class Scene {
       } else {
         const [x, y] = px(l.x, l.y, l.z ?? 0);
         for (const [r, alpha] of [[l.r, .05], [l.r * .66, .07], [l.r * .36, .1]]) {
-          c.fillStyle = `rgba(255,178,84,${alpha})`;
+          c.fillStyle = `rgba(${l.ink ?? '255,178,84'},${alpha})`;
           for (let v = -r; v < r; v += 2) {  // two-pixel rows keep the edge as chunky as the art
             const half = Math.round(Math.sqrt(Math.max(0, r * r - v * v)) * (l.flat ? 2 : 1) / 2) * 2;
             c.fillRect(Math.round(this.left + x) - half, Math.round(this.top + y + v * (l.flat ? .5 : 1)), half * 2, l.flat ? 1 : 2);

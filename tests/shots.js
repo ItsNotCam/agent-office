@@ -14,7 +14,7 @@ localStorage.clear(), localStorage.setItem('biome', BIOME);
 const {sheet, ready} = await import('/scene.js');
 await ready;
 const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js', '/weather.js', '/biomes.js'].map(m => import(m)));
-const {tint, draw} = biome(BIOME).air;
+const {tint, draw, glow} = biome(BIOME).air;
 const tidy = async () => { await rest(0), window.gc?.(); };  // drops old pictures at once, which else pile up
 const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}), await tidy(); };
 const wanted = name => !ONLY || ONLY.some(o => name.includes(o) || o.startsWith(name));
@@ -22,7 +22,8 @@ const wanted = name => !ONLY || ONLY.some(o => name.includes(o) || o.startsWith(
 function airy(s, part, times) {
   const {canvas} = s, over = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), c = over.getContext('2d'), [x, y] = part.map(v => v * times), veil = s.hour && (s.site ? daylight.now : s.hour).veil;
   c.translate(-x, -y), c.imageSmoothingEnabled = false, c.save(), draw(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s), c.restore();
-  if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, canvas.width, canvas.height);
+  if (veil) c.globalCompositeOperation = 'source-atop', c.fillStyle = veil, c.fillRect(x, y, canvas.width, canvas.height), c.globalCompositeOperation = 'source-over';
+  glow?.(c, [x, y, x + canvas.width, y + canvas.height], Math.max(1.4, times), s.clock, weather.now, s);
   const both = Object.assign(document.createElement('canvas'), {width: canvas.width, height: canvas.height}), k = both.getContext('2d');
   k.drawImage(canvas, 0, 0), k.drawImage(over, 0, 0);
   return both;

@@ -16,7 +16,7 @@ const blank = (width, height) => Object.assign(document.createElement('canvas'),
 
 // ---------- the light ----------
 
-// What each amount of red, green and blue is multiplied by, from night to day in even steps.
+// What each amount of red, green and blue is multiplied by, from night to day in even steps, unless the biome has `hours` of its own.
 const NIGHT = [.30, .45, .80], DAY = [1, 1, 1];
 const HUES = {dusk: [NIGHT, [.56, .43, .70], [.92, .58, .56], [1, .82, .62], DAY], dawn: [NIGHT, [.50, .50, .76], [.92, .72, .78], [1, .90, .86], DAY]};
 let kind = 'real';
@@ -101,7 +101,7 @@ function windows(name, all, w) {
 // Only what gives light in a picture, or null.
 function lights(key, all, w) {
   const only = ink => { const out = all.map(ink); return out.some(Boolean) ? out : null; };
-  if (typeof key !== 'string') return only(v => SHINE.has(v) ? v : 0);
+  if (typeof key !== 'string') return only(v => SHINE.has((v | 0xff000000) >>> 0) ? v : 0);  // however see-through it is
   if (looks.low[key]?.windows) return windows(key, all, w);
   const [, style, over = '', look, turn = ''] = key.match(FLOOR) ?? [];
   if (look) {  // its windows are what's different with everyone out
@@ -270,6 +270,7 @@ function lampsOf({left, top, site: {biome: key, all: cities, rail, land}}) {
 const coat = document.createElement('canvas');
 export const hour = {
   stamp: '',  // changes with the light, and is empty by day
+  get light() { return state; },  // for a mover that paints itself, see scene.js
   // A new drawing begins.
   turn() {
     if (!behind) want = {stamp: hour.stamp, inks};

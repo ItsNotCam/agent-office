@@ -8,7 +8,7 @@ const HEAD = `#version 300 es
 precision highp float;
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
-uniform float u_fog;  // how thick the haze is
+uniform float u_fog, u_more;  // how thick the haze is, and how much there is of what only this biome knows, see murk in meadow/train.js
 uniform float u_gale;  // how hard a gale blows, from 0 to 1, in a biome that has them: see gale in its train.js
 uniform vec4 u_glass;  // how the window you look through colours all behind it, see Cabin.glass()
 `;
@@ -185,10 +185,10 @@ void main() {
     if (v > .17 && v < .225) c = v < .185 ? vec3(.36, .37, .42) : vec3(.667, .69, .753);
   } else if (kind == 5) {
     vec2 s = v_uv * 16.;
-    float row = floor(s.y / 3.), brick = s.x + mod(row, 2.) * 3.;
-    bool joint = mod(s.y, 3.) < .7 || mod(brick, 6.) < .7;
     open = v_data.x;
-    c = joint ? vec3(.22, .205, .2) : mix(vec3(.35, .325, .3), vec3(.42, .39, .355), hash(vec2(floor(brick / 6.), row)));
+    ${look.bore ?? `float row = floor(s.y / 3.), brick = s.x + mod(row, 2.) * 3.;
+    bool joint = mod(s.y, 3.) < .7 || mod(brick, 6.) < .7;
+    c = joint ? vec3(.22, .205, .2) : mix(vec3(.35, .325, .3), vec3(.42, .39, .355), hash(vec2(floor(brick / 6.), row)));`}
     vec2 lamp = vec2(mod(v_uv.x, 1.6) - .8, v_data.y - .5);
     float warm = exp(-dot(lamp, lamp) * 5.);
     c = lit(c, v_at, open) + c * vec3(1.5, 1.05, .55) * warm;

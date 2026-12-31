@@ -14,7 +14,7 @@ const KIND = {PLAIN: 0, DESK: 1, GLASS: 2};
 // The openings that light comes in by: the windscreen, and at each side from FRONT to BACK, with a post between two windows.
 const SILL = -.3, TOP = .46, WALL = .95, FRONT = .93, BACK = -1.3, POST = [-.2, -.08], NOSE = 1.16;
 
-const SHADERS = [`#version 300 es
+const shaders = play => [`#version 300 es
 precision highp float;
 layout(location = 0) in vec3 a_at;
 layout(location = 1) in vec3 a_out;
@@ -39,6 +39,7 @@ uniform vec4 u_light;  // how bright the sun is, the lamps in here, the lamps of
 out vec4 o;
 ${DITHER}
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+${play ? `uniform float u_time;\n${play}` : ''}
 // Whether the sun gets to this spot through a window.
 float sunny(vec3 p, vec3 n) {
   float up = dot(n, u_sun);
@@ -71,7 +72,7 @@ void main() {
   float open = smoothstep(-1.25, .05, v_at.z) * .55 + .45, sky = .42 + .34 * max(n.z, 0.) - .2 * max(-n.z, 0.) + .24 * abs(n.y) + .16 * max(n.x, 0.);
   sky *= open * (.72 + .28 * smoothstep(-1.5, .9, v_at.x));
   sky = floor(sky * 14. + b * .9) / 14.;
-  vec3 day = u_tint * sky * 1.25 * u_light.w, sun = vec3(1., .93, .78) * step(.12, sunny(v_at, n) + (b - .5) * .1) * u_light.x * .62;
+  vec3 day = u_tint * sky * 1.25 * u_light.w, sun = ${play ? 'u_tint * play(v_at, n) * u_light.x' : 'vec3(1., .93, .78) * step(.12, sunny(v_at, n) + (b - .5) * .1) * u_light.x * .62'};
   // One small lamp in the roof, the glow of the instruments, and the lamps of a tunnel as they go by.
   vec3 to = vec3(-.35, 0, .52) - v_at;
   float lamp = u_light.y * (.35 + .65 * max(0., dot(n, normalize(to)))) / (1. + dot(to, to) * 1.6);
@@ -132,13 +133,14 @@ const LIP = [.92, -.285], FOOT = [.83, -.49], HALF = .93, PW = 600, PH = 76;
 const lean = Math.hypot(LIP[0] - FOOT[0], LIP[1] - FOOT[1]), OUT = [-(LIP[1] - FOOT[1]) / lean, 0, (LIP[0] - FOOT[0]) / lean];
 const onDesk = (x, y, off = 0) => { const t = y / PH; return [LIP[0] + (FOOT[0] - LIP[0]) * t + OUT[0] * off, (x / PW * 2 - 1) * HALF, LIP[1] + (FOOT[1] - LIP[1]) * t + OUT[2] * off]; };
 
-// The desk: a shelf under the windscreen that's so `deep`, the front with the instruments, and a rounded edge over your knees.
-function table(s, deep, half = HALF) {
-  s.side([[LIP[0], -HALF, LIP[1]], [LIP[0], HALF, LIP[1]], [deep, half, LIP[1] - .085 * (deep - LIP[0]) / .44], [deep, -half, LIP[1] - .085 * (deep - LIP[0]) / .44]], DEEP, {to: [1, 0, 2]});
+// The desk: a shelf under the windscreen that's so `deep`, the front with the instruments, and a rounded edge over your knees. Last come the
+// colours of the shelf and of the edges.
+function table(s, deep, half = HALF, [shelf, edge] = [DEEP, PALE]) {
+  s.side([[LIP[0], -HALF, LIP[1]], [LIP[0], HALF, LIP[1]], [deep, half, LIP[1] - .085 * (deep - LIP[0]) / .44], [deep, -half, LIP[1] - .085 * (deep - LIP[0]) / .44]], shelf, {to: [1, 0, 2]});
   s.side([onDesk(0, PH), onDesk(PW, PH), onDesk(PW, 0), onDesk(0, 0)], STEEL, {to: [0, 0, 1], kind: KIND.DESK});
-  s.block([[.7, -HALF, -.62], [.7, HALF, -.62], [.84, HALF, -.62], [.84, -HALF, -.62]], [[.72, -HALF, -.545], [.72, HALF, -.545], [.84, HALF, -.488], [.84, -HALF, -.488]], PALE);
-  s.side([[.86, -HALF, -1.45], [.86, HALF, -1.45], [.78, HALF, -.6], [.78, -HALF, -.6]], DEEP);
-  s.block([[.9, -HALF, -.31], [.9, HALF, -.31], [.955, HALF, -.31], [.955, -HALF, -.31]], [[.905, -HALF, -.272], [.905, HALF, -.272], [.95, HALF, -.272], [.95, -HALF, -.272]], PALE);
+  s.block([[.7, -HALF, -.62], [.7, HALF, -.62], [.84, HALF, -.62], [.84, -HALF, -.62]], [[.72, -HALF, -.545], [.72, HALF, -.545], [.84, HALF, -.488], [.84, -HALF, -.488]], edge);
+  s.side([[.86, -HALF, -1.45], [.86, HALF, -1.45], [.78, HALF, -.6], [.78, -HALF, -.6]], shelf);
+  s.block([[.9, -HALF, -.31], [.9, HALF, -.31], [.955, HALF, -.31], [.955, -HALF, -.31]], [[.905, -HALF, -.272], [.905, HALF, -.272], [.95, HALF, -.272], [.95, -HALF, -.272]], edge);
 }
 // On the shelf: the radio with its handset, a mug, and papers under a clip.
 function things(s) {
@@ -212,7 +214,7 @@ function extinguisher(s) {
 // A biome's own room round the same desk, see train.js. It's handed what's in the other two, to take what it likes of.
 function furnished(own, hung) {
   const s = new Shape(true), [deep, half] = own.desk ?? [1.16, .8], openings = {SILL, TOP, BACK, POST};
-  table(s, deep, half), own.room(s, {...openings, hung, things: () => things(s), extinguisher: () => extinguisher(s), capsule: () => capsule.room(s, openings)});
+  table(s, deep, half, own.edges), own.room(s, {...openings, hung, things: () => things(s), extinguisher: () => extinguisher(s), capsule: () => capsule.room(s, openings)});
   return s.sort();
 }
 // The housings that the instruments sit in stand out from the desk. A narrow window has them closer together, and does without.
@@ -295,8 +297,8 @@ function mark(c, [a, b], x, y, r, ink) { c.fillStyle = '#0f0d16', c.fillRect(x +
 export class Cabin {
   constructor(gl, program, load) {
     const put = s => load(gl, new Float32Array(s.v), new Uint32Array(s.i), SIZES);
-    Object.assign(this, {gl, program: program(gl, SHADERS), cabs: [{room: put(room()), stripes: put(glass([[[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]]]))}, {room: put(hanging()), stripes: put(glass(capsule.panes()))}], hoods: put(hoods()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
-    this.put = put, this.own = [], this.custom = null;
+    Object.assign(this, {gl, program: program(gl, shaders()), cabs: [{room: put(room()), stripes: put(glass([[[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]]]))}, {room: put(hanging()), stripes: put(glass(capsule.panes()))}], hoods: put(hoods()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
+    this.put = put, this.own = [], this.custom = this.given = null, this.shaded = play => program(gl, shaders(play));
     this.canvas = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), this.c = this.canvas.getContext('2d', {willReadFrequently: true});
     for (const [t, kind] of [[this.page, gl.RGBA8], [this.shine, gl.R8]]) {
       gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, kind, PW, PH);
@@ -306,10 +308,13 @@ export class Cabin {
   // Has the cab of another biome's train from now on: `own` as its train.js has it, or nothing for the usual ones. It's built when first sat in.
   fit(own) {
     for (const cab of this.own) cab?.room.free(), cab?.stripes.free();
-    this.own = [], this.custom = own ?? null, this.shown = this.base = this.map = null;
+    if ((own?.play ?? null) !== (this.given?.play ?? null)) this.gl.deleteProgram(this.program.p), this.program = this.shaded(own?.play);
+    this.own = [], this.custom = this.given = own ?? null, this.shown = this.base = this.map = null;
   }
   // Draws it all. `on` is the ride, `eye` where it is and `view(eyes)` how that looks from a spot in here. `slim` is for a narrow window.
   draw(s, on, eye, dt, view, {tint, lamps, deep, slim}) {
+    const kind = this.given?.kinds?.[s.site.type] ?? this.given;
+    if (kind !== this.custom) { for (const cab of this.own) cab?.room.free(), cab?.stripes.free(); this.own = [], this.custom = kind, this.shown = this.base = null; }
     const {gl} = this, {p, at} = this.program, still = calm(), leg = s.trains.leg(eye.n), wipers = this.custom?.wipers ?? true, wet = wipers && Math.max(weather.rain, weather.snow) > .05, push = Math.max(-1, Math.min(1, on.push)), dug = eye.dug > 0;
     this.press += ((leg.stopped ? .85 : Math.max(.12, -push * .8)) - this.press) * Math.min(1, dt * 5);
     this.wipe = wet && !still ? this.wipe + dt * (weather.rain > .6 ? 3.6 : 2.4) : 0;
@@ -318,7 +323,7 @@ export class Cabin {
     const sway = still ? 0 : Math.sin(eye.d * 8.5) * .0022 * Math.min(1, on.pace), head = [.07 * Math.cos(on.yaw) - .07, .13 * Math.sin(on.yaw) - on.lean * .25, sway];
     const way = eye.way, sun = [-.55, .62, .42], l = Math.hypot(...sun), [c, w] = [Math.cos(way), Math.sin(way)];
     gl.useProgram(p), gl.uniformMatrix4fv(at('u_view'), false, view(head));
-    gl.uniform3fv(at('u_tint'), tint), gl.uniform3f(at('u_sun'), (sun[0] * c + sun[1] * w) / l, (sun[1] * c - sun[0] * w) / l, sun[2] / l);
+    gl.uniform1f(at('u_time'), s.clock % 3600), gl.uniform3fv(at('u_tint'), tint), gl.uniform3f(at('u_sun'), (sun[0] * c + sun[1] * w) / l, (sun[1] * c - sun[0] * w) / l, sun[2] / l);
     this.sun += (!dug - this.sun) * Math.min(1, dt * 7);  // none gets into a tunnel
     const night = Math.max(lamps, deep), pass = dug ? Math.exp(-(((eye.dug % 1.6) - .8) ** 2) * 9) : 0;
     gl.uniform4f(at('u_light'), this.sun * (1 - lamps * .8) * Math.max(0, 1 - weather.cloud * 1.15) * (1 - weather.fog), .25 + night * .75, pass, 1 - deep * .85);

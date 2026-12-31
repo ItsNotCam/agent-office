@@ -8,6 +8,9 @@
 //                 slots(rows)         where a building may stand. More rows must give more room
 //                 size(cells, tall)   how large the city is with buildings there, in pixels. The smallest plan wins
 //                 out(p)              how far a block is from the data center, which decides between plans of one size
+//                 beside: null        or p => the four blocks next to p, the best one first, for a building that's joined onto the one there
+//                 keeps: null         a building that has a place keeps it. Or p => whether it may, for a biome whose places are others than they were
+//                 frame: null         the grid is as large as the buildings need. Or cells => [first, last] row and column of it
 //   ground(s, plan)   lays everything that isn't a chat's building: the ground, what stands there and what moves. Here it's
 //                     streets.js with one thing said: the greens with ponds keep the dice they've always had, so they
 //                     come up where they did. docs/BIOMES.md says what `s` and `plan` are and what it returns.
@@ -29,6 +32,7 @@ const plots = {
     return Math.max(((Math.max(...u) - Math.min(...u) + 2) * COLUMN) / SHAPE[tall ? 'tall' : 'wide'], (Math.max(...v) - Math.min(...v) + 3) * ROW);
   },
   out: p => Math.hypot(across(p) * COLUMN, down(p) * ROW),
+  beside: null, frame: null, keeps: null,
 };
 
 export default {

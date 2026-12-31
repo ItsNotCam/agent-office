@@ -186,7 +186,7 @@ export function build(canvas, cities, again, ver) {
 
 // One city's houses, its own data center and its trees. Its cars are added to `drives`.
 function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
-  const {city: {center}, map: {autos}} = biome(kind), group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
+  const {city: {center}, map: {autos, glow}} = biome(kind), group = `town:${key}`, r = rng(`${key} cars`), ground = high(c.x, c.y), awake = states.filter(q => q !== 'dormant').length;
   const stand = (name, x, y, z, more) => Object.assign(s.put(name, x, y, {solid: false, z}), {group, ...more});
   let peak = Infinity;  // the highest spot of all its houses, down from tile 0, 0
   c.used.forEach((q, m) => {
@@ -203,7 +203,7 @@ function town(s, c, {key, states, run}, {high, biome: kind}, drives) {
   peak = Math.min(peak, (hx + hy) * 8 - hz);
 
   for (const [name, x, y] of c.trees) stand(name, x - .5, y - .5, high(x, y));
-  if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10});
+  if (awake) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: c.x, y: c.y, z: ground, r: 8 + c.ext * 10, ink: glow});
   for (let n = 0; c.drives.length && autos.length && n < Math.min(9, awake && 1 + awake); n++) drives.push({line: c.drives[n % c.drives.length], art: autos[Math.floor(r() * autos.length)], pace: .8 + r() * .5, from: r() * 60});
   return {hut, sign: [c.x, c.y, (c.x + c.y) * 8 - peak + 8]};
 }
@@ -249,7 +249,7 @@ function* works(map) {
   const spot = running(rail, track, platforms, holes);
   if (hung) yield* overhead(rail, land, still, spot, kit(key, type));
   for (const f of still) f.stays = !f.bare;  // so snow can lie on it
-  still.push(...own.still?.(land, figure, all, spot, hub(dc)) ?? []);  // which says itself what snow can lie on
+  still.push(...own.still?.(land, figure, all, spot, hub(dc), rail.stops) ?? []);  // which says itself what snow can lie on
   return {still, platforms, holes, flight: yield* plan(map, yield* scatter(land, undefined, true), (up ?? 0) / 16)};
 }
 // The beam that trains hang from, a tile at a time, and the pylons that hold it.
@@ -291,7 +291,7 @@ export function running(rail, track, platforms, holes) {
 // Returns what gives everything on the tracks and the streets as it is right now.
 function moving(s, map, drives) {
   const {rail, hung, type, land} = map, {high, track} = land, {stops, long} = rail, {still, platforms, holes} = map.works, {train, up} = kit(map.biome, type), own = biome(map.biome).map;
-  for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26});
+  for (const {x, y, z} of platforms) s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, z, r: 26, ink: own.glow});
 
   // A coach at `d` along the line, as part of train `n`. One that hangs has a shadow on the ground, and that's where its light falls too.
   const spot = running(rail, track, platforms, holes);

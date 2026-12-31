@@ -61,6 +61,33 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "solar": "#0b1030 #141d52 #1f2f7d #2f4aa8 #5577cf #9cb9f0",
     "dust": "#1a1826 #383548 #57546a #7a788b #a5a3b2 #d6d4dc",
     "frost": "#17324a #265676 #3f8bad #76c2d8 #b4e6ef #f2ffff",
+    # under the sea: the towers' stone, iron, brass, old marble and copper gone green, what grows there, and the lights
+    "deco": "#0e1d24 #18313a #274b54 #3b6a71 #5a8f91 #94c4ba",
+    "iron": "#081318 #0f2027 #183038 #24454d #376169 #5b8c8e",
+    "brass": "#2a1a14 #503219 #7f5421 #b57f2f #e2b04e #ffe295",
+    "marble": "#22383d #3a5759 #5b7f7a #88a99d #b9cfbe #e7f1dc",
+    "verdi": "#0c2a2b #154543 #22685f #37907e #67b99d #aee3c4",
+    "wine": "#1d1118 #371b25 #592c35 #7f4346 #a5645c #cb9585",
+    "silt": "#0c2427 #143639 #1f4e4d #326b66 #56908a #8dbfae",
+    "kelp": "#06201c #0b322a #14503a #24704a #4a9a56 #8cc86a",
+    "coral": "#2a1220 #5a1f38 #963650 #d25a5e #f29068 #ffc890",
+    "tide": "#0c2c31 #174f53 #27817d #4dbdae #97ead2 #e2fff2",
+    "lamp": "#231d1c #4a3420 #a06a28 #f0b04a #ffd884 #fff2c4",
+    "neon": "#3a0f1a #7c1c28 #c92f34 #ff5442 #ff8d68 #ffd0b0",
+    "cyan": "#0b3340 #14677a #22a9b4 #5fe9e0 #a9fbf0 #f0fffb",
+    # and what tells its parts apart: towers of light, warm stone, small buildings of dull slate, plain dark stages, tunnels of pale glass, and ruins no lighter than the mud
+    "lime": "#4a3d33 #6f5c49 #9a8262 #c4aa80 #e2cd9f #f8ebcb",
+    "bronze": "#2c1912 #522f1c #7f4e2a #ab7039 #d09a55 #f0c888",
+    "jade": "#2a4a42 #48746a #6d9e8c #98c5ab #c2e2c6 #e6f7e2",
+    "claret": "#34141b #5e222c #8f353c #b9504e #d97f6e #f3b89f",
+    "rose": "#45292d #6e464a #9b6c6a #c69890 #e4c2b2 #f8e6d8",
+    "chalk": "#3d474a #667374 #929d98 #bcc5ba #dce2d3 #f6f7ea",
+    "gun": "#17161c #2a282f #433f47 #625c63 #857e82 #b0a9a8",
+    "slate": "#111c24 #1b2a34 #2a3c47 #3c515b #546b74 #7a9198",
+    "deck": "#0e171e #162129 #202e37 #2c3c46 #3d505a #8fb4b8",
+    "ruin": "#0b2029 #102c36 #193b44 #254c54 #356066 #4b7779",
+    "moor": "#0d1f1f #142f2c #1f443c #2f5c4c #48785e #6b9a76",
+    "violet": "#261a48 #4a2f8c #7f55dc #b085ff #d6bfff #f6efff",
 }
 PAL = {k: [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()] for k, v in RAMPS.items()}
 TOP, LEFT, RIGHT = 0, 1, 2

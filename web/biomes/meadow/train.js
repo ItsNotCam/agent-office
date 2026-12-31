@@ -47,6 +47,12 @@
 //            (.5 unless said; further, to leave the inside of a tube dry)
 //   gale     null, or `now => 0…1`: how hard it blows. The shaders get it as `u_gale`, and `falls` may then give a list, each with a `blow` and `slant`
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
+//   bore     null: tunnels are lined with brick. Or GLSL that sets `c` for the lining: at hand are `s` (how far in and how far round, in sixteenths of a
+//            tile), `v_uv` (the same in tiles), `v_data.y` (how high up it is), `v_at`, `open` (1 at the mouth, 0 deep inside) and noise3(). The lamps
+//            along it are put on after it
+//   murk     null: it's as foggy and as gloomy as the weather says. Or `({asked, …weather.now}) => ({thick, gloomy, more})`, from 0 to 1 and whether, for
+//            a biome whose air.weather makes something else of fog and clouds. `more` is from -1 to 1, and only for its own snippets, as `u_more`: how
+//            much there is of something else, such as jellyfish. All of it comes and goes slowly
 //   plants   sprite name → {size, what, reach: [aside, up], shadow: [wide, high]}: that sprite isn't drawn flat but as something round, `what`
 //            telling `plant` which. `size` is how large it is, `reach` how far it gets for that size, and `shadow` what it throws. The name
 //            needn't be a sprite of the sheet
@@ -80,8 +86,12 @@
 //               has side(), block(), box() and tube(). SILL, TOP, BACK and POST are where the windows at the sides are, which the sun comes in
 //               by: walls that are nearer than .985 to the side cover what shows of them, such as round a porthole. things() puts the radio
 //               and the mug on the shelf, extinguisher() the red one, and capsule() builds the steel tube of capsule.js,
+//             play: GLSL `float play(vec3 p, vec3 n) {…}`, or nothing: what falls on a spot `p` in the cab that faces `n`, at `u_time`, in place of the
+//               sun, such as light that ripples,
+//             kinds: {type of train: a cabin like this one, without `play`} for types that have another one,
 //             desk: [how far ahead the shelf under the windscreen reaches, and half as wide as there], [1.16, .8] unless said,
-//             plates: the desk's colours, [face, bright edge, low edge, seam], wipers: false for none}
+//             plates: the desk's colours, [face, bright edge, low edge, seam], edges: those of its shelf and of its rounded edges, wipers: false for
+//               none}
 //
 // The ground's snippets as they are here are made by meadowland(), water() and banks(), so that a biome that only differs a little needn't say
 // it all again. PLAIN_ROCK is the meadow's mountains, for `rock` of a biome that has more sorts.
@@ -213,6 +223,8 @@ export default {
   falls: null,
   gale: null,
   tunnel: 0,
+  bore: null,
+  murk: null,
   plants: {
     tree: {size: 1, what: 0, reach: [.8, 1.5], shadow: [.55, 1]},
     'tree-small': {size: .7, what: 0, reach: [.8, 1.5], shadow: [.3, .3]},
