@@ -66,8 +66,20 @@ function jelly(c, x, y, u, look, hue) {
 }
 const swarm = asked => asked === 'meteorstorm' ? 26 : asked === 'meteors' ? 8 : 0;
 
+// Their names down here, and their pictures for the menu, in the letters of INK in weather.js.
+const kinds = {
+  clear: ['Clear water', [' ww   ww ', 'w  www  w', '  y  y  y', '  y  y  y', ' y  y  y ', ' y  y  y ', 'y  y  y  ', '         ', 'bbbbbbbbb']],
+  cloudy: ['Dim light', ['         ', ' gg   gg ', 'g  ggg  g', '         ', ' dd   dd ', 'd  ddd  d', '         ', ' kk   kk ', 'k  kkk  k']],
+  fog: ['Silt', ['         ', '  ooo    ', ' ooooo o ', 'ooooooooo', ' ddooooo ', 'o  dddo o', '  o  o   ', ' o  o  o ', '         ']],
+  rain: ['Bubbles', ['     bbb ', '    bw  b', '    b   b', ' bb  bbb ', 'bw b     ', 'b  b  b  ', ' bb  b b ', '      b  ', '  b      ']],
+  storm: ['Strong current', ['         ', '     ww  ', '    w  w ', 'bbbbbbbw ', '         ', 'wwwwwwww ', '        w', 'bbbbb ww ', '         ']],
+  snow: ['Marine snow', ['  w    g ', '     w   ', ' g     w ', '   w     ', '      g  ', 'w   w    ', '       w ', '  g  w   ', ' w     g ']],
+  meteors: ['Jellyfish', ['  rrrrr  ', ' rwrrrrr ', 'rrrrrrrrr', 'rrrrrrrrr', ' r r r r ', ' o o o o ', '  o o o  ', ' o o o o ', '         ']],
+  meteorstorm: ['Jellyfish swarm', ['  rrr    ', ' rwrrr   ', ' o o o   ', ' o o bbb ', '    bwbbb', ' yy g g g', 'yyyyg g g', ' g g     ', ' g g     ']],
+};
+
 export default {
-  tint: null, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 1.7,
+  tint: null, kinds, weather: {fog: 'clear', rain: 'clear', storm: 'clear', snow: 'clear', meteors: 'clear', meteorstorm: 'clear'}, clouds: false, haze: 1.7,
   hours: {
     dusk: [[.17, .36, .46], [.26, .46, .54], [.46, .66, .68], [.74, .87, .85], [1, 1, 1]],
     dawn: [[.17, .36, .46], [.27, .50, .56], [.49, .73, .71], [.77, .92, .88], [1, 1, 1]],

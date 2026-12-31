@@ -380,7 +380,7 @@ export class Scene {
       if (this.glow.has(t.rim) && !edged.has(t.rim)) edged.add(t.rim), this.rim(all.filter(o => o.rim === t.rim), this.glow.get(t.rim));
       if (t.moves) c.globalAlpha = t.fade;
       if (t.draw) t.draw(c, this, hour);  // it paints itself, such as light over all of the picture, for which figures side by side would take far too long
-      else if (hour) this.lighted(hour, t);
+      else if (hour && !t.bright) this.lighted(hour, t);  // what's `bright` looks the same at night
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;

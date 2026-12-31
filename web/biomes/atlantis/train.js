@@ -118,6 +118,19 @@ export default {
       c = mix(c, u_sky * .5, fade * smoothstep(-.03, .015, w.z));
       if (lit > 0. && fract(spot * (k == 0 ? 8. : 11.)) < .6) c = mix(c, vec3(1., .78, .42), fade * (.45 + .35 * u_on.x));
     }
+    // Jellyfish that glow and rise, in that weather: a bell that beats, and threads that wave under it. The small ones are further off.
+    if (u_more > .01 && w.z < .8) for (int k = 0; k < 3; k++) {
+      float many = k == 0 ? 40. : k == 1 ? 24. : 13.;
+      vec2 at = vec2(round / 6.28319 * many, w.z * many / 6.28319 - u_on.w * (k == 2 ? .05 : .035)), n = floor(at);
+      float luck = hash(n + float(k) * 31.), phase = hash(n + 7.) * 6.28319, beat = sin(u_on.w * 2.2 + phase);
+      if (luck > u_more * .42) continue;
+      vec2 q = fract(at) - vec2(.5 + .18 * sin(phase + u_on.w * .3), .6);
+      float wide = .17 + .02 * beat, tall = .16 - .025 * beat, in_ = q.y > -.03 ? length(vec2(q.x / wide, max(0., q.y) / tall)) : 9., thread = 0.;
+      if (q.y <= -.03 && q.y > -.42) { float x = (q.x + .025 * sin(q.y * 24. + u_on.w * 2. + phase)) / wide * 2.5; thread = step(abs(x), 2.2) * step(abs(fract(x + .5) - .5), .17) * step(b * .9, 1. + q.y * 2.3); }
+      vec3 hue = fract(luck * 77.) < .4 ? vec3(.72, .5, 1.) : fract(luck * 77.) < .75 ? vec3(.35, .95, .9) : vec3(1., .55, .5);
+      c = mix(c, hue + (in_ > .78 && in_ < 1. ? .22 : 0.), (in_ < 1. ? .42 + .4 * smoothstep(.5, 1., in_) : thread * .6) * (k == 0 ? .45 : k == 1 ? .7 : .95) * smoothstep(.8, .6, w.z));
+      if (in_ >= 1.) c += hue * .1 * smoothstep(.42, .1, length(q - vec2(0, .02)));  // its glow in the water round it
+    }
     // A whale, far off, that takes minutes to go by.
     vec2 q = vec2(mod(round - u_on.w * .011 + 1.1, 6.28319) - 3.14159, w.z - .3 - .02 * sin(u_on.w * .2)) * vec2(5.2, 7.);
     if (abs(q.x) < 1.35 && abs(q.y) < .5) {
@@ -142,7 +155,7 @@ export default {
   glass() {},  // railway.js puts the panes in as it lays the line
   colours: {clear: [[.055, .255, .275], [.17, .56, .52]], grey: [[.05, .19, .215], [.055, .21, .23]], fog: [[.17, .29, .26], [.19, .33, .29]]},
   haze: {still: .026, rain: 0, snow: 0, fog: .055},
-  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked)}),
+  murk: ({kind, asked}) => ({thick: kind !== 'off' && asked === 'fog' ? 1 : 0, gloomy: kind !== 'off' && ['cloudy', 'storm'].includes(asked), more: kind === 'off' ? 0 : {meteors: .35, meteorstorm: 1}[asked] ?? 0}),
   edge: (pond, low) => [low / 16, -9],
   tufts: {greens: [['#12332f', '#1c4a41', '#2f6b55'], ['#15302f', '#1f4644', '#336560'], ['#2b2c3a', '#473d4b', '#6d5560']], tips: [null, null, null, null, null, null, '#8fb7a4', null]},
   stone: {size: 1.2, what: 2, reach: [.6, .56], shadow: [.2, .12]},

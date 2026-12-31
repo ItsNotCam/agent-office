@@ -3,10 +3,12 @@
 #cab:active{cursor:grabbing}
 #cab canvas{position:absolute;left:0;top:0;image-rendering:pixelated}
 #cab-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The plane has no desk that says where it is */
+#cab.flying #cab-said{z-index:1;left:50%;bottom:14px;translate:-50% 0;width:auto;height:auto;max-width:calc(100% - 28px);text-overflow:ellipsis;clip-path:none;padding:calc(3*var(--px)) calc(6*var(--px));font:var(--label);color:#fffbf0;background:#22232fd9;box-shadow:var(--frame)}
 @media (prefers-reduced-motion:no-preference){#cab{animation:board .35s ease-out}}
 @keyframes board{from{opacity:0;scale:1.06}}
 /* Only what still makes sense in there stays: the way back, the time of day and the weather */
-.stage.riding>:is(#view,#empty,#search,#zoom,#by-repo,#cast,#reports,#leave){visibility:hidden;opacity:0}
+.stage.riding>:is(#view,#empty,#search,#zoom,#fly,#by-repo,#cast,#reports,#leave){visibility:hidden;opacity:0}
 .stage.riding>#hour{left:calc(14px + 92*var(--px))}
 .stage.riding>#weather{left:14px}
 .stage.riding>#weather-on{left:211px}

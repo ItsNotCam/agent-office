@@ -93,6 +93,7 @@ export default {
     }
     return out;
   },
+  tall: null,  // nothing that swims by reaches higher than the towers
   lights: land => vents(land).map(([x, y, z]) => ({x, y, z: z + 10, r: 24, ink: '255,110,80'})),
   moving(s, land, unseen, cities) {
     const bubble = bubbles();

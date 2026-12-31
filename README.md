@@ -71,13 +71,15 @@ The office opens on a map with a city for every repo. **Group by repo**, at the 
 
 Click a train on the map to ride in its cab, past the cities, over the bridges and through the tunnels, in the same light and weather as the map. Drag to look around, or hold the left or right arrow key, and double-click to face forward again. **Outside view**, or the V key, shows the train from behind instead, and dragging then goes around it. The minimap in the corner shows where you are, and **Back to map** or Escape gets you off. It needs a browser with WebGL 2.
 
+**Plane ride**, or a click on the plane itself, on the map or as it passes over a city you're in, flies you through all the cities in one calm round trip: low over the houses, past the towers, and on over the land to the next one. You see the plane from behind, and **Cockpit view**, or the V key, puts you in the pilot's seat. Looking around and getting off work as they do on a train.
+
 The gear at the top right opens the settings, in two parts that open with a click.
 
 Under **World**, **Biome** is the land the cities stand on. **Meadow** is what it starts with: woods, rivers and mountains. **Archipelago** puts every city on an island of its own, with bridges for the railway, ferries between the piers, sailing boats, a lighthouse and a volcano. Cities keep their places on each of them, and your browser remembers which one you picked. Changing it takes you off a train.
 
 **Train type** is what runs on the map and in the cities: **Default** trains on a track, or **Futuristic** ones that hang from a beam overhead and have a glass nose to ride in.
 
-Under **Video**, **World FPS** limits how often the map and the rooms are drawn, and **Train FPS** the view from a train: 30, which is what they start at, 60 or uncapped. Lower is easier on the fans and battery, and nothing moves any slower. Both slow down while another window has the focus. **Train resolution** is how fine the view from a train is, from Low to Full, which has a dot for each of the page's own and is hard on the graphics card. It starts at Normal. **Frame times** shows how long each picture takes on the processor and the graphics card, both together, and how many there are a second. The map and the rooms can't tell what the card takes, so only the view from a train has that. **Debug view** shows the view from a train by how often each spot is painted, from dark blue for once to white for eight times or more, or by how far away it is, from white to black.
+Under **Video**, **World FPS** limits how often the map and the rooms are drawn, and **Train FPS** the view from a train or the plane: 30, which is what they start at, 60 or uncapped. Lower is easier on the fans and battery, and nothing moves any slower. Both slow down while another window has the focus. **Train resolution** is how fine the view from a train is, from Low to Full, which has a dot for each of the page's own and is hard on the graphics card. It starts at Normal. **Frame times** shows how long each picture takes on the processor and the graphics card, both together, and how many there are a second. The map and the rooms can't tell what the card takes, so only the view from a train has that. **Debug view** shows the view from a train by how often each spot is painted, from dark blue for once to white for eight times or more, or by how far away it is, from white to black.
 
 The map and its cities have weather, for show, from fog to a meteor storm. It changes by itself every 4 to 6 minutes, or pick one kind from the menu at the bottom left. **Real time** there follows the weather now in the main city of your time zone, from [Open-Meteo](https://open-meteo.com/), looking again every 10 minutes. The button beside it turns weather off. Clouds part where you point, and snow lies until it melts. On the map it's also day or night, by your own clock: sunrise and sunset are worked out for the main city of your time zone. The menu beside the clock holds it at one time of day.
 
@@ -129,7 +131,7 @@ In any chat, in any folder, `/office` opens the office, `/office cover this repo
 |---|---|
 | `bin/office` | The command |
 | `server/` | The server. Reads Claude Code's logs and streams changes to the page |
-| `web/` | The page: plain JavaScript modules |
+| `web/` | The page: plain JavaScript modules. `biomes/` has a folder for each kind of land, with its own plane, see [docs/BIOMES.md](docs/BIOMES.md) |
 | `wasm/` | The slowest parts of drawing the map, in C. `python3 wasm/build.py` makes `web/land.wasm` out of it. Only changing it needs clang |
 | `hooks/` | One hook script, for instant updates, messages, permissions, stop, and reminding agents to tick off their steps |
 | `mcp/` | Two tools for agents: report steps, and look someone up by name |
