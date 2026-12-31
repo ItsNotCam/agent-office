@@ -239,7 +239,11 @@ export default {
   bank: `c = ASH[clamp(int(floor(noise3(floor(v_at * 20.) / 20. * 5.) * 5.)), 0, 5)];`,
   rock: '',
   plant, sky, pane, glass, stand, railway, platform, streets,
-  over: null,
+  // Seen from outside, the eye flies along above the train and would run into the arch of every gate. What's right before it and higher than the train dissolves.
+  over: `vec3 over(vec3 c, vec3 p, float open) {
+    if (dot(u_glass, u_glass) == 0. && p.z > u_eye.z - .9 && dots(gl_FragCoord.xy / 2.) >= smoothstep(1., 3.4, distance(p, u_eye))) discard;
+    return c;
+  }`,
   colours: {clear: [[.98, .86, .66], [.33, .62, .82]], grey: [[.6, .58, .56], [.42, .45, .5]], fog: [[.77, .73, .67], [.7, .68, .65]], night: [[.92, .72, .62], [.62, .44, .44]]},
   // Under a dome the air is clear, and nothing falls. No snow lies there on the ground, and none on any sprite.
   own: now => { told(now); return bloom().grown; },

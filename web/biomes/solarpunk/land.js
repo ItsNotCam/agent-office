@@ -61,9 +61,12 @@ const SEA = [0x5c686b, 0x505c60, 0x47535a, 0x3e4a51, 0x37424a].map(rgb), SCUM = 
 const CREEP = [0x3f5a3a, 0x4a6e3c, 0x5c8444].map(rgb);  // where green gets out
 const LAWN = [0x36703f, 0x3a7741, 0x3f7d43, 0x458446].map(rgb), LONG = [0x30683d, 0x346f3f, 0x3a7741].map(rgb), BLOOM = [0x9c6382, 0xb08097, 0xb9b8ac, 0xaf9f68].map(rgb), EARTH = [0x55473a, 0x5e4e3f].map(rgb), CROP = [0x527f49, 0x628c50, 0x447648].map(rgb);
 const LAKE = [0x6fa8a2, 0x4b9191, 0x3b8286, 0x34787e, 0x2e6e76, 0x29656e].map(rgb), LILY = [0x3f7d43, 0xb08097].map(rgb), STONE = [0x99978f, 0x86857f, 0x6d6f70].map(rgb);
-export const INKS = [];
+// On the map all of it is somewhat lighter, as from far off it would be too dark next to the towers.
+const light = ink => ink.map((v, k) => Math.min(255, Math.round(v * 1.16 + [9, 9, 6][k])));
+export const INKS = [];   // by the numbers that `pick` gives
+const FAR = [];           // the same as the map has them
 const at = {};
-for (const [name, list] of Object.entries({ASH, SUN, GLINT, MUD, CRACK: [CRACK], RUST: [RUST], SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, LILY, STONE})) at[name] = INKS.length, INKS.push(...list);
+for (const [name, list] of Object.entries({ASH, SUN, GLINT, MUD, CRACK: [CRACK], RUST: [RUST], SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, LILY, STONE})) at[name] = INKS.length, INKS.push(...list), FAR.push(...list.map(light));
 export const HUES = {ASH, MUD, SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, STONE, CRACK, RUST};
 
 export function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 0, face = 0) {
@@ -103,7 +106,7 @@ export function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 
   if (slope > .13 + b * .1 && tint > 1.4) return at.SUN + +(slope > .24 + b * .06);
   return at.ASH + cap(Math.floor(tint + .9 + slope * 7 + (b - .5) * .9), 0, 5);
 }
-const coarse = (deep, tint, i, v) => pick(deep, tint, i * 4, v * 4, .5);
+const coarse = (deep, tint, i, v) => { const n = pick(deep, tint, i * 4, v * 4, .5); return n === at.EARTH || n === at.EARTH + 1 ? at.CROP : n; };  // rows of crops would be thick stripes there
 
 // ---------- paths ----------
 
@@ -215,7 +218,7 @@ export function* wilds(land, hidden, plain) {
 
 export const land = {...meadow.land, shape, shore: false, lift: 5, sunk: 3, cut: false, river: false, fields: false, bores: () => [], bare: waste, tree: () => null};
 export const paint = {
-  ...meadow.paint, inks: INKS, pick, coarse, quick: null, scatter: wilds, grows: GROWS, over: behind, streets: paths, lamps: false,
+  ...meadow.paint, inks: FAR, pick, coarse, quick: null, scatter: wilds, grows: GROWS, over: behind, streets: paths, lamps: false,
   paving: [[0x6f695e, 0x756e63, 0x7f786c, 0x68625a, 0x857a60], [0x898172, 0x908878, 0x9f9786, 0x7e7668, 0xb3a279]], dirt: 0x6a5a48,
   rails: {sleeper: 0x7d6448, rail: 0x70757f, cope: 0xc9c7c0, ballast: [0x8f8c87, 0x85827e]},
   bridge: {stone: [0xc9c7c0, 0xb9b7b1, 0x98979a], dim: [0x75767f, 0x696a73]},

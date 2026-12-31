@@ -93,8 +93,11 @@ function moving(s, land, unseen) {
   // Where an airship is: on its line, but led round any dome in the way.
   const course = u => { let [x, y] = line.at(u); for (const d of all) { const a = x - d.x, b = y - d.y, far = Math.hypot(a, b) || 1, least = d.R + 2.6; if (far < least) x = d.x + a / far * least, y = d.y + b / far * least; } return [x, y]; };
   const show = (art, x, y, z, way, order, more) => ({...unseen() ? null : art(way), art, way, x, y, z, order, ...more});
+  // The white towers are softer than in full light, or they'd be glaring next to the ground.
+  let soft = false;
   return () => {
     const out = [], t = s.clock;
+    if (!soft) { soft = true; for (const o of s.things) if (/^(spire|tiers|terrace|crystal|villa|frame|lattice|petal|glade)/.test(o.name)) o.dim = .17; }
     for (const q of lakes) { const a = q.from + t * q.way * .22 / q.r, x = q.x + Math.cos(a) * q.r, y = q.y + Math.sin(a) * q.r; out.push(show(q.art, x, y, q.z, a + q.way * Math.PI / 2, x + y, {ahead: 1})); }
     if (unseen()) return out;
     for (const q of ships) { const u = q.from + t * .8 / line.long, [x, y] = course(u), [a, b] = course(u + .6 / line.long), way = Math.atan2(b - y, a - x); out.push(show(airship, x, y, high(x, y) + q.z + Math.sin(t * .5 + q.from * 9) * 2, way, x + y + 9)); }
