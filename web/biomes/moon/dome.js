@@ -14,7 +14,7 @@ export const domes = levels => levels.map(([x, y, r, z], n) => [x, y, n === leve
 
 // The frame is dark: `EDGE` where the sun is on it, `RIB` elsewhere, and `FAR` at the back.
 export const [GLASS, PALE, EDGE, RIB, FAR, WHITE, GREY, DARK, FLAME, EMBER, STRIP] = [[150, 205, 232], [180, 216, 232], [142, 146, 168], [84, 87, 108], [66, 68, 88], [214, 216, 224], [138, 142, 160], [58, 60, 78], [224, 122, 52], [160, 78, 36], [127, 227, 234]];
-const WARM = [255, 190, 112];
+const WARM = [255, 190, 112], SILL = [172, 176, 193];
 export const BASE = 5;  // how high the ring at its foot is, in pixels
 export const RIBS = 12, BEAMS = [.42, .76];  // how many ribs it has, and how high up the beams between them are, for a dome 1 high
 
@@ -73,7 +73,7 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     if (front !== v > 0 && Math.abs(v) > thin) return null;
     const at = foot(u, v), top = foot(u, v + base), a = Math.atan2(v * 2, u) / Math.PI * ribs * 2, part = Math.abs(a - Math.round(a));
     const inner = 1 - 3.2 * thick;
-    if (top <= 1 + 1.4 * thick && top >= inner) return top > 1 - .4 * thick ? [WHITE, 1] : [part < .07 ? STRIP : GREY, 1];
+    if (top <= 1 + 1.4 * thick && top >= inner) return top > 1 - .4 * thick ? [size > 1 ? SILL : WHITE, 1] : [part < .07 ? STRIP : GREY, 1];
     if (front && at <= 1 + 1.4 * thick && top > 1) return [Math.round(a) % 4 === 0 && part < .3 ? FLAME : part < .05 ? DARK : u > .35 ? DARK : RIB, 1];
     if (!front && at >= inner && top < inner) return [Math.round(a) % 4 === 0 && part < .3 ? EMBER : DARK, 1];
     return null;
@@ -106,13 +106,14 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     if (!p) return null;
     const [rib, beam] = frame(p), rim = (1 - Math.sqrt(1 - Math.min(1, s * s))) ** (size > 1 ? 3.2 : 2.2) * (over ? 1 : Math.max(0, 1 - v * 2.2));
     const top = p[2] > 1 - Math.max(.006, 34 / R / R) * hub * hub;
+    if (top && size > 1) return [RIB, .45];  // from close by it would hide an office
     if (top) return [p[2] > 1 - Math.max(.002, 9 / R / R) * hub * hub ? FLAME : p[0] < .02 ? EDGE : RIB, 1];  // the hub where the ribs meet
     // A paler edge on the side of the sun, and a dark one on the other.
     if (rib < wide) return [Math.abs(p[0]) > .04 && p[0] < .3 && rib > wide - 1 && (Math.atan2(p[1], p[0]) / Math.PI / 2 * ribs + 100.5) % 1 < .5 ? EDGE : RIB, size > 1 ? .72 : .95];
     if (beam < .75) return [p[0] < -.2 ? EDGE : RIB, size > 1 ? .34 : .8];
     // Streaks of light where the sun is, on the left, and a small one across from it.
     const a = Math.atan2(-v * Math.sqrt(M), u) / Math.PI * 180, slim = size > 1 ? .4 : 1, streak = s > .9 - .08 * slim && s < .9 - Math.abs(a - 146) * .0012 * slim && a > 118 && a < 172, second = s > .765 - .035 * slim && s < .765 && a > 134 && a < 158 && size === 1, far = s > .895 - .035 * slim && s < .895 && a > 14 && a < 34;
-    if (streak && b < .75) return [[255, 255, 255], .46];
+    if (streak && b < .75) return [[255, 255, 255], size > 1 ? .26 : .46];
     if (second && b < .65) return [[255, 255, 255], .32];
     if (far && b < .6) return [PALE, .3];
     return b < rim * 1.1 ? [GLASS, .32] : null;
@@ -124,7 +125,7 @@ export function glass(R, {pull = 1, ribs = RIBS, beams = BEAMS, dot = 2, wide = 
     const at = foot(u, v), top = foot(u, v + base), a = Math.atan2(v * 2, u) / Math.PI * ribs * 2;
     if (v > 0 && at <= 1 + 1.4 * thick && top > 1) return Math.abs(a - Math.round(a)) < .06 ? [STRIP, 1] : top < 1 + .8 * thick ? [WARM, .5] : null;
     const f = (1 - Math.sqrt(Math.max(0, 1 - s * s))) ** 1.5 * .9;
-    return b < Math.max(v < 0 ? f : 0, .1 + v * .12) ? [WARM, .2 + .16 * f] : null;
+    return v < 0 && b < f * .85 - .04 ? [WARM, .16 + .2 * f] : null;  // only along its rim, or dots would lie over the houses
   });
   const made = {back, front, glow};
   kept.set(key, made);

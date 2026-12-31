@@ -30,7 +30,7 @@ export const towns = {across: 130, down: 92, gap: 12, level: [16, 10], plan, kee
 export const land = {...meadow.land, shape: dust.lie, shore: false, lift: 5, sunk: 0, cut: false, river: false, fields: false, bores: () => [], bare: null, tree: dust.plant};
 export const paint = {
   ...meadow.paint, inks: dust.INKS, pick: dust.pick, coarse: dust.coarse, quick: null,
-  // White decks, their edges, and the two greens of the beds between the paths, asleep and awake. See dust.js for which goes where.
-  paving: [[0x6b6d7c, 0x777988, 0x9395a3, 0x27402f, 0x31503a], [0xb4b6c2, 0xc9cad2, 0xf0eee8, 0x36703c, 0x4f8a42]], dirt: 0x615f72,
+  // The floor under a dome is dark and quiet, so the offices are all that's bright: its paths and their edges, the bare floor, and fields. Asleep and awake.
+  paving: [[0x5a5c6d, 0x5e6071, 0x686a7b, 0x3f4051, 0x3a463f], [0x74778e, 0x787b92, 0x868aa1, 0x484a5e, 0x3b5446]], dirt: 0x615f72,
   scatter: dust.strewn, grows: dust.GROWS, over: dust.over, streets: dust.decks, lamps: false, railway: dust.rails,
 };

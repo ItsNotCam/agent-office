@@ -252,7 +252,7 @@ def barrel(s, x, y, long, r, ramp="shell", tex=None, lit=0, z=0):
     return s
 
 
-def hatch(s, x, y, z=0, ramp="flame"):
+def hatch(s, x, y, z=0, ramp="dust"):
     """A small door on a wall that faces x."""
     return s.box(x, y - 3, z, .3, 6, 7.5, ramp, lit=1, line=False).box(x + .3, y - 2, z, .1, 4, 6.4, "solar", lit=0, line=False)
 
@@ -262,11 +262,12 @@ def pane(s, x, y, z, w, side):
     return s.box(*((x, y, z, w, .1, 3) if side == LEFT else (x, y, z, .1, w, 3)), "sky", lit=1 if side == LEFT else 2, line=False)
 
 
+# They're dull on purpose, as are the trees: what's bright are the offices, so they come first.
 s = Sprite("luna-low-vault", (3, 3))  # two barrel vaults half under dust
 for y in (11, 30):
     s.ball(18, y, 0, 21, "dust", lit=0, ry=12, rz=7, line=False)
-    barrel(s, 2, y, 36, 9)
-    s.box(38, y - 8.5, 0, 1.4, 17, 2, "flame", lit=0, line=False)
+    barrel(s, 2, y, 36, 9, "steel")
+    s.box(38, y - 8.5, 0, 1.4, 17, 2, "dust", lit=0, line=False)
     hatch(s, 38.2, y)
     for x in (8, 17, 26):
         pane(s, x, y + 8.2, 4, 4, LEFT)
@@ -274,35 +275,35 @@ keep(s)
 s = Sprite("luna-low-green", (3, 3))  # greenhouses
 geo = lambda cx, cy, r: lambda f, x, y, z: np.where((np.abs((x - cx + y - cy + 60) % 7 - 3) < .55) | (np.abs((x - cx - y + cy + 60) % 7 - 3) < .55), 1, -1 * (noise(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3)) > .5))
 for x, y, r in ((14, 14, 13), (31, 31, 9), (32, 9, 7), (9, 33, 7)):
-    s.tube(x, y, 0, r + 1, 2, "shell", lit=0).ball(x, y, 2, r, "palm", rz=r * .85, tex=geo(x, y, r), lit=0)
-keep(s.box(22, 18, 0, 5, 10, 4, "shell", lit=0))
+    s.tube(x, y, 0, r + 1, 2, "steel", lit=0).ball(x, y, 2, r, "moss", rz=r * .85, tex=geo(x, y, r), lit=0)
+keep(s.box(22, 18, 0, 5, 10, 4, "steel", lit=0))
 s = Sprite("luna-low-tanks", (3, 3))  # what they breathe and burn
-for x, y, r, ramp in ((12, 12, 9, "shell"), (32, 12, 7.5, "foil"), (12, 32, 7.5, "foil"), (32, 32, 7.5, "shell")):
+for x, y, r, ramp in ((12, 12, 9, "steel"), (32, 12, 7.5, "dust"), (12, 32, 7.5, "dust"), (32, 32, 7.5, "steel")):
     s.tube(x, y, 0, r * .6, 5, "steel", lit=0).ball(x, y, 4 + r, r, ramp, lit=0, tex=lambda f, a, b, z, r=r: np.where(np.abs(z - 4 - r) < .8, -2, 0))
-keep(s.box(11, 19, 3, 2, 8, 2, "flame", lit=0).box(18, 11, 3, 8, 2, 2, "flame", lit=0).box(31, 19, 3, 2, 8, 2, "flame", lit=0).box(18, 31, 3, 8, 2, 2, "flame", lit=0))
+keep(s.box(11, 19, 3, 2, 8, 2, "dust", lit=0).box(18, 11, 3, 8, 2, 2, "dust", lit=0).box(31, 19, 3, 2, 8, 2, "dust", lit=0).box(18, 31, 3, 8, 2, 2, "dust", lit=0))
 s = Sprite("luna-low-homes", (3, 3))  # printed out of dust, with a white lock in front of each
 layers = lambda f, x, y, z: -1 * (np.floor(z) % 3 == 0)
 for x, y, r in ((12, 11, 11), (31, 13, 8), (13, 31, 8.6), (32, 32, 8)):
-    s.ball(x, y, 0, r, "dust", lit=1, rz=r * .95, tex=layers).box(x - 3, y + r * .5, 0, 6, r * .5 + 2, 5.4, "shell", lit=0).box(x - 2, y + r + 2, 0, 4, .1, 4.4, "flame", lit=0, line=False)
+    s.ball(x, y, 0, r, "dust", lit=1, rz=r * .95, tex=layers).box(x - 3, y + r * .5, 0, 6, r * .5 + 2, 5.4, "steel", lit=0).box(x - 2, y + r + 2, 0, 4, .1, 4.4, "dust", lit=0, line=False)
     s.tube(x, y, r * .85, 2.2, 1.6, "sky", lit=1)
 keep(s)
-s = Sprite("luna-low-power", (3, 3)).box(26, 26, 0, 13, 13, 8, "shell", lit=0).box(27, 39, 2, 4, .2, 4, "flame", lit=0, line=False)  # panels and what stores their power
+s = Sprite("luna-low-power", (3, 3)).box(26, 26, 0, 13, 13, 8, "steel", lit=0).box(27, 39, 2, 4, .2, 4, "dust", lit=0, line=False)  # panels and what stores their power
 pane(s, 33, 39, 3, 4, LEFT), pane(s, 39, 30, 3, 5, RIGHT)
 cells = lambda f, x, y, z: np.where((np.floor(x) % 5 == 0) | (np.floor(y) % 6 == 0), 2, 0)
 for x, y, w, d in ((2, 2, 18, 12), (22, 2, 18, 12), (2, 20, 18, 12)):
-    s.box(x + w / 2 - 1, y + d / 2 - 1, 0, 2, 2, 5, "steel", lit=0).box(x, y, 5, w, d, 1.2, "solar", cells, 0)
+    s.box(x + w / 2 - 1, y + d / 2 - 1, 0, 2, 2, 5, "steel", lit=0).box(x, y, 5, w, d, 1.2, "navy", cells, 0)
 keep(s)
 s = Sprite("luna-low-lab", (3, 3))  # a long module on legs, and a dish
 for x in (5, 31):
     for y in (7, 19):
         s.box(x, y, 0, 2, 2, 5, "steel", lit=0)
-s.box(2, 4, 5, 36, 20, 11, "shell", lambda f, x, y, z: np.where(f == TOP, 0, -1 * (np.floor(x if f == LEFT else y) % 9 == 0)), 0).box(2, 4, 14, 36, 20, 1.6, "flame", lit=0, line=False)
+s.box(2, 4, 5, 36, 20, 11, "steel", lambda f, x, y, z: np.where(f == TOP, 0, -1 * (np.floor(x if f == LEFT else y) % 9 == 0)), 0).box(2, 4, 14, 36, 20, 1.6, "dust", lit=0, line=False)
 for x in (8, 17, 26):
     pane(s, x, 24, 9, 4, LEFT)
 for y in (8, 15):
     pane(s, 38, y, 9, 4, RIGHT)
 dish(s, 13, 33, 0, 7)
-keep(s.box(24, 28, 0, 12, 9, 6, "foil", lit=0))
+keep(s.box(24, 28, 0, 12, 9, 6, "dust", lit=0))
 
 
 # ---------- out on the dust ----------
@@ -347,12 +348,12 @@ for k in range(12):
     a = k / 12 * 2 * np.pi
     s.box(40 + 36 * np.cos(a) - .8, 40 + 36 * np.sin(a) - .8, 1.6, 1.6, 1.6, 1.6, "amber", lit=1, line=False)
 keep(s)
-s = Sprite("luna-ear", (3, 3)).tube(20, 20, 0, 9, 4, "shell", lit=0).box(17, 17, 4, 6, 6, 12, "steel", lit=0)  # a big dish that listens
-s.ball(20, 20, 30, 19, "shell", lit=0, rz=15).ball(18.6, 23.5, 34, 15.4, "steel", rz=11, lit=0, tex=lambda f, x, y, z: -1 * ((np.floor(x) % 6 == 0) | (np.floor(y) % 6 == 0)), line=False)
-keep(s.box(18, 22, 34, 1.4, 1.4, 15, "shell", lit=0).ball(18.6, 22.6, 50, 2.2, "flame", lit=1))
+s = Sprite("luna-ear", (3, 3)).tube(20, 20, 0, 9, 4, "steel", lit=0).box(17, 17, 4, 6, 6, 12, "steel", lit=0)  # a big dish that listens
+s.ball(20, 20, 30, 19, "steel", lit=0, rz=15).ball(18.6, 23.5, 34, 15.4, "steel", rz=11, lit=0, tex=lambda f, x, y, z: -1 * ((np.floor(x) % 6 == 0) | (np.floor(y) % 6 == 0)), line=False)
+keep(s.box(18, 22, 34, 1.4, 1.4, 15, "steel", lit=0).ball(18.6, 22.6, 50, 2.2, "flame", lit=0))
 s = Sprite("luna-panel", (2, 1)).box(15, 6, 0, 2, 2, 8, "steel", lit=0)  # it's turned towards the sun, on the left
 for k in range(7):
-    s.box(2, 2 + k * 1.6, 13 - k * 1.3, 28, 1.7, 1.3, "solar", lambda f, x, y, z, k=k: np.where((np.floor(x) % 7 == 2) | (k in (0, 6)), 2, 0), 0, line=False)
+    s.box(2, 2 + k * 1.6, 13 - k * 1.3, 28, 1.7, 1.3, "navy", lambda f, x, y, z, k=k: np.where((np.floor(x) % 7 == 2) | (k in (0, 6)), 2, 0), 0, line=False)
 keep(s)
 s = Sprite("luna-digger", (3, 3)).box(6, 14, 1, 26, 14, 5, "black", lambda f, x, y, z: -1 * (np.floor(x) % 3 == 0), 2).box(8, 13, 6, 22, 16, 8, "flame", lit=0).box(10, 15, 14, 9, 12, 7, "shell", lit=0)
 pane(s, 12, 27, 16, 5, LEFT), pane(s, 19, 18, 16, 6, RIGHT)
@@ -430,16 +431,16 @@ for i, (suit, hair) in enumerate((("flame", "black"), ("solar", "wood"), ("shell
 
 # ---------- what grows inside ----------
 
-planter = lambda s, w, d: s.box(8 - w / 2, 8 - d / 2, 0, w, d, 3, "shell", lit=0).box(8 - w / 2 + 1, 8 - d / 2 + 1, 3, w - 2, d - 2, .1, "wood", lit=-1, line=False)
-keep(planter(Sprite("luna-tree-0"), 9, 9).box(7.4, 7.4, 3, 1.2, 1.2, 4, "wood").ball(8, 8, 11, 5, "leaf", lit=0, rz=5.4).ball(6.8, 9, 14, 3.2, "leaf", lit=1))
-keep(planter(Sprite("luna-tree-1"), 9, 9).box(7.4, 7.4, 3, 1.2, 1.2, 4, "wood").ball(8, 8, 10.6, 4.6, "pink", lit=0, rz=4.8).ball(7, 9, 13, 2.8, "pink", lit=1))
-keep(planter(Sprite("luna-tree-2"), 8, 8).box(7.4, 7.4, 3, 1.2, 1.2, 3, "wood").ball(8, 8, 8, 3.6, "palm", lit=0, rz=3.4).ball(8, 8, 12, 2.9, "palm", lit=0, rz=3).ball(8, 8, 15.4, 1.9, "palm", lit=1, rz=2.4))
-s = Sprite("luna-bed").box(0, 3, 0, 16, 10, 2.4, "shell", lit=0)
+planter = lambda s, w, d: s.box(8 - w / 2, 8 - d / 2, 0, w, d, 3, "steel", lit=0).box(8 - w / 2 + 1, 8 - d / 2 + 1, 3, w - 2, d - 2, .1, "wood", lit=-1, line=False)
+keep(planter(Sprite("luna-tree-0"), 9, 9).box(7.4, 7.4, 3, 1.2, 1.2, 4, "wood").ball(8, 8, 11, 5, "moss", lit=0, rz=5.4).ball(6.8, 9, 14, 3.2, "moss", lit=1))
+keep(planter(Sprite("luna-tree-1"), 9, 9).box(7.4, 7.4, 3, 1.2, 1.2, 4, "wood").ball(8, 8, 10.6, 4.6, "moss", lit=-1, rz=4.8).ball(7, 9, 13, 2.8, "moss", lit=0))
+keep(planter(Sprite("luna-tree-2"), 8, 8).box(7.4, 7.4, 3, 1.2, 1.2, 3, "wood").ball(8, 8, 8, 3.6, "moss", lit=0, rz=3.4).ball(8, 8, 12, 2.9, "moss", lit=0, rz=3).ball(8, 8, 15.4, 1.9, "moss", lit=1, rz=2.4))
+s = Sprite("luna-bed").box(0, 3, 0, 16, 10, 2.4, "steel", lit=0)
 for k in range(4):
     for j in range(2):
-        s.ball(2.6 + k * 3.6, 5.6 + j * 4.6, 3.4, 1.9, "leaf" if (k + j) % 3 else "flame", lit=0 if (k + j) % 3 else 1, line=False)
+        s.ball(2.6 + k * 3.6, 5.6 + j * 4.6, 3.4, 1.9, "moss", lit=0 if (k + j) % 3 else 1, line=False)
 keep(s)
-keep(Sprite("luna-pool").tube(8, 8, 0, 8, 2, "shell", lit=0).tube(8, 8, 1.9, 6.4, .2, "sky", lambda f, x, y, z: 1 * (np.floor(x - y) % 5 == 0), -1).tube(8, 8, 2, 1, 3, "shell", lit=0))
+keep(Sprite("luna-pool").tube(8, 8, 0, 8, 2, "steel", lit=0).tube(8, 8, 1.9, 6.4, .2, "sky", lambda f, x, y, z: 1 * (np.floor(x - y) % 5 == 0), -1).tube(8, 8, 2, 1, 3, "shell", lit=0))
 
 
 # ---------- what goes through the city ----------
@@ -489,13 +490,13 @@ cars("lunarail", ((4.4, 1, 1.2, -2), (3.4, 2.2, 1.2, 0), (2.8, 3.4, 5.6, 0), (3.
 cars("lunamag", ((4.6, 1, 1.2, -2), (3.2, 2.2, 5, 0), (3.9, 7.2, 1.4, -1), (5.2, 8.6, 1.2, 0)), "frost", 4.8, 4.6, (9, 7.4, 1.6))
 
 
-# A bridge high up between two buildings of one chat: a tube with orange hoops, and its windows lit like theirs. It comes in two halves, for along x and y.
+# A bridge high up between two buildings of one chat: a plain tube of steel, like all that joins things here, and its windows lit like theirs. It comes in two halves, for along x and y.
 for look, (ramp, k) in {"on": ("amber", 1), "red": ("red", 2), "calm": ("sky", 0), "off": ("navy", 0)}.items():
     for half in (0, 1):
         s = Sprite(f"luna-bridge-x-{look}-{half}", (2, 1))
-        for y, z, h, r, n in ((3.4, 0, 1.4, "steel", -1), (2, 1.4, 2, "shell", 0), (1.4, 3.4, 4.8, ramp, k), (2, 8.2, 1.4, "shell", 0), (3.6, 9.6, 1, "shell", 1)):
+        for y, z, h, r, n in ((3.4, 0, 1.4, "steel", -1), (2, 1.4, 2, "steel", 0), (1.4, 3.4, 4.8, ramp, k), (2, 8.2, 1.4, "steel", 0), (3.6, 9.6, 1, "steel", 1)):
             s.box(0, y, z, 32, 16 - 2 * y, h, r, lambda f, x, y, z, r=r: np.where((np.floor(x) % 8 == 7) & (r == ramp), -2, 0), n, line=False)
         for x in (0, 10, 21, 30.4):
             for y, z, h in ((3, -.4, 1.8), (1.6, 1.4, 2), (1, 3.4, 4.8), (1.6, 8.2, 1.8), (3.2, 10, 1.2)):
-                s.box(x, y, z, 1.6, 16 - 2 * y, h, "flame", lit=0, line=False)
+                s.box(x, y, z, 1.6, 16 - 2 * y, h, "steel", lit=1, line=False)
         keep(s), keep(s.turned(f"luna-bridge-y-{look}-{half}"))

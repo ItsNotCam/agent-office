@@ -12,7 +12,7 @@ const LIT = -5, ICE = -11;
 const SUN = {across: 8, down: 2.2, drop: 5.2};  // which way shadows fall, in pixels of the flat map, and how much lower they get over that much
 
 // Places where people work out there, as [kind, how many tiles around it are theirs, how many there are for each million pixels, how far from a city].
-const CAMPS = [['pad', 2.9, .3, 4], ['rocket', 2.9, .16, 7], ['solar', 3.4, .42, 3], ['ear', 1.9, .24, 6], ['dig', 2.5, .34, 7], ['drill', 1.8, .3, 6], ['first', 2.2, .1, 12], ['ear', 1.9, .16, 10], ['solar', 3.4, .2, 9]];
+const CAMPS = [['pad', 2.9, .24, 6], ['rocket', 2.9, .16, 8], ['solar', 3.4, .3, 6], ['ear', 1.9, .16, 8], ['dig', 2.5, .2, 10], ['drill', 1.8, .16, 9], ['first', 2.2, .1, 14], ['ear', 1.9, .1, 13]];
 function camps({W, H, tile, edge, field}, clear, homes, far) {
   const r = rng('camps'), out = [], million = W * H / 1e6;
   const spots = Array.from({length: 2400}, () => { const u = r() * W, v = r() * H, [x, y] = tile(u, v); return {u, v, x, y, rim: edge(u, v), home: Math.min(...homes.map(d => hypot(d[0] - x, d[1] - y) - d[2])), rail: far(x, y)}; });
@@ -55,7 +55,7 @@ export function lie(g, {clear, rise, pond, green, mean}, {levels, streets, rail}
   for (let k = 0; k < cells; k++) {
     const x = X[k], y = Y[k], rough = ease((sea(x, y) - .4) / .12), free = ease((clear[k] - 2) / 7), ridge = Math.max(0, 1 - Math.abs(wrinkle(x, y) - .5) * 26);
     rise[k] = mean(x, y) + ((bump(x, y) - .4) * 26 * rough + (swell(x, y) - .5) * 30 + ridge * ridge * 5 * (1 - rough)) * free;
-    green[k] = .9 + rough * 1.5 + (tone(x, y) - .5) * 1.7;
+    green[k] = .9 + rough * 1.2 + (tone(x, y) - .5) * 1.1;
   }
   const around = (x, y, r, tell) => {  // every cell less than `r` tiles away
     const [u, v] = at(x, y), a = r * 22.7 / 8, i1 = Math.min(cols - 1, floor(u / 8 + a)), j1 = Math.min(rows - 1, floor(v / 8 + a / 2));
@@ -158,13 +158,11 @@ export const coarse = (deep, tint) => deep < LIT ? NIGHT : cap(round(tint), 0, P
 
 // ---------- the decks that cities stand on ----------
 
-// White paths with beds of plants between them: `pave` are the slabs, `curb` every edge, and `road` and `line` the two greens.
-// Between the paths lie beds in rings, each a frame with rows of plants in it, and a step of paving between one and the next.
+// Plain paths, `pave` with an edge of `curb`, over a dark floor, `road`, with a few large fields on it, `line`. Nothing here may be louder than an office.
+// The fields lie in rings, two out of five places have one, and there's bare floor round each.
 const bed = (x, y, d, look) => {
-  const ring = d / 1.25, part = Math.max(3, round(d * 1.7)), a = Math.atan2(y, x) / 2 / PI * part + floor(ring) * .37, across = (ring - floor(ring)) * 1.25, along = (a - floor(a)) * 2 * PI * d / part;
-  if (across < .17 || along < .17) return look.pave[1];
-  if (across < .25 || along < .25 || across > 1.17) return look.curb;
-  return (floor(ring) + floor(a)) % 3 ? (floor(across * 7) % 2 ? look.line : look.road) : (floor(along * 6) + floor(across * 6)) % 3 ? look.road : look.line;
+  const ring = floor(d / 2.4), part = Math.max(3, round(d * .8)), a = Math.atan2(y, x) / 2 / PI * part + ring * .37, across = d - ring * 2.4, along = (a - floor(a)) * 2 * PI * d / part;
+  return (ring * 3 + floor(a)) % 5 < 2 && across > .3 && across < 2.1 && along > .3 ? look.line : look.road;
 };
 // What's at each spot of the deck of `home`, given as `ink(x, y, slab)` from its middle, `slab` from 0 to 1 saying which of the two slabs it has.
 export function deck({streets, yards}, [cx, cy, r], key, look) {
@@ -218,7 +216,7 @@ export function* rails(land, {spot, glow, pack}) {
   for (let n = 0; n < N; n += .5) for (let w = -WIDE; w <= WIDE; w += .035) { const [u, v] = at(n, w), x = round(u), y = round(v), f = field(glow, u, v); for (const i of [0, 1]) spot(x + i, y, Math.abs(w) < .1 ? SLOT : DECK, f); if (n % 512 === 511) yield; }
   for (const w of [-WIDE, WIDE]) for (let n = 0; n < N; n += .25) { const [u, v] = at(n, w); spot(round(u), round(v), n % 12 < 1 ? LAMP : EDGE, field(glow, u, v)); spot(round(u), round(v) - 1, n % 12 < 1 ? LAMP : EDGE, field(glow, u, v)); }
 }
-export const plant = r => { const u = r(); return u < .34 ? 'luna-tree-0' : u < .55 ? 'luna-tree-1' : u < .72 ? 'luna-tree-2' : u < .86 ? 'luna-bed' : 'luna-pool'; };
+export const plant = r => { const u = r(); return u < .4 ? 'luna-tree-0' : u < .66 ? 'luna-tree-1' : u < .9 ? 'luna-tree-2' : u < .95 ? 'luna-bed' : 'luna-pool'; };
 
 // ---------- what lies and stands about ----------
 
@@ -242,7 +240,7 @@ function lying(land) {
   const level = (u, v) => Math.abs(field(rise, u + 8, v) - field(rise, u - 8, v)) < 7 && field(rise, u, v + 10) - field(rise, u, v - 4) < 6;
   const free = (x, y, more) => !homes.some(d => hypot(d[0] - x, d[1] - y) < d[2] + .8 + more) && !places.some(p => hypot(p.x - x, p.y - y) < p.wide - .4);
   for (let py = 0; py < H; py += 15) for (let px = 0; px < W; px += 28) {
-    const u = px + r() * 28, v = py + r() * 15, luck = r(), kind = r(), [x, y] = tile(u, v), much = cluster(x, y) > .66 ? .3 : .02;
+    const u = px + r() * 28, v = py + r() * 15, luck = r(), kind = r(), [x, y] = tile(u, v), much = cluster(x, y) > .68 ? .24 : .01;
     if (luck > much || edge(u, v) < .1 || field(clear, u, v) < 1 || field(pond, u, v) < LIT || !level(u, v) || !free(x, y, .4)) continue;
     all.push([u, v, ROCKS[kind < .4 ? 2 : kind < .62 ? 5 : kind < .8 ? 0 : kind < .92 ? 1 : kind < .97 ? 3 : 4], field(rise, u, v)]);
   }
@@ -301,7 +299,7 @@ export function over(c, land) {
     c.globalAlpha = edge(u, v) * (q.old ? .3 : sun > -.2 ? .85 : .6), c.fillStyle = '#ecebef', c.fillRect(round(u / 2) * 2, round((v - field(rise, u, v)) / 2) * 2 - 2, 2, q.old ? 2 : 4);
   }
   const had = [], large = floor(W * H / 60000), holes = [];
-  for (let n = 0, many = W * H / 5200; n < many; n++) {
+  for (let n = 0, many = W * H / 9000; n < many; n++) {
     const luck = r(), w = n < large ? 13 + floor(r() ** 1.5 * 20) : luck < .4 ? 3 : luck < .8 ? 4 + floor(r() * 4) : 8 + floor(r() * 5), kind = floor(r() * 8);
     for (let tries = n < large ? 12 : 1; tries; tries--) {
       const u = r() * W, v = r() * H, [x, y] = tile(u, v), wide = w / 11.3;

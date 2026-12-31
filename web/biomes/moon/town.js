@@ -47,7 +47,7 @@ function over({n, dc, used, roof}) {
 // What a block outside has on it.
 function outdoors(i, j, from) {
   const luck = dice(`${i + from},${j + from} what`);
-  return luck < .11 ? 'solar' : luck < .19 ? 'pad' : luck < .24 ? 'ear' : luck < .31 ? 'dig' : luck < .36 ? 'drill' : luck < .47 ? 'works' : luck < .72 ? 'crater' : 'rocks';
+  return luck < .08 ? 'solar' : luck < .12 ? 'pad' : luck < .15 ? 'ear' : luck < .19 ? 'dig' : luck < .22 ? 'drill' : luck < .26 ? 'works' : luck < .42 ? 'crater' : luck < .62 ? 'rocks' : 'bare';
 }
 const WORKS = ['luna-low-vault', 'luna-low-tanks', 'luna-low-power', 'luna-low-homes', 'luna-low-lab', 'luna-low-tanks'], INNER = ['luna-low-green', 'luna-low-homes', 'luna-low-green', 'luna-low-lab', 'luna-low-vault'];
 
@@ -74,12 +74,12 @@ function layout(plan) {
     if (d < R + 3.4) {
       if (d > R + 1) continue;
       const luck = roll('kind'), whole = [-2.5, 2.5].every(u => [-2.5, 2.5].every(v => off(x + u, y + v) < R - 2.1)), beside = j === n;  // next to the metro nothing tall may stand
-      const kind = used.has(`${i},${j}`) ? 'home' : beside && abs(i - stop) < 1 ? 'stop' : !whole ? 'edge' : beside ? (luck < .6 ? 'green' : 'square') : luck < .42 ? 'green' : luck < .54 ? 'square' : luck < .74 ? 'farm' : 'low';
+      const kind = used.has(`${i},${j}`) ? 'home' : beside && abs(i - stop) < 1 ? 'stop' : !whole ? 'edge' : beside ? (luck < .6 ? 'green' : 'square') : luck < .3 ? 'green' : luck < .36 ? 'square' : luck < .48 ? 'farm' : luck < .64 ? 'low' : 'bare';
       yards.set(`${i},${j}`, {i, j, x, y, kind, roll});
       continue;
     }
     if (left(x, y) < .06 || abs(y - track) < 3.4 || byroad(x, y) < 3) continue;
-    const what = outdoors(i, j, from), twice = [[i - 1, j], [i, j - 1], [i - 1, j - 1], [i + 1, j - 1]].some(p => outdoors(...p, from) === what), kind = what !== 'crater' && twice ? 'rocks' : what;  // no two of a kind side by side
+    const what = outdoors(i, j, from), twice = [[i - 1, j], [i, j - 1], [i - 1, j - 1], [i + 1, j - 1]].some(p => outdoors(...p, from) === what), close = d < R + 8.5 && !['crater', 'rocks'].includes(what), kind = what === 'bare' || close ? 'bare' : what !== 'crater' && twice ? 'rocks' : what;  // no two of a kind side by side, and near the dome it's empty
     camps.push({i, j, kind, x: x + (roll('x') - .5) * .8, y: y + (roll('y') - .5) * .8, roll, left: left(x, y)});
   }
   // One of the places behind the dome is where the rocket leaves from.
@@ -92,8 +92,9 @@ const carts = (k, from, side) => dice(`way ${k + from} ${side}`) < .55;
 
 // ---------- the ground, as one picture ----------
 
-// The floor stays quiet, so that the offices are what's seen first: a pale square under each, plain ways, and large dark fields in between.
-const [PAVE, SLAB, SEAM, CURB, FOOT, LINE, HOME, TILE, STAIR, WARN, WATER, SHADE, LAID, LAWN, MOWN, ROW, CROP, POOL] = [0x9a9cac, 0x9fa1b1, 0x9193a4, 0xbfc1cd, 0x4a4b60, 0x7fe3ea, 0xd3d5de, 0xdcdde5, 0x8f91a3, 0xe07a34, 0x4d9cc0, 0x1a1826, 0x84869a, 0x2f5c3b, 0x346441, 0x2a5236, 0x41783f, 0x6fc0da].map(h => (0xff000000 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0);
+// By role: the floor is dark and nearly even, the ways over it are one plain lighter grey, a few large fields are hardly greener than the floor, and each office
+// stands on a clear square. So the offices are all that's bright, and what's seen first.
+const [PAVE, SLAB, SEAM, CURB, FOOT, LINE, HOME, TILE, STAIR, WARN, WATER, SHADE, LAID, LAWN, MOWN, ROW, CROP, POOL] = [0x44465a, 0x47495d, 0x414357, 0x53556a, 0x3a3b4e, 0x5fb4c4, 0x7f8299, 0x84879e, 0x62657b, 0xb9693a, 0x3f7c98, 0x1a1826, 0x66697f, 0x385044, 0x3b5447, 0x364b40, 0x435e4a, 0x5a9db4].map(h => (0xff000000 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0);
 function paint(all, plan, [l, t, r, b], [left, top]) {
   const {from} = plan, {dome: {x: X, y: Y, r: R}, yards, camps, roads, off} = all, W = r - l, H = b - t, sheet = sheetOf(W, H), c = pen(sheet), x0 = l - left, y0 = t - top, at = from * PITCH;  // the spot of the picture's corner, counted from tile 0, 0
   // The dust, in dots of two by two.
@@ -116,12 +117,12 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
   const roadside = roads.flatMap(line => line.filter((_, k) => k % 3 === 0)), clearOf = (x, y, more) => off(x, y) > R + 1.2 + more && !roadside.some(p => hypot(p[0] - x, p[1] - y) < more + .6);
   const crater = (x, y, size, kind) => { const img = pit(size, kind), [u, v] = on(x, y); c.drawImage(img, round((u - img.width / 2) / 2) * 2, round((v - img.height / 2) / 2) * 2); };
   for (const p of camps) if (p.kind === 'crater') crater(p.x, p.y, 20 + floor(p.roll('size') * 12), floor(p.roll('look') * 8));
-  const had = camps.filter(p => p.kind !== 'rocks').map(p => [p.x, p.y, 2.9]), out = R + FAR;
+  const had = camps.filter(p => p.kind !== 'rocks' && p.kind !== 'bare').map(p => [p.x, p.y, 2.9]), out = R + FAR;
   for (let i = floor((X - out) / 2.6); i * 2.6 < X + out; i++) for (let j = floor((Y - out) / 2.6); j * 2.6 < Y + out; j++) {
     const roll = m => dice(`pit ${round(i + at / 2.6)} ${round(j + at / 2.6)} ${m}`), x = (i + roll('x')) * 2.6, y = (j + roll('y')) * 2.6, d = off(x, y);
     if (d < R || d > out) continue;
     const luck = roll('size'), size = luck < .5 ? 3 : luck < .8 ? 4 + floor(roll('s') * 4) : luck < .95 ? 8 + floor(roll('s') * 5) : 14 + floor(roll('s') * 6), wide = size / 11.3;
-    if (roll('is') > .62 || !clearOf(x, y, wide) || had.some(p => hypot(p[0] - x, p[1] - y) < p[2] + wide + .2)) continue;
+    if (roll('is') > .36 || !clearOf(x, y, wide) || had.some(p => hypot(p[0] - x, p[1] - y) < p[2] + wide + .2)) continue;
     had.push([x, y, wide]), crater(x, y, size, floor(roll('look') * 8));
   }
   const dot = (x, y, ink, a) => { const [u, v] = on(x, y); c.globalAlpha = a, c.fillStyle = ink, c.fillRect(round(u / 2) * 2, round(v / 2) * 2, 2, 2); };
@@ -133,10 +134,11 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
   for (const p of camps) {
     const [u, v] = on(p.x, p.y);
     if (p.kind === 'pad' || p.kind === 'rocket') pad(c, u, v, 1);
-    else if (p.kind !== 'crater' && p.kind !== 'rocks') for (let k = 0; k < 420; k++) { const a = p.roll(`a${k}`) * 6.28, d = sqrt(p.roll(`d${k}`)) * 2.7; dot(p.x + cos(a) * d, p.y + sin(a) * d, k % 3 ? '#8b899a' : '#615f72', .5); }
+    else if (!['crater', 'rocks', 'bare'].includes(p.kind)) for (let k = 0; k < 420; k++) { const a = p.roll(`a${k}`) * 6.28, d = sqrt(p.roll(`d${k}`)) * 2.7; dot(p.x + cos(a) * d, p.y + sin(a) * d, k % 3 ? '#8b899a' : '#615f72', .5); }
     for (const [name, x, y] of standing(p)) { const [u, v] = on(x + .5, y + .5); shadow(c, u, v, name, .9); }
   }
-  c.globalAlpha = 1;
+  // All of that lies in a dimmer light than what's under the dome.
+  c.globalAlpha = 1, c.fillStyle = 'rgba(21,17,29,.3)', c.fillRect(0, 0, W, H);
 
   // The floor under the dome, dot for dot, and the shadow of its foot on the dust.
   const [mx, my] = on(X, Y).map(round), wide = ceil((R + 1.5) * WIDE) + 40, box = [max(0, mx - wide), max(0, my - (wide >> 1))], BW = min(W, mx + wide) - box[0], BH = min(H, my + (wide >> 1) + 20) - box[1], full = c.getImageData(...box, BW, BH), px = new Uint32Array(full.data.buffer), half = R * WIDE;
@@ -145,16 +147,14 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
   const beds = (x, y, d) => {
     const ring = floor(d / 2.6), part = max(3, round(d * .55)), a = atan2(y, x) / 2 / PI * part + ring * .37, across = d - ring * 2.6, along = (a - floor(a)) * 2 * PI * d / part;
     if (across < .36 || along < .36) return null;
-    if (across < .43 || along < .43 || across > 2.53) return CURB;
-    return (ring + floor(a)) % 3 === 0 ? floor(across * 2.4) & 1 ? ROW : CROP : floor(across * 1.6) & 1 ? LAWN : MOWN;
+    return (ring + floor(a)) % 2 ? null : floor(across * 1.6) & 1 ? LAWN : MOWN;
   };
   const yard = (p, x, y) => {  // `x`, `y` from the middle of the block
     const a = max(abs(x), abs(y)), e = min(abs(x), abs(y)), f = hypot(x, y);
     if (p.kind === 'home') return a > 2.44 ? CURB : a < 1.84 && a > 1.72 ? STAIR : e < .42 && a > 1.95 && a < 2.09 ? WARN : (floor(x + 9.5) + floor(y + 9.5)) & 1 ? HOME : TILE;
-    if (p.kind === 'square') return f < 1.02 ? f > .88 ? CURB : f > .5 && f < .56 ? POOL : WATER : f > 1.75 && a < 2.42 && e > .5 ? f < 1.82 || a > 2.35 || e < .57 ? CURB : LAWN : null;
-    if (p.kind === 'low') return a < 1.75 ? a > 1.66 ? CURB : SLAB : null;
-    if (p.kind === 'farm') { const v = abs(abs(y) - 1.22); return v < 1 && abs(x) < 2.42 ? v > .93 || abs(x) > 2.35 ? CURB : floor(v * 4.4) & 1 ? ROW : CROP : null; }  // rows under two vaults of glass
-    if (p.kind === 'green') return a > 2.42 ? null : a > 2.35 ? CURB : f < .62 ? f > .54 ? CURB : null : e < .2 && f < 2.4 ? e > .14 ? CURB : null : floor(f * 1.7) & 1 ? LAWN : MOWN;
+    if (p.kind === 'square') return f < 1.02 ? f > .88 ? CURB : f > .5 && f < .56 ? POOL : WATER : null;
+    if (p.kind === 'farm') { const v = abs(abs(y) - 1.22); return v < .96 && abs(x) < 2.38 ? floor(v * 4.4) & 1 ? ROW : CROP : null; }  // rows under two vaults of glass
+    if (p.kind === 'green') return a > 2.35 ? null : floor(f * 1.7) & 1 ? LAWN : MOWN;
     return null;
   };
   for (let j = 0, k = 0; j < BH; j++) for (let i = 0; i < BW; i++, k++) {
@@ -167,9 +167,9 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
     const wx = x + X, wy = y + Y, bi = floor(wx / PITCH), bj = floor(wy / PITCH), p = yards.get(`${bi},${bj}`), lx = wx - bi * PITCH, ly = wy - bj * PITCH, inX = lx >= 5, inY = ly >= 5;
     let ink = null;
     if (d > R - 1.75) ink = d > R - .5 ? FOOT : d > R - .62 ? LINE : d < R - 1.68 ? CURB : null;  // a walk all round, by the glass
-    else if (inX && inY) ink = ways(bi, 0) || ways(bj, 1) ? LAID : null;
-    else if (inX) ink = abs(lx - WAY) > .94 ? CURB : ways(bi, 0) ? LAID : null;
-    else if (inY) ink = abs(ly - WAY) > .94 ? CURB : ways(bj, 1) ? LAID : null;
+    else if (inX && inY) ink = abs(lx - WAY) < (ways(bi, 0) ? .94 : .5) || abs(ly - WAY) < (ways(bj, 1) ? .94 : .5) ? LAID : null;
+    else if (inX) ink = abs(lx - WAY) < (ways(bi, 0) ? .94 : .5) ? LAID : null;
+    else if (inY) ink = abs(ly - WAY) < (ways(bj, 1) ? .94 : .5) ? LAID : null;
     else if (!p || p.kind === 'edge') ink = beds(x, y, d);
     else ink = yard(p, lx - 2.5, ly - 2.5);
     px[k] = ink ?? (abs(wx - round(wx)) < .035 || abs(wy - round(wy)) < .035 ? SEAM : (floor(wx) + floor(wy)) & 1 ? SLAB : PAVE);
@@ -192,7 +192,7 @@ function standing(p) {
   if (p.kind === 'works') return [[WORKS[floor(r('which') * WORKS.length)], p.x - 1.5, p.y - 1.5], ...r('more') < .5 ? [['luna-crates', p.x + 1.4, p.y - .6]] : [['luna-mast', p.x - .6, p.y + 1.7]]];
   if (FURNISH[p.kind]) return FURNISH[p.kind](p).map(([name, x, y]) => [name, p.x + x, p.y + y]);
   const out = [];
-  for (let k = 0; k < (p.kind === 'crater' ? 3 : 5); k++) if (r(`rock ${k}`) < .6) { const a = r(`a ${k}`) * 6.28, d = p.kind === 'crater' ? 2.9 : 1 + r(`d ${k}`) * 2, luck = r(`k ${k}`); out.push([`luna-rock-${luck < .35 ? 2 : luck < .6 ? 5 : luck < .75 ? 0 : luck < .88 ? 1 : luck < .95 ? 3 : 4}`, p.x + cos(a) * d - .5, p.y + sin(a) * d - .5]); }
+  for (let k = 0; k < (p.kind === 'crater' ? 2 : p.kind === 'bare' ? 0 : 3); k++) if (r(`rock ${k}`) < .6) { const a = r(`a ${k}`) * 6.28, d = p.kind === 'crater' ? 2.9 : 1 + r(`d ${k}`) * 2, luck = r(`k ${k}`); out.push([`luna-rock-${luck < .35 ? 2 : luck < .6 ? 5 : luck < .75 ? 0 : luck < .88 ? 1 : luck < .95 ? 3 : 4}`, p.x + cos(a) * d - .5, p.y + sin(a) * d - .5]); }
   return out;
 }
 
@@ -210,17 +210,17 @@ function under(s, plan, all) {
   const tree = (roll, k) => `luna-tree-${floor(roll(`tree ${k}`) * 3)}`;
   for (const p of all.yards.values()) {
     const {x, y, kind, roll, i, j} = p;
-    if (kind === 'home') for (const [u, v] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1]]) if (roll(`is ${u} ${v}`) < .75) put(tree(roll, u * 9 + v), x + u, y + v);
-    if (kind === 'green') for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4 + (roll(`a${k}`) - .5) * .5, d = 1.5 + roll(`d${k}`) * .9; if (roll(`t${k}`) < .85) put(tree(roll, k), x + cos(a) * d, y + sin(a) * d); }
-    if (kind === 'square') { put('luna-pool', x, y); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; put(k % 2 ? tree(roll, k) : 'luna-bed', x + cos(a) * 2.3, y + sin(a) * 2.3); } }
-    if (kind === 'low') { s.put(INNER[floor(roll('which') * INNER.length)], x - 1.5, y - 1.5, {solid: false, z: 0}); for (const [u, v] of [[-2.15, -2.15], [2.15, -2.15], [-2.15, 2.15]]) put(tree(roll, u * 9 + v), x + u, y + v); }
+    if (kind === 'home') for (const [u, v] of [[2.1, -2.1], [-2.1, 2.1]]) if (roll(`is ${u} ${v}`) < .4) put(tree(roll, u * 9 + v), x + u, y + v);
+    if (kind === 'green') for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4 + (roll(`a${k}`) - .5) * .5, d = 1.5 + roll(`d${k}`) * .9; if (roll(`t${k}`) < .5) put(tree(roll, k), x + cos(a) * d, y + sin(a) * d); }
+    if (kind === 'square') put('luna-pool', x, y);
+    if (kind === 'low') s.put(INNER[floor(roll('which') * INNER.length)], x - 1.5, y - 1.5, {solid: false, z: 0});
     if (kind === 'farm') for (const v of [-1.22, 1.22]) { const {back, front} = tube('x', 4.7, {half: .98, high: 17, hoop: 1.17, ends: [false, false], rail: false}); figure(back, x - 2.35, y + v, x + y + v - 2.6), figure(front, x - 2.35, y + v, x + y + v + 2.6); }
     for (let k = 0; k < 9; k++) {  // trees in the beds between the last blocks and the glass
       const u = (k % 3 - 1) * 1.7 + (roll(`u${k}`) - .5) * .8, v = (floor(k / 3) - 1) * 1.7 + (roll(`v${k}`) - .5) * .8;
-      if (kind === 'edge' && all.off(x + u, y + v) < R - 2.4 && roll(`e${k}`) < .2 && !(j === plan.n && v < -.6)) put(roll(`b${k}`) < .2 ? 'luna-bed' : tree(roll, k), x + u, y + v);
+      if (kind === 'edge' && all.off(x + u, y + v) < R - 2.4 && roll(`e${k}`) < .1 && !(j === plan.n && v < -.6)) put(roll(`b${k}`) < .2 ? 'luna-bed' : tree(roll, k), x + u, y + v);
     }
   }
-  for (const p of all.camps) for (const [name, x, y] of standing(p)) Object.assign(s.put(name, x, y, {solid: false, z: 0}), {order: outside(all, x + .5, y + .5) + 1, moves: true, fade: all.left(x, y)});
+  for (const p of all.camps) for (const [name, x, y] of standing(p)) Object.assign(s.put(name, x, y, {solid: false, z: 0}), {order: outside(all, x + .5, y + .5) + 1, moves: true, fade: all.left(x, y) * .84});
   // The locks that rovers go through, a drum of steel through the foot of the dome each, with a door at its outer end.
   for (const {x, y, way} of all.locks) {
     const long = 3.4, {back, front} = tube('x', long, {half: 1, high: 25, hoop: .85, ends: [true, true], solid: true, door: way > 0, rail: false}), order = way > 0 ? FRONT : BACK;
@@ -253,7 +253,7 @@ class Life {
     for (const {i, j} of all.yards.values()) { const x = i * PITCH + WAY, y = j * PITCH + WAY; if (off(x, y) < R - 2.4) nodes.set(`${i},${j}`, {i, j, x, y, ways: []}); }
     for (const p of nodes.values()) for (const [a, u, v] of [[0, 1, 0], [1, 0, 1], [2, -1, 0], [3, 0, -1]]) { const to = nodes.get(`${p.i + u},${p.j + v}`); if (to) p.ways.push({a, to, drive: a % 2 ? carts(p.i, from, 0) : carts(p.j, from, 1)}); }
     const some = [...nodes.values()].filter(p => p.ways.length);
-    this.those = some.length ? Array.from({length: min(110, some.length * 5)}, (_, k) => {
+    this.those = some.length ? Array.from({length: min(56, some.length * 3)}, (_, k) => {
       const p = some[k * 7 % some.length], cart = k % 5 === 4 && p.ways.some(w => w.drive), q = {k, cart, who: k % 4, pace: cart ? 1.3 : .5 + dice(`pace ${k}`) * .25, wait: 0, side: cart ? .4 : .66 - k % 3 * .16};
       q.next = this.choose(q, p, null), this.leave(q, p), q.d = dice(`from ${k}`) * q.long;
       return q;
