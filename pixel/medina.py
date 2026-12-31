@@ -548,7 +548,6 @@ tile("dz-track", "dzway", grit(58, .995, .995), 0)  # where lanes cross
 tile("dz-lane-x", "dzway", lane("x"), 0)
 tile("dz-lane-y", "dzway", lane("y"), 0)
 tile("dz-pave", "dzground", lambda f, x, y, z: -1 * ((np.floor(x) % 8 == 0) | (np.floor(y) % 8 == 0)), 0)  # flagstones
-tile("dz-court", "dzsage", grit(54, .995, .995), 0)  # a garden, only a little greener than the sand
 tile("dz-sand", "dzground", grit(55, .995, .995), -1)
 # A fountain: an eight-sided basin with water falling from a smaller one.
 s = Sprite("dz-fountain", (2, 2))

@@ -110,7 +110,7 @@ function outside(i, j, first, park, {low, cars}) {
   if (rest < .7) {  // a garden with a pool where water comes up
     add('dz-oasis', 1, 1, 0);
     palms([[.5, .5], [2.2, .2], [4.1, .6], [.2, 2.3], [4.3, 2.4], [.6, 4.1], [2.4, 4.4], [4.2, 4]]);
-    return {ground: 'grass', put};
+    return {ground: 'dirt', put};
   }
   if (rest < .82) {  // the fountain
     add('dz-fountain', 1.5, 1.5, 0);
@@ -119,19 +119,19 @@ function outside(i, j, first, park, {low, cars}) {
     return {ground: 'pave', put};
   }
   for (let k = 0; k < 9; k++) if (r(`t${k}`) < .3) add(r(`k${k}`) < .6 ? from(PALMS, r(`v${k}`)) : from(BUSHES, r(`v${k}`)), .8 + k % 3 * 1.3 + r(`x${k}`) * .5, .8 + Math.floor(k / 3) * 1.3 + r(`y${k}`) * .5);  // a grove
-  return {ground: 'grass', put};
+  return {ground: 'dirt', put};
 }
 
 const ground = streets({
-  tiles: {road: 'dz-lane', zebra: 'dz-track', pave: 'dz-pave', grass: 'dz-court', dirt: 'dz-sand'},
+  tiles: {road: 'dz-lane', zebra: 'dz-track', pave: 'dz-pave', grass: 'dz-sand', dirt: 'dz-sand'},  // no lawns: palms and pools stand on the sand
   props: {
     tree: (x, y) => dice(`${x} ${y}`) < .4 ? from(PALMS, dice(`${y} ${x}`)) : dice(`${x} ${y}`) < .48 ? 'dz-acacia-1' : null,
     bush: (x, y) => dice(`${y} ${x} bush`) < .5 ? from(BUSHES, dice(`${x} ${y} bush`)) : null,
     'bench-r': 'dz-bench-r', court: 'dz-bazaar', bays: 'dz-stable', 'dz-gap-ur': null, 'dz-gap-dl': null,
-    pond: (x, y) => inside(x) === 1.5 && inside(y) === 1.5 ? 'dz-oasis' : 'dz-fountain',  // a garden's pool is left as the water made it, a green's is built
+    pond: (x, y) => inside(x) === 1.5 && inside(y) === 1.5 ? 'dz-oasis' : dice(`${x} ${y} pond`) < .35 ? 'dz-fountain' : null,  // a garden's pool is left as the water made it, a green's is built, now and then
   },
   low: LOW, outside,
-  parks: {kinds: ['woods', 'garden', 'green', 'pitch', 'cars']},  // no lakes: they come out as long straight strips of water
+  parks: {kinds: ['woods', 'garden', 'green', 'pitch']},  // no lakes, which come out as long straight strips of water, and no car parks, which read as tarmac
   beyond: (x, y, past, plan) => {
     const town = townOf(plan);
     return town.has(x, y) ? null : '';

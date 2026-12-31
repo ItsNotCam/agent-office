@@ -168,8 +168,8 @@ export const land = {
 export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null,
   grass: GRASS, water: BLUES, crops: CROPS,
-  // Paving a little darker than the sand, and lanes of one mauve earth with no line down them: in a city that's asleep, and in one that's awake.
-  paving: [[0xc9b49c, 0xc4ae96, 0xa9928a, 0x9d8681, 0x9d8681], [0xd6bd99, 0xd1b793, 0xae948b, 0xa88e89, 0xa88e89]], dirt: 0xb49a8e,
+  // Paving a little darker than the sand, and lanes of one red-brown earth with no line down them: in a city that's asleep, and in one that's awake.
+  paving: [[0xc9b49c, 0xc4ae96, 0xae8f78, 0xa8866e, 0xa8866e], [0xd6bd99, 0xd1b793, 0xbb9474, 0xb78b6c, 0xb78b6c]], dirt: 0xb9987e,
   rails: {sleeper: 0x7d625e, rail: 0xf3e8d6, cope: 0xd9c2a4, ballast: [0x9c837c, 0xa99089]},
   bridge: {stone: [0xeeddc0, 0xd2b695, 0xae8f7a], dim: [0x86655c, 0x6e524c]},
   scatter: wilds, grows: ['dz-palm-0', 'dz-palm-1', 'dz-palm-2', 'dz-acacia-0', 'dz-acacia-1', 'dz-cactus', 'dz-agave', 'dz-shrub', 'dz-tuft-0', 'dz-tuft-1', 'dz-boulder-0', 'dz-boulder-1', 'dz-bones', 'dz-tent-0', 'dz-tent-1', 'dz-tent-2', 'dz-well', 'dz-lying-0', 'dz-lying-1', 'dz-lying-2'],
