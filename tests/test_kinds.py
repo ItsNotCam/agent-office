@@ -14,9 +14,9 @@ import {build as map} from '/map.js';
 import {sheet} from '/scene.js';
 import {sorted} from '/cabland.js';
 const bad = [], say = what => { if (bad.length < 20) bad.push(what); }, meadow = biome('meadow');
-// A pit has its houses on two rings, the inner one far down. Posts are small and have only one style.
+// A pit has its houses on two rings, the inner one far down, and its streets there too. Posts are small and have only one style.
 const RING = (n, d, rise) => Array.from({length: n}, (_, k) => [Math.cos(k / n * 6.283) * d, Math.sin(k / n * 6.283) * d, rise]);
-const pit = {often: 1, once: true, least: 6, towns: {plan: () => ({streets: [[], [], []].map((_, n) => Array.from({length: 120}, (_, k) => n ? [0, (k - 60) * .16] : [(k - 60) * .16, 0])), lots: [...RING(6, 6.4, -30), ...RING(40, 22, 0)]}), keep: c => c.key === null ? 0 : 14}};
+const pit = {often: 1, once: true, least: 6, towns: {plan: () => ({streets: [[], [], []].map((_, n) => Array.from({length: 120}, (_, k) => n ? [0, (k - 60) * .16, -30] : [(k - 60) * .16, 0, -30])), lots: [...RING(6, 6.4, -30), ...RING(40, 22, 0)]}), keep: c => c.key === null ? 0 : 14}};
 const post = {often: 3, most: 9, city: {one: ['sand'], many: ['sand'], plots: {...meadow.city.plots, near: (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 4}}}, town = {often: 2};
 const given = kinds => Object.assign(meadow, {kinds, each: Object.fromEntries(Object.entries(kinds ?? {}).map(([k, it]) => [k, {...meadow, ...it, each: {}, ...Object.fromEntries(['towns', 'land', 'map', 'city'].map(p => [p, {...meadow[p], ...it[p]}]))}]))});
 const repos = (n, name = 'repo') => Array.from({length: n}, (_, i) => ({key: `/src/${name}-${i}`, k: 1 + i * 5 % 14})), same = (a, b) => [...a].every(([k, v]) => b.get(k) === v), done = job => { let r; while (!(r = job.next()).done); return r.value; };
