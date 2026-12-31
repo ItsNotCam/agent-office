@@ -176,10 +176,10 @@ void main() {
     if (v > .17 && v < .225) c = v < .185 ? vec3(.36, .37, .42) : vec3(.667, .69, .753);
   } else if (kind == 5) {
     vec2 s = v_uv * 16.;
-    float row = floor(s.y / 3.), brick = s.x + mod(row, 2.) * 3.;
-    bool joint = mod(s.y, 3.) < .7 || mod(brick, 6.) < .7;
     open = v_data.x;
-    c = joint ? vec3(.22, .205, .2) : mix(vec3(.35, .325, .3), vec3(.42, .39, .355), hash(vec2(floor(brick / 6.), row)));
+    ${look.bore ?? `float row = floor(s.y / 3.), brick = s.x + mod(row, 2.) * 3.;
+    bool joint = mod(s.y, 3.) < .7 || mod(brick, 6.) < .7;
+    c = joint ? vec3(.22, .205, .2) : mix(vec3(.35, .325, .3), vec3(.42, .39, .355), hash(vec2(floor(brick / 6.), row)));`}
     vec2 lamp = vec2(mod(v_uv.x, 1.6) - .8, v_data.y - .5);
     float warm = exp(-dot(lamp, lamp) * 5.);
     c = lit(c, v_at, open) + c * vec3(1.5, 1.05, .55) * warm;

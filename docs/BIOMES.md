@@ -49,6 +49,7 @@ more than 30 points within the city, and where there's none there are no cars.
 | `shape: null` or `(g, made, about, quick) => more` | fills `made.rise` (height), `made.pond` (how deep the water is, below 0 on land) and `made.green` (how lush) for every cell of `g`. `made` also has `clear` and `wet` (how far to anything built, and to the river) and `mean(x, y)`, the height the cities round a spot ask for. `about` is `{levels, streets, rail}`. What it returns is added to the land, for its other hooks. It may return a function instead, which is called once the cities are level, and what that returns is added |
 | `shore` | whether `pond` is water that laps round the cities, as the sea does with its islands: it's then held off their paving, and the land falls to it |
 | `lift` | how high the railway crosses water |
+| `aloft` | how high it keeps above the land everywhere else, as on pylons |
 | `sunk` | how far below its banks water lies |
 | `cut`, `river`, `fields` | whether water is cut into the land, a river runs through it, and there are fields |
 | `bores: null` or `(bores, levels) => bores` | which mountains the railway goes through are left |
@@ -108,7 +109,13 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
+| `glow: null` or `'r,g,b'` | the colour of the light that lies round a city and its stations at night, null for that of street lamps |
 | `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
+
+A figure of `moving` may paint itself, with `draw(c, scene, hour)`, for what lies over all of the picture and would take far too long as sprites side by
+side, such as light on a sea floor. It's called in its turn by `order`, and `hour.light` is `[red, green, blue, how many of the lamps are on]`, each from 0 to 1. `hour` is null by plain day. So nothing tints it: it has to
+allow for the hour itself. What moves and is large is best done that way too, as every other picture made while the page runs is tinted dot by dot. A
+lamp of `lights` may have an `ink` of its own, as `'r,g,b'`.
 
 `train.front`, `.middle` and `.back` are each `(way, lo, hi, climb) => picture`, as `facing` of voxel.js makes them, and as long as the meadow's
 (`CAR`). A coach going into a tunnel shows only between `lo` and `hi` pixels along it.
@@ -151,12 +158,14 @@ biome's map.
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `tunnel` | which sort of mountain is over the tunnels |
+| `bore: null` or GLSL | how a tunnel looks inside, in place of brick |
+| `murk: null` or `now => ({thick, gloomy})` | how foggy and how gloomy it is, where `air.weather` makes something else of fog and clouds |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam |
 | `platform: null` or `(tools, spot, map) => …` | a station |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
-| `cabin: null` or `{panes, room, desk, plates, wipers}` | the cab you sit in |
+| `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers}` | the cab you sit in. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
 
 What other parts give a train's passengers: the train itself, seen from outside, is `map.trains` carved in 3D, of either type, and its `hung` says
 whether the line is a beam overhead. `map.autos` and `map.afloat` are what drives and floats, `paint.paving`, `dirt` and `crops` colour streets
@@ -317,9 +326,11 @@ whose walls go on down into the ground: every small building, the base of a styl
 | field | |
 |---|---|
 | `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
+| `hours: null` or `{dawn, dusk}` | what red, green and blue are multiplied by, `[r, g, b]` each, in five even steps from night to day, before `tint` |
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
 | `draw: null` or `(c, part, unit, clock, now) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
+| `glow: null` or `(c, part, unit, clock, now) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
 | `look: null` or `(clock, now) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
 

@@ -220,11 +220,13 @@ function matrix({eye, go, side, up}, wide, high) {
   return new Float32Array([row[0][0], row[1][0], go[0] * p, go[0], row[0][1], row[1][1], go[1] * p, go[1], row[0][2], row[1][2], go[2] * p, go[2], dot(side) / wide, dot(up) / high, dot(go) * p - q, dot(go)]);
 }
 
+// How foggy it is, from 0 to 1, and whether that's gloomy: what the weather says, unless the biome knows better.
+const murky = key => ({thick: weather.fog, gloomy: weather.gloomy, ...biome(key).train.murk?.(weather)});
 function draw(s, dt) {
   const {card, canvas} = on, {gl} = card, W = canvas.width, H = canvas.height, inner = look(s, dt), eye = out ? chase(s, dt, inner) : inner, high = Math.tan(VIEW / 2), wide = high * W / H, view = matrix(eye, wide, high);
-  const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((weather.gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
+  const [r, g, b, lamps] = daylight.now.light, tint = [r, g, b].map((v, k) => v + (1 - v) * on.meteors.flash * [.7, .5, .3][k]), grey = on.grey += ((murky(on.land.biome).gloomy ? 1 : 0) - on.grey) * Math.min(1, dt / 2), shade = c => c.map((v, k) => v * tint[k] + dark[k] * (1 - tint[k]));
   const {air, train: feel} = biome(on.land.biome), {colours: {clear, grey: dull, fog}, haze: murk} = feel;
-  const thick = weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
+  const thick = on.thick = feel.murk ? on.thick + (murky(on.land.biome).thick - on.thick) * Math.min(1, dt / 2) : weather.fog, sky = shade(mixed(mixed(clear[0], dull[0], grey), fog[0], thick)), top = shade(mixed(mixed(clear[1], dull[1], grey), fog[1], thick));
   const haze = air.haze * (murk.still + weather.rain * murk.rain + weather.snow * murk.snow + thick * murk.fog), deep = eye.dug > 0 ? Math.min(1, eye.dug * 1.5) : 0;
   const glass = out ? [0, 0, 0, 0] : card.cabin.glass(tint, deep), use = ({p, at}) => {
     gl.useProgram(p);
@@ -419,7 +421,7 @@ export function board(n, now, names) {
   try { card = setUp(canvas, now()?.site?.land.biome); } catch (e) { console.error(e); }
   if (!card) return false;
   box.prepend(canvas);
-  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +weather.gloomy, last: performance.now(), stop: new AbortController()};
+  on = {train: n, now, names, card, canvas, cities: new Map(), traffic: new land.Traffic(), yaw: 0, nod: 0, keysTurn: 0, pace: 0, lean: 0, eased: 0, grey: +murky(now().site.land.biome).gloomy, thick: murky(now().site.land.biome).thick, last: performance.now(), stop: new AbortController()};
   box.hidden = false;
   const {signal} = on.stop, mine = on, watch = new ResizeObserver(() => { mine.area = null; });
   watch.observe(box), signal.addEventListener('abort', () => watch.disconnect());

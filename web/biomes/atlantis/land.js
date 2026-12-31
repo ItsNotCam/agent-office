@@ -66,12 +66,12 @@ export const vents = ({vents: all = [], W, H, tile, field, clear, rise, pond, ed
 // ---------- how it's painted ----------
 
 // Few colours, close together, and hardly any dots between them: the floor is what the eye rests on, and all that's on it stands out.
-const SILT = [0x0a2430, 0x0e2e39, 0x123843, 0x16434c, 0x1b4f56, 0x225e62, 0x2c7170, 0x3a877f, 0x51a090, 0x74bba4].map(rgb), ROCK = [0x0c2630, 0x12323b, 0x1a4048, 0x265256, 0x376a69].map(rgb);
+export const SILT = [0x0a2430, 0x0e2e39, 0x123843, 0x16434c, 0x1b4f56, 0x225e62, 0x2c7170, 0x3a877f, 0x51a090, 0x74bba4].map(rgb), ROCK = [0x0c2630, 0x12323b, 0x1a4048, 0x265256, 0x376a69].map(rgb);
 const pick = (deep, tint, i, v, b) => {
   const rock = (deep + 9) / 5;
   return rock > .42 + b * .12 ? SILT.length + clamp(Math.floor(tint * .4 + rock * 1.2 - .5 + b * .4), 0, 4) : clamp(Math.floor(tint + b * .45), 0, SILT.length - 1);
 };
-const cities = ({streets, yards}) => {
+export const cities = ({streets, yards}) => {
   const all = new Map(streets.map(s => [s.key, {key: s.key, x: s.mid[0], y: s.mid[1], r: s.until - 1.9 + 3 + EDGE}]));
   for (const y of yards) if (y.key === null) all.set(null, {key: null, x: y[0], y: y[1], r: 6 + EDGE});
   return [...all.values()];
@@ -91,14 +91,13 @@ function* terraces(land, take, {asleep, awake}) {
   }
   return flat;
 }
-// Its tunnels, painted on it once the ground is there: along the streets, and from each building to the nearest of them.
-function tunnels(c, land) {
-  const {streets, awake, lots, dot, high, edge} = land, by = new Map();
+// The tunnels of every city: along its streets, and from each building straight to the nearest of them. A list of {x, y, lively, lines, knots, many}: `lines`
+// are [from, to], `thin` those to a building, `knots` where they meet, and `many` is how many streets there are.
+export function network({streets, awake, lots}) {
+  const by = new Map(), out = [];
   for (const s of streets) (by.get(s.key) ?? by.set(s.key, []).get(s.key)).push(s);
-  const lay = (a, b, z, r, lively) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .2) return; const p = pipe([...a, 0], [...b, 0], r, tunnel(lively)), [u, v] = dot(...a); c.globalAlpha = edge(u, v), c.drawImage(p.img, u - p.ax, v - z - p.ay); };
-  const hub = (x, y, z, r, lively) => { const p = dome(r, lively, x), [u, v] = dot(x, y); c.globalAlpha = edge(u, v), c.drawImage(p.img, u - p.ax, v - z - p.ay); };
   for (const [key, all] of by) {
-    const lively = awake.has(key), [x, y] = all[0].mid, z = high(x, y) + 5, until = all[0].until, mine = lots.filter(l => l.key === key).map(l => [l.x + 1.5, l.y + 1.5]), knots = [], lines = [];
+    const lively = awake.has(key), [x, y] = all[0].mid, until = all[0].until, mine = lots.filter(l => l.key === key).map(l => [l.x + 1.5, l.y + 1.5]), knots = [], lines = [];
     for (const s of all) {  // straight runs of points, from one corner to the next
       const p = s.points.filter(([a, b]) => Math.hypot(a - x, b - y) < until + .9);
       let from = 0;
@@ -121,17 +120,29 @@ function tunnels(c, land) {
       }
       if (best) lines.push([at, best.to]), lines.at(-1).thin = true;
     }
-    const front = l => Math.min(l[0][0] + l[0][1], l[1][0] + l[1][1]);
+    out.push({x, y, lively, lines, knots, many: all.length});
+  }
+  return out;
+}
+// The same, painted on the ground once that's there.
+function tunnels(c, land) {
+  const {dot, high, edge} = land;
+  const lay = (a, b, z, r, lively) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .2) return; const p = pipe([...a, 0], [...b, 0], r, tunnel(lively)), [u, v] = dot(...a); c.globalAlpha = edge(u, v), c.drawImage(p.img, u - p.ax, v - z - p.ay); };
+  const hub = (x, y, z, r, lively) => { const p = dome(r, lively, x), [u, v] = dot(x, y); c.globalAlpha = edge(u, v), c.drawImage(p.img, u - p.ax, v - z - p.ay); };
+  for (const {x, y, lively, lines, knots, many} of network(land)) {
+    const z = high(x, y) + 5, front = l => Math.min(l[0][0] + l[0][1], l[1][0] + l[1][1]);
     for (const l of lines.sort((p, q) => !!q.thin - !!p.thin || front(p) - front(q))) {
       const [a, b] = l[0][0] - l[0][1] <= l[1][0] - l[1][1] ? l : [l[1], l[0]];
       lay(a, b, z, l.thin ? .27 : .36, lively);
     }
     for (const [u, v] of knots.sort((p, q) => p[0] + p[1] - q[0] - q[1])) hub(u, v, z - 5, .5, lively);
-    if (all.length > 1) hub(x, y, z - 5, 1.35, lively);
+    if (many > 1) hub(x, y, z - 5, 1.35, lively);
   }
   c.globalAlpha = 1;
 }
 // What stands out there: kelp in woods, coral by the towns, rocks, ridges, and what sank or was here before.
+// What's large among it is kept by the land it's on, as [x, y, name, height], as from a train it's built, see train.js.
+export const relics = new WeakMap();
 const pickOf = (r, list) => list[Math.floor(r() * list.length)];
 const PEAK = {lit: [0x47807a, 0x35686a, 0x275257].map(rgb), shaded: [0x18383f, 0x122c33, 0x0e2329].map(rgb), white: [0x5f9a8e, 0x47807a].map(rgb), blue: [0x2a575a, 0x1f454b].map(rgb), foot: [0x2e7670, 0x215d5d].map(rgb)};
 export const peak = PEAK;
@@ -149,6 +160,7 @@ function* scatter(land, hidden, plain) {
     const u = W * (.1 + .8 * r()), v = H * (.12 + .76 * r());
     if (field(clear, u, v) > need && field(clear, u, v) < need + 7 && field(pond, u, v) < -7 && edge(u, v) > .7 && put(u, v, name, room)) n++;
   }
+  relics.set(land, all.filter(([, , name]) => big.some(([b]) => b === name)).map(([u, v, name, z]) => [...tile(u, v), name, z]));
   yield;
   for (let py = 0; py < H; py += 12) for (let px = 0; px < W; px += 20) {
     const u = px + r() * 20, v = py + r() * 12, luck = r(), open = field(clear, u, v), hard = (field(pond, u, v) + 9) / 5;
