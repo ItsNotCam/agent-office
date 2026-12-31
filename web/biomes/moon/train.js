@@ -38,9 +38,8 @@ export default {
   // Flat patches of one grey each, that only mix where they meet. Under LIT in dust.js the sun doesn't get there, and lower still there's ice.
   land: `float tint = v_is.y + (noise(p * .55 + 11.) - .5) * .9 + (noise(p * 1.9 + 3.) - .5) * .22 + clamp(v_is.z, -.35, .35) * 3.4;
     c = DUST[clamp(int(floor(tint + (b - .5) * .2 + .5)), 0, 6)];
-    c = pits(c, p, 3.1, .42, 1. - smoothstep(40., 70., far));
-    c = pits(c, p + 17.3, 1.15, .3, 1. - smoothstep(14., 26., far));
-    c = pits(c, p + 5.9, .42, .22, 1. - smoothstep(5., 10., far));
+    c = pits(c, p, 4.2, .3, 1. - smoothstep(40., 70., far));
+    c = pits(c, p + 17.3, 1.6, .16, 1. - smoothstep(14., 26., far));
     if (deep < -5. - (b - .5) * .3) c = deep > -11. ? SHADE[0] : FROST[clamp(int(floor(noise(p * 2.7) * 3.4 - .2)), 0, 2)];`,
   bank: `c = DUST[1];`,
   rock: `c = light > .5 ? DUST[clamp(int(floor(light * 5. + (b - .5) * .6)), 2, 6)] : SHADE[1];`,
