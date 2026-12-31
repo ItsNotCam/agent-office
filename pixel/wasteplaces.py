@@ -29,10 +29,10 @@ def shutter(state="open", r=25):
         k = np.floor(turn)
         inside = (side == 0) & (h < gap)
         return [((side == 0) & (np.mod(k, 2) == 0), "wsred", -.4 if rest else .4), ((side == 0) & (np.mod(k, 2) == 1), "wscream", -1.4 if rest else -.2), ((side == 0) & (turn - k < .09), "wsblack", 1), ((side == 0) & (h > gap) & (h < gap + 1.6), "wsteel", 1),
-                (inside, "wslight" if state == "open" else "wsmust", 1 if state == "open" else .6), (inside & (y < -r * .34), "wsmust", 1), (inside & (y < -r * .34) & (np.mod(y, 4) < 1.2), "wsrust", 0)]
+                (inside, "wslight" if state == "open" else "wsamber", 1 if state == "open" else .6), (inside & (y < -r * .34), "wsamber", 1), (inside & (y < -r * .34) & (np.mod(y, 4) < 1.2), "wsrust", 0)]
     ring = wheel(0, zc, r + 7, -4, 9, "wscon", 6, lit=-1 if rest else 0).cut(wheel(0, zc, r, -6, 60, "wscon", 6))
     out = [ring, wheel(0, zc, r + 1, -7, 3, "wsred", 6, skin=blades, glow=not rest)]
-    say = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
+    say = {"open": "wslight", "ajar": "wsamber", "shut": "wsglow", "asleep": "wsblack"}[state]
     for a in np.arange(6) * np.pi / 3:
         out.append(ball(np.cos(a) * (r + 5.6) * 1.1, 4, zc + np.sin(a) * (r + 5.6) * 1.1, 2.7, say, glow=not rest, lit=.6))
     yard = lambda u, w, z, side: [((side == 4) & ((np.mod(u, 17) < 1) | (np.mod(w, 17) < 1)), None, -.7)]

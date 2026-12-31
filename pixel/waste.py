@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 import engine
-from engine import INK, NAMES, PAL, RAMPS, next_to, noise
+from engine import INK, NAMES, PAL, colours, next_to, noise
 
 OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey, and only the places bright: enamel, chrome and light
     "wsground": "#4b4334 #5d5440 #6f654c #807558 #918666 #a49978",
@@ -31,6 +31,7 @@ OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey,
     "wsred": "#38101a #641a20 #982a25 #ca4632 #e97652 #f9ae88",
     "wsblue": "#0e1838 #172b5d #22468b #346ab7 #5c99da #a6cff2",
     "wsrust": "#2a1513 #4b2419 #733920 #9a532a #bd753e #da9f66",
+    "wsamber": "#4a2408 #8c4a0c #d98a12 #ffb52e #ffd05c #ffe9a6",
     "wslight": "#5c3012 #a8641b #eba93b #ffd571 #fff0b2 #fffdec",
     "wsglow": "#152d14 #28571b #4b9124 #84cd33 #c1f360 #f0ffb8",
     "wswood": "#1c1514 #33261f #4d3a2c #6a523c #896e51 #aa8f6d",
@@ -45,11 +46,7 @@ OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey,
     "wsbrick": "#2c1518 #4a2424 #6a3932 #8a5344 #aa725b #cc9a7e",
     "wsblack": "#0c0b12 #15131b #211e27 #312d36 #454048 #5c565c",
 }
-for k, v in OWN.items():
-    RAMPS[k] = v
-    PAL[k] = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in v.split()]
-    if k not in NAMES:
-        NAMES.append(k)
+colours(**OWN)
 
 SUN = np.array([-.38, .56, .74]) / np.linalg.norm([-.38, .56, .74])
 WAYS = {"L": np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1.]]), "R": np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]])}  # along the wall to the right on screen, out of it, up
@@ -577,7 +574,7 @@ def shack(seed=0, floors=3, paint="wsteal", state="open", wide=26, deep=24):
     s = g.choice([-1, 1]) * .28                           # a slanted tin roof
     out.append(Lump([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [s, 0, 1], [-s, 0, -1]], [u + a / 2 + 3, -(u - a / 2 - 3), w + b / 2 + 3, -(w - b / 2 - 3), z + 5 + s * u, -(z + 1) - s * u], "wsteel", lit=1 if state != "asleep" else -1,
                     skin=lambda U, W, Z, side: [((side == 4) & (np.mod(W, 4) < 1.3), None, -1), ((side == 4) & (noise(np.floor(U / 7), np.floor(W / 8), seed) > .7), "wsrust", 0)]))
-    say = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
+    say = {"open": "wslight", "ajar": "wsamber", "shut": "wsglow", "asleep": "wsblack"}[state]
     out += [bar((u + 6, w - 5, z), (u + 6, w - 5, z + 21), .8, "wsteel"), ball(u + 6, w - 5, z + 22, 2.7, say, glow=state != "asleep", lit=.5)]
     kind = seed % 3
     if kind == 0:
