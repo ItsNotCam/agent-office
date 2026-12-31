@@ -4,6 +4,7 @@
 //   storm        a strong current, with bubbles, and lamps that flicker    snow     flakes that sink from above and never lie
 //   meteors      jellyfish that glow                                       meteorstorm   a whole swarm of them
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
+import {dancing} from './water.js';
 
 const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift'), many = n => Array.from({length: n}, () => ({x: r(), y: r(), pace: .7 + r() * .6, phase: r() * TAU, slow: .3 + r() * .7}));
 const SPECKS = [many(170), many(70)], BUBBLES = [many(150), many(46), many(14)], JELLIES = many(26), SIDE = [613, 487, 701];
@@ -49,6 +50,7 @@ export default {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
     if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
+    if (asked !== 'cloudy' && asked !== 'fog' && !current) dancing(c, part, u, clock, .13);
     if (asked === 'clear' || asked === 'meteors') for (let n = 0; n < 5; n++) {  // shafts of light that lean, and come and go
       const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .1, wide = (18 + n * 13 % 40) * u, bright = .05 * (.55 + .45 * Math.sin(clock * .5 + n * 2.1));
       for (let y = 0; y < 7; y++) {  // fainter the deeper it gets

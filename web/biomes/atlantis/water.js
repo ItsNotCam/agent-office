@@ -39,6 +39,7 @@ function part(n, m) {
 export function rippling({part: [l, t, r, b], left, top, clock}, much, order = -2e6) {
   const n = clock * PACE, out = [], [w, h] = WEB, at = (p, q) => [((p - left) / 16 + (q - top) / 8) / 2, ((q - top) / 8 - (p - left) / 16) / 2];
   const put = (img, u, v, fade) => { if (fade > .02) { const [x, y] = at(u, v); out.push({img, ax: 0, ay: 0, x, y, z: 0, order, moves: true, fade}); } };
+  [l, t, r, b] = [l - w, t - h, r + w, b + h];  // a bit more, as the view may move before the next drawing
   for (let v = Math.floor(t / h) * h; v < b; v += h) for (let u = Math.floor(l / w) * w; u < r; u += w) {
     const ends = [0, 1, 2, 3].map(k => much(...at(u + (k & 1) * w, v + (k >> 1) * h))), most = Math.max(...ends);
     if (most - Math.min(...ends) < .04) put(web(n), u, v, most);
@@ -48,4 +49,9 @@ export function rippling({part: [l, t, r, b], left, top, clock}, much, order = -
     }
   }
   return out;
+}
+// The same over all that shows, high and low, larger and very faint: `unit` is how large a dot is on the canvas.
+export function dancing(c, [l, t, r, b], unit, clock, much) {
+  const fill = c.createPattern(web(clock * PACE * .8), 'repeat'), u = 2 * unit;
+  c.save(), c.globalAlpha = much, c.imageSmoothingEnabled = false, c.scale(u, u), c.fillStyle = fill, c.fillRect(l / u, t / u, (r - l) / u, (b - t) / u), c.restore();
 }

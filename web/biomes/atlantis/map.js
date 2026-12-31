@@ -1,9 +1,9 @@
 // What stands and moves on the map of the sea floor: the railway's glass tube, its trains and stations, searchlights, submarines, a whale, fish and bubbles.
 import {dice} from '../../dice.js';
-import {BAYER, pen, sheetOf} from '../../ground.js';
 import {CAR, LONG, MOUTH, PLATFORM, WARM, carve, facing} from '../../voxel.js';
 import {over, pipe} from './glass.js';
 import {peak, vents} from './land.js';
+import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {rippling} from './water.js';
 
 const rgb = h => [h >> 16, h >> 8 & 255, h & 255], lamp = h => [...rgb(h), 1];
@@ -75,40 +75,6 @@ function piece(way, climb, long) {
 
 // ---------- light and life ----------
 
-const drawn = (w, h, ax, ay, fn) => { const img = sheetOf(w, h), c = pen(img); fn(c, (x, y, ink, wide = 1, tall = 1) => { c.fillStyle = ink, c.fillRect(x, y, wide, tall); }); return {img, ax, ay}; };
-// A searchlight that stands in the water, fainter with height. Its ink is one that stays what it is however see-through, so it's still known to give light at night. `lean` is how far it goes to the side.
-const beam = lean => drawn(Math.abs(lean) + 44, 190, lean < 0 ? Math.abs(lean) + 20 : 20, 186, (c, put) => {
-  for (let j = 0; j < 180; j++) {
-    const t = j / 180, x = (lean < 0 ? -lean + 20 : 20) + lean * t, half = 1.5 + t * 15, much = .5 * (1 - t) ** 1.1;
-    for (let i = Math.ceil(x - half); i <= x + half; i++) { const a = Math.floor(much * (1 - .7 * Math.abs(i - x) / half) * 9 + BAYER[(j >> 1 & 3) * 4 + (i >> 1 & 3)]) / 9; if (a > 0) put(i, 186 - j, `rgba(0,255,255,${a})`); }
-  }
-});
-let beams = null, bubble = null;
-const swim = (long, wide, high, paint) => facing([long, wide, high], paint, false);
-// A whale, dark above and pale below, its tail lying flat behind it.
-const whale = swim(66, 26, 15, (u, v, z) => {
-  const t = (u + 33) / 66, w = t < .18 ? 1.4 : 8.6 * Math.sin(Math.PI * Math.min(1, (t - .12) / .98)) ** .62, h = w * .74, a = Math.abs(v);
-  if (t < .15) return z > 5 && z < 8 && a < 11 * (1 - Math.abs(t - .06) / .1) ? [22, 48, 58] : null;  // the tail
-  if (t > .55 && t < .7 && z > 3 && z < 6 && a < w + 9 * (1 - (t - .55) / .15) && a > w - 2) return [28, 58, 68];  // its fins
-  if ((v / w) ** 2 + ((z - 7) / h) ** 2 > 1) return null;
-  return z < 4 ? [120, 160, 156] : z > 10 ? [30, 62, 72] : [24, 52, 62];
-});
-const manta = swim(20, 34, 5, (u, v, z) => { const a = Math.abs(v), nose = 8 - a * .52, back = -5 + a * .16 + (a < 3 ? -2 : 0); return a < 1 && u < -4 && z === 2 ? [40, 84, 88] : u > nose || u < back || Math.abs(z - 2 - a * .08) > 1.1 - a * .02 ? null : [36 + z * 6, 78 + z * 8, 84 + z * 8]; });
-const boat = swim(24, 9, 13, (u, v, z) => {  // a small brass submarine with a tower and a lamp
-  if (z > 7) return Math.abs(v) < 1.6 && Math.abs(u - 1) < 3.4 && z < 11 ? BRASS[1] : z >= 11 && Math.abs(v) < .6 && Math.abs(u - 1) < .6 ? IRON[2] : null;
-  const t = Math.abs(u) / 12, r = 4 * Math.sqrt(Math.max(0, 1 - t ** 3)), d = v * v + (z - 4) ** 2;
-  if (u < -10 && (Math.abs(v) < .7 && z < 8 || Math.abs(z - 4) < .7 && Math.abs(v) < 4)) return BRASS[0];
-  if (d > r * r) return null;
-  if (u > 10) return HEAD;
-  return z >= 4 && z <= 5 && Math.abs(v) > 2 && (u + 40) % 5 < 2.4 && Math.abs(u) < 8 ? WARM : z > 5 ? BRASS[2] : z > 2 ? BRASS[1] : BRASS[0];
-});
-const bell = facing([11, 11, 16], (u, v, z) => {  // a bathysphere on its chain
-  if (z > 11) return Math.abs(u) < .8 && Math.abs(v) < .8 ? IRON[2] : z < 13 && Math.hypot(u, v) < 2.4 ? BRASS[2] : null;
-  const d = u * u + v * v + (z - 6) ** 2;
-  if (d > 27) return null;
-  const w = Math.atan2(v, u) / Math.PI * 3 + 12;
-  return z > 3 && z < 8 && Math.abs(w % 1 - .5) < .26 ? WARM : z === 8 || z === 3 ? BRASS[2] : BRASS[1];
-});
 // A pod that goes along the tunnels of a city, lit within.
 const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - (z > 7 ? 1 : 0) || Math.abs(v) > 1.6 ? null : z === 6 ? WARM : z > 6 ? roof : IRON[1], false);
 
@@ -116,7 +82,6 @@ export default {
   peak,
   still(land, figure, cities, spot) {
     const out = [], long = land.line.length * land.step, many = Math.round(long);
-    beams ??= [beam(58), beam(-46), beam(26)];
     for (let n = 0; n < many; n++) {
       const d = (n + .5) * long / many, p = spot(d, .5);
       if (!p || p.lo > -8 || p.hi < 8 || p.over < .1) continue;  // not in the rock, nor where a train stops
@@ -124,15 +89,14 @@ export default {
     }
     for (const c of cities) if (land.awake.has(c.key)) for (let n = 0; n < 2; n++) {
       const a = dice(`${c.key} beam ${n}`) * 2 * Math.PI, x = c.x + Math.cos(a) * (c.ext + 2.4), y = c.y + Math.sin(a) * (c.ext + 2.4);
-      out.push(figure(beams[Math.floor(dice(`${c.key} lean ${n}`) * 3)], x, y, c.level + 2, x + y));
+      out.push(figure(beams()[Math.floor(dice(`${c.key} lean ${n}`) * 3)], x, y, c.level + 2, x + y));
     }
     return out;
   },
   lights: land => vents(land).map(([x, y, z]) => ({x, y, z: z + 10, r: 24, ink: '255,110,80'})),
   moving(s, land, unseen, cities) {
-    bubble ??= [1, 2, 3].map(r => drawn(r + 1, r + 1, r >> 1, r, (c, put) => { put(0, 0, '#a9fbf0', r, r), put(0, 0, '#f0fffb'); }));
+    const bubble = bubbles();
     const hot = vents(land), {W, H, tile, high} = land, [x0, y0] = tile(W * .5, H * .5), span = Math.hypot(...tile(W, H).map((v, k) => v - [x0, y0][k]));
-    const swims = (art, x, y, z, way, more) => ({...art(way), art, way, x, y, z, order: x + y + 6 + z / 40, moves: true, fade: 1, ...more});
     return () => {
       if (unseen()) return [];
       const t = s.clock, out = rippling(s, (x, y) => land.edge(...land.at(x, y)) * .5);
