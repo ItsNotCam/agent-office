@@ -60,7 +60,7 @@ speck = lambda f, x, y, z: (noise(np.floor(x), np.floor(y), 6) > .64).astype(int
 keep(Sprite("sand", outline=False).box(0, 0, -1, 16, 16, 1, "sand", speck, 0, line=False))
 keep(Sprite("lawn", outline=False).box(0, 0, -1, 16, 16, 2, "tropic", lambda f, x, y, z: (noise(np.floor(x), np.floor(y)) > .88) * 1 - (noise(np.floor(x / 3), np.floor(y / 3), 5) > .82), 0, line=False))
 slabs = lambda f, x, y, z: np.where(f == TOP, -((np.floor(x) % 8 == 0) | (np.floor(y + (np.floor(x / 8) % 2) * 4) % 8 == 0)).astype(int) + (noise(np.floor(x / 8), np.floor((y + (np.floor(x / 8) % 2) * 4) / 8), 2) > .75), 0)
-keep(Sprite("cobble", outline=False).box(0, 0, -1, 16, 16, 2, "slab", slabs, -1, line=False))
+keep(Sprite("cobble", outline=False).box(0, 0, -1, 16, 16, 2, "slab", slabs, 0, line=False))
 
 # A bridge for the two lanes of a street along x, a tile at a time: its wall in front with an arch in it, and the wall at the back.
 arch = lambda f, x, y, z: np.where((f == LEFT) & (np.hypot(x - 8, (z + 11) * .8) < 6.4), -9, np.where((f == LEFT) & (np.abs(np.hypot(x - 8, (z + 11) * .8) - 7) < .6), 1, -(noise(np.floor(x / 4), np.floor(z / 3), 8) > .8).astype(int)))
