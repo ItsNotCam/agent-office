@@ -13,10 +13,10 @@ const blank = (width, height) => Object.assign(document.createElement('canvas'),
 // NEVER is a solid spot that stays bare, so that it covers the snow behind it.
 const MOST = 31, NEVER = 32;
 const pack = (step, ink) => step > MOST ? NEVER : step | ink << 5;
-// From lit to shaded, then slush, a hole, and two for what's outside the city you're in.
-const INKS = [0xf3f7fd, 0xdfe8f4, 0xc7d3e6, 0xa7b6d1, 0x8a94aa, 0x000000, 0x8a94ab, 0x6d7892], SLUSH = 4, FAR = 6;
+// From lit to shaded, then slush, the dark at the foot of a wall, and two for what's outside the city you're in.
+const INKS = [0xf3f7fd, 0xdfe8f4, 0xc7d3e6, 0xa7b6d1, 0x8a94aa, 0x59637f, 0x8a94ab, 0x6d7892], SLUSH = 4, FOOT = 5, FAR = 6;
 // For each kind of spot: when snow starts to stick to it, how much longer the last of it takes, and its ink.
-const STICKS = {[TOP]: [.01, .3, 0], [LAND]: [.07, .52, 1], [PAVED]: [.26, .5, 2], [QUIET]: [.3, .52, 3], [BUSY]: [.72, .6, SLUSH], [SHADE]: [.14, .5, 3], [DEEP]: [.24, .52, SLUSH], [DRIFT]: [0, .3, 0]}, ROOF = [.16, .46];
+const STICKS = {[TOP]: [.01, .3, 0], [LAND]: [.07, .52, 1], [PAVED]: [.26, .5, 2], [QUIET]: [.3, .52, 3], [BUSY]: [.72, .6, SLUSH], [SHADE]: [.14, .5, SLUSH], [DEEP]: [.24, .52, FOOT], [DRIFT]: [0, .3, 0]}, ROOF = [.16, .46];
 // The step a spot turns white at: in patches, with dithered edges.
 const turns = ([from, span], patch, b, early = 0) => cap(Math.round((from - early + span * (patch * .8 + b * .2)) * MOST), 1, MOST + 1);
 // How the patches lie on the ground, at half its size, seen at a slant like the rest.

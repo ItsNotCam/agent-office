@@ -4,6 +4,7 @@ import {calm} from './common.js';
 import {BAYER, STAGE} from './ground.js';
 import {footprint} from './paint.js';
 import {greyed, sheet} from './scene.js';
+import {depth} from './snow.js';
 import {light} from './sun.js';
 import {dice} from './traffic.js';
 
@@ -124,14 +125,16 @@ function shaded(key, asleep = false) {
 // ---------- on the ground ----------
 
 const DOT = 2, pools = {};
-// Light on the ground: rings with dithered edges, twice as wide as high. `deep` is a yellower light, which stays warm on snow too.
-function pool(r, much, deep = false) {
-  const id = `${r} ${much} ${deep}`;
+// Light on the ground: rings with dithered edges, twice as wide as high. `deep` is a yellower light. Snow at night is so blue that any light added to it
+// turns white, so with `cool` it's what to multiply the snow by first, which takes that blue out.
+function pool(r, much, deep = false, cool = false) {
+  const id = `${r} ${much} ${deep} ${cool}`;
   if (pools[id]) return pools[id];
   const w = Math.ceil(r / DOT) * 2, h = w / 2, small = blank(w, h), c = small.getContext('2d'), image = c.createImageData(w, h), out = blank(w * DOT, h * DOT), k = out.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const v = Math.min(3, Math.floor((1 - Math.hypot((x + .5) / w * 2 - 1, (y + .5) / h * 2 - 1)) * 3.4 + BAYER[(y & 3) * 4 + (x & 3)] * .9));
-    if (v > 0) image.data.set([255, (deep ? 134 : 176) + v * 6, (deep ? 22 : 84) + v * 8, 255 * much * [0, .3, .62, 1][v]], (y * w + x) * 4);
+    if (v > 0 && cool) image.data.set([255, [0, 240, 212, 184][v], [0, 212, 146, 84][v], 255 * Math.min(1, much / .62)], (y * w + x) * 4);
+    else if (v > 0) image.data.set([255, (deep ? 134 : 176) + v * 6, (deep ? 22 : 84) + v * 8, 255 * much * [0, .3, .62, 1][v]], (y * w + x) * 4);
   }
   c.putImageData(image, 0, 0);
   k.imageSmoothingEnabled = false;
@@ -142,7 +145,7 @@ function pool(r, much, deep = false) {
 const lamps = new WeakMap();
 function lampsOf({left, top, site: {all: cities, rail, land}}) {
   if (lamps.has(land)) return lamps.get(land);
-  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), at});
+  const {streets, high, awake} = land, all = [], add = (x, y, r, much, at, deep) => all.push({x: Math.round(left + (x - y) * 16), y: Math.round(top + (x + y) * 8 - high(x, y)), img: pool(r, much, deep), cool: () => pool(r, much, deep, true), at});
   for (const c of cities) if (awake.has(c.key)) add(c.x, c.y, Math.round(30 + c.ext * 19), .2, .1);
   // What the windows and doors throw onto the ground, in front of the two walls that show.
   for (const lot of land.lots ?? []) {
@@ -180,6 +183,12 @@ export const hour = {
     const {width: w, height: h} = k.canvas, z = scene.times;
     for (const [how, colour] of [['multiply', now.tint], ['lighter', now.haze]]) k.globalCompositeOperation = how, k.fillStyle = colour, k.fillRect(0, 0, w, h);
     k.setTransform(z, 0, 0, z, -l * z, -t * z);
+    const white = scene.frost ? Math.min(1, depth() * 2.5) : 0;
+    if (state[3] && white) {
+      k.globalCompositeOperation = 'multiply';
+      for (const {x, y, img, cool, at} of lampsOf(scene)) if (k.globalAlpha = lit(at) * white) k.drawImage(cool(), x - img.width / 2, y - img.height / 2);
+      k.globalCompositeOperation = 'lighter';
+    }
     if (state[3]) for (const {x, y, img, at} of lampsOf(scene)) {
       k.globalAlpha = lit(at);
       if (k.globalAlpha) k.drawImage(img, x - img.width / 2, y - img.height / 2);
