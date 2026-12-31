@@ -7,10 +7,11 @@ import looks from './looks.js';
 import map from './map.js';
 import plane from './plane.js';
 import {kinds} from './places.js';
+import train from './train.js';
 
 export default {
   key: 'wasteland', name: 'Wasteland',
   picture: ['   ggG   ', '  gggGG  ', ' ggrrgGG ', ' grccrGGG', ' grccrGGG', 'sssrrssss', 'ssssssyss', 'kkykkykkk', 'sssssssss'],
   ink: {g: '#a9a89d', G: '#64666a', r: '#ca4632', c: '#fff0b2', s: '#918666', k: '#565b60', y: '#e4a226'},
-  towns, land, paint, map, city, looks, air, plane, kinds,
+  towns, land, paint, map, city, train, looks, air, plane, kinds,
 };
