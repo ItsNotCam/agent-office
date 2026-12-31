@@ -13,10 +13,27 @@ const wrap = (v, n) => (v % n + n) % n;
 // How thick each one is: its veil, and how many grains streak across it.
 const BLOWN = {fog: {veil: .24, grains: 0}, rain: {veil: .2, grains: 420}, storm: {veil: .34, grains: grains.length}};
 
+// On the map the air is only over the land: it thins out over the last of it as the clouds do, and past that there's only black.
+const RIM = 260;  // pixels of the drawing
+function ashore(c, [l, t, r, b], {part, bounds}) {
+  const k = (r - l) / (part[2] - part[0]), [x, y, x2, y2] = bounds.map(v => v * k), rim = RIM * k;
+  c.globalCompositeOperation = 'destination-out', c.globalAlpha = 1;
+  // For each side of the land: the line past which all of it goes, the line within which it's whole, and what of the view that's about
+  for (const [from, to, left, top, right, bottom] of [
+    [[x, 0], [x + rim, 0], l, t, x + rim, b], [[x2, 0], [x2 - rim, 0], x2 - rim, t, r, b],
+    [[0, y], [0, y + rim], l, t, r, y + rim], [[0, y2], [0, y2 - rim], l, y2 - rim, r, b],
+  ]) {
+    if (right <= left || bottom <= top) continue;
+    const fade = c.createLinearGradient(...from, ...to);
+    fade.addColorStop(0, '#000'), fade.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = fade, c.fillRect(left, top, right - left, bottom - top);
+  }
+}
+
 // The veil of a haze or a storm, and the sand that blows in it. `part` is what's in view, and `unit` how large a dot is.
-function draw(c, [l, t, r, b], unit, clock, now) {
+function draw(c, view, unit, clock, now, scene) {
   if (!(now.fog > 0)) return;
-  const how = BLOWN[now.asked] ?? BLOWN.fog;
+  const how = BLOWN[now.asked] ?? BLOWN.fog, [l, t, r, b] = view;
   c.save();
   c.fillStyle = `rgba(184,116,54,${(how.veil * now.fog).toFixed(3)})`;
   c.fillRect(l, t, r - l, b - t);
@@ -29,6 +46,7 @@ function draw(c, [l, t, r, b], unit, clock, now) {
       for (let v = t + wrap(y - t, wide); v < b; v += wide) for (let h = l + wrap(x - l, wide); h < r; h += wide) c.fillRect(h, v, g.long * 2 * u, u);
     }
   }
+  if (scene?.site) ashore(c, view, scene);
   c.restore();
 }
 
