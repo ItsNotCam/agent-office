@@ -5,16 +5,16 @@ import {rng} from '../../ground.js';
 
 const {PI, cos, floor, max, min, round, sin} = Math, TAU = 2 * PI;
 export const GATE = PI / 3;  // where a round place has its way in, seen from its middle
-const spin = a => ((a % TAU) + TAU) % TAU, step = (sizes, k) => max(0, sizes.filter(n => k >= n).length - 1);
+export const spin = a => ((a % TAU) + TAU) % TAU, step = (sizes, k) => max(0, sizes.filter(n => k >= n).length - 1);
 
 // `n` spots on part of a ring `r` out, from one angle to another in degrees.
-const ringed = (n, r, a, b, z = 0) => Array.from({length: n}, (_, i) => { const t = (a + (b - a) * (i + .5) / n) * PI / 180; return [cos(t) * r, sin(t) * r, z]; });
+export const ringed = (n, r, a, b, z = 0) => Array.from({length: n}, (_, i) => { const t = (a + (b - a) * (i + .5) / n) * PI / 180; return [cos(t) * r, sin(t) * r, z]; });
 // Puts things down round the middle of a city. What's further down the page is in front, by `ahead` more if that's not enough.
-const placer = ({stand, ground}, c) => (name, x, y, z = 0, ahead = 0, more) => stand(name, c.x + x / 16, c.y + y / 16, ground + z, {order: c.x + c.y + (x + y) / 16 + ahead, ...more});
+export const placer = ({stand, ground}, c) => (name, x, y, z = 0, ahead = 0, more) => stand(name, c.x + x / 16, c.y + y / 16, ground + z, {order: c.x + c.y + (x + y) / 16 + ahead, ...more});
 const at = (c, x, y, ground) => [c.x + x / 16, c.y + y / 16, ground];
 
 // A ring of pieces that each look out from the middle, with a gap for the gate. `wide` is how long a piece is.
-function ring(put, name, r, wide, gap) {
+export function ring(put, name, r, wide, gap) {
   const n = round(TAU * r / wide);
   for (let i = 0; i < n; i++) {
     const a = spin(GATE + i / n * TAU), off = min(i, n - i) / n * TAU * r;
@@ -24,7 +24,7 @@ function ring(put, name, r, wide, gap) {
 }
 // A house of tin for every chat. Which colour it has and how high it is stay the same for the same chat.
 const TALL = [0, 1, 2, 3, 4].map(p => [1, 2, 3].filter(t => t === 2 || (p + t) % 2));  // which heights each colour is drawn in, as in pixel/wasteland.py
-function houses(put, c, spots, looks, tallest = 3) {
+export function houses(put, c, spots, looks, tallest = 3) {
   spots.forEach(([x, y, z], i) => {
     const p = floor(dice(`${c.key} paint ${i}`) * 5), all = TALL[p].filter(t => t <= tallest), tall = all[floor(dice(`${c.key} tall ${i}`) * all.length)];
     put(`ws-house${p}${tall}${i % 2 ? 'l' : 'r'}-${looks[i]}`, x, y, z);
@@ -35,7 +35,7 @@ function houses(put, c, spots, looks, tallest = 3) {
 
 const MOUNT = [1, 3, 5, 9, 14, 20], WIDE = [4, 4, 5, 5, 6, 7].map(c => c * 38), HIGH = [186, 188, 232, 262, 316, 384];
 // Whatever needs somebody comes first, then whoever is at work.
-const whole = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off';
+export const whole = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off';
 const shelter = {
   often: 5,
   towns: {hut: false, grown: k => step(MOUNT, k), plan: (key, r, most, size) => ({streets: [[], [], []], lots: [], ext: 5.6 + WIDE[size] / 26, up: HIGH[size] - 30})},
@@ -94,8 +94,8 @@ const YARD = [1, 4, 9, 16], ROOM = [78, 112, 150, 186];
 const settlement = {
   often: 4,
   towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({streets: [[], [], []], lots: [], ext: ROOM[size] / 16 + .9, up: ROOM[size] * .72 + 24})},
-  map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), n = looks.length, r = ROOM[c.size], few = c.size > 1 ? floor(n / 3) : 0, pumps = dice(`${c.key} pumps`) < .4 && c.size < 3;
+  map: {town(tools, c, {looks}, may = true) {
+    const put = placer(tools, c), n = looks.length, r = ROOM[c.size], few = c.size > 1 ? floor(n / 3) : 0, pumps = may && dice(`${c.key} pumps`) < .4 && c.size < 3;
     ring(put, 'ws-fence', r, 16, 20);
     houses(put, c, [...c.size ? ringed(n - few, r - 26, 130, 325) : ringed(n, r - 28, 160, 290), ...ringed(few, r - 78, 150, 300)], looks, 2);
     put('ws-tower', cos(-.31) * (r - 6), sin(-.31) * (r - 6)), put('ws-crops', -r * .16, r * .4);

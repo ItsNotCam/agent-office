@@ -91,7 +91,7 @@ def vault(state="open", number="12", r=20, roll=-1):
     collar = wheel(0, zc, R, -8 * k, 12 * k, "wscon", 28, skin=blocks)
     out = [collar.cut(wheel(0, zc, r * 1.04, -60 * k, 99 * k, "wscon", 30), *teeth(0, zc, r * 1.03, -60 * k, 99 * k, turn, "wsbrass", half=.17))]
     # the wings: low, round at their ends, a sunk field in each and three long slots, which are lit while someone's at home
-    glow = {"open": "wslight", "ajar": "wsmust"}.get(state, "wsblack")
+    glow = {"open": "wslight", "ajar": "wsamber"}.get(state, "wsblack")
     for s in (-1, 1):
         u0, u1 = sorted((s * R * .7, s * end))
         f = 4 * k
@@ -106,7 +106,7 @@ def vault(state="open", number="12", r=20, roll=-1):
             wing.cut(long_round(a, z0, b, z0 + top * .165, -5 * k, 60, "wscon", n=3))
         out.append(wing)
     # the lamps on the collar that say how it is, and the one behind the slots
-    say = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
+    say = {"open": "wslight", "ajar": "wsamber", "shut": "wsglow", "asleep": "wsblack"}[state]
     for a in (.3, .7):
         c, s = np.cos(a * np.pi) * (R + 1.5 * k), np.sin(a * np.pi) * (R + 1.5 * k)
         out += [block(c - 2.6 * k, -4 * k, zc + s - 2 * k, 5.2 * k, 9 * k, 3 * k, "wscog", lit=1), ball(c, 2.4 * k, zc + s + 3.4 * k, 3.1 * k, say, glow=on, lit=.6 if on else 0)]
@@ -124,7 +124,7 @@ def vault(state="open", number="12", r=20, roll=-1):
     out.append(room.cut(Lump([[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], [9, far - 3, b, -a, zc + r * 1.22, -f], "wspanel")))
     out += [] if state == "ajar" else [block(-r * .5, -far + 4, f, r, far + 2 * k, 1.8 * k, "wscog", lit=1, glow=True, skin=lambda u, w, z, side: [((side == 4) & (np.mod(w, 3 * k) < k), None, -1), (side < 4, "wsmust", 0), ((side == 4) & (np.abs(u) > r * .5 - 2 * k), "wsmust", 0)])]
     for e in () if state == "ajar" else (-1, 1):
-        out += [bar((e * r * .5, -far + 5, f + 9 * k), (e * r * .5, -3 * k, f + 9 * k), .8 * k, "wsmust", glow=True)] + [bar((e * r * .5, w, f), (e * r * .5, w, f + 9 * k), .7 * k, "wsmust", glow=True, lit=-.5) for w in np.arange(-far + 8, 0, 9 * k)]
+        out += [bar((e * r * .5, -far + 5, f + 9 * k), (e * r * .5, -3 * k, f + 9 * k), .8 * k, "wsamber", glow=True)] + [bar((e * r * .5, w, f), (e * r * .5, w, f + 9 * k), .7 * k, "wsamber", glow=True, lit=-.5) for w in np.arange(-far + 8, 0, 9 * k)]
     way = {"ajar": .1, "open": 1.62}[state] * roll * r                       # first it only draws back, which leaves a slit all round it, then it rolls aside
     out += cog(way, zc, r, {"ajar": -15, "open": -19}[state] * k, turn - way / r, number, disc)
     out.append(block(-r * 2.4, -20 * k, f, r * 4.8, 7 * k, 1.6 * k, "wsmust", skin=lambda u, w, z, side: [((side == 4) & (np.mod(u, 4 * k) < 1.6 * k), "wsblack", 1)]))

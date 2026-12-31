@@ -30,7 +30,7 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key, in the order they came. A new one goes last. Each gets a block of the sheet below those before
 # it, so nothing that was there moves when a biome is added or changed, and the train view only takes its own biome's block to the graphics card.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland",)}
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastesettled")}
 groups = [list(ALL)]
 for names in BIOMES.values():
     had = len(ALL)

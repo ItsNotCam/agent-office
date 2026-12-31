@@ -1,7 +1,7 @@
 // Where the wasteland's places are, how its land lies and how the map is painted: wide, dull, nearly even ground, a river that has dried up, tracks of sand, and the old road.
 import {hills, rgb, rng} from '../../ground.js';
 import * as meadow from '../meadow/land.js';
-import {way} from './places.js';
+import {way} from './settled.js';
 
 const {atan2, ceil, cos, floor, hypot, max, min, PI, round, sin} = Math;
 const ease = t => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
