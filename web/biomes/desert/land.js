@@ -9,13 +9,13 @@ const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2
 // ---------- the dunes ----------
 
 // The wind comes from the upper left, so every dune climbs gently that way to a sharp crest, and drops steeply beyond it.
-const CREST = .68, WAVE = 62, TALL = 17;  // how far across its dune the crest is, how far it is from one to the next in dots, and how high the tallest get
-const wob = hills('dune bends', 75), size = hills('dune sizes', 52);
+const CREST = .68, WAVE = 116, TALL = 6;  // how far across its dune the crest is, how far it is from one to the next in dots, and how high the tallest get
+const wob = hills('dune bends', 110), size = hills('dune sizes', 80), field = hills('dune fields', 190);
 let across = 0, tall = 0;  // what `dune` last found
 // How far across its dune a dot of the flat map is, from 0 to 1, and how tall that dune is there, also from 0 to 1.
 function dune(i, j) {
   const u = i * .66 + j * .75, q = i * .75 - j * .66, at = (u + wob(i, j) * 74 + Math.sin(q / 33) * 7) / WAVE, n = Math.floor(at);
-  across = at - n, tall = ease((size(q + n * 171, n * 47) - .3) / .3);
+  across = at - n, tall = ease((size(q + n * 171, n * 47) - .34) / .3) * ease((field(i, j) - .5) / .14);  // dunes only here and there, and flat between
 }
 const profile = t => t < CREST ? (t / CREST) ** 1.7 : 1 - ((t - CREST) / (1 - CREST)) ** .62;
 
@@ -45,7 +45,7 @@ function near({cols, rows, cells, X, Y, at}, spots, reach) {
 export function lie(g, {clear, rise, pond, green, wet, mean}, {rail}) {
   const {cols, cells, X, Y} = g, line = rail.line.filter((_, n) => n % 4 === 0), rails = near(g, line, 6);
   const found = places(g, {clear, wet, rails}, rail), {mesas, oases, pans} = found;
-  const rocky = hills('rocky', 12), rolls = hills('rolls', 9), bump = hills('bumps', 2.6);
+  const rocky = hills('rocky', 12), rolls = hills('rolls', 9);
   // The rock that mesas stand on spreads out round them, and pans and oases have a ragged shore.
   const ragged = hills('shores', 2.4), stones = near(g, mesas.map(m => [m.x, m.y]), 14);
   for (let k = 0; k < cells; k++) {
@@ -65,9 +65,8 @@ export function lie(g, {clear, rise, pond, green, wet, mean}, {rail}) {
       if (d < .5) kind = mix(kind, POOL, ease((.5 - d) / .1));
     }
     const i = (k % cols) * 4, j = Math.floor(k / cols) * 4, much = dunes(kind);
-    let z = mean(x, y) + (rolls(x, y) - .5) * 22 * ease((clear[k] - 1.5) / 4) * (1 - flat);
+    let z = mean(x, y) + (rolls(x, y) - .5) * 7 * ease((clear[k] - 1.5) / 4) * (1 - flat);
     if (much > 0) dune(i, j), z += profile(across) * tall * TALL * much;
-    if (kind < -.6 && kind > -2.4) z += (bump(x, y) - .5) * 7 * (1 - flat);
     // The canyon's rim runs level along it, and the river lies `sunk` below that.
     z = mix(z, mean(x, y) + 3, rim * ease((clear[k] - 1) / 2));
     rise[k] = z, green[k] = kind;
@@ -104,42 +103,34 @@ function caravans({W, H, tile, at, edge, field}, {clear, wet, rails}, {mesas, py
 // ---------- its colours ----------
 
 const hex = list => list.map(rgb);
-const DUNE = hex([0xa26048, 0xae6c4c, 0xbb7b51, 0xcb925c, 0xd6a267, 0xe6b976, 0xf0cc8c]);  // from the foot of a slip face up to the crest
-const STONE = hex([0x94664f, 0xa5745a, 0xb07e60, 0xb98767, 0xc59573]);
-const SOIL = hex([0xad7a54, 0xb8845b, 0xc08d62, 0x85904c]);  // packed earth round towns, and the dry grass on it
-const WHITE = hex([0xc8bdad, 0xe2dacb, 0xefe9de, 0xfbf8f1]);
-const LEAF = hex([0x1e4a34, 0x2b6237, 0x3e7f38, 0x70a846]);
-const WATER = hex([0x0c5468, 0x0f7280, 0x159496, 0x34bcb0, 0xbcf6e4]);
-const WALL = hex([0x3a1626, 0x581f2a, 0x78292c, 0x99382c, 0xb85036, 0xd9784e]);  // the bands of the canyon
+const DUNE = hex([0xbfa07c, 0xcaab86, 0xd4b790, 0xddc29c, 0xe3caa4, 0xe8d1ab, 0xedd8b4]);  // nearly even: a dune is only a step or two from the flat
+const STONE = hex([0xc2a68a, 0xcaae90, 0xd4ba98, 0xd8bd98, 0xdcc19c]);
+const SOIL = hex([0xd4b794, 0xdabd99, 0xdec29e, 0xa3a070]);  // packed earth round towns, and the dry grass on it
+const WHITE = hex([0xcdb89c, 0xdcc8a8, 0xe3d2b3, 0xeadcc0]);  // salt, hardly paler than the sand
+const LEAF = hex([0x3c5a44, 0x4e7052, 0x66885c, 0x8aa66c]);
+const WATER = hex([0x1f6470, 0x2a7a80, 0x3a9090, 0x68b4aa, 0xd2efe0]);
+const WALL = hex([0x6e4a46, 0x835a50, 0x98695a, 0xad7d66, 0xc09274, 0xd2a886]);  // the bands of the canyon
 const CROPS = [[0x3e6a35, 0x64933f], [0x8a7836, 0xb49b48], [0x386043, 0x52804b], [0x8a5a3d, 0xa06c47]].map(hex);
 const GRASS = hex([0x4a5a30, 0x5f6e36, 0x76803f, 0x8f9348]), BLUES = hex([0x17646a, 0x1f7f76, 0x34a08d]);  // for who wants the meadow's greens and blues
 
 const INKS = [...DUNE, ...STONE, ...SOIL, ...WHITE, ...LEAF, ...WATER, ...WALL, ...CROPS.flat()];
 const [D, S, E, W, L, A, C, F] = [0, 7, 12, 16, 20, 24, 29, 35];  // where each begins
 
-const speck = hills('grit', 3.2), blot = hills('blots', 17), crack = hills('cracks', 5);
+const speck = hills('grit', 3.2), blot = hills('blots', 17);
 // The far wall of the canyon, `face` dots down from its rim: level bands of rock, broken here and there by a gully.
 function wall(i, face) {
   if (face <= 1) return C + 5;
   const y = face + Math.round(blot(i, 40) * 3 - 1.5), band = [5, 4, 4, 4, 2, 2, 3, 3, 3, 1, 1, 1, 0, 0, 0][Math.min(14, Math.max(0, y))];
   return C + Math.max(0, band - (speck(i * .5, 3) > .73 ? 1 : 0));
 }
-// Sand with dunes on it, `much` of them: a lit back that climbs to a bright crest, and the slip face in shadow beyond it.
-function sand(i, j, b, much) {
+// Sand with dunes on it, `much` of them: a slightly paler back up to the crest, and the slip face a little darker beyond it.
+function sand(i, j, much) {
   if (much > .12) {
     dune(i, j);
     const big = tall * much, t = across;
-    if (big > .18) {
-      if (t >= CREST) {
-        const down = (t - CREST) / (1 - CREST);
-        if (down < big * .55) return D + 1;
-        if (down < big * .8 + (b - .5) * .16) return D + 2;
-      } else {
-        const under = CREST - t;
-        if (under < .035 * big + .01) return D + 6;
-        if (under < .15 * big) return D + 5;
-        if (under < .34 + (b - .5) * .08) return D + 4;
-      }
+    if (big > .3) {
+      if (t < CREST) { if (CREST - t < .2 * big) return D + 4; }
+      else if ((t - CREST) / (1 - CREST) < .75 * big) return D + 2;
     }
   }
   return D + 3;
@@ -155,15 +146,12 @@ export function pick(deep, tint, i, v, b, crop, face, j = v) {
   }
   if (deep > -.3 - b * .08) return C + 5;  // the rim of it catches the light
   if (crop) return F + crop - 1;
-  if (tint >= 3.8 + (b - .5) * .2) return tint < 4.2 ? A + 4 : A + 1 + +(speck(i, v * 2) > .66);
-  if (tint >= 2.25 + (b - .5) * .4) return L + (speck(i, v * 1.4) > .6 ? 2 : 1);
-  if (tint >= 1.15 + (b - .5) * .25) return E + 1 + +(blot(i, v) > .62);
-  if (tint <= -2.3 + (b - .5) * .2) {  // salt, cracked into plates
-    const x = i / 17 + crack(i, j) * 1.2, y = j / 11 + crack(j, i) * 1.2, row = Math.floor(y), shift = row % 2 ? .5 : 0, edge = Math.min(Math.abs((x + shift) % 1 - .5), Math.abs(y - row - .5));
-    return edge > .44 ? W + 1 : W + 2;
-  }
-  if (tint <= -.85 + (b - .5) * .25) return speck(i * 4 + 7, j * 6 + 3) > .9 ? S + 1 : S + 3;  // stony ground
-  return sand(i, j, b, dunes(tint));
+  if (tint >= 3.8) return tint < 4.2 ? A + 4 : A + 1 + +(speck(i, v * 2) > .66);
+  if (tint >= 2.25) return L + (speck(i, v * 1.4) > .6 ? 2 : 1);
+  if (tint >= 1.15) return E + 1;
+  if (tint <= -2.3) return W + 2;  // salt
+  if (tint <= -.85) return S + 3;  // stony ground
+  return sand(i, j, dunes(tint));
 }
 // The same, rough, while the real one is painted.
 export function coarse(deep, tint) {
@@ -175,14 +163,14 @@ export function coarse(deep, tint) {
 export const towns = {across: 36, down: 28, gap: 0, level: [10, 40], plan: null};
 export const land = {
   ...meadow.land, shape: lie, lift: 9, sunk: 22, cut: false, river: true, fields: false,
-  tree: r => { const k = r(); return k < .5 ? `dz-palm-${Math.floor(k * 6)}` : k < .66 ? 'dz-acacia-1' : k < .8 ? 'dz-shrub' : k < .9 ? 'dz-agave' : 'dz-cactus'; },
+  tree: r => { const k = r(); return k < .3 ? `dz-palm-${Math.floor(k * 10)}` : k < .38 ? 'dz-acacia-1' : null; },  // a few, and often none
 };
 export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null,
   grass: GRASS, water: BLUES, crops: CROPS,
-  // Sandstone slabs, paler ones, a low mud wall round them, and lanes of trodden earth with no line down them: asleep, and awake.
-  paving: [[0x9a7a70, 0x8d6e66, 0x7c5e58, 0x7c5e58, 0x7c5e58], [0xc4925e, 0xd8ac76, 0xa06e50, 0xa06e50, 0xa06e50]], dirt: 0xb07c56,
-  rails: {sleeper: 0x3e2420, rail: 0xfff6e2, cope: 0xfbe3b4, ballast: [0x6c524e, 0x84665c]},
-  bridge: {stone: [0xfbe3b4, 0xe2bd88, 0xb58a63], dim: [0x74473a, 0x59332c]},
+  // Paving a little darker than the sand, and lanes of one mauve earth with no line down them: in a city that's asleep, and in one that's awake.
+  paving: [[0xc9b49c, 0xc4ae96, 0xa9928a, 0x9d8681, 0x9d8681], [0xd6bd99, 0xd1b793, 0xae948b, 0xa88e89, 0xa88e89]], dirt: 0xb49a8e,
+  rails: {sleeper: 0x7d625e, rail: 0xf3e8d6, cope: 0xd9c2a4, ballast: [0x9c837c, 0xa99089]},
+  bridge: {stone: [0xeeddc0, 0xd2b695, 0xae8f7a], dim: [0x86655c, 0x6e524c]},
   scatter: wilds, grows: ['dz-palm-0', 'dz-palm-1', 'dz-palm-2', 'dz-acacia-0', 'dz-acacia-1', 'dz-cactus', 'dz-agave', 'dz-shrub', 'dz-tuft-0', 'dz-tuft-1', 'dz-boulder-0', 'dz-boulder-1', 'dz-bones', 'dz-tent-0', 'dz-tent-1', 'dz-tent-2', 'dz-well', 'dz-lying-0', 'dz-lying-1', 'dz-lying-2'],
 };

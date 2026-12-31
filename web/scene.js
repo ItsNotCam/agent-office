@@ -296,7 +296,7 @@ export class Scene {
     if (this.land) {  // what's around the scene, a bit darker than the scene itself
       for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = this.dim ?? 'rgba(21,17,29,.42)';  // a biome's city may say it dims less
+      k.fillStyle = this.outskirts ?? 'rgba(21,17,29,.42)';  // a biome's city may say it dims less
       k.fillRect(l, t, r - l, b - t);
       k.globalCompositeOperation = 'source-over';
     }

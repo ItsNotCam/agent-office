@@ -149,8 +149,8 @@ def shrub(seed):
 keep(Drawn("dz-shrub", shrub(9)))
 
 boulder = lambda f, x, y, z: -1 * (np.floor(z) % 3 == 0) - (noise(np.floor(x / 2), np.floor(y / 2), np.floor(z)) > .82)
-keep(Sprite("dz-boulder-0").ball(8, 8, 2.4, 5.4, "dzclay", ry=4.6, rz=4.2, tex=boulder).ball(12.5, 10, 1.4, 2.8, "dzclay", rz=2.4, tex=boulder, lit=-1))
-keep(Sprite("dz-boulder-1").ball(7, 9, 2, 3.8, "dzclay", ry=3.4, rz=3.2, tex=boulder, lit=0).ball(11, 7, 1, 2.6, "dzclay", rz=2, tex=boulder))
+keep(Sprite("dz-boulder-0").ball(8, 8, 2.4, 5.4, "dzmud", ry=4.6, rz=4.2, tex=boulder).ball(12.5, 10, 1.4, 2.8, "dzmud", rz=2.4, tex=boulder, lit=-1))
+keep(Sprite("dz-boulder-1").ball(7, 9, 2, 3.8, "dzmud", ry=3.4, rz=3.2, tex=boulder, lit=0).ball(11, 7, 1, 2.6, "dzmud", rz=2, tex=boulder))
 
 
 SKULL = ["h.........h", "hh.......hh", ".hhlllllhh.", "...lllll...", "...lelel...", "....lll....", "....lll....", "....d.d...."]
@@ -181,12 +181,12 @@ def tent(name, cloth, stripe, lit=0):
     for x in (1, 7.6, 14.4):
         s.box(x, 12.6, 0, .8, .8, 6, "dzwood", lit=1, line=False)
     s.box(2, 11.6, 0, 3, .4, 4.6, cloth, weave, lit=-1, line=False).box(11.5, 11.6, 0, 2.6, .4, 4.6, cloth, weave, lit=-1, line=False)
-    return keep(s.box(5.5, 12.6, 0, 5, 3, .5, "dzred", lit=0, line=False))  # a rug before it
+    return keep(s.box(5.5, 12.6, 0, 5, 3, .5, "dzway", lit=0, line=False))  # a rug before it
 
 
-tent("dz-tent-0", "dzclay", "dzlime", -1)
-tent("dz-tent-1", "dzink", "dzsun")
-tent("dz-tent-2", "dzred", "dzlime")
+tent("dz-tent-0", "dzmud", "dzground", -1)
+tent("dz-tent-1", "dzmud", "dzground")
+tent("dz-tent-2", "dzway", "dzground")
 
 stone = lambda f, x, y, z: -1 * ((np.floor(z) % 3 == 0) | (np.floor((x + y) / 3 + np.floor(z / 3) * .5) % 2 == 0) & (np.floor(x + y) % 3 == 0))
 well = Sprite("dz-well").tube(8, 8, 0, 5.2, 5, "dzlime", stone, -1).tube(8, 8, 5, 5.8, 1.2, "dzlime", lit=-1).tube(8, 8, 6.2, 3.8, .1, "dztile", lit=-2)
@@ -271,7 +271,7 @@ def lying(left, blanket):
         if blanket:
             for (x, y), s in BLANKET.items():
                 if y < 9:
-                    put((9 - x) if left else (x - 9), y - len(LYING) - 1, "dztile" if blanket == 2 else "dzred", s)
+                    put((9 - x) if left else (x - 9), y - len(LYING) - 1, "dzway" if blanket == 2 else "dzmud", s)
     return paint
 
 
@@ -283,9 +283,9 @@ keep(Drawn("dz-couch-ur", lying(False, 1))), keep(Drawn("dz-couch-dl", lying(Tru
 # ---------- the walls of a town ----------
 
 # Plain walls of mud, a shade darker than the sand, with a pale coping: enough to say where a town ends, and no more.
-wall = Sprite("dz-wall-x", outline=False).box(0, 6, 0, 16, 4, 6, "dzsand", lit=-3, line=False).box(0, 5.6, 6, 16, 4.8, 1, "dzsand", lit=-1, line=False)
+wall = Sprite("dz-wall-x", outline=False).box(0, 6, 0, 16, 4, 5, "dzmud", lit=1, line=False).box(0, 5.6, 5, 16, 4.8, 1, "dzground", lit=-1, line=False)
 keep(wall), keep(wall.turned("dz-wall-y"))
-long = Sprite("dz-rampart-x", (2, 1), outline=False).box(0, 6, 0, 32, 4, 6, "dzsand", lit=-3, line=False).box(0, 5.6, 6, 32, 4.8, 1, "dzsand", lit=-1, line=False)
+long = Sprite("dz-rampart-x", (2, 1), outline=False).box(0, 6, 0, 32, 4, 5, "dzmud", lit=1, line=False).box(0, 5.6, 5, 32, 4.8, 1, "dzground", lit=-1, line=False)
 keep(long), keep(long.turned("dz-rampart-y"))
-tower = Sprite("dz-wall-tower").box(3.5, 3.5, 0, 9, 9, 11, "dzsand", lit=-2).box(2.8, 2.8, 11, 10.4, 10.4, 1.4, "dzsand", lit=0)
-keep(tower.box(6.4, 12.5, 4, 3, .2, 4, "dzwood", lit=-2, line=False).box(12.5, 6.4, 4, .2, 3, 4, "dzwood", lit=-2, line=False))
+tower = Sprite("dz-wall-tower").box(3.5, 3.5, 0, 9, 9, 9, "dzmud", lit=1).box(2.8, 2.8, 9, 10.4, 10.4, 1.4, "dzground", lit=-1)
+keep(tower.box(6.4, 12.5, 3, 3, .2, 4, "dzwood", lit=-2, line=False).box(12.5, 6.4, 3, .2, 3, 4, "dzwood", lit=-2, line=False))

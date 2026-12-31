@@ -237,8 +237,8 @@ What a ground may set on `s`:
 | | |
 |---|---|
 | `s.lay(name, x, y)` | a tile of the floor, painted once |
-| `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker, see `s.dim`. It must stay a function, as the snow asks it too |
-| `s.dim` | the colour that darkens what's round the city, backdrop and all. Left out: `rgba(21,17,29,.42)`. A biome whose ground is pale dims less, or it turns to mud |
+| `s.land = (l, t, r, b) => […]` | what's round the city within that part of the drawing, as `{x, y, z, name}`: what's flat first, then back to front. Drawn a little darker, see `s.outskirts`. It must stay a function, as the snow asks it too |
+| `s.outskirts` | the colour that darkens what's round the city, backdrop and all. Left out: `rgba(21,17,29,.42)`. A biome whose ground is pale dims less, or it turns to mud |
 | `s.fade` | how the floor goes into the dark: `{x, y, r, at(f)}`, where `at(f)` is how much is left at `f` of the way out to `r`. null for not at all |
 | `s.bounds` | `[left, top, right, bottom]` of all the floor there is |
 | `s.backdrop` | a canvas under the floor. A small one is spread over `bounds`, such as a black sky, and darkened like what's round the city. With `.reach = [l, t, r, b]` it is the whole floor, and `land`, `lay` and `fade` are left out |

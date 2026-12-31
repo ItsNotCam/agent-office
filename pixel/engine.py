@@ -34,7 +34,13 @@ RAMPS = {  # dark to light. Shadows lean blue and lights lean yellow, so nothing
     "sand": "#6b5a3c #8f7a50 #b59a66 #d8bd84 #e9d6a2 #f6ebc8",
     "palm": "#1b3a28 #1f4a31 #2a5e35 #3a743a #538a40 #74a14b",
     "slab": "#4d463f #6a6157 #857a6c #a09382 #b9ac98 #d4c9b4",
-    # The desert's own. The ground (dzsand) is pale, and walls are deep red, rose, white, teal or cobalt, never the ground's tan, so that each shows at a glance.
+    # The desert's own, chosen by what a thing is: the ground is pale and quiet, lanes and bridges are one mauve family, small buildings and walls
+    # are dull mud, and only the offices are bright: gold, turquoise, white, rose and cobalt.
+    "dzground": "#a68b6c #b99e7c #ccb18d #ddc29c #e5cfac #edddbd",
+    "dzway": "#3f2f33 #5a464a #755d5f #8f7573 #a88e89 #c2aaa2",
+    "dzmud": "#33241f #49352c #604739 #775a47 #8d6f59 #a5866d",
+    "dzsage": "#5d5c3e #77764f #918f60 #aaa672 #bcb783 #cfca97",   # a garden
+    "dzgold": "#4d220c #7e3b0c #b4610f #e28f17 #ffbd2e #ffe37c",
     "dzsand": "#76544c #a27a65 #c8a07c #dfc092 #edd4a6 #f9e8c0",
     "dzclay": "#280d1c #461624 #681f29 #8c2d2a #ae4430 #d0663e",   # mud brick
     "dzrose": "#3a1036 #611c48 #8d2c58 #b84468 #dd687c #f49894",   # rose plaster

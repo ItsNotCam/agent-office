@@ -51,7 +51,7 @@ for (const b of all) {
   for (const name of [center, `${center}-hot`, `${center}-roof-0`, `${center}-roof-1`, `${center}-up-0-0`, `${center}-up-4-1`, `${center}-cpu-0`, `${center}-disk-hot-6`]) has(b, name, 'a part of its data center');
   for (const name of b.paint.grows) has(b, name, 'something that grows');
   let r = 0;
-  for (let k = 0; k < 60; k++) has(b, b.land.tree(() => (r = (r + .37) % 1)), 'a tree');
+  for (let k = 0; k < 60; k++) { const name = b.land.tree(() => (r = (r + .37) % 1)); if (name) has(b, name, 'a tree'); }  // or nothing, where nothing grows
 }
 // Every sprite that a biome says something about exists too.
 for (const style of Object.keys(looks.styles)) if (!Object.keys(WHERE).some(name => name.startsWith(`${style}-base`))) say(`there's no building ${style}`);

@@ -37,12 +37,12 @@ export function places({W, H, tile, at, edge, field}, {clear, wet, rails}) {
   });
   const pick = (a, b) => Math.round(a + r() * (b - a));
 
-  const pyramids = standing(1, () => ({wide: 76, high: 44}), .55), oases = flat(Math.round(2 + area * .45), () => 2.3 + r() * 1.2, 1.55, .5);
-  const pans = flat(Math.round(1 + area * .3), () => 3.6 + r() * 3.4, 1.15, .35);
+  const pyramids = standing(1, () => ({wide: 76, high: 44}), .55), oases = flat(Math.round(1 + area * .25), () => 2.3 + r() * 1.2, 1.55, .5);
+  const pans = flat(Math.round(1 + area * .12), () => 3.6 + r() * 3.4, 1.15, .35);
   const small = standing(pyramids.length, () => ({wide: 40, high: 24}), .5);
-  const mesas = standing(Math.round(3 + area * 1.1), () => ({wide: pick(62, 104), high: pick(40, 58)}));
-  const arches = standing(1, () => ({wide: 46, high: 36}), .5), ruins = standing(Math.round(1 + area * .4), () => ({wide: pick(30, 42), high: 24}), .4);
-  const buttes = standing(Math.round(6 + area * 2.6), () => ({wide: pick(18, 34), high: pick(28, 46)}));
+  const mesas = standing(Math.round(2 + area * .55), () => ({wide: pick(62, 104), high: pick(40, 58)}));
+  const arches = standing(1, () => ({wide: 46, high: 36}), .5), ruins = standing(Math.round(1 + area * .15), () => ({wide: pick(30, 42), high: 24}), .4);
+  const buttes = standing(Math.round(2 + area * .9), () => ({wide: pick(18, 34), high: pick(28, 46)}));
   return {pans, oases, mesas: [...mesas, ...buttes], pyramids: [...pyramids, ...small], arches, ruins};
 }
 
@@ -82,8 +82,8 @@ function shadow(put, cx, cy, rx, ry) {
   }
 }
 
-export const MESA = hex([0x45202a, 0x652a2b, 0x86362c, 0xa54731, 0xc05f39, 0xd88150, 0xeca865]);
-const TOPS = hex([0xa9683f, 0xbd7c4a, 0xd09358, 0x7f7c42]), TALUS = hex([0x63302a, 0x7f3e2f, 0x9a5036, 0xb36642, 0xc67d4f]);
+export const MESA = hex([0x6e4a4a, 0x825650, 0x976658, 0xad7a64, 0xc28f72, 0xd5a684, 0xe5bc98]);
+const TOPS = hex([0xc4a082, 0xcfad8e, 0xdabb9a, 0xa39a70]), TALUS = hex([0x8d6656, 0x9f7561, 0xb0856c, 0xc09678, 0xcfa786]);
 const STRATA = [6, 4, 5, 3, 4, 2, 3, 4, 5, 3, 2, 3, 1, 2, 1];  // down a cliff, band by band
 
 // A flat-topped hill of red rock: sheer walls in columns, banded, on a skirt of its own rubble.
@@ -128,7 +128,7 @@ export function mesa(seed, wide, high, f, centred = false) {
   return done();
 }
 
-const PALE = hex([0x7a4630, 0x99593a, 0xb67347, 0xcd8f55, 0xe2ab68, 0xf2c77e]), GOLD = hex([0xe0a838, 0xffdc70]);
+const PALE = hex([0x8a6a54, 0xa07e62, 0xb59072, 0xc8a582, 0xd8b892, 0xe6caa4]), GOLD = hex([0xe0a838, 0xffdc70]);
 // A pyramid: a lit face and a shaded one, course on course of stone, and a gilded point.
 export function pyramid(seed, wide, high, f) {
   const r = rng(seed), W = wide + 34, H = high + Math.round(wide / 4) + 14, {put, done} = easel(W, H, f), mid = Math.round(wide / 2) + 3, base = H - 10, half = wide / 2;
@@ -174,7 +174,7 @@ export function arch(seed, wide, high, f) {
   return done();
 }
 
-const COLUMN = hex([0x6d3f2e, 0x945c3c, 0xba8052, 0xd7a36a, 0xeac28a]);
+const COLUMN = hex([0x7a5c4c, 0x967360, 0xb08b72, 0xc5a285, 0xd8b898]);
 // What's left of a temple: columns, some with the stone across still on them, a broken wall, and sand up to their knees.
 export function ruins(seed, wide, high, f) {
   const r = rng(seed), W = wide + 20, H = high + 18, {put, done} = easel(W, H, f), base = H - 9;
@@ -212,8 +212,8 @@ export function* wilds(land, hidden, plain) {
     if (!hidden(u, v, Math.round(v - z) - 2)) all.push([u, v, what, z]);
   };
   // Little of it, and in places: the ground between is left bare.
-  for (let py = 0; py < H; py += 17) for (let px = 0; px < W; px += 29) {
-    const u = px + r() * 29, v = py + r() * 17, luck = r(), k = r();
+  for (let py = 0; py < H; py += 24) for (let px = 0; px < W; px += 42) {
+    const u = px + r() * 42, v = py + r() * 24, luck = r(), k = r();
     if (field(clear, u, v) < 1.2 || edge(u, v) < .1) continue;
     const deep = field(pond, u, v), g = field(green, u, v), palm = `dz-palm-${Math.floor(k * 3)}`, stone = `dz-boulder-${Math.floor(k * 2)}`;
     if (deep > 0) { if (deep > .45 && deep < 1.1 && luck < .42) put(u, v, k < .75 ? palm : 'dz-shrub', sunk); }
@@ -225,7 +225,7 @@ export function* wilds(land, hidden, plain) {
   }
   yield;
   for (const o of oases) {  // palms close round the water, tents, a well, and camels lying by them
-    for (let n = 0; n < 22; n++) {
+    for (let n = 0; n < 14; n++) {
       const a = r() * 6.29, d = o.r * (.52 + r() * .4), [u, v] = at(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d);
       put(u, v, `dz-palm-${Math.floor(r() * 3)}`);
     }

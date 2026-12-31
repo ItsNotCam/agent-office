@@ -84,7 +84,7 @@ function townOf(plan) {
 // It depends only on where the block is. Among the buildings it's all low: a market, a well, a garden, camels resting.
 function outside(i, j, first, park, {low, cars}) {
   const r = k => dice(`${i + first},${j + first} ${k}`), what = r(0), put = [], add = (name, x, y, z = 1) => put.push({name, x: i * PITCH + x, y: j * PITCH + y, z});
-  const palms = spots => spots.forEach(([x, y], k) => { if (r(`p${k}`) < .8) add(from(PALMS, r(`q${k}`)), x + r(`x${k}`) * .4 - .2, y + r(`y${k}`) * .4 - .2); });
+  const palms = spots => spots.forEach(([x, y], k) => { if (r(`p${k}`) < .45) add(from(PALMS, r(`q${k}`)), x + r(`x${k}`) * .4 - .2, y + r(`y${k}`) * .4 - .2); });
   if (what < (park ? .2 : .5) && low.length) {
     add(from(low, r(1)), 1.5, 1.5);
     if (r(2) < .5) add('dz-palm-2', 4, 3.6);
@@ -118,14 +118,15 @@ function outside(i, j, first, park, {low, cars}) {
     palms([[.6, .6], [4, .6], [.6, 4], [4, 4]]);
     return {ground: 'pave', put};
   }
-  for (let k = 0; k < 9; k++) if (r(`t${k}`) < .55) add(r(`k${k}`) < .6 ? from(PALMS, r(`v${k}`)) : from(BUSHES, r(`v${k}`)), .8 + k % 3 * 1.3 + r(`x${k}`) * .5, .8 + Math.floor(k / 3) * 1.3 + r(`y${k}`) * .5);  // a grove
+  for (let k = 0; k < 9; k++) if (r(`t${k}`) < .3) add(r(`k${k}`) < .6 ? from(PALMS, r(`v${k}`)) : from(BUSHES, r(`v${k}`)), .8 + k % 3 * 1.3 + r(`x${k}`) * .5, .8 + Math.floor(k / 3) * 1.3 + r(`y${k}`) * .5);  // a grove
   return {ground: 'grass', put};
 }
 
 const ground = streets({
   tiles: {road: 'dz-lane', zebra: 'dz-track', pave: 'dz-pave', grass: 'dz-court', dirt: 'dz-sand'},
   props: {
-    tree: (x, y) => dice(`${x} ${y}`) < .82 ? from(PALMS, dice(`${y} ${x}`)) : 'dz-acacia-1', bush: (x, y) => from(BUSHES, dice(`${x} ${y} bush`)),
+    tree: (x, y) => dice(`${x} ${y}`) < .4 ? from(PALMS, dice(`${y} ${x}`)) : dice(`${x} ${y}`) < .48 ? 'dz-acacia-1' : null,
+    bush: (x, y) => dice(`${y} ${x} bush`) < .5 ? from(BUSHES, dice(`${x} ${y} bush`)) : null,
     'bench-r': 'dz-bench-r', court: 'dz-bazaar', bays: 'dz-stable', 'dz-gap-ur': null, 'dz-gap-dl': null,
     pond: (x, y) => inside(x) === 1.5 && inside(y) === 1.5 ? 'dz-oasis' : 'dz-fountain',  // a garden's pool is left as the water made it, a green's is built
   },
@@ -155,7 +156,7 @@ function distances(town, l, t, w, h) {
 // Paints what lies past the walls as far as the drawing reaches, two dots to a dot, and says what stands on it.
 function desert(s, plan, town) {
   const [l, t, r, b] = s.bounds, W = Math.ceil((r - l) / 2), H = Math.ceil((b - t) / 2), k = Object.assign(document.createElement('canvas'), {width: W, height: H});
-  const c = k.getContext('2d'), image = c.createImageData(W, H), d = image.data, inks = paint.inks.map(ink => ink.map(v => Math.min(255, v * 1.05))),  // the sun on it, as what's round a city is dimmed
+  const c = k.getContext('2d'), image = c.createImageData(W, H), d = image.data, inks = paint.inks,
      far = s.fade?.r ?? 1e6;
   const tileAt = (X, Y) => { const a = (X - s.left) / 16, v = (Y - s.top) / 8; return [(a + v) / 2, (v - a) / 2]; }, spot = (x, y, z = 0) => [s.left + (x - y) * 16, s.top + (x + y) * 8 - z];
   const corners = [[l, t], [r, t], [l, b], [r, b]].map(p => tileAt(...p)), x0 = Math.floor(Math.min(...corners.map(p => p[0]))) - 1, y0 = Math.floor(Math.min(...corners.map(p => p[1]))) - 1;
@@ -194,9 +195,9 @@ function desert(s, plan, town) {
   }
   const put = [], add = (name, x, y, z = 0) => put.push({name, x, y, z});
   for (const [u, v] of pools) {
-    for (let n = 0; n < 26; n++) {
+    for (let n = 0; n < 14; n++) {
       const a = r_() * 6.283, e = 2.7 + r_() * 1.8, x = u + Math.cos(a) * e - .5, y = v + Math.sin(a) * e - .5;
-      if (away(x, y) > 1.5) add(n < 19 ? from(PALMS, r_()) : 'dz-shrub', x, y);
+      if (away(x, y) > 1.5) add(n < 11 ? from(PALMS, r_()) : 'dz-shrub', x, y);
     }
     for (let n = 0; n < 3; n++) { const a = .3 + n * .7, x = u + Math.cos(a) * 5.2, y = v + Math.sin(a) * 5.2; if (away(x, y) > 2) add(`dz-tent-${n}`, x - .5, y - .5); }
     add('dz-lying-0', u + 2, v + 4.2), add('dz-lying-1', u + 4.4, v + 2.4);
@@ -204,7 +205,7 @@ function desert(s, plan, town) {
   const rocky = (x, y) => rocks.some(([u, v]) => Math.hypot(x - u, y - v) < 6);
   for (let j = y0; j < y0 + 400; j += 2) for (let i = x0; i < x0 + 400; i += 2) {
     const roll = dice(`sand ${i} ${j}`);
-    if (roll > .09) continue;
+    if (roll > .04) continue;
     const x = i + dice(`${i} ${j} x`) * 1.5, y = j + dice(`${i} ${j} y`) * 1.5;
     if (!room(x, y, 1.6) || pool(x, y) < 2.4 || rocks.some(([u, v]) => Math.abs(x - y - u + v) < 3.4 && Math.abs(x + y - u - v) < 5)) continue;
     const near = away(x, y) < 5 || rocky(x, y);
@@ -233,14 +234,14 @@ function caravan(s, plan, town) {
 
 function lay(s, plan) {
   const town = townOf(plan), round = desert(s, plan, town);
-  s.dim = 'rgba(62,30,44,.2)';  // what's round the blocks stays sand: dimmed as a meadow's surroundings are, it turns to mud
+  s.outskirts = 'rgba(62,30,44,.06)';  // what's round the blocks stays pale sand: dimmed as a meadow's surroundings are, it turns to mud
   s.backdrop = round.picture;
   for (const {name, x, y} of town.walls) plan.stand(name, x, y, 0);
   // Lanterns strung across the lanes, here and there.
   for (let i = -1; i <= plan.n; i++) for (let j = -1; j <= plan.n; j++) {
     for (const [way, x, y] of [['x', i * PITCH + 5, j * PITCH + 2], ['y', i * PITCH + 2, j * PITCH + 5]]) {
       const by = plan.used.has(`${i},${j}`) || plan.used.has(way === 'x' ? `${i + 1},${j}` : `${i},${j + 1}`);
-      if (dice(`string ${way} ${i + plan.from},${j + plan.from}`) < (by ? .3 : .08) && town.has(x + 1, y + 1) && town.has(x - 1, y - 1) && !(way === 'y' && j === plan.n - 1)) plan.stand(`dz-string-${way}`, x, y, 1);
+      if (dice(`string ${way} ${i + plan.from},${j + plan.from}`) < (by ? .16 : .03) && town.has(x + 1, y + 1) && town.has(x - 1, y - 1) && !(way === 'y' && j === plan.n - 1)) plan.stand(`dz-string-${way}`, x, y, 1);
     }
   }
   const base = ground(s, plan), land = s.land, camels = caravan(s, plan, town);

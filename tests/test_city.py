@@ -201,7 +201,7 @@ import {lamplit} from '/daylight.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
 import {floorsOver, streets} from '/streets.js';
-import {ready} from '/scene.js';
+import {ready, Scene} from '/scene.js';
 await ready;
 const bad = new Set(), say = m => bad.add(m);
 const chat = (k, from) => ({id: `c${k}`, title: `${k}`, state: 'working', from: from === undefined ? null : {id: `c${from}`}, agents: []});
@@ -298,6 +298,12 @@ for (const [key] of BIOMES.slice(1)) {
   city(key, 60);
   if (JSON.stringify(city(key, 0).moving) === first) say(`${key}: the traffic starts over when the city is drawn again`);
   biome(key).city.ground = ground;
+}
+
+// No ground takes over a name that the scene has for something of its own: the page would find a colour where it looks for a set of buildings.
+for (const [key] of BIOMES) {
+  const s = city(key, 0);
+  for (const [name, own] of Object.entries(new Scene(document.createElement('canvas'), 1, 1, 1))) if (typeof own === 'object' && s[name]?.constructor !== own.constructor) say(`${key}: its ground takes over the scene's ${name}`);
 }
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
 """
