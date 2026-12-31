@@ -13,6 +13,8 @@ import {now as weather} from './weather.js';
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
 const plot = (i, j) => [i * PITCH + 1, j * PITCH + 1];
 
+// The look of every agent by itself, for a biome that shows each of them.
+export const each = agents => agents.map(a => LOOK[a.state] ?? 'on');
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'}, WORST = ['red', 'on', 'calm', 'off'];
 // One look per floor from the ground up. A big team shares floors.
 export function floors(agents) {
@@ -62,7 +64,7 @@ function overhead(s, of) {
   };
 }
 
-// `blocks` is [{group, style, i, j, floors}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
+// `blocks` is [{group, style, i, j, floors, looks}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
 // Everything else is the biome's `ground`, and the scene is cut to where the buildings are. `own` is for the city of one repo, whose data
 // center only shows what its chats run: {group, busy, failed}. `key` is the biome's, and `kind` which kind of city it is, where that has several.
 export function build(canvas, n, dc, blocks, spans, own = null, key = picked(), kind) {

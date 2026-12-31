@@ -308,6 +308,7 @@ A block is `[a, b]` counted from the data center's.
 | `out(p)` | how far a block is from the data center, which decides between plans of one size |
 | `beside: null` or `p => blocks` | the four blocks next to `p`, the best one first, for a building that's joined onto the one there |
 | `keeps: null` or `p => boolean` | a building that has a place keeps it. Or whether it may, for a biome whose places are others than they were |
+| `fits: null` or `(p, agents) => cost` | for blocks that aren't all the same: what it costs to have a chat with so many agents on block `p`, added to `out`, and `Infinity` where it can't be. A chat that has outgrown its block gets another one, and only that chat moves. One that's joined onto another takes the best block there is beside it, even one with `Infinity` |
 | `frame: null` or `cells => [first, last]` | the first and last row and column of the grid, which is otherwise as large as `cells` need. For a city whose data center must stay in the middle |
 
 A block needn't be a whole number, so a city needn't be a grid: Atlantis has rings. Keep to sixteenths, and `frame` must give whole ones.
@@ -327,7 +328,7 @@ A picture made at run time has `img, ax, ay` instead of `name`: a canvas, and th
 |---|---|
 | `biome` | its key. What's kept from one drawing to the next, such as traffic, must not be carried over to another |
 | `n`, `dc` | the grid is `n` by `n` blocks, and `dc` is the data center's, as `[i, j]` |
-| `blocks` | `[{group, style, i, j, floors}]`, one for each chat's building. `floors` are looks from the ground up |
+| `blocks` | `[{group, style, i, j, floors}]`, one for each chat's building. `floors` are looks from the ground up, at most 7, and `looks`, where the page gives it, is one for every agent at work |
 | `spans` | `[{group, style, a, b, floors}]`, what joins the blocks `a` and `b` into one building |
 | `own` | null, or in the city of one repo `{group, busy, failed}` of its data center |
 | `used` | a `Set` of `"i,j"`: the blocks with a building, the data center among them |

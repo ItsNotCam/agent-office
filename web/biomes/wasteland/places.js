@@ -139,8 +139,8 @@ const shanty = {
   }},
 };
 
-// Close by, a shelter is its mountain cut open, and the others are a yard each.
-shelter.city = {plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
+// Close by, a shelter is its rooms and corridors seen from above, and the others are a yard each.
+shelter.city = {center: 'wv-core', plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
 for (const [name, kind] of Object.entries({crater, fair, settlement, shanty})) kind.city = {ground: ground(name)};
 export const kinds = {shelter, crater, fair, settlement, shanty};
 // Where the track from the road comes up to a place, as a tile from its middle.

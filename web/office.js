@@ -307,7 +307,7 @@ function drawFloor() {
   const t = town === null ? null : cities().find(t => t.key === town), all = t ? fams.filter(f => f[0][0].home.key === town) : fams;
   const land = biomes.picked(), kind = t ? kindsOf(sizes(), land).get(town) : undefined, {n, dc, at, tie, look} = spread(all, tallView(), town, land, kind), stats = center.parts(), storeys = center.grow(rack.total());
   for (const place in spots) if (!family(place)) delete spots[place];
-  const blocks = all.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c))})));
+  const blocks = all.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c)), looks: city.each(present(c))})));
   const block = new Map(blocks.map(b => [b.id, b]));
   const spans = all.flatMap(f => f.slice(1).map(([c]) => {
     const a = block.get(c.id), b = block.get(tie[c.id]);

@@ -1,41 +1,15 @@
-"""The wasteland's sprites for the city view: rooms of a shelter, towers of old tin, the power house, and everyone who walks about. A building's 0, 0 is the back corner of its three by
+"""The wasteland's sprites for the city view: towers of old tin, the power house, and everyone who walks about. A building's 0, 0 is the back corner of its three by
 three tiles, as in every city, so all of it is moved by half of that."""
 import numpy as np
 
 from tiles import keep
 from waste import ball, bar, block, cloud, facing, noise, pole, wheel
 from wastefolk import armour, butler, horned
-from wasteinside import TALL, furniture, lift, nightlight, open_room, sign
-from wasteland import LOOKS, thing
+from wasteland import thing
 from wastelife import dog, mossback, saucepan, someone, urn, windup
-from wastetowns import dweller
 
 MID = (24, 24, 0)
 city = lambda name, lumps, lamps=(), outline=True: thing(name, [l.put(MID) for l in lumps], [((a[0] + 24, a[1] + 24, a[2]), *more) for a, *more in lamps], outline, (3, 3))
-
-# ---------- the rooms of a shelter ----------
-
-ROOM, FRONT = 100, 40                                                           # how wide a room is, and how far its open side is from the block's back corner
-KINDS = ("desks", "diner", "garden", "workshop", "music", "school")
-for look, state in LOOKS.items():
-    for kind in KINDS if look != "off" else ("bunks",):                         # whoever's asleep has a bed, whatever they do by day
-        lamps = [((ROOM / 2, FRONT - 10, 32), 70, .5, (255, 226, 160))] if look == "on" else []
-        more = [l.put((14, 0, 0)) for l in furniture(kind)]
-        if look == "off":
-            night, lamps = nightlight(86)
-            more, lamps = more + night, [((a[0], a[1] + FRONT, a[2]), *rest) for a, *rest in lamps]
-        for l in more:
-            l.indoors, l.shadow = True, False
-        thing(f"ws-room-{kind}-{look}", [l.put((0, FRONT, 0)) for l in open_room(kind, state, ROOM) + more], lamps, foot=(6, 3))
-    thing(f"ws-say-{look}", [l.put((0, 0, -TALL - 3)) for l in sign(state, ROOM)], outline=False)                         # along the top of its back wall
-thing("ws-shaft", lift(64 - 8, 500, 22)[:1])
-thing("ws-cage", [l.put((0, 0, 0)) for l in lift(64, 0, 22)[1:-2]])
-# What joins two rooms of one chat: a passage with a yellow frame from one to the next, and a ladder up to the one above.
-thing("ws-join-x", [block(0, -8, 0, 14, 12, 2, "wsmust"), *[block(a, -8, 2, 2.4, 12, 24, "wsmust") for a in (0, 11.6)], block(0, -8, 26, 14, 12, 2.4, "wsmust", lit=.6), block(2.4, -7, 2, 9.2, 1, 24, "wslight")])
-thing("ws-join-z", [*[bar((a, 0, -4), (a, 0, 90), 1.1, "wsmust") for a in (-5, 5)], *[bar((-5, 0, z), (5, 0, z), .9, "wscream") for z in range(2, 88, 7)]])
-for step in range(2):
-    for k, hair in enumerate(("wswood", "wsmust", "wsblack")):
-        thing(f"ws-dweller-{k}-{step}", [l.put((0, 0, 0), facing(np.pi / 2 + k * .5)) for l in dweller(hair, step * 1, ((-.8, -.8), (.1, -.8), (-.2, .1))[k])])
 
 # ---------- towers of old tin: a ground floor of 14, floors of 11, and a roof ----------
 
