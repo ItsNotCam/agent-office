@@ -6,7 +6,7 @@ import numpy as np
 from city import A, B, FLOOR, STREET, looks, panes, ring, rounded
 from engine import LEFT, RIGHT, TOP, Sprite, noise
 from isles import hip, part, planks, straw
-from tiles import keep
+from tiles import ALL, keep
 
 rail = lambda f, x, y, z: -1 * (np.floor(x + y) % 3 == 0)
 tiles = lambda f, x, y, z: -1 * ((np.floor((x if f == LEFT else y) / 3) % 2 == 0) & (f != TOP))
@@ -486,3 +486,9 @@ for turn in (0, 1):  # a deck with two great fans under it and two sails of canv
                 if u + v < 8:
                     box(s, x + u * 3, y + v * 3, 2 + high - (u + v) * 1.1, 3.1, 3.1, .9, ramp, 1 - (u + v) % 2 * (ramp == "pink"))
     keep(s)
+
+
+# White and pale blue take up most of these walls and roofs, so they're a step down from what the sun would make them.
+for s in ALL:
+    if s.name.startswith(("islecolonial", "isleterrace", "islestilts", "islehall", "isledome", "islerondo", "islebeacon", "islesail", "islewave", "isledc")):
+        s.parts = [(k, g, ramp, tex, lit - (ramp in ("paper", "sky")), faces, line) for k, g, ramp, tex, lit, faces, line in s.parts]

@@ -73,12 +73,12 @@ const styles = {
     base: () => [prism(ring(8, 23, 22.5), 0, 4), prism(ring(8, 19, 22.5), 4, 10), porch(41.4, 11)],
     floor: () => [prism(slim(0), 0, 11), prism(slim(1.6), 0, 3.2)],
     roof: () => [prism(slim(4), 0, 2.4), tube(24, 24, 2.4, 11, 2), tube(24, 24, 4.4, 9, 9), ...[11.5, 8.5, 5.5, 2.8].map((r, k) => tube(24, 24, 13.4 + k * 2.2, r, 2.2)), box(23.5, 23.5, 22.2, 1, 1, 6)]},
-  islesail: {above: 40, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6', outline: (k, o) => sail(o), ledge: 1.2,
+  islesail: {above: 40, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6 b5adb0', outline: (k, o) => sail(o), ledge: 1.2,
     base: () => [prism(sail(2.5), 0, 4), prism(sail(0), 4, 10), porch(37, 11)],
     floor: () => [prism(sail(0), 0, 11), prism(sail(1.2), 0, 1.4)],
     roof: () => [...Array.from({length: 14}, (_, k) => { const w = 2 + 25 * (1 - k / 14) ** .8; return [box(9, 9, 2.4 + k * 2.1, w, 2, 2.1), box(9, 9, 2.4 + k * 2.1, 2, w, 2.1)]; }).flat(),
       box(8.6, 8.6, 2.4, 1.4, 1.4, 34), box(26.7, 26.7, 2.4, .7, .7, 6), tube(27, 27, 8.4, 4, 2.3)]},
-  islewave: {above: 18, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6 f6ebc8 e9d6a2 f3a88a e0735a fff1c4 fbd07d', outline: (k, o) => wave(o), ledge: 3.2,
+  islewave: {above: 18, turn: still, lobby: LOBBY, snow: 'fffbf0 efe7d9 d9d0c6 b5adb0 f6ebc8 e9d6a2 f3a88a e0735a fff1c4 fbd07d', outline: (k, o) => wave(o), ledge: 3.2,
     base: () => [prism(wave(3), 0, 3), prism(wave(0), 3, 11), porch(40, 12), box(15, 37, 12, 18, 8, 1.4)],
     floor: () => [prism(wave(0), 0, 11), prism(wave(3.2), 0, 1.8)],
     roof: () => [prism(wave(3.4), 0, 2), tube(21, 27, 2.4, 10, 1.4), ...[[12, 10], [27, 9]].flatMap(([x, y]) => [...[0, 8].flatMap(u => [box(x + u, y, 2, 1, 1, 7), box(x + u, y + 8, 2, 1, 1, 7)]), ...hip(x - 1, y - 1, 9, 11, 11, 3, 1.6, 1.7, 1.7)]), box(37, 32, 2.4, 1.4, 1.4, 11), ball(37.7, 32.7, 14, 5, 2.6)]},
@@ -89,7 +89,7 @@ export default {
   // The data center: its gauges are where the meadow's are.
   centers: {
     isledc: {
-      lights: '64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 68bde0 9fe0f3', snow: 'fffbf0 efe7d9 d2a56b b3824d',
+      lights: '64b5a4 a3dcc4 e0735a f3a88a a9cbd8 fbd07d fff1c4 9f7db4 cbb0d6 68bde0 9fe0f3', snow: 'fffbf0 efe7d9 d9d0c6 d2a56b b3824d',
       solids(rest) {
         if (rest === '' || rest === '-hot') return [...[3, 16, 29, 42].flatMap(x => [3, 16, 29, 42].filter(y => x === 3 || x === 42 || y === 3 || y === 42).map(y => box(x, y, 0, 3, 3, 4))), box(1, 1, 4, 46, 46, 2.4), box(3, 3, 6.4, 42, 42, 23.6), tube(46.6, 19, 0, 1.5, 30), tube(46.6, 23, 0, 1.5, 30)];
         if (rest.startsWith('-up')) return [box(3, 3, 0, 42, 42, 14)];
