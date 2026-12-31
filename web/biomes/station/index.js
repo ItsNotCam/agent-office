@@ -12,5 +12,5 @@ export default {
   key: 'station', name: 'Space station',
   picture: ['nnnnnnnpp', 'nnnntnnnp', 'nnwwtwwnn', 'nwnnttnwn', 'wnnkkknnw', 'nwnnknnwo', 'nywwwwyrn', 'nnyyyyrnn', 'ppnnnnnnn'],
   ink: {n: '#1d1a48', p: '#6b3560', w: '#efe3cf', t: '#4fa6a2', k: '#6a6c80', y: '#ffc861', o: '#e8743b', r: '#c9b7b0'},
-  sprites, towns, land, paint, map, train, city, looks, air, plane,
+  ground: false, sprites, towns, land, paint, map, train, city, looks, air, plane,
 };

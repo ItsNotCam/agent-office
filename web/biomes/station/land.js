@@ -1,6 +1,5 @@
 // Where the station's wheels float, and how the nebula, the wheels and the cable between them are painted. There's no land: everything lies at height 0, with only sky under it.
 import {BAYER, STAGE, rgb, rng} from '../../ground.js';
-import * as meadow from '../meadow/land.js';
 import {INKS, cloud, coarse, pick} from './nebula.js';
 import {below, drawn, grown, plain, plan, radius, reach} from './wheel.js';
 
@@ -8,15 +7,15 @@ const {abs, floor, hypot, max, min, round} = Math;
 export const CABLE = 15;  // pixels from the floor of a capsule up to the cable it hangs from
 const DOCK = 2.05;  // tiles from the line to the end of the way to it
 
-export const towns = {across: 64, down: 34, gap: 5, level: [0, 0], plan, grown, keep: c => radius(c) + 1.2};
+export const towns = {across: 64, down: 34, gap: 5, plan, grown, keep: c => radius(c) + 1.2};
 
-function shape({cells, cols}, {pond, green}, {rail, cities, levels}) {
+function shape({cells, cols}, {green}, {rail, cities, levels}) {
   const thick = cloud();
-  for (let k = 0; k < cells; k++) pond[k] = -9, green[k] = thick(k % cols * 8, floor(k / cols) * 8);
+  for (let k = 0; k < cells; k++) green[k] = thick(k % cols * 8, floor(k / cols) * 8);
   const [dx, dy] = levels.at(-1), wheels = [...cities.map(c => ({key: c.key, x: c.x, y: c.y, size: c.size})), {key: null, x: dx, y: dy}];
   return () => ({wheels: wheels.map(w => ({...plain(w.size), ...w, docks: rail.stops.filter(s => s.key === w.key).map(s => [s.dir[0], s.dir[1], hypot(s.x - w.x, s.y - w.y) - DOCK + .9])}))});
 }
-export const land = {...meadow.land, shape, shore: false, sunk: 0, cut: false, river: false, fields: false, lift: 0, aloft: 0, bores: () => [], bare: null, tree: () => null};
+export const land = {shape};
 
 // ---------- the decks ----------
 
@@ -76,6 +75,6 @@ export function stars(c, {W, H, tile, edge, wheels = []}) {
 }
 
 export const paint = {
-  ...meadow.paint, inks: INKS, pick, coarse, quick: null, paving: PAVING, dirt: HUBS,
-  scatter: function* () { return []; }, grows: [], over, streets, lamps: false, railway: function* () {},
+  inks: INKS, pick, coarse, quick: null, paving: PAVING, dirt: HUBS,
+  over, streets, railway: function* () {},
 };

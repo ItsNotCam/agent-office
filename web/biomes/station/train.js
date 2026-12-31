@@ -7,14 +7,13 @@ import {people, platform, railway, stand, streets} from './outside.js';
 
 const dim = [[.62, .6, .78], [.62, .6, .78]];
 export default {
-  ...meadow,
   consts: {
     ...meadow.consts,
     // Its colours are the map's, and two brighter ones for its heart, which is only this large from here.
     CLOUD: `const vec3 CLOUD[11] = vec3[11](${list([...HUES, 0xcd6c52, 0xe48c5e].map(rgb))});`,
     AXIS: 'const vec3 AXIS = vec3(.42, .36, .83);',  // its bands go round this, so they lean
   },
-  holes: true, stand, railway, platform, streets,
+  stand, railway, platform, streets,
   water: 'c = vec3(.7);', land: 'c = vec3(.7);',  // all of it is deck, which streets() paints
   sky: `float layers(vec2 p) { return noise(p) * .6 + noise(p * 2.3 + 9.) * .28 + noise(p * 5.1 + 4.) * .12; }
   void main() {
@@ -71,10 +70,9 @@ export default {
     c = mix(c, u_sky, .86 * smoothstep(0., .6, u_thick) * (.8 + .4 * band));  // gas that drifts by hides what's behind it
     o = vec4(behind(c), 1);
   }`,
-  horizon: '', storm: '', over: null, glass: null, pane: null,
   colours: {clear: [[.12, .1, .26], [.12, .1, .26]], grey: [[.12, .1, .26], [.12, .1, .26]], fog: [[.5, .3, .42], [.5, .3, .42]], night: dim},
   haze: {still: 0, rain: 0, snow: 0, fog: .05},
-  edge: () => [0, -9], shadow: 'vec3(.66, .6, .68)', tufts: null, stone: null, poles: false, plants: {}, tunnel: 0,
+  edge: () => [0, -9], shadow: 'vec3(.66, .6, .68)',
   tell: (now, still) => [now.solar ?? 0, now.ions ?? 0, still ? 0 : 1, 0],
   murk: now => ({thick: (now.gas ?? 0) * .5, gloomy: false}),
   falls: ({solar = 0}) => ({much: solar * .3, speed: .05, blow: 2.6, long: 0, ink: [.66, .96, .93, .9]}),  // sparks on the wind, and nothing else ever falls

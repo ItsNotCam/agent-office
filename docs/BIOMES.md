@@ -84,6 +84,16 @@ biome on show. On the page the two are one canvas, `sheet` in `sheet.js`, with t
   keeps a **copy of the sheet**, or of a part of it by its place, has to drop it in `renewed(…)`. `tests/test_sheet.py` goes from each biome to every other and finds those that don't.
 - Several can draw at the same time, each in their own biome: the build only writes the files of a biome whose sprites have changed. After a merge, build once more.
 
+## No ground
+
+A biome whose cities float, with only sky under them, has `ground: false` beside its parts. Then everything lies at height 0, and all that the meadow would put on its land is gone at once: hills, lakes, the
+river, fields, tunnels, trees and bushes, lamps and what they throw on the ground, the pools of light at stops, clouds and their shadows, the poles and plants along the line, and meteors that come down. From a
+train there's only something underfoot where `train.streets` paints it, and past that you look down into the sky. `web/nothing.js` has the list. What the biome says itself still counts, field by field. So
+don't begin a part with `...meadow`, as that brings all of it back, which `tests/test_biomes.py` finds.
+
+It's still up to you what the map shows where nothing is (`paint.pick`, whose `deep` is always -9, and whose `tint` is the `green` that your `land.shape` fills in), what a city stands on (`paint.streets` and
+`paint.over`), and what carries the railway (`paint.railway`, `train.railway`). The space station is built this way.
+
 ## Several kinds of city in one land
 
 A biome whose cities are all alike says nothing of it. Another has `kinds` beside its parts:

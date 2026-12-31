@@ -2,7 +2,6 @@
 // lightning deep inside it, and gas that drifts by. What each looks like on the map and in a city is here, and from a train in train.js.
 import {dice} from '../../dice.js';
 import {BAYER, ashore, pen, rng, sheetOf} from '../../ground.js';
-import meadow from '../meadow/air.js';
 
 const {abs, cos, floor, hypot, max, min, round, sin, PI} = Math, TAU = 2 * PI;
 const NIGHT = [.36, .35, .52], hues = [NIGHT, [.5, .47, .64], [.74, .7, .82], [.93, .9, .95], [1, 1, 1]];
@@ -74,7 +73,7 @@ function lightning(c, [l, t, , b], clock, much, scene) {
 
 const WIND = ['bb   bbb ', '  bbbb  b', '         ', 'www   ww ', '   www  w', '         ', 'rr    rrr', '  rrrr   ', '         '], IONS = ['  ddddd  ', ' ddddddd ', 'dddddwddd', 'ddddwdddd', ' ddwwwdd ', '    w    ', '   ww    ', '   w     ', '  w      '];
 export default {
-  ...meadow, hues: {dusk: hues, dawn: hues}, clouds: false, hits: false,
+  hues: {dusk: hues, dawn: hues},
   kinds: {clear: 'Calm', solarwind: ['Solar wind', WIND], storm: ['Ion storm', IONS], fog: 'Drifting gas', meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
   sorts: {solarwind: {as: 'clear', solar: 1, often: 1}, storm: {as: 'clear', ions: 1}, fog: {as: 'clear', gas: 1}, meteorstorm: {gloomy: false}},
   draw(c, part, unit, clock, {solar: wind = 0, ions = 0, gas: thick = 0}, scene) {

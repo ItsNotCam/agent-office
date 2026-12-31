@@ -9,6 +9,7 @@ import solarpunk from './biomes/solarpunk/index.js';
 import station from './biomes/station/index.js';
 import wasteland from './biomes/wasteland/index.js';
 import {dots} from './icons.js';
+import nothing from './nothing.js';
 
 // What a biome leaves out is as on the meadow, field by field. All but its `looks`, which are only of sprites of its own.
 const PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'air', 'plane'];
@@ -16,7 +17,7 @@ const over = (base, own, parts) => ({...base, ...own, ...Object.fromEntries(part
 // Cities of another kind than the biome's own say what's different about them in the same way, see `kinds` in docs/BIOMES.md.
 const OF_CITIES = ['towns', 'land', 'map', 'city'];
 function whole(own) {
-  const b = over(meadow, {looks: {}, kinds: null, sprites: null, ...own}, PARTS);
+  const b = over(over(meadow, own.ground === false ? nothing : {}, PARTS), {looks: {}, kinds: null, sprites: null, ...own}, PARTS);
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
 const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station].map(whole);  // as they come in the menu

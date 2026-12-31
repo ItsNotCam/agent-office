@@ -31,7 +31,7 @@ for (const b of all) {
   const {default: own} = await import(`/biomes/${b.key}/index.js`);
   const known = (own, parts, who) => { for (const part of parts) for (const k of Object.keys(own[part] ?? {})) if (first[part][k] === undefined) say(`${who}: ${part}.${k} is nothing that a biome has`); };
   known(own, PARTS, b.key);
-  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'kinds', 'sprites', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
+  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'ground', 'kinds', 'sprites', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
   for (const [kind, it] of Object.entries(own.kinds ?? {})) {
     known(it, OF_CITIES, `${b.key}, ${kind}`);
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
@@ -50,6 +50,13 @@ for (const b of all) {
   if (b.picture.length !== 9 || b.picture.some(row => row.length !== 9)) say(`${b.key}: its picture isn't nine by nine`);
   for (const c of new Set(b.picture.join(''))) if (c !== ' ' && !b.ink[c]) say(`${b.key}: no ink ${c}`);
   if (!/^[a-z]+$/.test(b.key) || !b.name) say(`${b.key} is no name for one`);
+}
+// Where there's no ground, none of what belongs on it comes back by taking a whole part of the meadow's.
+const {default: nothing} = await import('/nothing.js');
+if (!all.some(b => !b.ground)) say('every biome has ground, so nothing here tries one without');
+for (const [part, fields] of Object.entries(nothing)) for (const [k, v] of Object.entries(fields)) {
+  if (first[part][k] === undefined) say(`nothing.js: ${part}.${k} is nothing that a biome has`);
+  for (const b of all) if (!b.ground && b[part][k] !== v && b[part][k] === first[part][k]) say(`${b.key} has no ground, but the meadow's ${part}.${k}`);
 }
 if (new Set(all.map(b => b.key)).size !== all.length) say('two have the same name');
 if (biome('the moon') !== first || biome(undefined) !== first) say('land that nobody knows');
