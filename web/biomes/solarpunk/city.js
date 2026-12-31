@@ -9,7 +9,7 @@ import {BOATS, DRONES, airship, bikes, bird} from './craft.js';
 import {glass, wall} from './domes.js';
 import {LIFT, growth, lay, picture} from './garden.js';
 
-const TURN = 2 * Math.PI, DUSK = .07, SOFT = .1, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
+const TURN = 2 * Math.PI, DUSK = .04, SOFT = .13, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
 // How far the middle of a sprite's foot is from where it's put.
 const HALF = [['sol-fountain', 1.5], ['sol-fall', 1.4], ['sol-stall', .95], ['sol-bikes', .8], ['sol-hives', .8], ['sol-ruin', 1.3], ['sol-wreck', 1.2], ['sol-rotunda', 1.25], ['sol-villa', 1.25], ['sol-row', 1.25], ['sol-glass', 1.25]], half = name => HALF.find(([n]) => name.startsWith(n))?.[1] ?? .5;
 
