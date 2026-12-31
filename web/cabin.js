@@ -296,7 +296,7 @@ export class Cabin {
   constructor(gl, program, load) {
     const put = s => load(gl, new Float32Array(s.v), new Uint32Array(s.i), SIZES);
     Object.assign(this, {gl, program: program(gl, SHADERS), cabs: [{room: put(room()), stripes: put(glass([[[1.33, -.92, -.36], [1.33, .92, -.36], [1.0, .88, .47], [1.0, -.88, .47]]]))}, {room: put(hanging()), stripes: put(glass(capsule.panes()))}], hoods: put(hoods()), levers: [put(lever(RED, '#e0735a')), put(lever('#d6a03c', '#ffce78'))], wiper: put(wiper()), press: 0, wipe: 0, sun: 1, age: 1, page: gl.createTexture(), shine: gl.createTexture()});
-    this.put = put, this.own = [], this.biome = null;
+    this.put = put, this.own = [], this.custom = null;
     this.canvas = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), this.c = this.canvas.getContext('2d', {willReadFrequently: true});
     for (const [t, kind] of [[this.page, gl.RGBA8], [this.shine, gl.R8]]) {
       gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, kind, PW, PH);
@@ -306,11 +306,11 @@ export class Cabin {
   // Has the cab of another biome's train from now on: `own` as its train.js has it, or nothing for the usual ones. It's built when first sat in.
   fit(own) {
     for (const cab of this.own) cab?.room.free(), cab?.stripes.free();
-    this.own = [], this.biome = own ?? null, this.shown = this.base = this.map = null;
+    this.own = [], this.custom = own ?? null, this.shown = this.base = this.map = null;
   }
   // Draws it all. `on` is the ride, `eye` where it is and `view(eyes)` how that looks from a spot in here. `slim` is for a narrow window.
   draw(s, on, eye, dt, view, {tint, lamps, deep, slim}) {
-    const {gl} = this, {p, at} = this.program, still = calm(), leg = s.trains.leg(eye.n), wipers = this.biome?.wipers ?? true, wet = wipers && Math.max(weather.rain, weather.snow) > .05, push = Math.max(-1, Math.min(1, on.push)), dug = eye.dug > 0;
+    const {gl} = this, {p, at} = this.program, still = calm(), leg = s.trains.leg(eye.n), wipers = this.custom?.wipers ?? true, wet = wipers && Math.max(weather.rain, weather.snow) > .05, push = Math.max(-1, Math.min(1, on.push)), dug = eye.dug > 0;
     this.press += ((leg.stopped ? .85 : Math.max(.12, -push * .8)) - this.press) * Math.min(1, dt * 5);
     this.wipe = wet && !still ? this.wipe + dt * (weather.rain > .6 ? 3.6 : 2.4) : 0;
     if ((this.age += dt) > .06) this.age = 0, this.paint(s, on, eye, leg, {push, wet, lamps, dug, slim});
@@ -331,7 +331,7 @@ export class Cabin {
       const a = Math.atan2(OUT[2], OUT[0]) + .45 - on * .95, [q, r] = [Math.cos(a), Math.sin(a)];
       show(this.levers[k], [q, 0, r, 0, 1, 0, -r, 0, q], onDesk(x, 38));
     });
-    const hung = +s.site.hung, custom = this.biome;
+    const hung = +s.site.hung, custom = this.custom;
     this.cab = custom ? this.own[hung] ??= {room: this.put(furnished(custom, !!hung)), stripes: this.put(glass(custom.panes(!!hung)))} : this.cabs[hung], show(this.cab.room);
     // The wipers rest along the bottom of the windscreen until something falls. That leans back as it goes up.
     const swing = .07 + (1 - Math.cos(this.wipe)) / 2 * 1.75, [q, r] = [Math.cos(swing), Math.sin(swing)], [a, b] = [-.369, .929];
@@ -409,7 +409,7 @@ export class Cabin {
   // What on the desk always looks the same: its plates and vents, the dials without their needles, the slots of the levers and the map.
   desk(rail, {slim, hung, dx, dy, R, sx, sy, sw, sh, mx, my, mw, mh}) {
     const all = Object.assign(document.createElement('canvas'), {width: PW, height: PH}), c = all.getContext('2d', {willReadFrequently: true}), box = (ink, x, y, w, h) => { c.fillStyle = ink, c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const [face, bright, low, seam] = this.biome?.plates ?? (hung ? ['#a4a9b6', '#64b5a4', '#767b8c', '#c3c7d0'] : ['#686c82', '#8b90a6', '#4d5064', '#7c8098']);
+    const [face, bright, low, seam] = this.custom?.plates ?? (hung ? ['#a4a9b6', '#64b5a4', '#767b8c', '#c3c7d0'] : ['#686c82', '#8b90a6', '#4d5064', '#7c8098']);
     box(face, 0, 0, PW, PH), box(bright, 0, 0, PW, hung ? 2 : 1), box(low, 0, PH - 5, PW, 5);
     for (let k = 0; k < PW; k += 100) box(low, k, 0, 1, PH), box(seam, k + 1, 0, 1, PH);
     const screw = (x, y) => { box('#3b3d4d', x - 1, y - 1, 4, 4), box('#c9ccd8', x, y, 2, 2), box('#75798a', x + 1, y + 1, 1, 1); };
