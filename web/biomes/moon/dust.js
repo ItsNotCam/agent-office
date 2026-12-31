@@ -146,7 +146,7 @@ function trails({cols, rows, cells, X, Y, at, tile}, rise, homes, places, far) {
 
 // ---------- its colours ----------
 
-const DUST = [0x504e60, 0x615f72, 0x757386, 0x8b899a, 0xa3a1af, 0xc0bec8, 0xdedce1].map(rgb), SHADE = [0x1a1826, 0x262336].map(rgb), FROST = [0x1d3c5a, 0x3b7ea8, 0xa6e2f2].map(rgb);
+export const DUST = [0x504e60, 0x615f72, 0x757386, 0x8b899a, 0xa3a1af, 0xc0bec8, 0xdedce1].map(rgb), SHADE = [0x1a1826, 0x262336].map(rgb), FROST = [0x1d3c5a, 0x3b7ea8, 0xa6e2f2].map(rgb);
 export const INKS = [...DUST, ...SHADE, ...FROST], HUES = {DUST, SHADE, FROST};
 const NIGHT = 7, COLD = 9, PALEST = 6;
 export function pick(deep, tint, i, v, b) {
@@ -219,7 +219,7 @@ export const plant = r => { const u = r(); return u < .34 ? 'luna-tree-0' : u < 
 const ROCKS = [0, 1, 2, 3, 4, 5].map(n => `luna-rock-${n}`);
 export const GROWS = [...ROCKS, 'luna-lander', 'luna-first', 'luna-flag', 'luna-ear', 'luna-panel', 'luna-digger', 'luna-heap', 'luna-drill', 'luna-crates', 'luna-mast'];
 // What stands at each kind of place, as [sprite, x, y] from its middle, with the tile under the sprite's back corner at x, y.
-const FURNISH = {
+export const FURNISH = {
   pad: () => [['luna-lander', -1.45, -1.45], ['luna-crates', 1.9, -1.4], ['luna-mast', -2.9, 1.6], ['luna-mast', 1.6, -2.9]],
   rocket: () => [['luna-mast', -2.9, 1.6], ['luna-mast', 1.6, -2.9], ['luna-crates', -1, 2.1]],
   solar: () => [-2.6, -1, .6, 2.2].flatMap(y => [-2.7, -.5, 1.7].filter(x => hypot(x + 1, y + .5) < 3.3).map(x => ['luna-panel', x, y])),
@@ -252,7 +252,7 @@ export function* strewn(land, hidden) {
 
 // A small crater, `w` dots to either side: a pale rim, a dark crescent where its wall hides the sun, a pale one across from that, and a flat floor.
 const pits = new Map();
-function pit(w, kind) {
+export function pit(w, kind) {
   const old = kind & 1, turn = w > 5 ? kind : old, key = w * 8 + turn;
   if (pits.has(key)) return pits.get(key);
   const W = 2 * w + 6, H = w + 6, small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = image.data, wild = w > 5 ? .035 : 0, big = w > 12, light = a => [236, 233, 240, a], dim = a => [26, 24, 38, a];
@@ -276,6 +276,14 @@ function pit(w, kind) {
 }
 
 const THROWN = {'luna-lander': [18, 30], 'luna-first': [10, 12], 'luna-ear': [16, 34], 'luna-panel': [12, 12], 'luna-digger': [20, 18], 'luna-drill': [10, 36], 'luna-crates': [8, 9], 'luna-flag': [2, 14], 'luna-mast': [2, 14], 'luna-heap': [0, 0]};
+// The shadow of what stands at u, v: long and black, and it falls to the right.
+export function shadow(c, u, y, name, f) {
+  const [w, up] = name.startsWith('luna-rock') ? [[4, 5], [6, 7], [3, 3], [9, 11], [9, 13], [2, 2]][+name.at(-1)] : THROWN[name] ?? [0, 0], long = up * 1.5, far = up * .4;
+  if (!w) return;
+  c.globalAlpha = f * .82, c.fillStyle = '#1a1826', c.beginPath();
+  for (const p of [[u, y - w * .5], [u + long, y - w * .3 + far], [u + long + w * .5, y + far + w * .1], [u + long, y + w * .4 + far], [u, y + w * .5]]) c.lineTo(...p.map(n => round(n / 2) * 2));
+  c.fill();
+}
 // Everything that lies on the dust: small craters, tracks, landing pads, what the bubbles are bedded in, and the shadows of what stands there.
 export function over(c, land) {
   const {W, H, at, tile, edge, field, rise, pond, clear, homes = [], places = [], trails: ways = []} = land, r = rng('pits');
@@ -310,22 +318,16 @@ export function over(c, land) {
   }
   // A ring of trodden dust round every bubble, and its shadow.
   for (const [x, y, d] of homes) for (let a = 0; a < 6.28; a += .8 / d / 22) for (const [e, m] of [[.1, .5], [.2, .42], [.32, .3], [.45, .18], [.6, .1]]) if (BAYER[(floor(a * d * 11) & 3) + (floor(e * 11) & 3) * 4] < m * 1.6) dot(x + cos(a) * (d + e), y + sin(a) * (d + e), '#1a1826', .55);
-  const pen = (points, ink, a) => { c.globalAlpha = a, c.fillStyle = ink; c.beginPath(); for (const p of points) c.lineTo(...p); c.fill(); };
   for (const p of places) {
     const [u, v, f] = spot(p.x, p.y);
     if (p.kind === 'pad' || p.kind === 'rocket') pad(c, u, v, f);
     if (p.kind === 'ear' || p.kind === 'drill' || p.kind === 'solar') for (let n = 0; n < 900; n++) { const a = r() * 6.28, d = Math.sqrt(r()) * (p.wide - .3); dot(p.x + cos(a) * d, p.y + sin(a) * d, n % 3 ? '#8b899a' : '#615f72', .5); }
   }
-  for (const [u, v, name, z] of lying(land)) {  // shadows are long and black, and fall to the right
-    const f = edge(u, v), rock = name.startsWith('luna-rock'), [w, up] = rock ? [[4, 5], [6, 7], [3, 3], [9, 11], [9, 13], [2, 2]][+name.at(-1)] : THROWN[name] ?? [0, 0];
-    if (!w || f < .1) continue;
-    const long = up * 1.5, y = v - z, far = up * .4;
-    pen([[u, y - w * .5], [u + long, y - w * .3 + far], [u + long + w * .5, y + far + w * .1], [u + long, y + w * .4 + far], [u, y + w * .5]].map(q => q.map(n => round(n / 2) * 2)), '#1a1826', f * .82);
-  }
+  for (const [u, v, name, z] of lying(land)) if (edge(u, v) > .1) shadow(c, u, v - z, name, edge(u, v));
   c.globalAlpha = 1;
 }
 // A landing pad: a dark round slab with a pale ring, a cross, and lamps.
-function pad(c, mx, my, f) {
+export function pad(c, mx, my, f) {
   const R = 30, noise = patches();
   c.globalAlpha = f;
   for (let j = -R / 2; j <= R / 2 + 1; j++) for (let i = -R; i <= R; i++) {

@@ -440,3 +440,62 @@ for k in range(4):
         s.ball(2.6 + k * 3.6, 5.6 + j * 4.6, 3.4, 1.9, "leaf" if (k + j) % 3 else "flame", lit=0 if (k + j) % 3 else 1, line=False)
 keep(s)
 keep(Sprite("luna-pool").tube(8, 8, 0, 8, 2, "shell", lit=0).tube(8, 8, 1.9, 6.4, .2, "sky", lambda f, x, y, z: 1 * (np.floor(x - y) % 5 == 0), -1).tube(8, 8, 2, 1, 3, "shell", lit=0))
+
+
+# ---------- what goes through the city ----------
+
+# A tube on stilts for the metro. The parts are those of metro.py, and stand in the same places. Its glass is drawn by the page, see dome.js.
+DECK, TOPS, LONG = 24, 27, 36  # how high the track's underside and top are, and how long one car is
+strip = lambda f, x, y, z: np.where(f == TOP, np.where(np.abs(y - 8) < 1.2, -4, np.where((np.abs(y - 8) > 4.4) & (np.floor(x) % 8 < 3), 1, 0)), np.where(z < DECK + 1, -2, 0))
+keep(Sprite("lunarail-track", outline=False).box(0, 1, DECK, 16, 14, TOPS - DECK, "shell", strip, -2, line=False).box(0, 15, DECK + 1, 16, .1, 1, "frost", lit=1, line=False))
+keep(Sprite("lunarail-pier").tube(8, 8, 0, 4, 2, "steel", lit=-1).tube(8, 8, 2, 2, 18, "shell", lit=-1).box(5.6, 2, 20, 4.8, 12, 4, "steel", lit=-1))
+s = Sprite("lunarail-station", (5, 1))
+for x in (6, 34, 50):
+    s.box(x, 5, 0, 3, 4, 25, "shell", lit=-1)
+edge = lambda f, x, y, z: np.where((f == TOP) & (y < 2) & (np.floor(x / 3) % 2 == 0), -2, -1 * ((f == TOP) & (np.floor(x) % 8 == 0)))
+s.box(0, 0, 25, 72, 14, 4, "shell", edge, -1).box(0, 0, 29, 72, 1.6, .1, "flame", lit=0, line=False).box(0, 14, 26, 58, .3, 2, "flame", lit=0, line=False)
+for k in range(9):  # moving stairs come down towards us
+    s.box(59, 14 + 3 * k, 0 if k > 6 else 26 - 3 * k - 5, 12, 3, 3 if k == 8 else 6 if k == 7 else 5, "steel", lambda f, x, y, z: np.where((f == TOP) & ((x < 61) | (x > 69)), 2, 0), 0)
+s.box(16, 9, 29, 12, 3, 1.4, "flame", lit=0).box(36, 8.6, 29, 4, 4, 9, "shell", lit=0).box(37, 12.7, 31, 2, .1, 5, "frost", lit=1, line=False)  # a bench, and what tells you when the next one comes
+s.box(66, 40, 0, 1.4, 1.4, 21, "steel", lit=0).box(60, 40, 21, 13, 1.6, 12, "solar", lit=0)
+for z, row in enumerate(reversed(("#.....#", "##...##", "###.###", "#.###.#", "#..#..#", "#.....#", "#.....#", "#.....#"))):  # the same M as elsewhere
+    for k, on in enumerate(row):
+        if on == "#":
+            s.dot(63 + k, 41.7, 23.2 + z, "paper", 5)
+keep(s)
+
+
+def cars(name, body, belt, ry, rz, windows):
+    """A train of two: `body` is the layers of its hull, `belt` the colour round it, and `windows` how far apart, long and high they are."""
+    for part in ("car", "front", "back"):
+        s, near = Sprite(f"{name}-{part}", (2, 1)), part != "car"
+        a, b = (0, LONG - 8) if near else (8, LONG)
+        nose = (lambda f, x, y, z: np.where((x > LONG - 6) & (z > TOPS + 4) & (z < TOPS + 9), -9, 0)) if near else (lambda f, x, y, z: np.zeros(x.shape, int))
+        s.box(1, 5, TOPS, LONG - 2, 6, 1, "navy", lit=0, line=False).ball(b if near else a, 8, TOPS + 1 + rz, 8, "shell", 0, ry=ry, rz=rz, tex=nose)
+        for y, z, h, k in body:
+            s.box(a, y, TOPS + z, b - a, 16 - 2 * y, h, "shell", lambda f, x, y, z: -1 * (np.floor(x) % 12 == 0), k, line=False)
+        edge = min(y for y, *_ in body)
+        s.box(a, 16 - edge, TOPS + 2.6, b - a, .1, 1.6, belt, lit=0, line=False)
+        gap, wide, high = windows
+        for q in range(int((b - a - 2) // gap)):
+            s.box(a + 1.6 + q * gap, 16 - edge, TOPS + 5.6, wide, .1, high, "amber", lit=1, line=False)
+        if near:
+            lamp = ("amber", 5) if part == "front" else ("red", 4)
+            s.dot(LONG - 1.2, 11, TOPS + 3.4, *lamp).dot(LONG - 1.2, 5, TOPS + 3.4, *lamp)
+        keep(s)
+
+
+cars("lunarail", ((4.4, 1, 1.2, -2), (3.4, 2.2, 1.2, 0), (2.8, 3.4, 5.6, 0), (3.6, 9, 1.4, 0), (4.8, 10.4, 1.2, 0)), "flame", 5.2, 5.6, (5, 3, 3))
+cars("lunamag", ((4.6, 1, 1.2, -2), (3.2, 2.2, 5, 0), (3.9, 7.2, 1.4, -1), (5.2, 8.6, 1.2, 0)), "frost", 4.8, 4.6, (9, 7.4, 1.6))
+
+
+# A bridge high up between two buildings of one chat: a tube with orange hoops, and its windows lit like theirs. It comes in two halves, for along x and y.
+for look, (ramp, k) in {"on": ("amber", 1), "red": ("red", 2), "calm": ("sky", 0), "off": ("navy", 0)}.items():
+    for half in (0, 1):
+        s = Sprite(f"luna-bridge-x-{look}-{half}", (2, 1))
+        for y, z, h, r, n in ((3.4, 0, 1.4, "steel", -1), (2, 1.4, 2, "shell", 0), (1.4, 3.4, 4.8, ramp, k), (2, 8.2, 1.4, "shell", 0), (3.6, 9.6, 1, "shell", 1)):
+            s.box(0, y, z, 32, 16 - 2 * y, h, r, lambda f, x, y, z, r=r: np.where((np.floor(x) % 8 == 7) & (r == ramp), -2, 0), n, line=False)
+        for x in (0, 10, 21, 30.4):
+            for y, z, h in ((3, -.4, 1.8), (1.6, 1.4, 2), (1, 3.4, 4.8), (1.6, 8.2, 1.8), (3.2, 10, 1.2)):
+                s.box(x, y, z, 1.6, 16 - 2 * y, h, "flame", lit=0, line=False)
+        keep(s), keep(s.turned(f"luna-bridge-y-{look}-{half}"))

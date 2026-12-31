@@ -34,5 +34,5 @@ export default {
       },
     },
   },
-  plants: {}, tiles: {}, others: {'luna-': {snow: null}}, shine: '',
+  plants: {}, tiles: {}, others: {'luna-': {snow: null}, 'lunarail-': {snow: null}, 'lunamag-': {snow: null}}, shine: '',
 };

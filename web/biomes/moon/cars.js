@@ -1,7 +1,7 @@
 // What's carved for the moon, see voxel.js: its trains, the stations with their airlocks, and what drives about on the dust.
 import {CAR, carve, facing} from '../../voxel.js';
 
-const WHITE = [232, 233, 238], PALE = [198, 201, 212], STEEL = [150, 154, 172], KEEL = [92, 95, 112], DARK = [40, 41, 58], FLAME = [224, 116, 46], EMBER = [170, 80, 32], GOLD = [214, 166, 64], SOLAR = [38, 60, 140], PANE = [52, 66, 100];
+const WHITE = [232, 233, 238], PALE = [198, 201, 212], STEEL = [150, 154, 172], KEEL = [92, 95, 112], DARK = [40, 41, 58], FLAME = [224, 116, 46], EMBER = [170, 80, 32], GOLD = [214, 166, 64], SOLAR = [38, 60, 140], PANE = [52, 66, 100], FRAME = [100, 103, 124];
 export const WARM = [255, 206, 120, 1], HEAD = [255, 240, 190, 1], TAIL = [255, 84, 66, 1], STRIP = [127, 227, 234, 1];
 
 // ---------- trains ----------
@@ -54,7 +54,7 @@ const hull = near => (u, v, z) => {
   if (v > 10 !== near) return null;
   if (a > LONG / 2 - 4) return ends(u, v, z);
   if (!skin(v, z)) return null;
-  return z < 2 ? WHITE : Math.abs((u + 66) % 12 - 6) < .8 || z === EAVES ? PALE : GLASS;
+  return z < 2 ? WHITE : Math.abs((u + 66) % 12 - 6) < .8 || z === EAVES ? FRAME : GLASS;
 };
 const floor = (u, v, z) => {
   if (Math.abs(u) > LONG / 2 - 4 || z > 2) return null;
@@ -82,7 +82,7 @@ export const station = {
     if (r > 6.6) return null;
     if (end) return r > 4.4 ? Math.floor(Math.atan2(z, v) * 3 + 40) % 2 ? FLAME : WHITE : null;
     if (z < 1) return Math.abs(v) < 4 ? Math.abs(v) > 3 ? STRIP : WHITE : null;
-    return r > 5.6 ? Math.abs((u + 80) % 8 - 4) < .8 ? PALE : GLASS : null;
+    return r > 5.6 ? Math.abs((u + 80) % 8 - 4) < .8 ? FRAME : GLASS : null;
   }, false))),
 };
 
