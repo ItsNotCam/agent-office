@@ -1,5 +1,5 @@
 // What stands and moves on the map: the glass and the walls of the domes, the lights along the paths, and all that flies and sails.
-import {pen, rng, sheetOf} from '../../ground.js';
+import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 import meadow from '../meadow/map.js';
 import {BOATS, DRONES, airship, bird, glider, trains} from './craft.js';
 import {WALL, domes, glass, wall} from './domes.js';
@@ -8,14 +8,21 @@ const AHEAD = Math.SQRT2;
 const named = (d, cities) => cities.find(c => Math.hypot(c.x - d.x, c.y - d.y) < .5)?.key ?? null;
 // The strips of light in the edges of the paths. By day the picture is empty, as they're painted into the ground.
 function strips(land, d, key) {
-  const wide = Math.ceil(d.R * 23), high = Math.ceil(d.R * 11.5), img = sheetOf(2 * wide, 2 * high), lit = sheetOf(2 * wide, 2 * high), c = pen(lit);
+  const out = d.R + 3.4, wide = Math.ceil(out * 23), high = Math.ceil(out * 11.5), img = sheetOf(2 * wide, 2 * high), lit = sheetOf(2 * wide, 2 * high), c = pen(lit);
+  // The whole garden glows, and some of that falls through the glass onto the waste round it.
+  const glow = c.createImageData(2 * wide, 2 * high);
+  for (let j = 0; j < 2 * high; j++) for (let i = 0; i < 2 * wide; i++) {
+    const far = Math.hypot(i - wide, (j - high) * 2) / 22.63, much = far < d.R ? .17 - .05 * far / d.R : .26 * Math.max(0, 1 - (far - d.R) / 3.2);
+    if (much > 0) glow.data.set([255, 186, 92, Math.floor(much * 14 + BAYER[(j & 3) * 4 + (i & 3)]) / 14 * 255], (j * 2 * wide + i) * 4);
+  }
+  c.putImageData(glow, 0, 0);
   for (const s of land.streets) if (s.key === key) s.points.forEach(([x, y], n, line) => {
     if (n % 5 > 1 || !n || Math.hypot(x - d.x, y - d.y) > d.R - 2.2) return;
     const [a, b] = line[n - 1], l = Math.hypot(x - a, y - b) || 1;
     if (l > 1) return;
     for (const w of [-.44, .44]) {
       const u = x - (y - b) / l * w - d.x, v = y + (x - a) / l * w - d.y, i = Math.round(wide + (u - v) * 16), j = Math.round(high + (u + v) * 8);
-      c.fillStyle = 'rgba(255,214,138,.22)', c.fillRect(i - 3, j - 1, 8, 3), c.fillStyle = '#ffe08a', c.fillRect(i, j, 2, 1);
+      c.fillStyle = 'rgba(255,206,122,.16)', c.fillRect(i - 6, j - 2, 14, 5), c.fillRect(i - 3, j - 1, 8, 3), c.fillStyle = '#ffe08a', c.fillRect(i, j, 2, 1);
     }
   });
   return {img: Object.assign(img, {lit}), ax: wide, ay: high};

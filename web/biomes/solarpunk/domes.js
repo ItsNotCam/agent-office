@@ -75,7 +75,7 @@ export function glass(dome, faint = false) {
   made.img.lit = pane(dome, true).img;
   return made;
 }
-const WARM = [255, 214, 138];
+const WARM = [255, 200, 116];
 function pane(dome, lit, faint) {
   const {R, high} = dome, wide = Math.ceil(R * OVER) + 3, up = Math.ceil(Math.hypot(R * SLANT, high)) + 12, down = Math.ceil(R * SLANT) + 3, {put, done} = easel(2 * wide, up + down);
   for (let j = 0; j < up + down; j++) for (let i = 0; i < 2 * wide; i++) {
@@ -87,7 +87,7 @@ function pane(dome, lit, faint) {
     const nx = p / R, ny = q / R, nz = z / high, rim = 1 - Math.sqrt(D) / Math.sqrt(A) / R / 1.02;  // 1 at its outline, about 0 where we look straight in
     const sun = -nx * .62 + ny * .1 + nz * .78, g = BAYER[(j & 3) * 4 + (i & 3)], low = Math.max(0, 1 - nz * 5);
     let a = 14 + 84 * Math.max(0, rim) ** 2.2 + low * 26, ink = [206, 236, 238];
-    if (lit) { put(i, j, WARM, Math.round((20 + 128 * Math.max(0, rim) ** 2 + low * 62) / 8 + g) * 8); continue; }
+    if (lit) { put(i, j, WARM, Math.round((30 + 124 * Math.max(0, rim) ** 2 + low * 62) / 8 + g) * 8); continue; }
     if (sun > .975 + g * .02) a += 150, ink = [255, 250, 226]; else if (sun > .945 + g * .03) a += 74, ink = [255, 246, 214]; else if (sun > .87 + g * .06) a += 30, ink = [250, 244, 220];
     const streak = Math.abs(nx * .8 + nz * .35 + .52 - ny * .1);  // a long soft reflection down the lit side
     if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = [250, 250, 240];

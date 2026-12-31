@@ -100,7 +100,7 @@ export function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 
   // The sun is low, on the left, so every ridge has a bright side and a dark one.
   const slope = slow - p[tiled((i >> 1) - 3, v - 2)];
   if (slope > .13 + b * .1 && tint > 1.4) return at.SUN + +(slope > .24 + b * .06);
-  return at.ASH + cap(Math.floor(tint + slope * 7 + (b - .5) * .9), 0, 5);
+  return at.ASH + cap(Math.floor(tint + .9 + slope * 7 + (b - .5) * .9), 0, 5);
 }
 const coarse = (deep, tint, i, v) => pick(deep, tint, i * 4, v * 4, .5);
 
