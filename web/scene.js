@@ -11,14 +11,15 @@ const px = (x, y, z = 0) => [(x - y) * TILE, (x + y) * TILE / 2 - z];
 export const sheet = Object.assign(new Image(), {src: SHEET});
 export const ready = sheet.decode();
 let dots = null;  // how solid each pixel of the sheet is, to tell what's under the pointer
-const solid = () => {
-  const [width, height] = SIZE, k = Object.assign(document.createElement('canvas'), {width, height}).getContext('2d', {willReadFrequently: true});
-  k.drawImage(sheet, 0, 0);
+const solid = (from = sheet, [width, height] = SIZE) => {
+  const k = Object.assign(document.createElement('canvas'), {width, height}).getContext('2d', {willReadFrequently: true});
+  k.drawImage(from, 0, 0);
   const d = k.getImageData(0, 0, width, height).data, out = new Uint8Array(width * height);
   for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3];
   k.canvas.width = 0;  // its memory goes back right away
   return out;
 };
+const solids = new WeakMap(), drawn = img => { if (!solids.has(img)) solids.set(img, solid(img, [img.width, img.height])); return solids.get(img); };  // the same of a picture
 let grey = null;  // the sheet again with its colours and lights gone, for what's dormant
 const greys = new Set();  // the sprites that are on it so far: each is made when first needed
 export function greyed(name) {
@@ -230,7 +231,9 @@ export class Scene {
   edge(id, parts, glow) {
     const {c} = this, edge = this.outline(`group ${id}`, this.w, this.h, 2, false, m => {
       for (const t of parts) {
-        const [sx, sy, w, h, ax, ay] = WHERE[t.name], [a, b] = px(t.x, t.y, t.z);
+        const [a, b] = px(t.x, t.y, t.z);
+        if (t.img) { m.drawImage(t.img, Math.round(this.left + a - t.ax), Math.round(this.top + b - t.ay)); continue; }
+        const [sx, sy, w, h, ax, ay] = WHERE[t.name];
         m.drawImage(sheet, sx, sy, w, h, Math.round(this.left + a - ax), Math.round(this.top + b - ay), w, h);
       }
     });
@@ -276,9 +279,9 @@ export class Scene {
     const x = Math.floor(left / this.zoom), y = Math.floor(top / this.zoom);
     return [...this.things].sort((a, b) => a.order - b.order).findLast(t => {
       if (t.group === undefined) return false;
-      const [sx, sy, w, h, ax, ay] = WHERE[t.name], [a, b] = px(t.x, t.y, t.z);
+      const [sx, sy, w, h, ax, ay] = t.img ? [0, 0, t.img.width, t.img.height, t.ax, t.ay] : WHERE[t.name], [a, b] = px(t.x, t.y, t.z);
       const u = x - Math.round(this.left + a - ax), v = y - Math.round(this.top + b - ay);
-      return u >= 0 && v >= 0 && u < w && v < h && dots[(sy + v) * SIZE[0] + sx + u] > 0;
+      return u >= 0 && v >= 0 && u < w && v < h && (t.img ? drawn(t.img)[v * w + u] : dots[(sy + v) * SIZE[0] + sx + u]) > 0;
     })?.group;
   }
 
@@ -398,7 +401,8 @@ export class Scene {
       else if (t.img) this.figure(t);
       else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves, t.dim ? dimmed(t.name, t.dim) : sheet) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
-      const dusk = !hour && this.dusk.get(t.group), dark = dusk && greyed(t.dark ?? t.name);
+      const dusk = !hour && this.dusk.get(t.group), dark = dusk && !t.img && greyed(t.dark ?? t.name);
+      if (dusk && t.img && t.dark) c.globalAlpha = dusk, this.figure({...t, img: t.dark}), c.globalAlpha = 1;  // a picture brings its own
       if (dark) {
         c.globalAlpha = dusk;
         this.sprite(t.dark ?? t.name, t.x, t.y, t.z ?? 0, false, dark);
@@ -459,7 +463,7 @@ export class Scene {
   box(id) {
     const all = this.sitters.filter(p => p.seat === id).map(p => [p.x, p.y, p.x + p.w, p.y + p.h]);
     for (const t of this.things) if (t.group === id) {
-      const [, , w, h, ax, ay] = WHERE[t.name], [a, b] = px(t.x, t.y, t.z), x = this.left + a - ax, y = this.top + b - ay;
+      const [, , w, h, ax, ay] = t.img ? [0, 0, t.img.width, t.img.height, t.ax, t.ay] : WHERE[t.name], [a, b] = px(t.x, t.y, t.z), x = this.left + a - ax, y = this.top + b - ay;
       all.push([x, y, x + w, y + h]);
     }
     return all.length ? [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...all.map(b => b[k])) * this.zoom) : null;

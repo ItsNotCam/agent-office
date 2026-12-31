@@ -1,9 +1,19 @@
 """The moon: buildings of white, orange and gold modules with round windows, the cold vault that is their data center, and what stands about outside."""
 import numpy as np
 
-from engine import LEFT, NAMES, RIGHT, TOP, Sprite, noise
+from engine import LEFT, NAMES, RIGHT, TOP, Sprite, colours, noise
 from city import door, fan, looks, ring, rounded  # noqa: F401
 from tiles import keep
+
+# The moon's own colours: white shells, orange and gold foil, solar panels, dust and ice.
+colours(
+    shell="#363a4e #5f657c #9197a9 #c3c6cf #e8e7e4 #ffffff",
+    flame="#401a1c #76301f #ab4a21 #d96f2c #f29a4d #fccb8c",
+    foil="#37210f #684315 #9c6a1d #cc9833 #eec45d #fff0ae",
+    panel="#0b1030 #141d52 #1f2f7d #2f4aa8 #5577cf #9cb9f0",
+    dust="#1a1826 #383548 #57546a #7a788b #a5a3b2 #d6d4dc",
+    frost="#17324a #265676 #3f8bad #76c2d8 #b4e6ef #f2ffff",
+)
 
 FLOOR = 11  # how high one floor is, as in the city
 
@@ -14,7 +24,7 @@ def lit(light):
     """How a window looks for a number from 0 to 1, for every state, as in the city: warm where somebody is at work, dark where nobody is."""
     warm = {"amber": (("amber", 1), ("amber", 0), ("glass", 0)), "sky": (("glass", 0), ("sky", 1), ("amber", 1)), "paper": (("paper", 1), ("amber", 1), ("amber", 0))}[light]
     on = lambda v: warm[0] if v > .62 else warm[1] if v > .34 else warm[2] if v > .24 else ("navy", -1)
-    return {**looks("sky"), "on": on, "on2": on, "on3": on, "off": lambda v: ("solar", -1) if v > .8 else ("navy", -1)}
+    return {**looks("sky"), "on": on, "on2": on, "on3": on, "off": lambda v: ("panel", -1) if v > .8 else ("navy", -1)}
 
 
 def ports(gap, r, look, seed, mid=5.6, square=False, bands=()):
@@ -134,7 +144,7 @@ style("lunagarden", lambda k, o: rounded(8 - o, 40 + o, 9), "sky", gap=7.6, r=2.
 def wings(s, k):
     s.tube(24, 24, 2, 9, 4, "steel", lit=0).box(23, 23, 6, 2, 2, 11, "shell", lit=0)
     cells = lambda f, x, y, z: np.where((np.floor(x) % 6 == 0) | (np.floor(y) % 7 == 0), 2, 0)
-    s.box(2, 14, 15, 18, 20, 1.2, "solar", cells, 0).box(28, 14, 15, 18, 20, 1.2, "solar", cells, 0).box(20, 23, 15, 8, 2, 1, "shell", lit=0)
+    s.box(2, 14, 15, 18, 20, 1.2, "panel", cells, 0).box(28, 14, 15, 18, 20, 1.2, "panel", cells, 0).box(20, 23, 15, 8, 2, 1, "shell", lit=0)
     mast(s, 24, 24, 17, 8)
 
 
@@ -254,7 +264,7 @@ def barrel(s, x, y, long, r, ramp="shell", tex=None, lit=0, z=0):
 
 def hatch(s, x, y, z=0, ramp="dust"):
     """A small door on a wall that faces x."""
-    return s.box(x, y - 3, z, .3, 6, 7.5, ramp, lit=1, line=False).box(x + .3, y - 2, z, .1, 4, 6.4, "solar", lit=0, line=False)
+    return s.box(x, y - 3, z, .3, 6, 7.5, ramp, lit=1, line=False).box(x + .3, y - 2, z, .1, 4, 6.4, "panel", lit=0, line=False)
 
 
 # The inks 'solar 3' and 'sky 4' are their windows, and nothing else on them has those: see looks.js.
@@ -331,7 +341,7 @@ s = Sprite("luna-first", (2, 2))  # the first one that ever came: only its lower
 for x, y in ((3, 13), (23, 13), (13, 3), (13, 23)):
     s.tube(x, y, 0, 2, 1, "steel", lit=0).box(x - .6, y - .6, 1, 1.2, 1.2, 5, "foil", lit=0).box(min(x, 13) - .4, min(y, 13) - .4, 5, abs(x - 13) + .8, abs(y - 13) + .8, 1, "foil", lit=-1, line=False)
 keep(s.prism(ring(8, 7.6, 22.5, 13, 13), 4, 6, "foil", 0).box(8, 11, 10, 9, 4, .8, "steel", lit=0).box(12.6, 21, 1, 1, .3, 8, "shell", lit=0, line=False))
-s = Sprite("luna-flag").box(7.5, 7.5, 0, 1, 1, 17, "shell", lit=0).box(8.5, 7.6, 10, 11, .6, 7, "shell", lambda f, x, y, z: np.where((x < 13) & (z > 13), -9, 0), 1).box(8.5, 8.2, 13.4, 4.6, .2, 3.6, "solar", lit=1, line=False)
+s = Sprite("luna-flag").box(7.5, 7.5, 0, 1, 1, 17, "shell", lit=0).box(8.5, 7.6, 10, 11, .6, 7, "shell", lambda f, x, y, z: np.where((x < 13) & (z > 13), -9, 0), 1).box(8.5, 8.2, 13.4, 4.6, .2, 3.6, "panel", lit=1, line=False)
 keep(s.box(13.2, 8.2, 15, 6, .2, 1, "red", lit=0, line=False).box(8.6, 8.2, 11.6, 10.6, .2, 1, "red", lit=0, line=False))
 s = Sprite("luna-rocket", (2, 2))
 for x, y, w, d in ((3, 14.6, 8, 2.8), (21, 14.6, 8, 2.8), (14.6, 3, 2.8, 8), (14.6, 21, 2.8, 8)):
@@ -419,12 +429,12 @@ heading("luna-rover", rover)
 heading("luna-truck", truck)
 heading("luna-cart", cart("flame"))
 heading("luna-van", cart("teal"))
-for i, stripe in enumerate(("red", "solar", "flame", "teal")):
+for i, stripe in enumerate(("red", "panel", "flame", "teal")):
     for k in (0, 1):  # an astronaut in a suit with a gold visor and a pack on the back
         s = Sprite(f"luna-suit-{i}-{k}").box(6.4, 7, 0, 1.4, 2, 3.6 + k, "shell", lit=0).box(8.4, 7, 0, 1.4, 2, 4.6 - k, "shell", lit=-1).box(6, 6.4, 3.6 + k * .5, 4.2, 3.4, 4.2, "shell", lit=0).box(6, 9.8, 5.4 + k * .5, 4.2, .1, 1, stripe, lit=1, line=False)
         s.box(6.6, 5, 4 + k * .5, 3, 1.6, 4.4, "steel", lit=0)
         keep(s.ball(8.1, 8.1, 10 + k * .5, 2.5, "shell", lit=0).ball(8.5, 9.2, 10 + k * .5, 1.8, "foil", lit=0, line=False))
-for i, (suit, hair) in enumerate((("flame", "black"), ("solar", "wood"), ("shell", "amber"), ("teal", "black"))):
+for i, (suit, hair) in enumerate((("flame", "black"), ("panel", "wood"), ("shell", "amber"), ("teal", "black"))):
     for k in (0, 1):  # and people inside, in overalls
         keep(Sprite(f"luna-crew-{i}-{k}").box(7.2, 7.2, 1 + k * .6, 1.6, 1.6, 3, suit, lit=-1).box(6.8, 6.8, 4 + k * .6, 2.4, 2.4, 3.2, suit, lit=0).ball(8, 8, 8.6 + k * .6, 1.5, "skin1").ball(7.7, 7.7, 9.2 + k * .6, 1.5, hair))
 
@@ -458,7 +468,7 @@ s.box(0, 0, 25, 72, 14, 4, "shell", edge, -1).box(0, 0, 29, 72, 1.6, .1, "flame"
 for k in range(9):  # moving stairs come down towards us
     s.box(59, 14 + 3 * k, 0 if k > 6 else 26 - 3 * k - 5, 12, 3, 3 if k == 8 else 6 if k == 7 else 5, "steel", lambda f, x, y, z: np.where((f == TOP) & ((x < 61) | (x > 69)), 2, 0), 0)
 s.box(16, 9, 29, 12, 3, 1.4, "flame", lit=0).box(36, 8.6, 29, 4, 4, 9, "shell", lit=0).box(37, 12.7, 31, 2, .1, 5, "frost", lit=1, line=False)  # a bench, and what tells you when the next one comes
-s.box(66, 40, 0, 1.4, 1.4, 21, "steel", lit=0).box(60, 40, 21, 13, 1.6, 12, "solar", lit=0)
+s.box(66, 40, 0, 1.4, 1.4, 21, "steel", lit=0).box(60, 40, 21, 13, 1.6, 12, "panel", lit=0)
 for z, row in enumerate(reversed(("#.....#", "##...##", "###.###", "#.###.#", "#..#..#", "#.....#", "#.....#", "#.....#"))):  # the same M as elsewhere
     for k, on in enumerate(row):
         if on == "#":

@@ -28,18 +28,19 @@ import isles  # noqa: E402, F401, and the palms of the archipelago
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 
-# What each biome has of its own, in the order they came. Each gets a block of the sheet below those before it, so nothing that was there moves when a biome
-# is added or changed: the train view looks a wall up by its place, and one that moves may differ by a dot.
-BIOMES = (("islehouse", "islecity", "islestreet"), ("desert", "medina"), ("luna",), ("atlantis",), ("solar",))
+# The files with what each biome has of its own, by its key, in the order they came. A new one goes last. Each gets a block of the sheet below those before
+# it, so nothing that was there moves when a biome is added or changed, and the train view only takes its own biome's block to the graphics card.
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",)}
 groups = [list(ALL)]
-for names in BIOMES:
+for names in BIOMES.values():
     had = len(ALL)
     for name in names:
         importlib.import_module(name)
     groups.append(ALL[had:])
 
 WEB = os.path.join(os.path.dirname(HERE), "web")
-sheet, where = pack(groups, 1024)
+sheet, where, tops = pack(groups, 1024)
+blocks = {key: [top, end - top] for key, top, end in zip(BIOMES, tops[1:], tops[2:])}
 out = io.BytesIO()
 sheet.save(out, "WEBP", lossless=True, exact=True, method=6)
 with open(WEB + "/img/atlas.webp", "wb") as f:
@@ -48,8 +49,10 @@ with open(os.path.join(os.path.dirname(HERE), "cast/cast.json"), encoding="utf-8
     cast = [m["art"] for m in json.load(f)]
 version = hashlib.sha256(out.getvalue()).hexdigest()[:10]
 with open(WEB + "/atlas.js", "w", encoding="utf-8") as f:
-    f.write("// Made by pixel/build.py. Where each sprite is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].\n")
+    f.write("// Made by pixel/build.py. Where each sprite is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].\n"
+            "// Every biome's own are in a block of the sheet, [top, how high], below what all of them share.\n")
     f.write(f"export const SHEET = '/img/atlas.webp?v={version}', SIZE = {json.dumps(sheet.size)};\n")
+    f.write(f"export const BLOCKS = {json.dumps(blocks)};\n")
     f.write(f"export const CAST = {json.dumps(cast)};\nexport const WHERE = {json.dumps(where, separators=(',', ':'))};\n")
 with open(WEB + "/index.html", encoding="utf-8") as f:
     page = f.read()  # which asks for the sheet early, by the same address

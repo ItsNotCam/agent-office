@@ -13,6 +13,7 @@ import * as daylight from './daylight.js';
 import * as exit from './exit.js';
 import {dissolve} from './fade.js';
 import {families} from './families.js';
+import {kindsOf} from './kinds.js';
 import {apart, unstack} from './labels.js';
 import * as map from './map.js';
 import {openMenu} from './menu.js';
@@ -71,6 +72,7 @@ function cities() {
   for (const t of all.values()) t.chats.sort((p, q) => p.id < q.id ? -1 : 1);
   return [...all.values()].sort((p, q) => p.key < q.key ? -1 : 1);
 }
+const sizes = () => cities().map(t => ({key: t.key, k: t.chats.length}));  // what the kind of each depends on
 const cityOf = id => id?.startsWith(TOWN) ? cities().find(t => TOWN + t.key === id) : null;
 const onMap = () => grouped && !cur && town === null && fams.length > 0;
 const outside = () => grouped && !cur && fams.length > 0;  // where there's weather
@@ -303,7 +305,7 @@ const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', d
 // Every building has a sign on its roof with its name, in the colour of whoever needs you first. The rest is on its card.
 function drawFloor() {
   const t = town === null ? null : cities().find(t => t.key === town), all = t ? fams.filter(f => f[0][0].home.key === town) : fams;
-  const land = biomes.picked(), {n, dc, at, tie, look} = spread(all, tallView(), town, land), stats = center.parts(), storeys = center.grow(rack.total());
+  const land = biomes.picked(), kind = t ? kindsOf(sizes(), land).get(town) : undefined, {n, dc, at, tie, look} = spread(all, tallView(), town, land, kind), stats = center.parts(), storeys = center.grow(rack.total());
   for (const place in spots) if (!family(place)) delete spots[place];
   const blocks = all.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(present(c))})));
   const block = new Map(blocks.map(b => [b.id, b]));
@@ -312,7 +314,7 @@ function drawFloor() {
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
   const {busy, failed} = t ? rack.of(t.chats) : {}, own = t && {group: TOWN + town, busy, failed};
-  make(['city', hung(), land, town, n, dc, blocks, spans, own ?? storeys], `city ${land} ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own, land));
+  make(['city', hung(), land, kind, town, n, dc, blocks, spans, own ?? storeys], `city ${land} ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own, land, kind));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();

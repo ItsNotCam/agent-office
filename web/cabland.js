@@ -722,7 +722,7 @@ function shade({X, Y}, shady, things) {
   const turn = Math.atan2(AWAY[1], AWAY[0]);
   for (const [x, y, w, h] of shady) { const far = h * LONG / 2; c.beginPath(), c.ellipse(x + AWAY[0] * far, y + AWAY[1] * far, w * .8 + far, w, turn, 0, 7), c.fill(); }
   const tall = new Map();
-  for (const {name, x, y, z = 0} of things) if (WHERE[name][6] > 1) { const key = `${x} ${y}`, was = tall.get(key); tall.set(key, {x, y, wide: 2.75, high: Math.max(was?.high ?? 0, z / 16 + .9)}); }
+  for (const {name, x, y, z = 0} of things) if (name && WHERE[name][6] > 1) { const key = `${x} ${y}`, was = tall.get(key); tall.set(key, {x, y, wide: 2.75, high: Math.max(was?.high ?? 0, z / 16 + .9)}); }
   for (const {x, y, wide, high} of tall.values()) for (let far = 0, end = Math.min(3.5, high * LONG); far <= end; far += .25) c.fillRect(x + .1 + AWAY[0] * far, y + .1 + AWAY[1] * far, wide, wide);
   return canvas;
 }
@@ -743,10 +743,11 @@ function plant(mesh, size, {what, reach}, x, y, z, more) {
   mesh.quad(PLANT, [[x, y, z]], {aside: [[-a, -.08], [a, -.08], [a, h], [-a, h]], data: [size, dice(`${x} ${y}`), what, 0], ...more});
 }
 
-// The map's own things, a city at a time, with its data center apart as the lights of that change all the time.
+// The map's own things, a city at a time, with its data center apart as the lights of that change all the time. Pictures without a name have no shape
+// to build: what they show is for the biome's `stand` to build.
 export function sorted(scene) {
   const sets = new Map();
-  for (const t of scene.things) { const key = `${t.group} ${central(t.name) ? 'dc' : ''}`; sets.has(key) ? sets.get(key).push(t) : sets.set(key, [t]); }
+  for (const t of scene.things) if (t.name) { const key = `${t.group} ${central(t.name) ? 'dc' : ''}`; sets.has(key) ? sets.get(key).push(t) : sets.set(key, [t]); }
   return sets;
 }
 // The houses among them. The map has them a pixel above the land, which would show from down here, so the walls of those that stand right on it go on

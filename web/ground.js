@@ -295,9 +295,9 @@ export function bare(area, origin, levels, sea, biome) {
 // `yards` are the places built on, as [x, y, how far around], and `streets` are {points, mid: the city's middle, until: how far from it they're paved}.
 // `biome` is the key of the land it is, and the rest is that biome's `land`, see docs/BIOMES.md: `shape` lays the land out instead, `shore` says its water
 // comes up to the cities, `lift` is how high the railway crosses water, `aloft` how high it keeps above the land, `sunk` how far below its banks that lies, and `cut` and `fields` say whether it's
-// cut into the land and whether there are fields. `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, `levels` the
+// cut into the land and whether there are fields. `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, `cities` and `lots` what a `shape` may want to know, `levels` the
 // cities' heights as [x, y, how far around, height], and `pads` what has to be level, see level().
-export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, sunk = BANK, cut: sinks = true, fields: ploughed = true}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, sunk = BANK, cut: sinks = true, fields: ploughed = true, cities, lots}) {
   const g = grid(area, origin), {cells, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const built = [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])];
   const quick = fast(cells * 4 * 11 + (built.length + river.length + N) * 24 + (1 << 20)), take = quick?.take ?? plain;
@@ -320,7 +320,7 @@ export function* survey(area, origin, {yards, streets, rail, river, levels, pads
     }
     return sum / all;
   };
-  const rest = shape?.(g, {clear, rise, pond, green, wet, mean}, {levels, streets, rail}, quick);
+  const rest = shape?.(g, {clear, rise, pond, green, wet, mean}, {levels, streets, rail, cities, lots}, quick);
   if (shape) yield;
   else if (quick) {
     const all = [...quick.at(X, Y, clear, wet, take(Float64Array, flat)), many, ...quick.at(take(Float64Array, stops.flatMap(t => [t.x, t.y]))), stops.length * 2, ...quick.at(take(Float32Array, bump.at), take(Float32Array, lake.at), take(Float32Array, tone.at), rise, pond, green)];
@@ -363,7 +363,7 @@ export function* survey(area, origin, {yards, streets, rail, river, levels, pads
   yield;
   const fields = ploughed ? plough(g, rise, pond, clear, wet, out) : [];
   const own = f => quick ? f.slice() : f;
-  return alive({area, origin, sunk, ...more, biome, ...way, rise: own(rise), pond: own(pond), green: own(green), clear: own(clear), wet: own(wet), fields, yards, streets, line, step});
+  return alive({area, origin, sunk, lots, ...more, biome, ...way, rise: own(rise), pond: own(pond), green: own(green), clear: own(clear), wet: own(wet), fields, yards, streets, line, step});
 }
 // Land can be handed from a worker to the page, but not what it can be asked. So `still` leaves that out, and `alive` puts it back.
 export const still = land => Object.fromEntries(Object.entries(land).filter(([k, v]) => typeof v !== 'function' && k !== 'X' && k !== 'Y'));
