@@ -3,7 +3,7 @@ import {rng} from '../../ground.js';
 import meadow from '../meadow/map.js';
 import {amount} from './air.js';
 import {BEACON, CARTS, FIRE, LEAVES, ROCKET, SUIT, TRAINS, rover, station, truck} from './cars.js';
-import {WIDE, bubble, round, shimmer} from './dome.js';
+import {HIGH, WIDE, bubble, round, shimmer} from './dome.js';
 import {drive, height, launch, stroll} from './town.js';
 
 const {atan2, cos, floor, hypot, max, min, sin, PI} = Math;
@@ -26,6 +26,8 @@ export default {
     }
     return out;
   },
+  // The rocket flies over the domes, and behind the glass of one that it's behind.
+  tall: (land, cities, dc) => [...cities, dc].map(c => { const r = round(c); return {x: c.x, y: c.y, r, tall: r * HIGH + .4, dome: true, order: c.x + c.y + r * 1.42 + .2}; }),
   lights: ({high, places = [], homes = []}) => places.filter(p => p.kind === 'pad' || p.kind === 'rocket').map(p => ({x: p.x, y: p.y, z: high(p.x, p.y), r: 34})),
   // The light of a city falls on the dust round its dome. A city that's asleep has none, and the data center never sleeps.
   pools: ({homes = [], awake}) => homes.filter(h => h[4] === null || awake.has(h[4])).flatMap(([x, y, r]) => [{x, y, r: Math.round(r * WIDE * 1.62), much: .34, at: .15}, {x, y, r: Math.round(r * WIDE * 1.12), much: .3, at: .35}]),
@@ -57,7 +59,7 @@ export default {
       }
       if (unseen()) return out;
       for (const q of suits) out.push(stroll(q, t));
-      if (amount.solar) for (const [x, y, r, z] of homes) out.push({...shimmer(r, floor(t * 3 + x) % 4), x, y, z, order: x + y + r * 1.42 + .21, moves: true, fade: amount.solar * .8});  // the glass glows in a storm from the sun
+      if (amount.solar) for (const [x, y, r, z] of homes) out.push({...shimmer(r, floor(t * 3 + x) % 4), x, y, z, order: x + y + r * 1.42 + .21, moves: true, bright: true, fade: amount.solar * .8});  // the glass glows in a storm from the sun, also at night
       if (rocket) out.push(...launch(rocket, high(rocket.x, rocket.y) + 2, t));
       return out;
     };

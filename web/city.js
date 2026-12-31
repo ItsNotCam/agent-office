@@ -3,6 +3,8 @@
 import {biome, looks, picked} from './biomes.js';
 import {Scene} from './scene.js';
 import {hall, small, turn} from './datacenter.js';
+import {FALLS, plane} from './plane.js';
+import {beat, planeOf} from './planes.js';
 import {lit} from './streets.js';
 import {PITCH, clear, reach} from './traffic.js';
 import {hung} from './trains.js';
@@ -38,6 +40,25 @@ function crop(s, blocks, dc) {
   const x = all.map(b => mid(b)[0]), top = Math.min(...all.map(b => mid(b)[1] - BASE - FLOOR * Math.max(4, b.floors.length) - 52)), foot = Math.max(...all.map(b => mid(b)[1])) + 40;
   const left = Math.min(...x) - 112;
   Object.assign(s, {w: Math.max(...x) + 112 - left, h: foot - top, left: -left, top: -top});
+}
+
+// The plane passes over the middle of what you see again and again, high above the roofs, and each time another way. Between two of those it's out of sight for a while.
+const AWAY = 4, PACE = 4;  // seconds, and tiles/s
+function overhead(s, of) {
+  const flier = plane(of), to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.lid ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
+  const across = (s.w / 2 - s.left) / 16, down = (s.h / 2 - s.top + high) / 8, [u, v] = [(down + across) / 2, (down - across) / 2];
+  const now = () => {
+    const k = Math.floor(s.clock / every), far = (s.clock - k * every) * PACE - to, way = k * 2.4 + .5, aside = (k * 7 % 5 - 2) * 1.2;
+    return {way, x: u + Math.cos(way) * far - Math.sin(way) * aside, y: v + Math.sin(way) * far + Math.cos(way) * aside, fade: Math.max(0, Math.min(1, (to - Math.abs(far)) / 3))};
+  };
+  s.train = (left, top) => {
+    const p = now(), [x, y] = s.spot(p.x, p.y, high);
+    return p.fade > .3 && Math.hypot(x - left, y - top) < (flier.near + 4) * s.zoom ? 'plane' : undefined;
+  };
+  return () => {
+    const {way, x, y, fade} = now(), [u, v] = FALLS.map((off, k) => [x, y][k] + off * high / 16);
+    return fade > .02 ? [{...flier.passed(way), x: u, y: v, z: 0, order: -1e6, moves: true, fade: .3 * fade}, {...flier.passing(way, beat(of, s.clock)), x, y, z: high, order: 1e6, moves: true, fade, bright: true, rim: 'train:plane'}] : [];
+  };
 }
 
 // `blocks` is [{group, style, i, j, floors}] on an n by n grid with the data center on block `dc`, and `spans` [{group, style, a, b, floors}] what joins blocks a and b into one building.
@@ -79,11 +100,12 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in
+  const flying = own ? overhead(s, planeOf(key)) : () => [];  // it's only on the map that you can ride along
   s.tick = dt => {
     if (hut) hut.spin();
     else s.center.roof.name = `${s.center.name}-roof-${turn(s)}`;
     if (dt) ground.step(dt);
-    s.moving = ground.moving();
+    s.moving = [...ground.moving(), ...flying()];
   };
   s.tick(0);
   return s;

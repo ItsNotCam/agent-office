@@ -16,18 +16,29 @@ START = """
 import {WHERE} from '/atlas.js';
 import {BIOMES, biome, looks, named} from '/biomes.js';
 import {top, storeys} from '/city.js';
+import {KINDS} from '/weather.js';
 const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = BIOMES.map(([key]) => biome(key));
 """
 END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
 
 WHOLE = r"""
-const first = biome('meadow'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'looks', 'air'];
+const first = biome('meadow'), PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'looks', 'air', 'plane'];
 for (const b of all) {
   for (const part of PARTS) {
     if (!b[part]) { say(`${b.key} has no ${part}`); continue; }
     for (const k of Object.keys(first[part])) if (b[part][k] === undefined) say(`${b.key}: ${part}.${k} is missing`);
     for (const k of Object.keys(b[part])) if (first[part][k] === undefined) say(`${b.key}: ${part}.${k} is nothing that a biome has`);
   }
+  // Its weather: only kinds that there are, with clear skies among them, and nothing shown instead that it doesn't have.
+  const {kinds, weather} = b.air, sorts = KINDS.map(([k]) => k).slice(2);
+  for (const [k, own] of Object.entries(kinds ?? {})) {
+    if (k === 'real' && own === null) continue;  // it doesn't go by the real weather
+    const [name, picture] = [own].flat();
+    if (!sorts.includes(k) || !name) say(`${b.key}: ${k} is no kind of weather, or has no name`);
+    if (picture && (picture.length !== 9 || picture.some(row => row.length !== 9))) say(`${b.key}: the picture of its ${name} isn't nine by nine`);
+  }
+  if (kinds && !kinds.clear) say(`${b.key}: its skies are never clear`);
+  for (const [k, to] of Object.entries(weather)) if (!sorts.includes(k) || !sorts.includes(to) || kinds && !kinds[to]) say(`${b.key}: ${to} instead of ${k}`);
   // Its picture for the menu, nine squares by nine, in inks that it has.
   if (b.picture.length !== 9 || b.picture.some(row => row.length !== 9)) say(`${b.key}: its picture isn't nine by nine`);
   for (const c of new Set(b.picture.join(''))) if (c !== ' ' && !b.ink[c]) say(`${b.key}: no ink ${c}`);

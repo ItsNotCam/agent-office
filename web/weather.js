@@ -8,6 +8,15 @@ import {here} from './sun.js';
 
 export const KINDS = [['random', 'Random'], ['real', 'Real time'], ['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow'], ['meteors', 'Meteor shower'], ['meteorstorm', 'Meteor storm']];
 
+// ---------- which of them there are here ----------
+
+// A biome that names its `kinds` of weather has no others, neither in the menu nor by chance. Each has a name there, and can have a picture. With `real: null` it doesn't go by the real weather.
+const own = kind => [biome(picked()).air.kinds?.[kind]].flat(), has = kind => kind === 'off' || !biome(picked()).air.kinds || own(kind)[0] !== undefined;
+const OUTSIDE = ['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'];  // what the real weather can be, see kindOf(). Where only one of those is known, it's no choice
+export const kinds = () => KINDS.filter(([k]) => k === 'random' || (k === 'real' ? biome(picked()).air.kinds?.real !== null && OUTSIDE.filter(has).length > 1 : has(k))).map(([k, name]) => [k, own(k)[0] ?? name]);
+// What a kind is here: itself, what the biome shows instead, or clear skies where there's no such thing.
+export const local = kind => biome(picked()).air.weather[kind] ?? (has(kind) ? kind : 'clear');
+
 // ---------- a small picture of each ----------
 
 const INK = {y: '#f2b63c', o: '#d98324', w: '#f4f8ff', g: '#a9b8cf', d: '#7486a6', b: '#3f8fd8', k: '#2c2a38', r: '#cf4326'};
@@ -23,7 +32,7 @@ const PICTURES = {
   meteors: ['       bb', '     bbb ', '   y bb  ', '   yb  b ', ' yyyyy b ', '  yyo b  ', '  yoo    ', ' yy oo   ', '         '],
   meteorstorm: ['      r o', '    r oy ', '   royyo ', '  royywyo', '  kkoyyo ', ' kddkoor ', ' kddk r  ', '  kk     ', 'o    r  o'],
 };
-export const icon = kind => dots(PICTURES[kind], INK);
+export const icon = kind => dots(own(kind)[1] ?? PICTURES[kind], INK);
 
 // ---------- which kind it is ----------
 
@@ -56,16 +65,16 @@ function turn(share) {
   now.wind = now.wind.map((v, n) => toward(v, to.wind[n], 20 * share));
 }
 function become(asked) {
-  const kind = biome(picked()).air.weather[asked] ?? asked;  // some make no sense in this biome
+  const kind = local(asked);
   Object.assign(now, {kind, asked, gloomy: GLOOMY.includes(kind)});
   if (calm()) turn(99);
 }
 // Random weather holds for 4 to 6 minutes and is then something else.
 const hold = () => { until = performance.now() + (4 + Math.random() * 2) * 60_000; };
 function chance() {
-  const all = Object.keys(OFTEN).filter(k => k !== now.asked).flatMap(k => Array(OFTEN[k]).fill(k));
+  const all = Object.keys(OFTEN).filter(k => k !== now.asked && has(k)).flatMap(k => Array(OFTEN[k]).fill(k));
   hold();
-  become(all[Math.floor(Math.random() * all.length)]);
+  become(all[Math.floor(Math.random() * all.length)] ?? 'clear');
 }
 export function pick(kind) {
   if (kind !== 'real' && !SORTS[kind]) kind = 'random';
@@ -83,7 +92,7 @@ export function pick(kind) {
 // Another biome has rules of its own, which hold at once.
 globalThis.document?.addEventListener('biome', () => {
   const had = now.kind, {clouds} = biome(picked()).air;
-  if (had !== 'off') become(now.asked);
+  if (had !== 'off') until < Infinity && !has(now.asked) ? chance() : become(now.asked);
   if (now.kind !== had || !clouds !== !now.cloud) turn(99);  // where the rules are the same, it goes on as it was
 });
 
@@ -112,6 +121,7 @@ async function look_outside() {
 export function play(on) {
   if (on === (now.kind !== 'off')) return;
   if (!on) was = now.asked;
+  else if (until < Infinity && !has(was)) return chance();  // it was turned off in another biome
   else if (until < Infinity) hold();
   else if (real) look_outside();
   become(on ? was : 'off');

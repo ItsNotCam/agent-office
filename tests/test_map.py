@@ -202,8 +202,8 @@ try {
         const {from, to, left} = s.trains.leg(t);
         if (!rail.stops.includes(from) || !rail.stops.includes(to) || !(left >= 0 && left < 999)) say(`${name}: a train doesn't know where it's going`);
       }
-      const one = s.moving.find(t => t.train !== undefined);  // pointing right at a coach finds its train
-      if (one && s.train((s.left + (one.x - one.y) * 16) * s.zoom, (s.top + (one.x + one.y) * 8 - one.z - 5) * s.zoom) !== one.train) say(`${name}: a train can't be pointed at`);
+      const one = s.moving.find(t => t.train !== undefined);  // pointing right at a coach finds its train, or the plane if that's above it
+      if (one && ![one.train, 'plane'].includes(s.train((s.left + (one.x - one.y) * 16) * s.zoom, (s.top + (one.x + one.y) * 8 - one.z - 5) * s.zoom))) say(`${name}: a train can't be pointed at`);
     }
     // From a train the cars are only worked out now and then, and go straight on in between. They're never far from where the map has them,
     // but while one turns back at the end of a street, as it's on the other side of it at once.

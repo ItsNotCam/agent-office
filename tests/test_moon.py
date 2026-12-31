@@ -76,6 +76,26 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 """
 
 
+# There's no air, so nothing blows, rains or snows: not in the menu, not by chance, and not from a train.
+WEATHER = """
+import {pick as land} from '/biomes.js';
+import {falls} from '/biomes/moon/air.js';
+const {kinds, local, now, pick, drift} = await import('/weather.js'), bad = new Set(), say = m => bad.add(m);
+try {
+  land('moon');
+  if (kinds().map(([k]) => k).join() !== 'random,clear,storm,meteors,meteorstorm') say(`the menu has ${kinds().map(([k]) => k)}`);
+  if (kinds().find(([k]) => k === 'storm')[1] !== 'Solar storm') say('its storm is not from the sun');
+  for (const k of ['cloudy', 'fog', 'rain', 'storm', 'snow']) {
+    pick(k); for (let n = 0; n < 200; n++) drift(.1, {bounds: [0, 0, 900, 600]});
+    if (local(k) !== 'clear' || now.kind !== 'clear') say(`${k} is ${local(k)} on the moon`);
+    if (now.rain > .01 || now.snow > .01 || now.fog > .01) say(`with ${k} something falls`);
+    if (falls(now).long) say(`with ${k} it rains on the train`);
+  }
+} catch (e) { say(e.stack); }
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].join('|')}|END`;
+"""
+
+
 class MoonMapTest(test_map.MapTest):
     biome = "moon"
 
@@ -87,6 +107,9 @@ class MoonMapTest(test_map.MapTest):
 class MoonCityTest(unittest.TestCase):
     def test_all_of_it_is_under_glass(self):
         result(self, CITY)
+
+    def test_its_weather(self):
+        result(self, WEATHER)
 
 
 if __name__ == "__main__":

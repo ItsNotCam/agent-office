@@ -47,7 +47,7 @@ function over({n, dc, used, roof}) {
 // What a block outside has on it.
 function outdoors(i, j, from) {
   const luck = dice(`${i + from},${j + from} what`);
-  return luck < .08 ? 'solar' : luck < .12 ? 'pad' : luck < .15 ? 'ear' : luck < .19 ? 'dig' : luck < .22 ? 'drill' : luck < .26 ? 'works' : luck < .42 ? 'crater' : luck < .62 ? 'rocks' : 'bare';
+  return luck < .08 ? 'solar' : luck < .12 ? 'pad' : luck < .15 ? 'ear' : luck < .19 ? 'dig' : luck < .22 ? 'drill' : luck < .26 ? 'works' : luck < .34 ? 'crater' : luck < .44 ? 'rocks' : 'bare';
 }
 const WORKS = ['luna-low-vault', 'luna-low-tanks', 'luna-low-power', 'luna-low-homes', 'luna-low-lab', 'luna-low-tanks'], INNER = ['luna-low-green', 'luna-low-homes', 'luna-low-green', 'luna-low-lab', 'luna-low-vault'];
 
@@ -122,7 +122,7 @@ function paint(all, plan, [l, t, r, b], [left, top]) {
     const roll = m => dice(`pit ${round(i + at / 2.6)} ${round(j + at / 2.6)} ${m}`), x = (i + roll('x')) * 2.6, y = (j + roll('y')) * 2.6, d = off(x, y);
     if (d < R || d > out) continue;
     const luck = roll('size'), size = luck < .5 ? 3 : luck < .8 ? 4 + floor(roll('s') * 4) : luck < .95 ? 8 + floor(roll('s') * 5) : 14 + floor(roll('s') * 6), wide = size / 11.3;
-    if (roll('is') > .36 || !clearOf(x, y, wide) || had.some(p => hypot(p[0] - x, p[1] - y) < p[2] + wide + .2)) continue;
+    if (roll('is') > .14 || !clearOf(x, y, wide) || had.some(p => hypot(p[0] - x, p[1] - y) < p[2] + wide + .2)) continue;
     had.push([x, y, wide]), crater(x, y, size, floor(roll('look') * 8));
   }
   const dot = (x, y, ink, a) => { const [u, v] = on(x, y); c.globalAlpha = a, c.fillStyle = ink, c.fillRect(round(u / 2) * 2, round(v / 2) * 2, 2, 2); };
@@ -325,6 +325,7 @@ export function ground(s, plan) {
   plan.widen(...more(wide + 40 - mx, wide * .78 + 26 - my, mx + wide + 40 - s.w, my + wide / 2 + 52 - s.h));
   const [cx, cy, far] = [round(s.left + u), round(s.top + v), ceil((R + FAR) * WIDE)];
   s.bounds = [cx - far, cy - (far >> 1), cx + far, cy + (far >> 1)], s.fade = {x: cx, y: cy, r: far, at: f => left(X + f * (R + FAR), Y)};
+  s.lid = ceil(R * RISE);  // the rocket passes above the glass
   all.ground ||= paint(all, plan, s.bounds, [s.left, s.top]);
   all.ground.reach = s.bounds, s.backdrop = all.ground;
   under(s, plan, all), overhead(s, plan, all);
