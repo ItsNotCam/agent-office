@@ -72,6 +72,7 @@ The buildings themselves come from `city.one`, and the small ones between them f
 | `moving: null` or `(scene, land, unseen) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
+| `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, and `hung` whether it hangs from a beam |
 
 ## `train`: how it looks from a train (cab.js, cabland.js, cabshaders.js)
 
