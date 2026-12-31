@@ -1,5 +1,5 @@
 // The details panel's controls: a note to an agent, stopping it or dismissing one that failed, and what to say when neither can be used.
-// Also the buttons that take a chat, or a whole repo, out of the office. All but the note are confirmed first.
+// Also the buttons that archive a chat, or take it or a whole repo out of the office. All but the note are confirmed first.
 import {$, LEFT, esc, live} from './common.js';
 
 let paired = null;  // null until the office has said
@@ -48,7 +48,7 @@ export function controls(a, c) {
 }
 
 const gone = a => LEFT.has(a.state) || a.state === 'closed';
-const may = (a, what) => what === 'leave' ? a.lead : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
+const may = (a, what) => what === 'archive' ? a.lead && a.can : what === 'leave' ? a.lead : what === 'dismiss' ? !a.lead && a.state === 'failed' : a.can && !a.stop && !gone(a);
 
 // A helper that failed keeps its desk until it's dismissed. That only tidies the page.
 function dismissal(a) {
@@ -57,6 +57,11 @@ function dismissal(a) {
   return [[`dismiss:${a.id}`, `<div class="ctl-dismiss"><button data-dismiss="${esc(a.id)}"${busy ? ' disabled' : ''}>${busy ? 'Dismissing' : 'Dismiss'}</button><p>Clears its desk. Its log stays on the Board.</p>${
     why ? `<p class="ctl-bad" role="alert">${esc(why)}</p>` : ''}</div>`]];
 }
+
+// The lead to ask when a chat can be archived, or null. Only the chat itself can, with the Claude app's own tool, so it
+// takes an app's chat that's running and listens.
+export const archivable = c => c?.app && c.agents[0].can && allowed() ? c.agents[0] : null;
+const ARCHIVE = 'Archive this chat in the Claude app: I pressed Archive on it in Agent Office. Call the archive_session tool with session_id "self", and do nothing else.';
 
 // A button's attributes when it takes a repo out, {key, repo, chats}, or null when that can't be done: chats elsewhere have no repo.
 const REPO = 'leave repo';
@@ -146,7 +151,8 @@ function ask(id, what) {
   const {a, c} = find(id) ?? {};
   if (!a) return;
   asking = {id, what};
-  const [verb, will, title] = what === 'leave' ? ['Leave', 'The chat keeps running, but it and its subagents no longer show here. Chats started from it leave too, unless you added them yourself. To bring it back, send /office join in that chat.', 'Are you sure you want to take this chat out of the office']
+  const [verb, will, title] = what === 'archive' ? ['Archive', `It will be asked to archive itself in the Claude app, which uses some of your Claude usage.${a.way === 'turn' ? ' It gets that when you next message it in the app.' : ''} Claude may ask you to allow it. Chats started from it may be archived with it.`, 'Archive this chat']
+    : what === 'leave' ? ['Leave', 'The chat keeps running, but it and its subagents no longer show here. Chats started from it leave too, unless you added them yourself. To bring it back, send /office join in that chat.', 'Are you sure you want to take this chat out of the office']
     : what === 'dismiss' ? ['Dismiss', 'It leaves its desk, and can\'t be put back. Its log stays on the Board.']
     : ['Stop', `It will be told to stop and report what it finished. A command that's already running finishes first.${a.lead ? ' Its subagents keep running.' : ''}`];
   const does = `${verb} ${a.name}`;
@@ -173,6 +179,10 @@ async function confirmed() {
   const {a, c} = there && find(id) || {};
   if (!a || !may(a, what)) return;
   if (what === 'dismiss') return dismiss(id);
+  if (what === 'archive') {
+    if (!await post('/api/note', {id, text: ARCHIVE}, id)) alert(failed.get(id) ?? 'Pair this browser first.');
+    return live.draw();
+  }
   if (what === 'leave') return leave('/api/leave', c.id, `leave ${c.id}`);
   stopping.add(id);
   live.draw();
@@ -194,6 +204,7 @@ addEventListener('click', e => {
   if (b.dataset.send) send(b.dataset.send);
   else if (b.dataset.dismiss) ask(b.dataset.dismiss, 'dismiss');
   else if (b.dataset.leaveRepo) askRepo(b.dataset);
+  else if (b.dataset.archive) ask(b.dataset.archive, 'archive');
   else if (b.dataset.leave) ask(b.dataset.leave, 'leave');
   else if (b.dataset.stop) ask(b.dataset.stop, 'stop');
   else if (dialog.contains(b)) b.hasAttribute('data-yes') ? confirmed() : dialog.close();

@@ -6,6 +6,7 @@ import {icon} from './icons.js';  // close and fold; the rest are drawn here the
 import {createPane} from './pane.js';
 import {who} from './talk.js';
 import {badge} from './stage.js';
+import {archivable} from './controls.js';
 
 const DRAWN = {
   bubble: '.#######. ######### ##.#.#.## ######### .#######. ..###.... ..##..... ..#......',
@@ -14,6 +15,7 @@ const DRAWN = {
   shrink: '.......# #...#.#. #...##.. #...#### ####...# ..##...# .#.#...# #.......',
   min: '........ ........ ........ ........ ........ ........ ######## ########',
   house: '...##... ..####.. .######. ######## .##..##. .##..##. .##..##.',
+  archive: '######## ######## .#....#. .#.##.#. .#....#. .#....#. .######.',
 };
 export const pic = name => `<svg width="${DRAWN[name].indexOf(' ') * 2}" height="${DRAWN[name].split(' ').length * 2}" viewBox="0 0 ${DRAWN[name].indexOf(' ')} ${DRAWN[name].split(' ').length}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${
   DRAWN[name].split(' ').map((r, y) => [...r.matchAll(/#+/g)].map(m => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/></svg>`;
@@ -114,6 +116,9 @@ function header(win) {
   const x = who(win.id);
   if (!x) return;
   const {a, c} = x, from = `${c.home.repo} / ${c.title}`;
+  const keep = win.el.querySelector('.warch'), asks = archivable(c);
+  keep.hidden = !asks;
+  keep.dataset.archive = asks?.id ?? '';
   win.el.setAttribute('aria-label', `Chat with ${a.name}, ${c.title}`);
   sync(win.el.querySelector('.whead'), [['stage', badge(c.state === 'closed' ? {...a, state: 'closed'} : a)], ['face', `<span class="wface">${face(a)}</span>`],
     ['who', `<span class="wwho" title="${esc(a.label ? `${a.name}, ${from}` : from)}"><b>${esc(a.label || a.name)}</b><span class="wtitle">${esc(a.label ? `${a.name}, ${from}` : from)}</span></span>`]]);
@@ -169,7 +174,7 @@ function make(id, rect, opener, still) {
   el.tabIndex = -1;
   el.dataset.id = id;
   el.innerHTML = `<header class="wbar" tabindex="0" title="Drag to move. Arrow keys move, Shift and arrows resize."><span class="whead"></span>
-    <button class="wbtn wmin" aria-label="Minimize" title="Minimize">${pic('min')}</button><button class="wbtn grow" aria-label="Expand" title="Expand">${pic('grow')}</button><button class="wbtn wclose" aria-label="Close" title="Close">${icon('close')}</button></header>
+    <button class="wbtn warch" aria-label="Archive chat" title="Archive chat" hidden>${pic('archive')}</button><button class="wbtn wmin" aria-label="Minimize" title="Minimize">${pic('min')}</button><button class="wbtn grow" aria-label="Expand" title="Expand">${pic('grow')}</button><button class="wbtn wclose" aria-label="Close" title="Close">${icon('close')}</button></header>
     <div class="wbody compact"></div>${['n', 's', 'e', 'w', 'sw', 'se'].map(d => `<div class="grip ${d}" data-grip="${d}" aria-hidden="true"></div>`).join('')}`;
   opens++;
   const win = {id, el, opener, big: false};

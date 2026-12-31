@@ -25,6 +25,10 @@ function draw() {
   const link = room && appLink(room);
   $('open').hidden = !link;
   if (link) Object.assign($('open'), {href: link}).dataset.open = room.id;
+  const into = view === 'office' && live.local ? office.newChatIn() : null;  // the Claude app is on the office's own computer
+  $('new').hidden = !into;
+  $('new').dataset.city = into ?? '';
+  $('new').title = `New chat in ${into === 'elsewhere' ? 'Elsewhere' : place?.repo}, in the Claude app`;
   $('count').textContent = center ? up() : (place?.cities ? `${count(place.cities, 'repo')}, ` : '') + (room ? '' : `${count(chats.length, 'chat')}, `) + count(here, 'agent');
   $('from').hidden = !room?.from;
   $('from').textContent = room?.from ? `from ${room.from.title}` : '';
@@ -70,6 +74,12 @@ $('need').onclick = () => {  // pressed again, it moves on to the next one waiti
   if (view === 'chat') return location.hash = `chat/${a.id}`;
   if (view !== 'office') show('office');
   windows.open(a.id, {opener: $('need')});
+};
+$('new').onclick = async () => {
+  const b = $('new'), r = await fetch('/api/new', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Office': '1'}, body: JSON.stringify({id: b.dataset.city})}).catch(() => null);
+  if (r?.ok) return;
+  const {error} = await r?.json().catch(() => ({})) ?? {};
+  alert(error ?? 'Couldn\'t connect. Try again.');
 };
 addEventListener('click', async e => {
   const link = e.target.closest?.('[data-open]');

@@ -87,6 +87,7 @@
 <header>
   <h1 id="title">Agent Office</h1>
   <a id="open" class="open" hidden>Claude app</a>
+  <button id="new" hidden>New chat</button>
   <button id="ask" hidden>Progress report</button>
   <button id="sum" hidden>Summary</button>
   <button id="asked" aria-controls="reports" hidden></button>
@@ -145,7 +146,7 @@
 <main id="chat" hidden>
   <nav id="chat-list" aria-label="Chats"></nav>
   <section id="chat-mid" aria-label="Conversation">
-    <div id="chat-head"><h2 id="chat-path"></h2><a id="chat-app" class="open" hidden>Claude app</a><button id="chat-side-button" aria-pressed="true" aria-controls="chat-side">Side panel</button></div>
+    <div id="chat-head"><h2 id="chat-path"></h2><a id="chat-app" class="open" hidden>Claude app</a><button id="chat-archive" hidden>Archive</button><button id="chat-side-button" aria-pressed="true" aria-controls="chat-side">Side panel</button></div>
     <div id="chat-pane"></div>
     <p id="chat-none" hidden>No active chats. Open a chat in a covered folder and it appears here automatically.</p>
   </section>

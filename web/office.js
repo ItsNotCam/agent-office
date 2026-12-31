@@ -6,7 +6,7 @@ import {act, away, clear, leavers, reroute} from './clockout.js';
 import * as city from './city.js';
 import * as clock from './clock.js';
 import * as clouds from './clouds.js';
-import {controls, leaveRepo, leaving, settled} from './controls.js';
+import {archivable, controls, leaveRepo, leaving, settled} from './controls.js';
 import * as center from './datacenter.js';
 import * as daylight from './daylight.js';
 import * as exit from './exit.js';
@@ -52,6 +52,8 @@ const hero = c => c.state === 'dormant' ? c.agents[0] : c.agents.find(a => a.sta
 export const room = () => cur && chat(cur);
 export const opened = () => sel;
 export const inCenter = () => cur === center.ID;
+// The city a new chat from here goes to, or null in a room. On the map, or with every chat in one city, it has none yet.
+export const newChatIn = () => cur ? null : town ?? 'elsewhere';
 
 // ---------- repos ----------
 
@@ -287,10 +289,12 @@ function keepApart(all, size, at, heads) {
 }
 
 // The chat buttons beside a label: in place of the window in front, and once one is open, beside it.
-function chatButtons(a) {
+function chatButtons(a, c) {
+  const old = c && archivable(c);  // only a building's sign has this one
   const id = esc(a.id), who = `Chat with ${a.label || a.name}`;
   return `<span class="tbtns"><button class="bubble-btn" data-win="${id}" title="${esc(who)}" aria-label="${esc(who)}">${windows.pic('bubble')}</button>${
-    windows.any() && !windows.has(a.id) ? `<button class="plus" data-add="${id}" title="${esc(`${who} in another window`)}" aria-label="${esc(`${who} in another window`)}">${windows.pic('plus')}</button>` : ''}</span>`;
+    windows.any() && !windows.has(a.id) ? `<button class="plus" data-add="${id}" title="${esc(`${who} in another window`)}" aria-label="${esc(`${who} in another window`)}">${windows.pic('plus')}</button>` : ''}${
+    old ? `<button class="arch" data-archive="${esc(old.id)}" title="Archive chat" aria-label="${esc(`Archive ${c.title}`)}">${windows.pic('archive')}</button>` : ''}</span>`;
 }
 
 const LEVEL = {needs: 'needs', failed: 'failed', idle: 'idle', quiet: 'quiet', dormant: 'dormant'};
@@ -316,7 +320,7 @@ function drawFloor() {
   const order = [...all].sort((p, q) => scene.tops[p[0][0].id].up - scene.tops[q[0][0].id].up);
   const rows = order.map(f => {
     const c = f[0][0], worst = f.map(([m]) => m).sort((p, q) => rank(hero(p)) - rank(hero(q)))[0], state = hero(worst).state, first = f.flatMap(([m]) => present(m)).sort((p, q) => rank(p) - rank(q))[0] ?? hero(worst), q = state === 'working' || state === 'thinking' ? total(c) : null;
-    return [`card:${c.id}`, `<div class="plate house ${LEVEL[state] ?? ''}" ${ids(c)}>${badge(first, true)}<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${SAY[state]}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}"><b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>${chatButtons(yours(first) ? first : c.agents[0])}</div>`];
+    return [`card:${c.id}`, `<div class="plate house ${LEVEL[state] ?? ''}" ${ids(c)}>${badge(first, true)}<button class="tag ${LEVEL[state] ?? ''}" ${ids(c)} aria-label="${esc(`${c.title}, ${SAY[state]}, ${people(f.reduce((n, [m]) => n + present(m).length, 0))}, ${f.length > 1 ? sum(f, worst) : say(c)}`)}"><b>${esc(c.title)}</b>${q == null ? '' : `<span class="done"><i data-w="${q}"></i></span>`}</button>${chatButtons(yours(first) ? first : c.agents[0], c)}</div>`];
   });
   label([t ? [`runs:${t.key}`, runs(t)] : [`card:${center.ID}`, center.sign(stats)], ...rows], [scene.spot(...t ? scene.own : scene.center.sign), ...order.map(f => scene.spot(...scene.tops[f[0][0].id].at))]);
 }
@@ -834,7 +838,7 @@ export function start() {
     dragged = 0;
     if (e.target.closest('.wins')) return;  // a chat looks after itself
     if (e.target.closest('#close')) return closePanel();
-    if (e.target.closest('[data-leave-repo]')) return;  // it asks first, see controls.js
+    if (e.target.closest('[data-leave-repo],[data-archive]')) return;  // it asks first, see controls.js
     if (panned && v.contains(e.target)) return;
     const chatting = e.target.closest('[data-win],[data-add]');
     if (chatting) return windows.open(chatting.dataset.win ?? chatting.dataset.add, {beside: !!chatting.dataset.add || e.ctrlKey || e.metaKey, opener: chatting});

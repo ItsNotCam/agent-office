@@ -116,6 +116,14 @@ def leave_repo(db, key, chats, stay=()):
     db.commit()
 
 
+def take_in(db, folder):
+    """Show the chats of this folder, as `office cover` does, unless it's shown already."""
+    db.execute("delete from covers where kind = 'away' and value = ?", (folder,))
+    if not any(kind == "repo" and (folder + "/").startswith(value + "/") for kind, value in covers(db)):
+        db.execute("insert or ignore into covers values ('repo', ?)", (folder,))
+    db.commit()
+
+
 def waits(db):
     return {chat: (body, at) for chat, body, at in db.execute("select id, body, at from waits")}
 
@@ -248,7 +256,7 @@ def version():
 class Live:
     """The latest state, and a way to wait for the next one."""
 
-    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None, waker=None):
+    def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None, waker=None, take_in=lambda folder: None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
         self.waker = waker  # starts a chat whose program has stopped
@@ -256,6 +264,8 @@ class Live:
             controls.wakes = bool(waker)
         self.take_out = leave  # takes the chat with this id out of the office
         self.take_repo_out = leave_repo  # the same for a repo's key, the ids of its chats, and those that stay
+        self.take_in = take_in  # shows the chats of this folder
+        self.outside = os.path.join(DATA, "elsewhere")  # where a new chat with no repo starts
         self.racks = processes.Rack(getattr(office, "proc", "/proc"))
         self.chats = []
         self.keep = [k for k in (hooks, places) if k]
@@ -360,6 +370,20 @@ class Live:
             return "Only a subagent that failed can be dismissed."
         self.controls.dismiss(aid, a["last"])
         self.wake.set()
+
+    def new_chat(self, key):
+        """The folder a new chat for this city starts in, now covered so that the chat shows. None if the city isn't in the office."""
+        if key == transcripts.ELSEWHERE["key"]:
+            folder = self.outside  # in no repo, so the chat waits Elsewhere until it works in one
+            os.makedirs(folder, mode=0o700, exist_ok=True)
+        elif any(c["home"]["key"] == key for c in self.chats) and os.path.isdir(key):
+            folder = key
+        else:
+            return None
+        with self.lock:
+            self.take_in(folder)
+        self.wake.set()
+        return folder
 
     def leave(self, sid):
         """Take a chat out of the office. Returns why not, or None."""
@@ -554,7 +578,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path in ("/api/hook", "/api/hold"):
             return self.post_hook()
-        if self.path in ("/api/pair", "/api/open", "/api/open-file", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
+        if self.path in ("/api/pair", "/api/open", "/api/open-file", "/api/new", "/api/report", "/api/summary", "/api/dismiss", "/api/leave", "/api/leave-repo") or self.path in CONTROLS:
             return self.post_page()
         if self.path == "/api/paste":
             return self.paste()
@@ -620,6 +644,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.open(d)
         if self.path == "/api/open-file":
             return self.open_file(d)
+        if self.path == "/api/new":
+            return self.new_chat(d)
         if self.path == "/api/report":
             return self.easy(self.live.ask, d)
         if self.path == "/api/summary":
@@ -672,6 +698,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(404, "the Claude app doesn't have that chat")
         if not launch("claude://claude.ai/epitaxy/" + app):
             return self.refuse(500, "couldn't open the Claude app")
+        self.reply(200, json.dumps({"ok": True}), "application/json")
+
+    def new_chat(self, d):
+        """Open a new chat in the Claude app, not yet sent, for the city the page is on. Only for someone at this computer."""
+        if not self.local():
+            return self.refuse(403, "only from this computer")
+        if self.wary and caller.agent(self.client_address[1], self.port):
+            return self.refuse(403, "an agent can't do that: it's for the user")
+        folder = self.live.new_chat(d.get("id"))
+        if not folder:
+            return self.refuse(404, "That repo isn't in the office.")
+        if not launch("claude://code/new?folder=" + quote(folder, safe="")):
+            return self.refuse(500, "Couldn't open the Claude app")
         self.reply(200, json.dumps({"ok": True}), "application/json")
 
     def open_file(self, d):
@@ -846,7 +885,7 @@ def main():
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
                                       reports.Reports(open_db(), DATA), functools.partial(leave, db), functools.partial(leave_repo, db),
-                                      wake.Waker()), token()
+                                      wake.Waker(), functools.partial(take_in, db)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

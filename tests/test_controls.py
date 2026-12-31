@@ -321,6 +321,28 @@ class GuardTest(Base):
             self.assertEqual(self.control("open", {"id": "s1"})[0], 500)  # so the page opens it itself
             run.assert_not_called()
 
+    def test_a_new_chat_from_a_city(self):
+        opened, was = [], office.launch
+        self.addCleanup(setattr, office, "launch", was)
+        office.launch = lambda url: not opened.append(url)
+        db = office.open_db(self.data)
+        self.addCleanup(db.close)
+        self.live.take_in, self.live.outside = lambda folder: office.take_in(db, folder), self.home + "/else where"
+        repo = self.home + "/shop"
+        os.makedirs(repo)
+        self.live.chats[0]["home"] = {"key": repo, "repo": "shop"}
+        self.assertEqual(self.control("new", {"id": "elsewhere"}, ip="127.0.0.2")[0], 403)
+        self.assertEqual(self.control("new", {"id": "elsewhere"}, Origin="http://evil.example")[0], 403)
+        for key in (self.home, "s1", None, [repo]):  # only a city that's on the page
+            self.assertEqual(self.control("new", {"id": key})[0], 404, key)
+        self.assertEqual(opened, [])
+        db.execute("insert into covers values ('away', ?)", (repo,))
+        for key in ("elsewhere", repo, repo):
+            self.assertEqual(self.control("new", {"id": key}, Cookie=None), (200, {"ok": True}))
+        self.assertEqual(opened[:2], ["claude://code/new?folder=" + office.quote(f, safe="") for f in (self.live.outside, repo)])
+        self.assertTrue(os.path.isdir(self.live.outside))
+        self.assertEqual(office.covers(db), sorted([("repo", self.live.outside), ("repo", repo)]))
+
     def test_cannot_reach_a_chat_without_hooks(self):
         self.steer.heard.clear()
         self.assertFalse(self.seen()["can"])

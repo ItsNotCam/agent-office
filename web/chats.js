@@ -3,6 +3,7 @@ import {$, SAY, appLink, called, esc, live, load, present, steps, sync} from './
 import {face} from './cast.js';
 import {families} from './families.js';
 import {icon} from './icons.js';
+import {archivable} from './controls.js';
 import {openMenu} from './menu.js';
 import {createPane} from './pane.js';
 import {follow, thread, who} from './talk.js';
@@ -80,6 +81,9 @@ function drawHead(a, c) {
     ['repo', `<button class="crumb" data-city="${esc(c.home.key)}" title="Go to the city">${esc(c.home.repo)}</button>`], ['s1', '<span class="slash" aria-hidden="true">/</span>'],
     ['room', `<button class="crumb" data-room="${esc(root.id)}" title="Go to this building">${esc(root.title)}</button>`], ['s2', '<span class="slash" aria-hidden="true">/</span>'],
     ['now', `<span class="now" title="${esc(a.name)}">${esc(called(a))}</span>`]]);
+  const asks = archivable(c);
+  $('chat-archive').hidden = !asks;
+  $('chat-archive').dataset.archive = asks?.id ?? '';
   const link = appLink(c);
   $('chat-app').hidden = !link;
   if (link) Object.assign($('chat-app'), {href: link}).dataset.open = c.id;

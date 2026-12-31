@@ -334,3 +334,5 @@
 .ghost{position:absolute;pointer-events:none}
 .stage{overflow:hidden}
 @media(max-width:800px){.plate.house .tbtns{display:none}.plate.house>.badge-pic{width:20px}.plate.house>.badge-pic svg{width:12px;height:12px}}  /* a small city has no room for more than its signs */
+.plate .tbtns .arch{visibility:hidden}  /* shown when the sign is pointed at, so it isn't hit by mistake */
+.plate:is(:hover,:focus-within,.hl) .tbtns .arch{visibility:visible}

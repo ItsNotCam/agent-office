@@ -17,7 +17,8 @@ A local web page that shows your Claude Code agents at work in a pixel art city.
 - **A city for every repo.** The office opens as a map: each repo is a city, as big as it has chats, and a railway joins them all. Click a city to see its chats, or turn off **Group by repo** for one city with every chat.
 - **Rooms that differ.** Each chat gets one of thirteen rooms and keeps it: offices of several shapes, a starship bridge, a wizard's study, a barn and more. An agent on its own gets a private office in the same style, and once it has subagents, that becomes a glass corner office in the team's room.
 - **See who needs you.** Every label starts with a picture of how that chat is doing. On a bright tile, it's waiting for you: a raised hand for a permission, a question mark, an arrow when it's your turn, a warning sign when something failed. A click on the picture opens that chat, and **need you** at the top goes through everyone who's waiting. On a dark one it isn't: a turning gear while it works, an hourglass while it waits for something else, Zz when it's asleep. A building shows the picture of whoever in it needs you first. Permission prompts and questions can also send a desktop notification.
-- **Read and answer your chats.** Open any agent's conversation in a window over the office, with code, changes and pictures. Write to it, allow or deny what it asks for, and answer its questions. It uses the chats you already have in Claude Code and never makes a new one.
+- **Read and answer your chats.** Open any agent's conversation in a window over the office, with code, changes and pictures. Write to it, allow or deny what it asks for, and answer its questions. It uses the chats you already have in Claude Code.
+- **Start a chat.** **New chat** opens one in the Claude app, ready for your first message.
 - **Step in.** Stop an agent, or dismiss a subagent that failed. **Leave**, next to **Back to city**, takes a chat out of the office, or a whole repo when you group by repo. Works from your phone too, over Tailscale.
 - **See what's running.** The server rack in each room lists that chat's background tasks and processes. The data center in the city shows how busy your computer is, and everything running across all chats.
 - **Ask for a progress report.** One button in a room asks its main chat, which checks with its subagents and the chats started from it, and shows the answer with the time. It uses `claude -p` and a little of your Claude usage.
@@ -85,6 +86,10 @@ What you write reaches a working agent at its next step, and wakes a chat that h
 Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so it asks you once for each, unless you add the rule in [Set it up](#set-it-up). A link to a file opens it in VS Code.
 
 A chat whose last reply ends on a question needs you until you answer it, with the question above the message box. In the Claude app, the replies it offers are there too, and a click sends one straight away.
+
+**New chat**, at the top of the Office, is there on the computer the office runs on. In a repo's city it opens a chat in that repo. On the map it opens one in no repo, in the office's own `~/.local/share/agent-office/elsewhere` folder, so it waits in **Elsewhere** until it works in a repo. Either way the Claude app opens a new session in that folder, which may ask you to trust it, and nothing is sent until you do. The chat shows up once you send your first message. The button covers its folder first, so other chats in that repo show too if only some of them did before.
+
+**Archive**, on a building's sign when you point at it, in a chat's window and in the Chat view, archives the chat in the Claude app. Only the app can do that, so the office asks the chat to archive itself. That takes a turn of your Claude usage, and Claude may ask you to allow it. It's there for chats of the app that are running. **Leave** only takes a chat out of the office.
 
 **Claude app**, next to a chat's name, takes you to it in the Claude app. It's there on the computer the office runs on, for chats that app has.
 
