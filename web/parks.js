@@ -2,7 +2,7 @@
 import {PITCH, dice} from './traffic.js';
 
 const SIZES = [1, 2, 3, 4, 4, 5], WIDE = 3;  // how many blocks may be joined, as often as they're listed, and how many of them in a row
-const KINDS = ['lake', 'woods', 'meadow', 'garden', 'pitch', 'cars'], EDGE = [...KINDS, 'homes'];  // what they can be, and what they can be past the city's edge
+const KINDS = ['lake', 'woods', 'meadow', 'garden', 'pitch', 'cars'];  // what they can be, and what they can be past the city's edge
 const LOT = 3, BAY = .75;  // the most blocks in a car park, and how wide one car's place is
 const APART = {pitch: 5, cars: 4};  // how many blocks there are at least between two of a kind, or 2, so that none are side by side
 const LOW = ['low-shops', 'low-houses', 'low-flats', 'low-houses'];
@@ -13,7 +13,7 @@ const block = v => Math.floor(v / PITCH), inside = v => v - block(v) * PITCH, ro
 
 // Joins blocks of an n by n city and the ring around it. `taken` says which ones have to stay as they are.
 // It goes by where a block is, counted with `from`, so that parks mostly stay as chats come and go.
-export function join(n, from, taken) {
+export function join(n, from, taken, {kinds = KINDS, edge = [...kinds, 'homes']} = {}) {
   const free = new Map(), of = new Map(), all = [], roll = (p, k) => dice(`${p[0] + from},${p[1] + from} ${k}`);
   for (let i = -1; i <= n; i++) for (let j = -1; j <= n; j++) if (!taken(i, j)) free.set(`${i},${j}`, [i, j]);
   const rail = (p, q) => p[0] === q[0] && p[1] + q[1] === 2 * n - 1;  // the metro runs along that street
@@ -28,10 +28,10 @@ export function join(n, from, taken) {
       if (!next) break;
       cells.push(next);
     }
-    const town = cells.some(c => Math.min(...c) >= 0 && Math.max(...c) < n), luck = kind => roll(p, kind) * (kind === 'cars' ? .5 : 1), kinds = (town ? KINDS : EDGE).filter(kind => kind !== 'cars' || cells.length <= LOT).sort((a, b) => luck(a) - luck(b));
+    const town = cells.some(c => Math.min(...c) >= 0 && Math.max(...c) < n), luck = kind => roll(p, kind) * (kind === 'cars' ? .5 : 1), choice = town ? kinds : edge, fit = choice.filter(kind => kind !== 'cars' || cells.length <= LOT).sort((a, b) => luck(a) - luck(b));
     const far = kind => all.every(o => o.kind !== kind || o.cells.every(a => cells.every(b => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) >= (APART[kind] ?? 2))));
-    const park = {cells, roll: k => roll(p, k), kind: kinds.find(far) ?? 'woods'};
-    if (cells.length < 2 && park.kind !== 'cars') continue;  // a block by itself isn't a park
+    const park = {cells, roll: k => roll(p, k), kind: fit.find(far) ?? (choice.includes('woods') ? 'woods' : choice[0])};
+    if (!park.kind || cells.length < 2 && park.kind !== 'cars') continue;  // a block by itself isn't a park
     all.push(park);
     for (const c of cells) of.set(`${c}`, park);
   }
@@ -50,7 +50,7 @@ export function join(n, from, taken) {
 }
 
 // What's in a park, as {ground(x, y), put}. Whatever stands in it keeps away from the streets behind it, so it never hides one.
-export function furnish(park, on) {
+export function furnish(park, on, {cars = CARS} = {}) {
   const {cells, roll, kind} = park;
   const put = [], add = (name, x, y, z = 1) => put.push({name, x, y, z}), mine = (x, y) => on(x, y) === park;
   const [l, t] = [0, 1].map(k => Math.min(...cells.map(c => c[k])) * PITCH), [r, b] = [0, 1].map(k => (Math.max(...cells.map(c => c[k])) + 1) * PITCH);
@@ -105,7 +105,7 @@ export function furnish(park, on) {
       const wide = (far - i + 1) * PITCH - 2, places = Math.floor((wide - .5) / BAY), x = i * PITCH + (wide - places * BAY) / 2, y = j * PITCH;
       for (let k = places - 6; k > 0; k -= 5) add('bays', x + k * BAY, y + .25, 0);
       add('bays', x, y + .25, 0);
-      for (let k = 1; k < places; k++) for (const [v, dir] of [[.4, 'ur'], [3.4, 'dl']]) if (roll(`${i},${j} ${k}${dir}`) < full) add(`${CARS[Math.floor(roll(`car ${i},${j} ${k}${dir}`) * CARS.length)]}-${dir}`, x + (k + .5) * BAY - .5, y + v);
+      for (let k = 1; k < places; k++) for (const [v, dir] of [[.4, 'ur'], [3.4, 'dl']]) if (cars.length && roll(`${i},${j} ${k}${dir}`) < full) add(`${cars[Math.floor(roll(`car ${i},${j} ${k}${dir}`) * cars.length)]}-${dir}`, x + (k + .5) * BAY - .5, y + v);
     }
   }
   return {put, ground: (x, y) => water(x, y) ? 'water' : path(x, y) ? 'dirt' : kind === 'cars' && deep(x, y) ? 'road' : kind === 'cars' || kind === 'homes' ? 'pave' : 'grass'};

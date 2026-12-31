@@ -70,27 +70,29 @@ export function grow(now) {
   running = now;
   return storeys = Math.min(3, Math.ceil(now.busy / 4));
 }
-export function hall(s, x, y) {
+export function hall(s, x, y, center = 'dc') {  // `center` is what its sprites' names begin with
   const put = (name, z, k) => Object.assign(s.put(name, x, y, {solid: false, z}), {group: ID, order: x + y + 3 + k * .001});
-  s.center = {hall: put('dc', 1, 0), ...Object.fromEntries(GAUGES.map((id, k) => [id, put(`dc-${id}-0`, 1, k + 1)])), roof: put('dc-roof-0', 31 + STOREY * storeys, 9),
-    up: Array.from({length: storeys}, (_, k) => put('dc-up-0-0', 31 + STOREY * k, 5 + k)), sign: [x + 1.5, y + 1.5, 31 + STOREY * storeys + 12]};
+  s.center = {hall: put(center, 1, 0), ...Object.fromEntries(GAUGES.map((id, k) => [id, put(`${center}-${id}-0`, 1, k + 1)])), roof: put(`${center}-roof-0`, 31 + STOREY * storeys, 9),
+    up: Array.from({length: storeys}, (_, k) => put(`${center}-up-0-0`, 31 + STOREY * k, 5 + k)), sign: [x + 1.5, y + 1.5, 31 + STOREY * storeys + 12]};
+  Object.defineProperty(s.center, 'name', {value: center});  // not one of its parts, so it doesn't show up among them
 }
 // A small one that belongs to one city: a lit window for each thing its chats are running, and a storey for every four.
 // `sign` is the spot above it, `foot` the one in front of it, and `spin` turns the fan on its roof while anything runs.
-export function small(s, x, y, z, group, {busy, failed}) {
+export function small(s, x, y, z, group, {busy, failed}, center = 'dc') {
   const tall = Math.max(1, Math.min(3, Math.ceil(busy / 4))), put = (name, up, k) => Object.assign(s.put(name, x, y, {solid: false, z: z + up}), {group, order: x + y + 3 + k * .001});
-  put('dc', 0, 0);
-  for (let k = 0; k < tall; k++) put(`dc-up-${Math.max(0, Math.min(4, busy - 4 * k))}-${+(failed > 0)}`, 30 + STOREY * k, 1 + k);
-  const roof = put('dc-roof-0', 30 + STOREY * tall, 9);
-  return {sign: [x + 1.5, y + 1.5, z + 42 + STOREY * tall], foot: [x + 3, y + 3, z], spin: () => { roof.name = `dc-roof-${busy ? turn(s) : 0}`; }};
+  put(center, 0, 0);
+  for (let k = 0; k < tall; k++) put(`${center}-up-${Math.max(0, Math.min(4, busy - 4 * k))}-${+(failed > 0)}`, 30 + STOREY * k, 1 + k);
+  const roof = put(`${center}-roof-0`, 30 + STOREY * tall, 9);
+  return {sign: [x + 1.5, y + 1.5, z + 42 + STOREY * tall], foot: [x + 3, y + 3, z], spin: () => { roof.name = `${center}-roof-${busy ? turn(s) : 0}`; }};
 }
 // Shows the latest readings on the building or, inside, on the racks.
 export function dress(s, all) {
   const alert = all.alert && !usage.old;
   if (s.center) {
-    s.center.hall.name = alert ? 'dc-hot' : 'dc';
-    s.center.up.forEach((t, k) => { t.name = `dc-up-${Math.max(0, Math.min(4, running.busy - 4 * k))}-${+(running.failed > 0)}`; });
-    for (const g of gauges(all)) s.center[g.id].name = `dc-${g.id}-${g.hot ? 'hot-' : ''}${g.pct ? Math.max(1, Math.round(g.pct * 6 / 100)) : 0}`;
+    const {name} = s.center;
+    s.center.hall.name = alert ? `${name}-hot` : name;
+    s.center.up.forEach((t, k) => { t.name = `${name}-up-${Math.max(0, Math.min(4, running.busy - 4 * k))}-${+(running.failed > 0)}`; });
+    for (const g of gauges(all)) s.center[g.id].name = `${name}-${g.id}-${g.hot ? 'hot-' : ''}${g.pct ? Math.max(1, Math.round(g.pct * 6 / 100)) : 0}`;
   }
   for (const p of all) {
     const t = s.racks?.[p.id], hot = p.hot ? 'hot-' : '';
