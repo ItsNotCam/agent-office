@@ -44,6 +44,7 @@ import notify  # noqa: E402
 import office  # noqa: E402
 import repos  # noqa: E402
 import transcripts  # noqa: E402
+import wake  # noqa: E402
 import wiring  # noqa: E402
 
 APP = os.path.join(office.DATA, "app")
@@ -277,6 +278,7 @@ def this_chat(args):
 def look_in(db, covers=None):
     rooms = transcripts.Office(office.HOME, covers or (lambda: office.covers(db)))
     rooms.kin.links = lambda: office.links(db)
+    rooms.released = lambda: wake.released(db)
     office.Places(db, rooms)
     return rooms
 

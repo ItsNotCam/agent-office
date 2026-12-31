@@ -68,6 +68,7 @@ def open_db(data=DATA):
     db.execute("create table if not exists waits (id text primary key, body text, at int)")
     db.execute("create table if not exists rests (id text primary key, at int)")
     db.execute("create table if not exists links (id text primary key, parent text)")
+    db.execute("create table if not exists woken (id text primary key, pid int, start text, at int, off int)")
     db.execute("create table if not exists places (id text primary key, body text, at int)")
     db.execute("create table if not exists homes (id text primary key, key text, repo text, guess int default 1)")
     if "guess" not in [c[1] for c in db.execute("pragma table_info(homes)")]:
@@ -259,7 +260,10 @@ class Live:
     def __init__(self, office, names, ver, hooks=None, places=None, controls=None, notifier=None, reports=None, leave=None, leave_repo=None, waker=None, take_in=lambda folder: None):
         self.office, self.names, self.ver, self.hooks = office, names, ver, hooks
         self.controls, self.notifier, self.reports = controls, notifier, reports
-        self.waker = waker  # starts a chat whose program has stopped
+        self.waker = waker  # starts a chat whose program has stopped, and stops it again when it's done
+        self.tried = {}  # chat id -> the last late message it was started for
+        if waker:
+            office.released = waker.released
         if controls:
             controls.wakes = bool(waker)
         self.take_out = leave  # takes the chat with this id out of the office
@@ -285,6 +289,13 @@ class Live:
                 self.controls.ring(chats, int(time.time() * 1000))
             if self.reports:
                 self.reports.dress(chats, {sid: chat.log.told for sid, chat in self.office.chats.items()}, int(time.time() * 1000))
+            if self.waker and self.controls:
+                logs = {sid: chat.log for sid, chat in self.office.chats.items()}
+                for sid in self.waker.see(chats, logs, self.office.running, self.office.job, self.controls.unsent, int(time.time() * 1000)):
+                    n = self.controls.unsent(sid)
+                    if n and self.tried.get(sid) != n:  # once: if that fails, it waits for the chat's next turn
+                        self.tried[sid] = n
+                        threading.Thread(target=self.late, args=(sid,), daemon=True).start()
             self.chats = chats
             for k in self.keep:
                 k.save()
@@ -429,10 +440,17 @@ class Live:
             found = self.office.file(sid)
         if not found or not found[1]:
             return "That chat isn't in the office."
-        running = lambda: transcripts.alive(self.office.sessions().get(sid) or {}, self.office.proc)
-        why = self.waker.wake(sid, found[0], text, running)
+        why = self.waker.wake(sid, found[0], text, lambda: self.office.running().get(sid))
         self.wake.set()
         return why
+
+    def late(self, sid):
+        """Start a chat again for a message that came just as the office stopped it."""
+        notes = self.controls.take(sid)
+        why = notes and self.start(sid, "\n\n".join(text for _, text in notes))
+        if why:
+            self.controls.give_back(sid, notes)
+            print(time.strftime("%H:%M:%S"), "a message for chat", sid[:8], "is still waiting:", why, flush=True)
 
     def folders(self, aid):
         with self.lock:
@@ -915,7 +933,7 @@ def main():
     Handler.live, Handler.token = Live(rooms, names, version(), Hooks(db, rooms, names), Places(db, rooms), steer,
                                       notify.Notifier(lambda: notify.settings(db), f"http://127.0.0.1:{PORT}"),
                                       reports.Reports(open_db(), DATA), functools.partial(leave, db), functools.partial(leave_repo, db),
-                                      wake.Waker(), functools.partial(take_in, db)), token()
+                                      wake.Waker(open_db()), functools.partial(take_in, db)), token()
     server = Server(("127.0.0.1", PORT), Handler)
     threading.Thread(target=Handler.live.run, daemon=True).start()
     if os.environ.get("OFFICE_TAILNET") != "off":

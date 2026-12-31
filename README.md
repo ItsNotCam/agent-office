@@ -91,6 +91,8 @@ The speech bubble on a label opens that agent's chat in a window. A click on ano
 
 What you write reaches a working agent at its next step, and wakes a chat that has finished its turn. Writing to a chat whose program the Claude app has stopped starts it again with `claude --bg --resume`: it then runs in Claude Code's background service, outside the app, with your own settings' permission mode. If it doesn't start within 45 seconds, say because Claude Code asks something first, the message stays in the box and you open the chat in the app. Permissions and questions show in the app and on the page at once, and the first answer counts. The page only ever allows something once. Plans are approved in the app.
 
+The Claude app can't open a chat that runs outside it, and says it's running in the background. Once such a chat has answered and been idle for 30 seconds, the office stops it there, so you can open it in the app again. It stays where it was on the page, with "Your turn" or its question, and your next message from the page starts it again. The office leaves it running while it has a subagent, a background task or a scheduled job going, needs an answer from you, has said what it's waiting for, or is open in a terminal, and it never stops a chat you started in the background yourself.
+
 Paste or drop up to five pictures into a message. The office keeps them in its own folder for 30 days and tells the chat where they are, so it asks you once for each, unless you add the rule in [Set it up](#set-it-up). A link to a file opens it in VS Code.
 
 A chat whose last reply ends on a question needs you until you answer it, with the question above the message box. In the Claude app, the replies it offers are there too, and a click sends one straight away.

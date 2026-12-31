@@ -105,7 +105,7 @@ async function dismiss(id) {
 }
 
 function steering(a, c) {
-  if (gone(a) || a.asleep) return [];
+  if (gone(a) || a.asleep || a.way === 'start') return [];  // with no program there's nothing to steer, and its chat window can start it again
   if (!a.can && a.state === 'failed' && !a.lead) return [];  // it has ended, so there's nothing to steer
   if (!a.can) return only(a.id, unheard());
   if (paired === null) return [];
