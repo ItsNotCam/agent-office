@@ -53,7 +53,7 @@ TIDE = """
 LIGHT = """
   // The light on the floor fits against itself, moves, and fades towards where the land ends. In a city it's clearly fainter than on the map.
   const show = (scene, much) => { const c = plain(); rippling(2, much).draw(c, scene, null); return c; }, base = plain(), city = {site: undefined, fade: {x: 600, y: 400, r: 700, at: f => 1 - f}};
-  if (web(3) !== web(27) || web(3) === web(4)) say("the light doesn't come round to where it began");
+  if (web(3) !== web(51) || web(3) === web(4)) say("the light doesn't come round to where it began");
   const map = show(over(), .6);
   if (change(map, base, 400, 250, 400, 300) < 8) say("there's no light on the floor");
   if (change(map, base, 0, 0, 1200, 3) > 2 || change(map, base, 0, 797, 1200, 3) > 2) say('the light stops at a straight line where the land ends');

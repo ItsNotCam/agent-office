@@ -74,6 +74,8 @@ if (loose > 2.01 * size(settled(left))) say('the map stays far too roomy');
 # Every city is level, with room round it, and the river finds its way between them.
 LEVEL = """
 import {lay} from '/chart.js';
+import {biome} from '/biomes.js';
+const floats = biome(BIOME).land.float;  // how far over its cities a line that floats is
 const done = job => { let step; while (!(step = job.next()).done); return step.value; };
 for (let seed = 0; seed < 3; seed++) for (const n of [1, 3, 5, 9, 16]) {
   localStorage.removeItem(KEPT);
@@ -89,7 +91,7 @@ for (let seed = 0; seed < 3; seed++) for (const n of [1, 3, 5, 9, 16]) {
     const {level} = all.find(c => c.key === s.key);
     if (off(x, y, level) > .1 || wet(x, y)) say(`${name}: a street of ${s.key} is ${off(x, y, level).toFixed(1)} off its level`);
   }
-  for (const t of rail.stops) { const {level} = all.find(c => c.key === t.key); if (Math.abs(land.track(t.at) - level) > 1.5) say(`${name}: the station of ${t.key} isn't level with it`); }
+  for (const t of rail.stops) { const {level} = all.find(c => c.key === t.key); if (Math.abs(land.track(t.at) - floats - level) > 1.5) say(`${name}: the station of ${t.key} isn't level with it`); }
   land.wet.forEach((d, k) => { if (d < -.5 && land.pond[k] <= 0) say(`${name}: the river runs dry`); });
 }
 """

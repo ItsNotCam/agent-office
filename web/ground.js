@@ -315,7 +315,7 @@ export function bare(area, origin, levels, sea, biome) {
 // comes up to the cities, `lift` is how high the railway crosses water, `aloft` how high it keeps above the land, `sunk` how far below its banks that lies, and `cut` and `fields` say whether it's
 // cut into the land and whether there are fields. `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, `cities` and `lots` what a `shape` may want to know, `levels` the
 // cities' heights as [x, y, how far around, height], and `pads` what has to be level, see level().
-export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, sunk = BANK, cut: sinks = true, fields: ploughed = true, cities, lots}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, float = 0, sunk = BANK, cut: sinks = true, fields: ploughed = true, cities, lots}) {
   const g = grid(area, origin), {cells, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const built = [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])];
   const quick = fast(cells * 4 * 11 + (built.length + river.length + N) * 24 + (1 << 20)), take = quick?.take ?? plain;
@@ -378,6 +378,7 @@ export function* survey(area, origin, {yards, streets, rail, river, levels, pads
     clear[k] = Math.min(clear[k], d - (n >= 0 && bridge[n] ? 1.9 : .6));
   }
 
+  if (float) for (let n = 0; n < N; n++) run[n] += float;  // a line that floats that many pixels over where it would lie
   yield;
   const fields = ploughed ? plough(g, rise, pond, clear, wet, out) : [];
   const own = f => quick ? f.slice() : f;

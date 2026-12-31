@@ -6,7 +6,8 @@ import * as metro from '../../metro.js';
 import {PITCH, clear} from '../../traffic.js';
 import {facing} from '../../voxel.js';
 import meadow from '../meadow/city.js';
-import {dome, over, pipe, vault} from './glass.js';
+import {dome, duct, over, pipe, vault, walkway} from './glass.js';
+import {walks} from './walks.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {glowing, tide} from './tide.js';
 import {rippling} from './water.js';
@@ -47,7 +48,6 @@ const plots = {
 // ---------- the tunnels ----------
 
 const IRON = [0x0a1a20, 0x16313a, 0x2b5058].map(rgb), GOLD = [0x6b4a24, 0xb5792c, 0xf0b04a, 0xffd884].map(rgb), COLD = [0x172c38, 0x4e7f92, 0x638f9f, 0xa6ccd4].map(rgb), FRAME = [0x13242f, 0x2f5868, 0x4d7b8b].map(rgb), RED = [0x5a1f2a, 0xc92f34, 0xff5442].map(rgb);
-const TRACKS = [0x1c1a1a, 0x7d6a4a, 0x5d4526, 0xf6e4b4].map(rgb);  // in the tube of the railway
 const grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 // What's behind whoever walks in a tunnel: its lit floor, the ribs and panes at the back, and a line of lamps under the roof.
 const hall = (every, rib, inks) => (s, t) => {
@@ -79,10 +79,10 @@ const wall = (kind, [u, v]) => { const m = Math.max(Math.abs(u), Math.abs(v)), h
 // Two blocks of one building: a tunnel high up from one to the other, and another half way if there's room. The one on the ground is laid with all the others.
 function link(s, {plot, base, floor}, {a, b, floors}) {
   const [p, q] = a[0] + a[1] < b[0] + b[1] ? [a, b] : [b, a], [from, to] = [p, q].map(c => plot(...c).map(v => v + 1.5)), way = [(to[0] - from[0]) / PITCH, (to[1] - from[1]) / PITCH];
-  const all = floors.length, warm = floors.includes('red') ? RED : COLD;
+  const all = floors.length;
   for (const k of all > 4 ? [all - 1, Math.floor(all / 2) - 1] : [all - 1]) if (k >= 0) {
     const [u, v] = [1.2, 5.8].map(d => [from[0] + way[0] * d, from[1] + way[1] * d]);
-    lay(s, u, v, base + floor * k + 7, {warm, lift: .1, r: .46});
+    s.things.push(...walkway(u, v, base + floor * k + 7));
   }
 }
 
@@ -169,12 +169,11 @@ const car = nose => facing([36, 11, 14], (u, v, z) => {
 }, false);
 const cars = [car(-1), car(1)], TRACK = 26, PIECE = 2, OFF = 2, SIDE = -2.5;  // how high the track is, how long a piece of its tube, and how far to the front and to the side of its usual place it is, in tiles: over the outermost avenue, with the lift at the end of a straight one
 function rails(s, n) {
-  const y = PITCH * n + OFF + .5, {W, to} = s.city, [back, front] = once('metro', () => [hall(1, .1, TRACKS), over(1, .12)].map(paint => pipe([0, 0, 0], [PIECE, 0, 0], .62, paint))), [i] = metro.station(n);
+  const y = PITCH * n + OFF + .5, {W, to} = s.city, [bare, ringed] = once('metro', () => [false, true].map(ring => pipe([0, 0, 0], [PIECE, 0, 0], .62, duct(ring)))), [i] = metro.station(n);
   for (let x = Math.floor((W / 2 - to) / PIECE) * PIECE; x < W / 2 + to; x += PIECE) {
     const fade = clear(n, x + 1, y);
     if (fade < .03) continue;
-    s.things.push({...back, x, y, z: TRACK + 8, order: 9100, moves: true, fade}, {...front, x, y, z: TRACK + 8, order: 9250, moves: true, fade});
-    if (x % 6 === 0) Object.assign(s.put('atl-metro-pier', x, y - .5, {solid: false}), {order: 9000, moves: true, fade});
+    s.things.push({...x % 8 ? bare : ringed, x, y, z: TRACK + 8, order: 9250, moves: true, fade});
   }
   Object.assign(s.put('atl-metro-station', i * PITCH + .25 + SIDE, PITCH * n + OFF + 1, {solid: false}), {order: 9300});
   once('platform', () => vault(0, 4.1, .94)).forEach((side, k) => s.things.push({...side, x: i * PITCH + .25 + SIDE + 2.06, y: PITCH * n + OFF + 1.72, z: 30, order: k ? 9600 : 9301}));  // the platform is under glass too
@@ -245,6 +244,8 @@ function ground(s, plan) {
   }
   const last = [power, ...nodes].filter(o => Math.abs(o.x - lift.x) < .1 && o.y < rail - 3).reduce((p, q) => q.y > p.y ? q : p);
   from(last, [0, 1], lift.y - lift.r - last.y);
+  const towers = nodes.filter(o => !o.low && main.has(String(o.cell))).map(o => ({x: o.x, y: o.y, n: main.get(String(o.cell)).floors.length, style: o.kind, group: main.get(String(o.cell)).group}));
+  for (const w of walks(towers, nodes.filter(o => o === power), (p, q) => p.group === q.group)) s.things.push(...walkway(w.from, w.to, plan.base + plan.floor * w.k + 7));
 
   Object.assign(s.city, {ways, nodes});
 
