@@ -30,16 +30,18 @@ function world(towns) {
   const size = 9 + towns * 5, a = r() * 6, b = r() * 6, wave = t => size * (1 + .12 * Math.sin(2 * t + a) + .08 * Math.sin(3 * t + b));
   const line = even(Array.from({length: 720}, (_, k) => { const t = k / 720 * 2 * Math.PI; return [Math.cos(t) * wave(t), Math.sin(t) * wave(t)]; })), N = line.length, every = Math.floor(N / towns);
   const middles = Array.from({length: towns}, (_, k) => line[k * every].map(v => v * (1 + 7 / size))), streets = middles.flatMap(([x, y], k) => [0, 1].map(d => ({mid: [x, y], until: 6, awake: k % 2 === 0, points: Array.from({length: 100}, (_, n) => d ? [x, y + n * .16 - 8] : [x + n * .16 - 8, y])})));
+  const high = middles.map(() => 5 + r() * 60), pads = middles.map(([x, y], k) => ({level: high[k], spots: [[x + 2, y + 2, 2.7], ...streets.filter(s => s.mid[0] === x && s.mid[1] === y).flatMap(s => s.points.filter(p => far(p, s.mid) < s.until).map(p => [...p, 1.5]))]}));
   const from = Math.floor(every / 2) - 20, [bx, by] = line[from + 20], px = line.map(([x, y]) => [(x - y) * 16, (x + y) * 8]), reach = [0, 1].map(i => Math.max(...px.map(p => Math.abs(p[i]))) + 330);
   return [[-reach[0], -reach[1], reach[0], reach[1]], [0, 0], {
-    yards: middles.map(([x, y], k) => [x + 2, y + 2, 2.7, k % 2 === 0]), streets, levels: middles.map(([x, y]) => [x, y, 7, 5 + r() * 60]), river: Array.from({length: 300}, (_, k) => [k * .3 - 45, Math.sin(k * .1) * 2]),
+    yards: middles.map(([x, y], k) => [x + 2, y + 2, 2.7, k % 2 === 0]), streets, levels: middles.map(([x, y], k) => [x, y, 7, high[k]]), pads, river: Array.from({length: 300}, (_, k) => [k * .3 - 45, Math.sin(k * .1) * 2]),
     rail: {line, step: STEP, stops: middles.map((_, k) => ({x: line[k * every][0], y: line[k * every][1], at: k * every * STEP})), bores: [{x: bx, y: by, r: 1.6, from, to: from + 40}]}}];
 }
 const done = job => { let step; while (!(step = job.next()).done); return step.value; };
 for (let n = 0; n < 9; n++) {
-  const towns = 1 + n % 5, args = world(towns), land = done(survey(...args)), {W, H} = land, {yards, rail} = args[2], name = `map ${n} with ${towns} towns`;
+  const towns = 1 + n % 5, args = world(towns), land = done(survey(...args)), {W, H} = land, {yards, rail, pads} = args[2], name = `map ${n} with ${towns} towns`;
   for (const what of ['rise', 'pond', 'green', 'clear', 'wet', 'run']) if (!land[what].every(Number.isFinite)) say(`${name}: ${what} isn't a number everywhere`);
   for (const [x, y] of yards) if (land.field(land.pond, ...land.at(x, y)) > 0) say(`${name}: a house stands in the water`);
+  for (const {level, spots} of pads) for (const [x, y] of spots) if (Math.abs(land.high(x, y) - level) > .1) say(`${name}: a city isn't level`);
   for (const t of rail.stops) if (Math.abs(land.track(t.at) - land.high(t.x, t.y)) > 4) say(`${name}: a station is ${Math.round(land.track(t.at) - land.high(t.x, t.y))} above the ground`);
   land.run.forEach((z, k) => { if (Math.abs(z - land.run[(k + 1) % land.run.length]) > 2.5) say(`${name}: the railway is too steep`); });
   if (!land.spans.length && land.run.some((_, k) => !land.bored[k] && land.field(land.pond, ...land.over(k, 0)) > 0)) say(`${name}: the railway runs through water`);

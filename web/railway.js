@@ -20,23 +20,6 @@ function trip(points) {
   return way;
 }
 
-// An open line that bends like a rubber band around whatever is in the way: `round` is [x, y, how far to stay clear].
-export function band(points, round, rounds) {
-  const drift = points.map((_, k) => [Math.sin(k * .19) + Math.sin(k * .083 + 2), Math.cos(k * .15 + 1) + Math.sin(k * .061)]);
-  for (let n = 0; n < rounds; n++) {
-    const was = points.map(p => [...p]), loose = n < rounds * .75 ? .035 : 0;
-    for (let k = 1; k < points.length - 1; k++) {
-      const p = points[k];
-      for (const i of [0, 1]) p[i] += ((was[k - 1][i] + was[k + 1][i]) / 2 - p[i]) * .6 + drift[k][i] * loose;
-      for (const [x, y, r] of round) {
-        if ((p[0] - x) ** 2 + (p[1] - y) ** 2 > r * r * 1.001) continue;  // much quicker than how far it is
-        const d = Math.hypot(p[0] - x, p[1] - y), push = d < r ? (r - d) / (d || 1) * .7 : 0;
-        p[0] += (p[0] - x) * push, p[1] += (p[1] - y) * push;
-      }
-    }
-  }
-  return points;
-}
 // Which of these circles are near each square of the ground, so nobody has to go through them all. The ones of square k are in `who` from `first[k]`
 // up to `first[k + 1]`, in their order.
 const SQUARE = 6;
