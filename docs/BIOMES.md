@@ -266,6 +266,8 @@ biome's map.
 | `storm` | GLSL for what the weather does to the built-in sky, over the clouds and behind the horizon. See the archipelago's hurricane |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
+| `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
+| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. Without it they're in plain clothes |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |

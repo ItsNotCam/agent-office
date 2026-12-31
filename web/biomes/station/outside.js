@@ -1,5 +1,6 @@
 // The station as a train's passengers see it, built from flat faces: the wheels with their lit windows, their spokes and hubs, the cable, and the docks along it. The tops
 // of the decks are the only ground there is, see streets() below: past them you look down into the nebula.
+import {dice} from '../../dice.js';
 import {CREAM, CYAN, DARK, EMBER, GREY, LINE, LONG, ORANGE, PALE, STEEL, TAIL, WARM} from './cars.js';
 import {CABLE, HUBS, PAVING} from './land.js';
 import {ARM, DOCK, GARDEN, SPOKE, TALL} from './wheel.js';
@@ -103,6 +104,21 @@ export function platform({mesh}, {stop}, {land}) {
     for (const b of [-far, near]) for (const h of [1, 8, 15]) put(b + .8, b + 2.6, h, h + 3.6, WARM, .3);  // lamps on its posts
     put(-far - .6, far + .6, high + 1.1, high + 2.2, CREAM, .25), put(-near, -near + .5, low, high, DARK, -.4), put(near - .5, near, low, high, DARK, -.4), put(-2, 2, high + 3.4, high + 5.2, CYAN, -1);
   }
+}
+
+// Who waits there, in a suit: a white helmet with a dark visor, a pack with air on the back, and stripes in the colour of the suit. It's made like person() in cabland.js.
+const SUITS = [[236, 112, 52], [79, 166, 162], [226, 178, 84], [98, 132, 188]];
+export function people(seed) {
+  const suit = SUITS[floor(dice(`${seed} suit`) * SUITS.length)], pale = [240, 234, 222], dim = [204, 196, 188];
+  return (u, v, z) => {
+    const a = Math.abs(v), out = u * u / 12 + v * v / 16 + (z - 20.4) ** 2 / 17;
+    if (z >= 17) return out > 1 ? null : u > 1 && z > 18 && z < 23 && a < 3.2 ? z === 21 && v > .5 && v < 2.6 ? [150, 180, 226] : [36, 42, 74] : z === 17 ? STEEL : pale;
+    if (u < -2) return u > -4 && a < 3 && z > 8 && z < 17 ? z === 12 ? suit : STEEL : null;  // the pack
+    if (z < 2) return a > .4 && a < 3.6 && u < 3.4 ? GREY : null;
+    if (z < 9) return a > (z > 7 ? -1 : .4) && a < 3.6 && u < 2 ? z === 5 ? suit : z < 5 ? dim : pale : null;
+    if (a > 3.6) return a < 6 && Math.abs(u) < 1.6 && z > 7 && z < 17 ? z < 10 ? GREY : z === 14 ? suit : dim : null;
+    return Math.abs(u) > 2.4 ? null : u > 1.6 && z > 11 && z < 14 && a < 2 ? DARK : z === 9 || z === 15 ? suit : pale;
+  };
 }
 
 // ---------- the tops of the decks ----------

@@ -166,6 +166,7 @@ function ground(s, plan) {
     }
     for (const a of [.25, .75, 1.25, 1.75]) { const x = cos(a * PI) * (road - .62), y = sin(a * PI) * (road - .62); if (room(x, y, 2.2)) put('stn-lamp', x, y); }
   }
+  s.wheels = [{x: cx, y: cy, r: wheel.rings.at(-1).out}];  // lightning keeps away from it, see air.js
   s.backdrop = floorOf(s, wheel, [cx, cy], `${biome} ${n} ${dc} ${s.bounds} ${wheel.plots}`);
   s.land = () => [];
 

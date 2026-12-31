@@ -52,6 +52,8 @@
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
 //            (.5 unless said; further, to leave the inside of a tube dry). It can say how fast the wind `blow`s it, in tiles a second, and how much it's
 //            to `slant`, and it can be a list of several of these
+//   holes    true: there's only ground where `streets` paints any, and past that you look down into the sky
+//   people   who waits at a station, in place of person() in cabland.js: (seed) => (u, v, z) => [r, g, b], or null where there's nothing
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
 //   bore     null: tunnels are lined with brick. Or GLSL that sets `c` for the lining: at hand are `s` (how far in and how far round, in sixteenths of a
 //            tile), `v_uv` (the same in tiles), `v_data.y` (how high up it is), `v_at`, `open` (1 at the mouth, 0 deep inside) and noise3(). The lamps
