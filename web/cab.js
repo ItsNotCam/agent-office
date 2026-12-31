@@ -207,8 +207,8 @@ function chase(s, dt, {n, d}) {
   for (let k = tail - .6; k < d + 3.5; k += .5) track.push(on.at(k)), dug ||= on.inside(k) > 0;
   on.low = on.low === undefined ? +dug : on.low + (dug - on.low) * Math.min(1, dt * 2.6);
   const free = 1 - on.low * on.low * (3 - 2 * on.low), to = [mid.x, mid.y, mid.z + up + .35], from = [last.x - to[0], last.y - to[1], last.z + up + .62 - to[2] + ((hung ? UNDER : OVER) - .62) * free];
-  // Dragging goes round the middle of the train.
-  const flat = Math.hypot(from[0], from[1]), far = Math.hypot(...from), a = Math.atan2(from[1], from[0]) + (on.yaw + (hung ? ASIDE : 0)) * free, b = Math.max(-.05, Math.min(1.35, Math.atan2(from[2], flat) - on.nod * free)), way = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+  // Dragging goes round the middle of the train. In a tunnel the eyes may look up as steeply as it climbs, or they'd be above its roof.
+  const flat = Math.hypot(from[0], from[1]), far = Math.hypot(...from), a = Math.atan2(from[1], from[0]) + (on.yaw + (hung ? ASIDE : 0)) * free, b = Math.max(-.05 - 1.3 * (1 - free), Math.min(1.35, Math.atan2(from[2], flat) - on.nod * free)), way = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
   const reach = room(s, dt, to, way, far, free < .5), eye = to.map((v, k) => v + way[k] * reach);
   // Trees keep off the line, so away from it you look over them.
   const off = Math.min(1, Math.max(0, Math.min(...track.map(p => Math.hypot(p.x - eye[0], p.y - eye[1]))) - 1.2) / 1.2);
