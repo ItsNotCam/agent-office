@@ -91,8 +91,7 @@ def drained(px, dish):
     im.alpha_composite(d, (left, foot - d.height))
     out = np.asarray(im).copy()
     ring = np.hypot((x - (left + d.width * .62)) / (24 * k), (y - foot) / (8 * k))  # where it stands in it
-    out[(ring < 1) & (y > foot - 2 * k), :3] = rgb("#4b9124")
-    out[(np.abs(ring - 1) < .12) & (y > foot - 3 * k), :3] = rgb("#84cd33")
+    out[(ring < 1) & (y > foot - 2 * k), :3] = rgb("#3f6a24")  # dull, or it would glow as a ring at night
     return out
 
 
