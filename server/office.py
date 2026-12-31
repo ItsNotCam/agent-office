@@ -45,7 +45,7 @@ DATA = os.environ.get("OFFICE_DATA") or os.path.join(HOME, ".local/share/agent-o
 PORT = int(os.environ.get("OFFICE_PORT") or 8770)
 WEB = os.path.join(APP, "web")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".wasm": "application/wasm", ".ttf": "font/ttf"}
-FILES = re.compile(r"/(?:(?:biomes/[a-z0-9-]+/)?[a-z0-9-]+\.(?:css|js|wasm)|img/[a-z0-9-]+\.(?:webp|ttf))")
+FILES = re.compile(r"/(?:(?:biomes/[a-z0-9-]+/)?[a-z0-9-]+\.(?:css|js|wasm)|biomes/[a-z0-9-]+/sprites\.webp|img/[a-z0-9-]+\.(?:webp|ttf))")
 POLL = 1.0
 NO_STEPS, NO_TICK, MOST = 5, 20, 3  # tool calls before a reminder, and reminders per agent
 BEHIND, STALE = 10, 90_000  # a main chat's task list: tool calls, or ms, without a change before a reminder
@@ -479,16 +479,30 @@ def biome_files():
     return [f"/biomes/{key}/{f}" for key in sorted(os.listdir(home)) if os.path.isdir(os.path.join(home, key)) for f in sorted(os.listdir(os.path.join(home, key))) if f.endswith(".js")]
 
 
+def biome_pictures(files):
+    """Where the picture with each biome's own sprites is, by its key, as pixel/build.py wrote it into the biome's sprites.js."""
+    found = {}
+    for f in files:
+        if f.endswith("/sprites.js"):
+            with open(WEB + f, encoding="utf-8") as g:
+                src = re.search(r"/biomes/([a-z0-9-]+)/sprites\.webp\?v=\w+", g.read())
+            if src:
+                found[src[1]] = src[0]
+    return found
+
+
 def read_page(files=None):
-    """The page, which asks for the files of every biome at once. So a new one needs no lines of its own there."""
+    """The page, which asks for the files of every biome at once, but only for the picture of the one that was picked, see early.js. So a new one needs no lines of its own there."""
+    files = files or biome_files()
+    asks = [f"<script src=\"/early.js\" data-sprites='{json.dumps(biome_pictures(files))}'></script>", *(f'<link rel="modulepreload" href="{f}">' for f in files)]
     with open(PAGE, encoding="utf-8") as f:
-        return f.read().replace("<!-- biomes -->", "\n".join(f'<link rel="modulepreload" href="{f}">' for f in files or biome_files()))
+        return f.read().replace("<!-- biomes -->", "\n".join(asks))
 
 
 def static(path):
     """A page's file as {"": (bytes, ETag)}, with "gzip" too where that makes it smaller. Read again only after it changed."""
     st, files = os.stat(path), biome_files() if path == PAGE else None
-    stamp = st.st_mtime_ns, st.st_size, files
+    stamp = st.st_mtime_ns, st.st_size, files and [(f, os.stat(WEB + f).st_mtime_ns) for f in files]
     kept = STATIC.get(path)
     if not kept or kept[0] != stamp:
         if files:

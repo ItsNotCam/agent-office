@@ -9,11 +9,10 @@ import {kindsOf} from '/kinds.js';
 import {railway, timetable} from '/railway.js';
 import {rng} from '/ground.js';
 import {build} from '/map.js';
-import {sheet} from '/scene.js';
+import {change, sheet} from '/sheet.js';
 const BIOME = 'meadow', KEPT = BIOME === 'meadow' ? 'map' : `map ${BIOME}`, settled = list => settle(list, BIOME), named = list => JSON.stringify([...BIOME === 'meadow' ? [] : [BIOME], ...list.map(c => [c.key, c.k, ...kindsOf(list, BIOME).has(c.key) ? [kindsOf(list, BIOME).get(c.key)] : []])]);
-localStorage.setItem('biome', BIOME);
+await change(BIOME);
 const bad = new Set(), say = m => bad.add(m), r = rng('test'), STATES = ['working', 'idle', 'needs', 'dormant', 'failed', 'thinking'];
-if (!sheet.complete) await new Promise(done => sheet.onload = done);
 const repos = (n, name) => Array.from({length: n}, (_, i) => { const k = 1 + Math.floor(r() ** 3 * 12); return {key: `/src/${name}-${i}`, k, states: Array.from({length: k}, () => STATES[Math.floor(r() * 6)]), run: {busy: Math.floor(r() * 9), failed: +(r() < .2)}}; });
 // Has a map shown until it's painted, which a worker does while the page's clock runs on much too fast.
 const painted = async (canvas, list, name) => {
@@ -349,13 +348,15 @@ try {
   await painted(canvas, list, 'the meadow');
   const was = localStorage.getItem('map');
   pick('archipelago');
+  for (let n = 0; n < 200 && !heard.length; n++) await fetch('/wait'), await new Promise(go => setTimeout(go, 20));
   if (heard.join() !== 'archipelago') say('nobody hears of it');
   if (build(canvas, list, () => {}).site.biome !== 'archipelago') say('the old land stays');
   for (let n = 0; !build(canvas, list, () => {}).backdrop.reach; n++) { if (n > 1000) throw new Error('the islands never come'); await fetch('/wait'), await new Promise(go => setTimeout(go, 60)); }
   if (localStorage.getItem('map') !== was || !localStorage.getItem('map archipelago')) say('the places of the cities are mixed up');
   pick('meadow');
+  for (let n = 0; n < 200 && heard.length < 2; n++) await fetch('/wait'), await new Promise(go => setTimeout(go, 20));
   if (build(canvas, list, () => {}).site.biome !== 'meadow') say('there is no way back');
-  localStorage.setItem('biome', 'the moon');
+  await change('the moon');
   if (build(canvas, list, () => {}).site.biome !== 'meadow') say('land that nobody knows');
 } catch (e) { say(e.stack); }
 """
@@ -363,8 +364,8 @@ try {
 # A made-up land through the hooks of the map's parts, painted by the page itself, as a worker has its own copy of the biomes.
 HOOKS = r"""
 delete globalThis.Worker;
-const {BIOMES, biome} = await import('/biomes.js'), {build} = await import('/map.js'), {sheet} = await import('/scene.js'), {TYPES, run} = await import('/trains.js'), {CAR, facing} = await import('/voxel.js');
-await sheet.decode();
+const {BIOMES, biome} = await import('/biomes.js'), {build} = await import('/map.js'), {ready} = await import('/sheet.js'), {TYPES, run} = await import('/trains.js'), {CAR, facing} = await import('/voxel.js');
+await ready;
 const bad = new Set(), say = m => bad.add(m), {towns, land, paint, map} = biome('meadow'), called = new Set();
 // Whether this hook is asked, and what it then does.
 const seen = (name, does) => (...all) => (called.add(name), does(...all));
@@ -443,10 +444,10 @@ document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).jo
 """
 
 ALONE = """
-import {sheet} from '/scene.js';
+import {ready} from '/sheet.js';
 delete globalThis.Worker;
 const {build} = await import('/map.js'), canvas = document.createElement('canvas'), list = [{key: '/src/alone', k: 3, states: ['idle', 'working', 'needs'], run: {busy: 0, failed: 0}}];
-await sheet.decode();
+await ready;
 const good = await new Promise(done => { const again = () => { if (build(canvas, list, again).backdrop.reach) done(true); }; setTimeout(() => done(false), 20000), again(); });
 document.body.textContent = `RESULT ${+!good} wrong|${good ? '' : 'without a worker the map never comes'}|END`;
 """

@@ -11,6 +11,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
                  map.js        what stands and moves on the map
                  train.js      how it looks from a train
                  city.js       the city you zoom into: its buildings, its plan, what joins them, and all that's round them
+                 sprites.js, sprites.webp      its own sprites and where each is, both written by pixel/build.py
                  looks.js      facts about its sprites: their shape in 3D, their lights, where snow lies
                  air.js        its light and its weather
                  plane.js      the plane that flies over it, and that you can ride in
@@ -21,10 +22,9 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 1. **Decide what it's about, and its colours, before drawing anything.** Write the table of roles below for it, with numbers.
 2. **Make `web/biomes/<key>/index.js`** with `{key, name, picture, ink}` and nothing else, and add it to `ALL` in `web/biomes.js`. That's a whole biome already: every
    part and every field you leave out is the meadow's. Give a file per part when you change that part, and say only what differs. There's nothing to copy from the meadow.
-3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`, as the last one. Build
-   with `python3 -B pixel/build.py`. Every biome has a block of the sheet of its own, so nobody else's sprites move. What all share and your block
-   have to stay below 8192 rows together, which is as much as many graphics cards take: `BLOCKS` in `web/atlas.js` says how many each has. Large pictures that the
-   train view has shapes for can go below all blocks, see `SOLID` in `pixel/build.py`.
+3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`. Build with
+   `python3 -B pixel/build.py`, which writes `sprites.js` and `sprites.webp` into the biome's folder and touches no other biome's files. Import the first in `index.js`, before
+   everything else, and give it as `sprites`. See *Sprites*.
 4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
 5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
@@ -57,9 +57,25 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
   `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
-  `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
+  `sheet.js`, `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
 - A function that's `null` means: do what the meadow does.
+
+## Sprites
+
+What all biomes share is one picture, `web/img/atlas.webp`, with its places in `web/atlas.js`. What a biome has of its own is another, in its own folder, and the page only loads that of the
+biome on show. On the page the two are one canvas, `sheet` in `sheet.js`, with the biome's own right below what all share. `WHERE[name]` says where a sprite is on it:
+`[x, y, wide, tall, foot x, foot y, tiles x, tiles y]`.
+
+- `index.js` has `import sprites from './sprites.js'` as its **first** import. That puts the biome's own into `WHERE`, so the files after it may look there while they load.
+- Every name is there once, over all biomes: begin yours with something of your own, such as `ws-`. The build stops at a name that's taken.
+- `WHERE` has the sprites of all biomes, and the sheet only those that all share and those of the biome on show. `here(name)` in `sheet.js` tells which. So never use another biome's.
+- **At most 8192 rows for the train view**: what all share and a biome's own are one picture on the graphics card, and many take none higher. The build says how many you have and stops
+  when it's too many. What all share takes about 3600, and the six with sprites of their own 500 to 1500 each. Large pictures that the train view builds as shapes don't count:
+  name them in `SOLID` in `pixel/build.py`, and they go below the rest.
+- `sheet.js` changes the biome: `change(key)` waits for the picture, and only then is anything different on the page. If it doesn't load, the old biome stays and the page says so. Whatever
+  keeps a **copy of the sheet**, or of a part of it by its place, has to drop it in `renewed(…)`. `tests/test_sheet.py` goes from each biome to every other and finds those that don't.
+- Several can draw at the same time, each in their own biome: the build only writes the files of a biome whose sprites have changed. After a merge, build once more.
 
 ## Several kinds of city in one land
 

@@ -82,14 +82,14 @@ import {biome} from '/biomes.js';
 import * as city from '/city.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
-import {ready} from '/scene.js';
+import {change} from '/sheet.js';
 const bad = new Set(), say = what => bad.add(what), FROM = {3: 0, 5: 0, 8: 6, 11: 6, 12: 11, 17: 13, 19: 3, 22: 21, 23: 21, 24: 21, 25: 21, 26: 21};
 const chat = k => ({id: `c${k}`, title: `${k}`, state: 'working', from: k in FROM ? {id: `c${FROM[k]}`, title: ''} : null, agents: [{id: `c${k}`, state: 'working', steps: [], name: ''}]});
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // How near a way comes to the walls of a building, as the largest of both distances from its middle: 1.5 is a tower's wall.
 const gap = ([p, q], {x, y}) => { let least = 99; for (let t = 0; t <= 1; t += .02) least = Math.min(least, Math.max(Math.abs(p[0] + (q[0] - p[0]) * t - x), Math.abs(p[1] + (q[1] - p[1]) * t - y))); return least; };
 try {
-  await ready;
+  await change('atlantis');
   for (const [n, town] of [[1, '/a'], [2, '/a'], [4, null], [7, '/a'], [13, '/a'], [20, null], [28, '/a'], [40, null]]) {
     const chats = [...Array(n).keys()].map(chat), fams = families(chats), {n: size, dc, at, tie, look} = spread(fams, n % 2 === 0, town, 'atlantis');
     const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents)}))), of = id => blocks.find(b => b.id === id);

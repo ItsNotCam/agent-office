@@ -49,10 +49,10 @@ CITY = """
 import {build} from '/city.js';
 import {families} from '/families.js';
 import {spread} from '/plots.js';
-import {ready} from '/scene.js';
+import {change} from '/sheet.js';
 import {PITCH} from '/traffic.js';
 import {HIGH, WIDE} from '/biomes/moon/dome.js';
-await ready;
+await change('moon');
 const bad = new Set(), say = m => bad.add(m), chats = [...Array(40).keys()].map(k => ({id: `c${k}`, title: `${k}`, state: 'working', from: null, agents: []}));
 try {
   for (const count of [0, 1, 2, 5, 12, 40]) for (const high of [1, 7]) {

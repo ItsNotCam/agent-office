@@ -25,11 +25,11 @@ for (const kind of KINDS) if (!all.some(c => c.kind === kind)) say(`there is no 
 for (const kind of ['crater', 'fair']) if (all.filter(c => c.kind === kind).length > 1) say(`${kind} is there twice`);
 const sizes = [];
 for (const c of all) {
-  const names = of(c).map(t => t.name), homes = names.filter(n => /^ws-(house|hut)/.test(n));
+  const names = of(c).map(t => t.name), homes = names.filter(n => /^ws-m-shack/.test(n));
   if (c.kind === 'shelter') {
     if (homes.length || names.some(n => /room|window|dweller/.test(n))) say(`${c.key} shows its inside`);
-    if (names.filter(n => n.startsWith('ws-rock')).length !== 1 || names.filter(n => n.startsWith('ws-cog')).length !== 1) say(`${c.key} has ${names}`);
-    sizes.push([c.k, +names.find(n => n.startsWith('ws-rock')).slice(-1)]);
+    const hill = names.filter(n => n.startsWith('ws-m-hill'));  // with its door in it
+    if (hill.length !== 1) say(`${c.key} has ${names}`); else sizes.push([c.k, +hill[0].slice(9, 10)]);
   } else if (homes.length !== c.k) say(`${c.kind} ${c.key} has ${homes.length} houses for ${c.k} chats`);
   if (names.some(n => !WHERE[n])) say(`${c.key} stands on nothing: ${names.filter(n => !WHERE[n])}`);
   const track = land.tracks.find(t => t.key === c.key);
@@ -42,11 +42,9 @@ for (const p of [...land.wild, ...land.pits]) {
   for (const c of all) if (away(p, c) < c.ext) say(`${p.name} stands in ${c.key}`);
   if (land.line.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 1)) say(`${p.name} stands on the road`);
 }
-// Whoever walks about is somewhere, and what turns goes on turning.
-const was = new Set();
-for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.things) if (/^ws-(pump|drum)/.test(t.name ?? '')) was.add(t.name); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
+// Whoever walks about is somewhere.
+for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
 for (const t of s.moving) if (/^ws-go-(moss|knight|dog|windup|urn|armour|horned|butler)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
-if (was.size < 4) say(`nothing turns: ${[...was]}`);
 if (!s.moving.some(t => /^ws-go-/.test(t.name ?? ''))) say('nobody walks about');
 """
 

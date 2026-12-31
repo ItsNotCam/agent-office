@@ -1,4 +1,4 @@
-"""Draws the tileset into the page: python3 pixel/build.py [a bigger copy to look at.png]"""
+"""Draws the tileset into the page: python3 pixel/build.py [a bigger copy of what all share, to look at.png]"""
 import hashlib
 import importlib
 import io
@@ -28,51 +28,77 @@ import isles  # noqa: E402, F401, and the palms of the archipelago
 from engine import pack  # noqa: E402
 from tiles import ALL  # noqa: E402
 
-# The files with what each biome has of its own, by its key, in the order they came. A new one goes last. Each gets a block of the sheet below those before
-# it, so nothing that was there moves when a biome is added or changed, and the train view only takes its own biome's block to the graphics card.
+# The files with what each biome has of its own, by its key. They become a picture and a list of places in the biome's own folder, web/biomes/<key>/, so what one biome changes
+# touches no other's files, and the page only loads those of the biome on show.
 BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled", "wastemap", "vault")}
-# The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all blocks: a block and
-# what's shared are one picture for the graphics card, and many take none higher than 8192.
+# The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all else in their biome's picture: what all share and what the
+# train view shows of a biome are one picture for the graphics card, and many take none higher than MOST.
 SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|m-)|wv-")
-# What wastemap.py has taken the place of. A sheet can't be higher than 16383, so these aren't in it any more.
-GONE = re.compile("ws-(rock|ball|arches|seats|green|bowl|peak|pool)")
-groups, solid = [list(ALL)], []
-for names in BIOMES.values():
-    had = len(ALL)
-    for name in names:
-        importlib.import_module(name)
-    groups.append([s for s in ALL[had:] if not SOLID.match(s.name)])
-    solid += [s for s in ALL[had:] if SOLID.match(s.name) and not GONE.match(s.name)]
-groups.append(solid)
-
+# What wastemap.py has taken the place of, which nothing shows any more.
+GONE = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak)")
+MOST, WIDE = 8192, 1024
 WEB = os.path.join(os.path.dirname(HERE), "web")
-sheet, where, tops = pack(groups, 1024)
-blocks = {key: [top, end - top] for key, top, end in zip(BIOMES, tops[1:], tops[2:])}
-out = io.BytesIO()
-sheet.save(out, "WEBP", lossless=True, exact=True, method=6)
-with open(WEB + "/img/atlas.webp", "wb") as f:
-    f.write(out.getvalue())
+names = {s.name for s in ALL}
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def picture(im, path):
+    """Saves it, unless the file already shows the same, and says which version it is. Another version of Pillow would else make another file of the same picture."""
+    if not (os.path.exists(path) and (had := Image.open(path).convert("RGBA")).size == im.size and had.tobytes() == im.tobytes()):
+        im.save(path, "WEBP", lossless=True, exact=True, method=6)
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:10]
+
+
+def lines(where):
+    return json.dumps(where, separators=(",", ":"))
+
+
+sheet, where, (*_, high) = pack([ALL], WIDE, 1)
+version = picture(sheet, WEB + "/img/atlas.webp")
 with open(os.path.join(os.path.dirname(HERE), "cast/cast.json"), encoding="utf-8") as f:
     cast = [m["art"] for m in json.load(f)]
-version = hashlib.sha256(out.getvalue()).hexdigest()[:10]
-with open(WEB + "/atlas.js", "w", encoding="utf-8") as f:
-    f.write("// Made by pixel/build.py. Where each sprite is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].\n"
-            "// Every biome's own are in a block of the sheet, [top, how high], below what all of them share.\n")
-    f.write(f"export const SHEET = '/img/atlas.webp?v={version}', SIZE = {json.dumps(sheet.size)};\n")
-    f.write(f"export const BLOCKS = {json.dumps(blocks)};\n")
-    f.write(f"export const CAST = {json.dumps(cast)};\nexport const WHERE = {json.dumps(where, separators=(',', ':'))};\n")
+write(WEB + "/atlas.js", f"""// Made by pixel/build.py. Where each sprite that all biomes share is in img/atlas.webp: [x, y, wide, tall, foot x, foot y, tiles x, tiles y].
+// Every biome adds its own to WHERE, as they lie right below these on the sheet while it's on show, see sheet.js.
+export const SHEET = '/img/atlas.webp?v={version}', SIZE = {json.dumps(sheet.size)};
+export const CAST = {json.dumps(cast)};
+export const WHERE = {lines(where)};
+""")
 with open(WEB + "/index.html", encoding="utf-8") as f:
     page = f.read()  # which asks for the sheet early, by the same address
-with open(WEB + "/index.html", "w", encoding="utf-8") as f:
-    f.write(re.sub(r"/img/atlas\.webp\?v=\w+", f"/img/atlas.webp?v={version}", page))
+write(WEB + "/index.html", re.sub(r"/img/atlas\.webp\?v=\w+", f"/img/atlas.webp?v={version}", page))
+print(f"what all share: {len(ALL)} sprites, {high} rows, {os.path.getsize(WEB + '/img/atlas.webp') // 1024} KB")
+
+for key, files in BIOMES.items():
+    had = len(ALL)
+    for name in files:
+        importlib.import_module(name)
+    mine = [s for s in ALL[had:] if not GONE.match(s.name)]
+    if twice := sorted(names & {s.name for s in mine}):
+        sys.exit(f"{key} has sprites that are called like others: {', '.join(twice)}")  # one would take the other's place
+    names |= {s.name for s in mine}
+    own, where_own, (_, low, _) = pack([[s for s in mine if not SOLID.match(s.name)], [s for s in mine if SOLID.match(s.name)]], WIDE)
+    if high + low > MOST:
+        sys.exit(f"{key} has {low} rows of sprites for the train view, and with the {high} that all share that's more than the {MOST} many graphics cards take. "
+                 "Draw fewer or smaller ones, or have the train view build the large ones as shapes and name those in SOLID.")
+    home = f"/biomes/{key}/sprites"
+    version = picture(own, f"{WEB}{home}.webp")
+    write(f"{WEB}{home}.js", f"""// Made by pixel/build.py. Where each of this biome's own sprites is in sprites.webp, as in atlas.js. The train view needs only the upper `high` rows.
+import {{own}} from '../../own.js';
+
+export default own('{home}.webp?v={version}', {low}, {lines(where_own)});
+""")
+    print(f"{key}: {len(mine)} sprites, {low} rows and {own.height - low} more that the train view needs none of, {os.path.getsize(f'{WEB}{home}.webp') // 1024} KB")
 x, y, w, h = where["icon"][:4]
 sheet.crop((x, y, x + w, y + h)).save(WEB + "/img/icon.webp", "WEBP", lossless=True)
 button.sheet().save(WEB + "/img/back.webp", "WEBP", lossless=True)
 ring.mask().save(WEB + "/img/ring.webp", "WEBP", lossless=True)
 letters.write(WEB + "/img")
 icons.strip().save(WEB + "/img/stats.webp", "WEBP", lossless=True)
-colours = len(sheet.getcolors(1 << 24))
-print(f"{len(ALL)} sprites, {sheet.width}x{sheet.height}, {colours - 1} colours, {os.path.getsize(WEB + '/img/atlas.webp') // 1024} KB")
 if len(sys.argv) > 1:  # a bigger copy to look at
     big = Image.new("RGBA", sheet.size, "#4a4658")
     big.alpha_composite(sheet)
