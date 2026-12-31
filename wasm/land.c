@@ -5,6 +5,8 @@ typedef double f64; typedef float f32; typedef int i32; typedef unsigned u32; ty
 #define FLOOR(v) ((i32)__builtin_floor(v))
 #define ROUND(v) __builtin_floor((v) + .5)
 extern f64 js_exp(f64) __attribute__((import_module("env"), import_name("exp")));
+extern f64 js_sin(f64) __attribute__((import_module("env"), import_name("sin")));
+extern f64 js_atan2(f64, f64) __attribute__((import_module("env"), import_name("atan2")));
 static inline f64 max(f64 a, f64 b) { return a > b ? a : b; }
 static inline f64 min(f64 a, f64 b) { return a < b ? a : b; }
 static inline f64 ease(f64 t) { f64 v = max(0, min(1, t)); return v * v * (3 - 2 * v); }
@@ -131,20 +133,80 @@ API(lie) void lie(i32 from, i32 to, f32 *X, f32 *Y, f32 *clear, f32 *wet, f64 *l
   }
 }
 
+// ---------- how the sea lies, see web/isles.js ----------
+
+typedef struct { f64 x, y, r, c, s, along, turn, gap, high, atoll; } Isle;
+#define PI 3.141592653589793
+static inline f64 off(const Isle *q, f64 x, f64 y, f64 rough) {
+  f64 a = x - q->x, b = y - q->y, u = (a * q->c + b * q->s) / q->along, v = (b * q->c - a * q->s) * q->along, d = __builtin_sqrt(u * u + v * v);
+  if (!q->atoll) return d - q->r + (rough - .5) * q->r * .9;
+  f64 t = js_atan2(v, u), way = t - q->gap, open = (way > PI ? way - 2 * PI : way < -PI ? way + 2 * PI : way) * 2.6;
+  f64 ring = .62 + .3 * js_sin(t * 2 + q->turn) + .24 * js_sin(t * 3 + q->turn * 2) - 2.4 * js_exp(-(open * open));
+  f64 out = __builtin_fabs(d - q->r) - ring + (rough - .5) * .5;
+  return d < q->r ? min(out, .72) : out;
+}
+// `track` has its points two by two, and `small` is so many numbers.
+API(sea) void sea(i32 from, i32 to, f32 *X, f32 *Y, f32 *clear, f64 *levels, i32 many, f64 *track, i32 points, Isle *all, i32 small, f32 *coast, f32 *inlet, f32 *shelf, f32 *tone, f32 *bump, f32 *rise, f32 *pond, f32 *green) {
+  for (i32 k = from; k < to; k++) {
+    f64 x = X[k], y = Y[k], rough = hills(inlet, 2.2, x, y), core = clear[k], sum = 0, weight = 0, home = 99, near = 1e9, next = 1e9;
+    for (i32 n = 0; n < many; n += 4) {
+      f64 u = x - levels[n], v = y - levels[n + 1], r = levels[n + 2], d = __builtin_sqrt(u * u + v * v), o = d - r, m = max(.35, o), e = 1 / (m * m * m);
+      core = min(core, d - (r - 3) * .8), sum += levels[n + 3] * e, weight += e, home = min(home, o);
+      if (o < near) next = near, near = o; else if (o < next) next = o;
+    }
+    if (home < 3.5) {
+      v128_t best = wasm_f64x2_splat(1e9), px = wasm_f64x2_splat(x), py = wasm_f64x2_splat(y);
+      for (i32 n = 0; n < points * 2; n += 4) {
+        v128_t a = wasm_v128_load(track + n), b = wasm_v128_load(track + n + 2), u = wasm_f64x2_sub(wasm_i64x2_shuffle(a, b, 0, 2), px), v = wasm_f64x2_sub(wasm_i64x2_shuffle(a, b, 1, 3), py);
+        best = wasm_f64x2_pmin(best, wasm_f64x2_add(wasm_f64x2_mul(u, u), wasm_f64x2_mul(v, v)));
+      }
+      core = min(core, __builtin_sqrt(min(wasm_f64x2_extract_lane(best, 0), wasm_f64x2_extract_lane(best, 1))) - .9 + max(0, home) * .7);
+    }
+    f64 deep = max(core - 1.4 - max(0, hills(coast, 5.5, x, y) - .3) * 5.2 - rough * .7, min(2.1 + rough - (next - near) / 2, (f64)clear[k] - .8)), up = sum / weight, room = clear[k];
+    for (const Isle *q = all, *end = (const Isle *)((f64 *)all + small); q < end; q++) {
+      if (!(__builtin_fabs(q->x - x) < q->r * 1.5 + 9 && __builtin_fabs(q->y - y) < q->r * 1.5 + 9)) continue;
+      f64 d = off(q, x, y, rough);
+      if (d < deep) deep = d, room = 99, up = q->high;
+    }
+    f64 inland = -deep;
+    pond[k] = deep > 0 ? deep * (.75 + hills(shelf, 11, x, y) * 1.25) : deep;
+    rise[k] = inland > 0 ? min(1, inland / .8) * 2.4 + up * ease((inland - .5) / 1.9) + (hills(bump, 4, x, y) - .35) * 20 * ease((min(inland, room) - 1.4) / 2.6) : 0;
+    green[k] = hills(tone, 6, x, y) * 4.4 - .2 - ease((inland - 1) / 4) * .9;
+  }
+}
+
 // ---------- the picture ----------
 #define BANK 8  // as in web/ground.js
 
+// Which ink a spot of the archipelago has, as `pick` in web/isles.js.
+#define PATCH(x, y) (f64)p[((y) & 255) << 8 | ((x) & 255)]
+static inline i32 pick(const f32 *p, f64 deep, f64 tint, i32 i, i32 v, f64 b) {
+  enum { SURF = 7, CORAL = 9, DUNE = 11, LEAF = 14 };
+  f64 slow = PATCH(i >> 1, v), quick = PATCH(i * 2 + 90, v * 4 + 40);
+  if (deep > 0) {
+    if (deep < .1 + slow * .1) return SURF + (b > .7);
+    if (__builtin_fabs(deep - .42 - slow * .3) < .05 && quick > .42) return SURF + 1;
+    if (deep > .7 && deep < 3 && PATCH(i * 3 + 30, v * 6 + 70) > .8 - .12 * b && slow > .45) return CORAL + (b > .5);
+    f64 tone = deep < 1.2 ? deep * 1.7 : deep < 3 ? 2.04 + (deep - 1.2) * .75 : 3.4 + (deep - 3) * .36;
+    if (deep > 2.4 && (i * 7 + v * 131 + (v * v * 17 >> 3)) % 211 < 4 && quick > .5) return (i32)max(2, min(5, __builtin_floor(tone) - 1));
+    return (i32)max(0, min(6, __builtin_floor(tone + (slow - .5) * .9 + (b - .5) * .8 + .25)));
+  }
+  f64 strand = .75 + slow * .85;
+  if (deep > -.2 - b * .08) return DUNE;
+  if (deep > -strand - (b - .5) * .3) return DUNE + 1 + (b + (quick - .5) * .7 > .62);
+  return LEAF + (i32)max(0, min(4, __builtin_floor(tint + (b - .5) * .8 + (deep > -strand - .5 ? 1.1 : .3))));
+}
 
 static inline u32 part(f64 dark, f64 v, f64 f) { return (u32)__builtin_nearbyint(dark + (v - dark) * f); }
-typedef struct { i32 w, h, cols, rows; f32 *maps[6], *columns; u8 *crops, *shadow, *kind; u32 *dots; i32 *from; f64 *parts; u32 *whole; f64 stage[3], bayer[16]; } Wild;
+typedef struct { i32 w, h, cols, rows; f32 *maps[6], *columns; u8 *crops, *shadow, *kind; u32 *dots; i32 *from; f64 *parts; u32 *whole; const f32 *patches; f64 stage[3], bayer[16]; } Wild;  // `patches` only for the archipelago
 API(wild) void wild(const Wild *l, i32 from, i32 to) {
-  i32 w = l->w, h = l->h, rows = l->rows; f32 *C[6]; for (i32 m = 0; m < 6; m++) C[m] = l->columns + m * rows;
+  i32 w = l->w, h = l->h, rows = l->rows; const f32 *isles = l->patches; f64 sunk = isles ? 0 : BANK; f32 *C[6]; for (i32 m = 0; m < 6; m++) C[m] = l->columns + m * rows;
   f32 *up = C[0], *ea = C[1], *so = C[2], *br = C[3], *po = C[4], *gr = C[5]; f64 S0 = l->stage[0], S1 = l->stage[1], S2 = l->stage[2];
   for (i32 i = from; i < to; i++) {
     i32 left = i >> 2; f64 p = (i & 3) / 4.;
     for (i32 m = 0; m < 6; m++) { const f32 *f = l->maps[m] + left; f32 *out = C[m]; for (i32 j = 0; j < rows; j++, f += l->cols) out[j] = f[0] * (1 - p) + f[1] * p; }
     for (i32 j = 0, last = -1, pool = 0; j < h; j++) {
-      i32 n = j >> 2; f64 g = (j & 3) / 4., r = 1 - g, deep = po[n] * r + po[n + 1] * g; i32 row = (i32)ROUND(j - (up[n] * r + up[n + 1] * g - (deep > 0 ? BANK : 0)) / 2);
+      i32 n = j >> 2; f64 g = (j & 3) / 4., r = 1 - g, deep = po[n] * r + po[n + 1] * g; i32 row = (i32)ROUND(j - (up[n] * r + up[n + 1] * g - (deep > 0 ? sunk : 0)) / 2);
       i32 hides = pool && deep <= 0;
       if (row <= last && last >= 0 && !hides) continue;
       i32 k = j * w + i, crop = l->crops[k], dark = l->shadow[k];
@@ -152,12 +214,11 @@ API(wild) void wild(const Wild *l, i32 from, i32 to) {
       u8 what = deep > 0 ? 0 : 4;
       for (i32 v = (row < last + 1 ? row : last + 1) > 0 ? (row < last + 1 ? row : last + 1) : 0, m = v * w + i; v <= (row > last ? row : last) && v < h; v++, m += w) {
         f64 b = l->bayer[(v & 3) * 4 + (i & 3)]; i32 ink, light = 3;
-        if (deep > 0 && !pool && last >= 0 && v < row) ink = 16 + (v - last > 1 + b);
+        if (isles) ink = pick(isles, deep, tint, i, v, b);
+        else if (deep > 0 && !pool && last >= 0 && v < row) ink = 16 + (v - last > 1 + b);
         else if (deep > 0) ink = (i32)min(2, max(0, __builtin_floor(2.4 - deep * 2.2 + b)));
-        else {
-          ink = deep > -.28 ? 3 : crop ? crop : 4 + (i32)max(0, min(3, __builtin_floor(tint + b * .5 + .25)));
-          light = (i32)max(0, min(6, ROUND(slope * 6 + (b - .5) * .3) + 3));
-        }
+        else ink = deep > -.28 ? 3 : crop ? crop : 4 + (i32)max(0, min(3, __builtin_floor(tint + b * .5 + .25)));
+        if (deep <= 0) light = (i32)max(0, min(6, ROUND(slope * 6 + (b - .5) * .3) + 3));
         i32 q = ink * 14 + light * 2 + dark; const f64 *c = l->parts + q * 3;
         l->dots[m] = f == 1 ? l->whole[q] : 0xff000000u | part(S2, c[2], f) << 16 | part(S1, c[1], f) << 8 | part(S0, c[0], f);
         l->from[m] = j, l->kind[m] = what;

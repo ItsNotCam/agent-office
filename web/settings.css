@@ -1,11 +1,17 @@
 /* The settings, under the gear in the header */
 #gear svg{display:block;height:calc(12*var(--px));width:auto;padding-block:calc(1.5*var(--px))}
-#settings{inset:auto;margin:0;border:0;width:max-content;max-width:min(460px,calc(100vw - 16px));padding:14px 16px;color:var(--ink);background:var(--card);box-shadow:var(--frame),inset 0 0 0 var(--px) var(--edge);overflow:visible}
+#settings{inset:auto;margin:0;border:0;width:min(460px,calc(100vw - 16px));padding:14px 16px;color:var(--ink);background:var(--card);box-shadow:var(--frame),inset 0 0 0 var(--px) var(--edge);overflow:hidden auto}
 #settings .set{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-top:14px}
 #settings .set>div{flex:1 1 170px}
 #settings b{font:var(--label)}
 #settings p{margin:2px 0 0;font-size:13px;color:var(--soft);font-weight:600}
-#settings>p{margin-top:14px}
+#settings details>p{margin-top:14px}
+#settings details{margin-top:12px}
+#settings summary{font:var(--label)}
+#settings summary:hover{color:var(--go)}
+#settings summary svg{width:calc(9*var(--px));height:calc(9*var(--px));margin-right:calc(4*var(--px));vertical-align:calc(-1*var(--px))}
+#settings details::details-content{overflow-clip-margin:var(--px)}
+#settings .picker{width:176px}
 /* What the colours of the overdraw say, over the view from a train */
 #overdraw{position:absolute;left:50%;top:66px;translate:-50% 0;z-index:2;display:flex;gap:10px;margin:0;padding:6px 10px;list-style:none;font:var(--label);color:#e8e6f0;background:#15111dd9;pointer-events:none}
 #overdraw[hidden]{display:none}

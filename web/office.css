@@ -156,20 +156,20 @@
 #daylight{width:156px}
 /* Browsers that can style a menu show it in the page's own look, with a picture for each choice */
 @supports(appearance:base-select){
-  :is(#weather,#daylight),:is(#weather,#daylight)::picker(select){appearance:base-select}
-  :is(#weather,#daylight)::picker-icon{display:none}
-  :is(#weather,#daylight)::picker(select){min-width:anchor-size(width);margin:calc(3*var(--px)) 0;padding:0;border:0;border-radius:0;overflow:visible;background:var(--face);box-shadow:var(--frame),inset 0 var(--px) var(--lit),inset 0 calc(-2*var(--px)) var(--dim);opacity:0;transition:opacity .2s,overlay .2s allow-discrete,display .2s allow-discrete}
-  :is(#weather,#daylight):open::picker(select){opacity:1}
-  @starting-style{:is(#weather,#daylight):open::picker(select){opacity:0}}
-  :is(#weather,#daylight) option{display:flex;align-items:center;gap:calc(4*var(--px));min-height:0;padding:calc(2.5*var(--px)) calc(6*var(--px));font:var(--label);color:var(--ink);background:none;cursor:pointer}
-  :is(#weather,#daylight) option:first-of-type{padding-top:calc(4*var(--px))}
-  :is(#weather,#daylight) option:last-of-type{padding-bottom:calc(5*var(--px))}
-  :is(#weather,#daylight) option::checkmark{display:none}
-  :is(#weather,#daylight) option:is(:hover,:focus-visible){background:var(--face2);outline:0;box-shadow:inset calc(1.5*var(--px)) 0 var(--fill)}
-  :is(#weather,#daylight) option:checked{color:#fff;background:#256666;box-shadow:inset 0 var(--px) #64b5a4}
-  :is(#weather,#daylight)>button{all:unset}
-  :is(#weather,#daylight)>button,:is(#weather,#daylight) selectedcontent{display:flex;align-items:center;gap:calc(4*var(--px))}
-  :is(#weather,#daylight) svg{flex:none;width:calc(9*var(--px));height:calc(9*var(--px))}
+  :is(#weather,#daylight,.picker),:is(#weather,#daylight,.picker)::picker(select){appearance:base-select}
+  :is(#weather,#daylight,.picker)::picker-icon{display:none}
+  :is(#weather,#daylight,.picker)::picker(select){min-width:anchor-size(width);margin:calc(3*var(--px)) 0;padding:0;border:0;border-radius:0;overflow:visible;background:var(--face);box-shadow:var(--frame),inset 0 var(--px) var(--lit),inset 0 calc(-2*var(--px)) var(--dim);opacity:0;transition:opacity .2s,overlay .2s allow-discrete,display .2s allow-discrete}
+  :is(#weather,#daylight,.picker):open::picker(select){opacity:1}
+  @starting-style{:is(#weather,#daylight,.picker):open::picker(select){opacity:0}}
+  :is(#weather,#daylight,.picker) option{display:flex;align-items:center;gap:calc(4*var(--px));min-height:0;padding:calc(2.5*var(--px)) calc(6*var(--px));font:var(--label);color:var(--ink);background:none;cursor:pointer}
+  :is(#weather,#daylight,.picker) option:first-of-type{padding-top:calc(4*var(--px))}
+  :is(#weather,#daylight,.picker) option:last-of-type{padding-bottom:calc(5*var(--px))}
+  :is(#weather,#daylight,.picker) option::checkmark{display:none}
+  :is(#weather,#daylight,.picker) option:is(:hover,:focus-visible){background:var(--face2);outline:0;box-shadow:inset calc(1.5*var(--px)) 0 var(--fill)}
+  :is(#weather,#daylight,.picker) option:checked{color:#fff;background:#256666;box-shadow:inset 0 var(--px) #64b5a4}
+  :is(#weather,#daylight,.picker)>button{all:unset}
+  :is(#weather,#daylight,.picker)>button,:is(#weather,#daylight,.picker) selectedcontent{display:flex;align-items:center;gap:calc(4*var(--px))}
+  :is(#weather,#daylight,.picker) svg{flex:none;width:calc(9*var(--px));height:calc(9*var(--px))}
   #daylight svg{width:calc(11*var(--px));height:calc(11*var(--px));margin:calc(-1*var(--px)) 0}
 }
 #empty{position:absolute;inset:0;margin:28px auto auto;width:min(320px,90%);height:max-content;text-align:center;padding:18px 20px}

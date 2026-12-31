@@ -1,7 +1,9 @@
 // The land of the map in 3D, for the view from a train's cab: the ground, the line, its bridges and tunnels, the houses and the woods.
 import {WHERE} from './atlas.js';
-import {BANK as SUNK, CELL, rgb, rng} from './ground.js';
+import {BEACON, BOATS} from './boats.js';
+import {CELL, rgb, rng} from './ground.js';
 import {glowing} from './daylight.js';
+import {DECK, HALF as PIER, STAGE_AT} from './isles.js';
 import {CROPS, DIRT, PAVING, scatter} from './paint.js';
 import {faces} from './shapes.js';
 import {dice} from './traffic.js';
@@ -128,7 +130,7 @@ const across = ({x, y, z, way}, v, up = 0) => [x - Math.sin(way) * v, y + Math.c
 const EDGE = .5, FOOT = 1.15, BED = -.04;  // how far the ballast and the bank under it reach, and how high the ballast is
 
 function railway(mesh, map, at) {
-  const {rail: {line, step, bores}, land: {bridge, spans, natural, run}} = map, N = line.length, bank = [.15, .27, .165, 0];
+  const {rail: {line, step, bores}, land: {bridge, spans}} = map, N = line.length, bank = [.15, .27, .165, 0];
   const inside = n => { for (const b of bores) { const k = ((n - b.from) % N + N) % N, deep = b.to - b.from; if (k <= deep) return Math.min(k, deep - k) * step; } return -1; };
   const SKIP = 3;
   for (let n = 0; n < N; n += SKIP) {
@@ -137,16 +139,53 @@ function railway(mesh, map, at) {
     mesh.quad(RAIL, four, {uv: [[-EDGE, n * step], [EDGE, n * step], [EDGE, m * step], [-EDGE, m * step]], data: [[i, 0, 0, 0], [i, 0, 0, 0], [j, 0, 0, 0], [j, 0, 0, 0]], up: 1});
     if (i === 1 && j === 1 && !bridge[n] && !bridge[m % N]) for (const s of [-1, 1]) mesh.quad(BANK, [across(p, s * EDGE, BED), across(q, s * EDGE, BED), across(q, s * FOOT, -.7), across(p, s * FOOT, -.7)], {data: bank, up: 1});
   }
-  // Bridges have a stone wall with arches on both sides. `uv` is how far along an arch, and how many sixteenths of a tile below its top.
-  for (const [a, b] of spans) for (const side of [-EDGE, EDGE]) {
-    const arches = Math.max(1, Math.round((b - a) / 20));
-    for (let n = a; n < b; n += 2) {
-      const m = Math.min(b, n + 2), ends = [n, m].map(k => {
-        const w = (k + N) % N, top = across(at(k * step), side, .1), deep = Math.max(2, run[w] - Math.min(run[w], natural[w]) + 14);
-        return {top, low: [top[0], top[1], top[2] - deep / 16], deep, t: (k - a) / (b - a) * arches};
-      });
-      mesh.quad(BRIDGE, [ends[0].top, ends[1].top, ends[1].low, ends[0].low], {uv: [[ends[0].t, 0], [ends[1].t, 0], [ends[1].t, ends[1].deep], [ends[0].t, ends[0].deep]]});
+  for (const [a, b] of spans) viaduct(mesh, map.land, n => at(n * step), step, a, b);
+}
+
+// A bridge from point `a` of the line to `b`, of stone all through: arches with a vault under each, piers down to the ground or the water, and a
+// coping along both sides. It's a few flat faces, each as bright as the way it faces. The stones go by `uv`: how far along and how far under the
+// top, in sixteenths of a tile. Nothing of it comes up through the ballast but the coping, which is outside of that.
+const SUN = [-.55, .62, .56], WALL_AT = .6, PIER_AT = .68, LEDGE_AT = .72, TOP = .15, UNDER = -.08;  // how far out its parts are, how high the coping is, and how low all else begins
+const SPRING = -.775, RISE = .59, RING = .13, BENDS = 6, OVER = 3;  // where an arch begins, how much higher its middle is, the stones round it, its flat parts, and how many points a bridge goes on over the land
+function viaduct(mesh, land, at, step, a, b) {
+  const arches = Math.max(1, Math.round((b - a) / 20)), long = (b - a) / arches, half = long * .09, STONES = [.6, .565, .505], ARCHED = [.67, .635, .57], COPING = [.76, .73, .67];
+  const spot = (n, v, h) => across(at(n), v, h), under = h => (TOP - h) * 16, along = n => (n - a) * step * 16;
+  const face = (four, uv, ink, [x, y, z]) => { const dim = .76 + .3 * (x * SUN[0] + y * SUN[1] + z * SUN[2]); mesh.quad(BRIDGE, four, {uv, data: [...ink.map(v => v * dim), +(ink === ARCHED)], up: +(z > .9)}); };
+  const aside = (n, s) => { const {way} = at(n); return [-Math.sin(way) * s, Math.cos(way) * s, 0]; }, ahead = (n, s) => { const {way} = at(n); return [Math.cos(way) * s, Math.sin(way) * s, 0]; };
+  // A block from one point to another and `out` to both sides, from `low` up to `y` and `z` at its ends, which are how high they are on the map.
+  const block = (n, m, out, low, y, z, lid) => {
+    const p = (k, v, h) => [...spot(k, v, 0).slice(0, 2), h], mid = (n + m) / 2, top = at(mid).z, deep = h => under(h - top);
+    for (const s of [-1, 1]) face([p(n, out * s, y), p(m, out * s, z), p(m, out * s, low), p(n, out * s, low)], [[along(n), deep(y)], [along(m), deep(z)], [along(m), deep(low)], [along(n), deep(low)]], STONES, aside(mid, s));
+    for (const [k, s, h] of [[n, -1, y], [m, 1, z]]) face([p(k, -out, h), p(k, out, h), p(k, out, low), p(k, -out, low)], [[-out * 16, deep(h)], [out * 16, deep(h)], [out * 16, deep(low)], [-out * 16, deep(low)]], STONES, ahead(k, s));
+    if (lid) face([p(n, -out, y), p(m, -out, z), p(m, out, z), p(n, out, y)], [[along(n), -out * 16], [along(m), -out * 16], [along(m), out * 16], [along(n), out * 16]], STONES, [0, 0, 1]);
+  };
+  for (let k = 0; k <= arches; k++) {
+    const mid = a + k * long, n = k ? mid - half : a - OVER, m = k < arches ? mid + half : b + OVER, low = Math.min(...[[n, -1], [n, 1], [m, -1], [m, 1], [mid, 0]].map(([d, s]) => { const [x, y] = spot(d, PIER_AT * s, 0); return (land.high(x, y) - (land.field(land.pond, ...land.at(x, y)) > -.4 ? land.sunk : 0)) / 16; }));
+    block(n, m, PIER_AT, low - .5, at(n).z + UNDER, at(m).z + UNDER);
+    if (k && k < arches && at(mid).z + SPRING - low > .3) block(n - .1 / step, m + .1 / step, PIER_AT + .12, low - .5, low + .13, low + .13, true);
+  }
+  for (let k = 0; k < arches; k++) {
+    const mid = a + (k + .5) * long, wide = long / 2 - half, bend = (more, q) => { const u = q / BENDS * Math.PI; return {n: mid - Math.cos(u) * (wide + more / step), h: SPRING + Math.sin(u) * (RISE + more)}; };
+    for (let q = 0, round = 0; q < BENDS; q++) {
+      const [p, o, P, O] = [bend(0, q), bend(0, q + 1), bend(RING, q), bend(RING, q + 1)], run = (o.n - p.n) * step, l = Math.hypot(run, o.h - p.h), more = round + l * 16, m = (p.n + o.n) / 2;
+      for (const s of [-1, 1]) {
+        const v = WALL_AT * s, out = aside(m, s);
+        face([spot(P.n, v, UNDER), spot(O.n, v, UNDER), spot(O.n, v, Math.min(UNDER, O.h)), spot(P.n, v, Math.min(UNDER, P.h))], [[along(P.n), under(UNDER)], [along(O.n), under(UNDER)], [along(O.n), under(O.h)], [along(P.n), under(P.h)]], STONES, out);
+        face([spot(P.n, v, P.h), spot(O.n, v, O.h), spot(o.n, v, o.h), spot(p.n, v, p.h)], [[round, 0], [more, 0], [more, RING * 16], [round, RING * 16]], ARCHED, out);
+      }
+      const [x, y] = ahead(m, (o.h - p.h) / l);  // the vault looks down, and towards the middle of the arch
+      face([spot(p.n, -WALL_AT, p.h), spot(o.n, -WALL_AT, o.h), spot(o.n, WALL_AT, o.h), spot(p.n, WALL_AT, p.h)], [[-WALL_AT * 16, round], [-WALL_AT * 16, more], [WALL_AT * 16, more], [WALL_AT * 16, round]], STONES, [x, y, -run / l]);
+      round = more;
     }
+  }
+  // The coping, from the ballast up, over, and back in under its edge, a bit further down than where the piers end, and its ends.
+  const COURSE = [[.5, BED - .02], [.5, TOP], [LEDGE_AT, TOP], [LEDGE_AT, .04], [WALL_AT, UNDER - .05]], NORMAL = [[-1, 0], [0, 1], [1, 0], [.7, -.7]], from = a - OVER, to = b + OVER, pieces = Math.max(1, Math.round((to - from) / 5));
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < pieces; k++) for (let q = 0; q < 4; q++) {
+      const [n, m] = [k, k + 1].map(q => from + (to - from) * q / pieces), [[v, h], [w, g]] = [COURSE[q], COURSE[q + 1]], [x, y] = aside((n + m) / 2, s * NORMAL[q][0]);
+      face([spot(n, v * s, h), spot(m, v * s, h), spot(m, w * s, g), spot(n, w * s, g)], [[along(n), 1.5], [along(m), 1.5], [along(m), 3], [along(n), 3]], COPING, [x, y, NORMAL[q][1]]);
+    }
+    for (const [n, way] of [[from, -1], [to, 1]]) face([[.5, UNDER], [.5, TOP], [LEDGE_AT, TOP], [LEDGE_AT, .04]].map(([v, h]) => spot(n, v * s, h)), [[1, 3], [1, 1.5], [3, 1.5], [3, 3]], COPING, ahead(n, way));
   }
 }
 
@@ -156,8 +195,10 @@ function lumps(r) {
   return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j), a = at(i, j), b = at(i, j + 1); return (a + (at(i + 1, j) - a) * u) * (1 - v) + (b + (at(i + 1, j + 1) - b) * u) * v; };
 }
 
+// What kind of mountain it is, which the graphics card gives other colours.
+const SORT = {PLAIN: 0, VOLCANO: 1, STACK: 2, GREEN: 3};
 // A mountain with ridges and gullies, `R` tiles from its middle to its foot and `H` high, in squares of `G`. `cut` may change how high a spot is.
-function mountain(mesh, {x: mx, y: my, R, H, G, r, base, cut = (x, y, z) => z}) {
+function mountain(mesh, {x: mx, y: my, R, H, G, r, base, sort = SORT.PLAIN, cut = (x, y, z) => z}) {
   const n = Math.ceil(R * 1.15 / G), W = 2 * n + 1, rough = lumps(r), high = new Float32Array(W * W), low = new Float32Array(W * W), foot = base(mx, my);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
     const x = mx + (i - n) * G, y = my + (j - n) * G, u = x + (rough(x * .9, y * .9) - .5) * 1.1, v = y + (rough(y * .9 + 9, x * .9) - .5) * 1.1, on = low[j * W + i] = base(x, y);
@@ -169,7 +210,7 @@ function mountain(mesh, {x: mx, y: my, R, H, G, r, base, cut = (x, y, z) => z}) 
   const data = (i, j) => { const a = (get(i - 1, j) - get(i + 1, j)) / 2 / G, c = (get(i, j - 1) - get(i, j + 1)) / 2 / G, l = Math.hypot(a, c, 1); return [(get(i, j) - foot) / H, a / l, c / l, 1 / l]; };
   for (let j = 0; j < 2 * n; j++) for (let i = 0; i < 2 * n; i++) {
     const four = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
-    if (four.some(([p, q]) => get(p, q) > low[q * W + p] - .45)) mesh.quad(ROCK, four.map(p => spot(...p)), {data: four.map(p => data(...p))});
+    if (four.some(([p, q]) => get(p, q) > low[q * W + p] - .45)) mesh.quad(ROCK, four.map(p => spot(...p)), {data: four.map(p => data(...p)), wake: sort});
   }
 }
 
@@ -181,6 +222,35 @@ function peak({mesh, parts}, o, seed) {
   const half = mesh.i.length;
   mountain(mesh, {...o, r: rng(seed), G: o.G * 2.4});
   parts.push({x: o.x, y: o.y, r: o.R * 1.7 + 1, levels: [{off: 0, from, many: half - from}, {off: PLAIN_ROCK, from: half, many: mesh.i.length - half}]});
+}
+
+// One that's as round as if it came from a lathe: `rings` from the middle of its top on down, each as [how far out, how high] in parts of R and H, with so
+// many corners round each, and `rough(way, high)` for how much further out it is on that side.
+function turned(mesh, {x, y, R, H, foot, rings, round, rough, sort}) {
+  const spots = rings.map(([r, h]) => Array.from({length: round}, (_, n) => { const a = n / round * 2 * Math.PI, out = r * R * (1 + rough(a, h)); return [x + Math.cos(a) * out, y + Math.sin(a) * out, foot + h * H]; }));
+  const get = (k, n) => spots[k][(n + round) % round], data = (k, n) => {
+    if (!rings[k][0]) return [rings[k][1], 0, 0, 1];
+    const [a, b, c, d] = [get(k, n + 1), get(k, n - 1), get(Math.max(0, k - 1), n), get(Math.min(rings.length - 1, k + 1), n)], [p, q, s] = [0, 1, 2].map(i => a[i] - b[i]), [u, v, w] = [0, 1, 2].map(i => c[i] - d[i]);
+    const out = [q * w - s * v, s * u - p * w, p * v - q * u], l = Math.hypot(...out) || 1;
+    return [rings[k][1], ...out.map(v => v / l)];
+  };
+  for (let k = 1; k < rings.length; k++) for (let n = 0; n < round; n++) {
+    const four = [[k - 1, n], [k - 1, n + 1], [k, n + 1], [k, n]], at = four.map(p => get(...p));
+    mesh.quad(ROCK, at, {uv: at.map(p => [(p[0] - x) / R, (p[1] - y) / R]), data: four.map(p => data(...p)), wake: sort});
+  }
+}
+// The archipelago's volcano and the rocks in its sea, as in isles.js, near by and from afar.
+function outcrop({mesh, parts}, {x, y, kind, wide, high, seed}, foot) {
+  const r = rng(seed), R = wide / 22.6, volcano = kind === 'volcano', lump = lumps(rng(`${seed} in 3d`)), from = mesh.i.length;
+  const dome = wide * (.45 + r() * .25), a = r() * 6, b = r() * 6, MOUTH = .17;
+  const half = t => { const v = t * high, bow = v < dome ? Math.sqrt(1 - ((dome - v) / dome) ** 2) : 1; return bow * (.86 + .1 * Math.sin(t * 5 + a) + .05 * Math.sin(t * 13 + b)); };
+  const rough = volcano ? (w, h) => (lump(Math.cos(w) * 2.6 + 9, Math.sin(w) * 2.6 + 9 + h) - .5) * .34 * (1 - h) : (w, h) => (lump(Math.cos(w) * 1.7 + 9, Math.sin(w) * 1.7 + 9 + h * 2.4) - .5) * .5;
+  const shape = volcano ? {R, H: high / 10, sort: SORT.VOLCANO, rough} : {R, H: high / 8.5, sort: SORT.STACK, rough};
+  const rings = all => volcano ? [[0, .9], [MOUTH * .7, .9], [MOUTH, 1], ...all.map(t => [MOUTH + (1 - MOUTH) * (t * .42 + t ** 2.3 * .58), 1 - t]), [1.06, -.08]] : [...all.map(t => [half(t), 1 - t]), [half(1), -.25]];
+  turned(mesh, {...shape, x, y, foot, round: volcano ? 22 : 10, rings: rings(volcano ? [.04, .1, .2, .32, .45, .58, .7, .82, .92, 1] : [0, .04, .12, .24, .4, .58, .78, 1])});
+  const more = mesh.i.length;
+  turned(mesh, {...shape, x, y, foot, round: volcano ? 12 : 5, rings: rings(volcano ? [.12, .35, .65, 1] : [0, .12, .45, 1])});
+  parts.push({x, y, r: R * 1.4 + 1, levels: [{off: 0, from, many: more - from}, {off: PLAIN_ROCK, from: more, many: mesh.i.length - more}]});
 }
 
 const WALL = .5625, HALF = .37;  // how high a tunnel's wall is before it bends into the arch, and half its width: as in its mouth
@@ -206,7 +276,7 @@ function tunnels(mesh, detailed, map, at) {
     // The mountain over it. The line comes up to its mouths through a cutting.
     const near = [], base = land.high(b.x, b.y) / 16;
     for (let k = b.from - 40; k <= b.to + 40; k += 2) near.push([...line[(k + 2 * N) % N], k]);
-    peak(detailed, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, base: () => base, cut: (x, y, z, ridge) => {
+    peak(detailed, {x: b.x, y: b.y, R: b.wide / 22.6 + .35, H: b.high / 8, G: .11, sort: land.biome ? SORT.GREEN : SORT.PLAIN, base: () => base, cut: (x, y, z, ridge) => {
       let best = 99, which = 0;
       for (const [p, q, k] of near) { const d = Math.hypot(p - x, q - y); if (d < best) best = d, which = k; }
       const track = land.track(which * step) / 16;
@@ -223,7 +293,7 @@ function tunnels(mesh, detailed, map, at) {
 // would be gaps, so the sides of every block go down a bit.
 const BLOCK = [48, 24], COARSER = [[0, 1, 1], [22, 2, 1], [45, 4, 2], [90, 8, 4]], SKIRT = .6;
 function ground({land, rail: {line}}) {
-  const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
+  const {cols, rows, cells, X, Y, rise, pond, green, run, bridge, bored, at, sunk} = land, rim = 2 * (cols + rows), v = new Float32Array((cells + rim + (Math.ceil(cols / BLOCK[0]) + 1) * rows + (Math.ceil(rows / BLOCK[1]) + 1) * cols) * 6), low = Float32Array.from(rise), i = [], parts = [];
   // Where the line runs, the ground keeps below it.
   line.forEach(([x, y], n) => {
     if (bridge[n]) return;
@@ -235,7 +305,7 @@ function ground({land, rail: {line}}) {
   });
   for (let k = 0; k < cells; k++) {
     const c = k % cols, r = Math.floor(k / cols), e = c && c < cols - 1 ? (rise[k + 1] - rise[k - 1]) / 16 : 0, s = r && r < rows - 1 ? (rise[k + cols] - rise[k - cols]) / 32 : 0;
-    v.set([X[k], Y[k], (low[k] - (pond[k] > -.4 ? SUNK : 0)) / 16, pond[k], green[k], e * .62 - s * .16], k * 6);
+    v.set([X[k], Y[k], (low[k] - (pond[k] > -.4 ? sunk : 0)) / 16, pond[k], green[k], e * .62 - s * .16], k * 6);
   }
   const under = new Map(), below = k => {  // the same corner, but lower
     if (!under.has(k)) {
@@ -261,7 +331,7 @@ function ground({land, rail: {line}}) {
   const past = i.length;
   edge.forEach((k, n) => {
     const d = Math.hypot(X[k] - mid[0], Y[k] - mid[1]) || 1, out = cells + n, next = (n + 1) % edge.length;
-    v.set([X[k] + (X[k] - mid[0]) / d * 160, Y[k] + (Y[k] - mid[1]) / d * 160, low[k] / 16, Math.min(-.5, pond[k]), green[k], 0], out * 6);
+    v.set([X[k] + (X[k] - mid[0]) / d * 160, Y[k] + (Y[k] - mid[1]) / d * 160, ...land.biome ? [0, Math.max(4, pond[k])] : [low[k] / 16, Math.min(-.5, pond[k])], green[k], 0], out * 6);  // land, or open sea
     i.push(k, edge[next], cells + next, k, cells + next, out);
   });
   parts.push({x: mid[0], y: mid[1], r: 1e4, levels: [{off: 0, from: past, many: i.length - past}]});
@@ -355,12 +425,13 @@ export function build(map, names, things = []) {
   while (!all.done) all = grown.next();
   for (const [u, v, what, z] of all.value) {
     const [x, y] = land.tile(u, v);
-    if (!what.width) { sprite(mesh, what, x, y, z), shady.push([x, y, what === 'tree' ? .55 : .3, what === 'tree' ? 1 : .3]); continue; }
+    if (!what.width) { sprite(mesh, what, x, y, z), shady.push([x, y, ...what === 'tree' ? [.55, 1] : what.startsWith('palm') ? [.5, 1.1] : [.3, .3]]); continue; }
+    if (what.kind) { outcrop(detailed, what, high(x, y) / 16), shady.push([x, y, what.wide / 26, what.high / 12]); continue; }
     const R = what.wide / 27;
     peak(detailed, {x, y, R, H: what.high / 14, G: R / 13, base: (x, y) => land.high(x, y) / 16}, `peak ${x} ${y}`), shady.push([x, y, R * .8, R * .9]);
   }
   // Along the line: grass, flowers and stones, more of them close by, and poles with wires.
-  const looks = tufts(album), r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < -.4; };
+  const looks = tufts(album), r = rng('tufts'), {line, step} = rail, free = (x, y) => { const [i, j] = land.at(x, y); return land.field(land.clear, i, j) > .35 && land.field(land.pond, i, j) < (land.biome ? -1.6 : -.4); };  // not on the beach
   for (let n = 0; n < line.length; n++) for (let k = 0; k < 5; k++) {
     const p = at(n * step), out = (.95 + r() * r() * 4.6) * (r() < .5 ? -1 : 1), luck = r(), look = looks[Math.floor(luck < .72 ? luck * 5.5 : 4 + r() * 4)], size = .75 + r() * .6, [x, y] = across(p, out);
     if (!free(x, y)) continue;
@@ -386,6 +457,11 @@ export function build(map, names, things = []) {
     }
     if (lit.length) lamps(detailed, lit);
   }
+  for (const p of land.piers ?? []) jetty(mesh, p, high(...p.from) / 16);
+  if (land.light) {
+    const {x, y} = land.light, z = high(x, y) / 16;
+    carved(mesh, ...BEACON, (u, v, h) => [x + u / 16, y + v / 16, z - .05 + h / 16]), pool(pools, x, y, z + .1, 2.6, 0), shady.push([x, y, .3, 2.4]);
+  }
   for (const s of rail.stops) pool(pools, s.x - s.dir[0], s.y - s.dir[1], land.track(s.at) / 16 + .15, 1.5, .2);
   return {mesh, small, detailed, pools, mouths, inside, at, ground: ground(map), streets: streets(land), shade: shade(land, shady, things), album: album.canvas};
 }
@@ -403,6 +479,30 @@ function builder(mesh, x, y, z, way, wake = 0) {
     if (!more?.whole) face([[l, b, hi], [r, b, hi], [r, f, hi], [l, f, hi]], ink, made, 1.08, {up: 1});
   };
   return {face, box};
+}
+// A pier of boards on posts, from the beach out to a landing stage. `z` is how high the beach is there.
+function jetty(mesh, {from: [x, y], to, way: [a, b]}, z) {
+  const {face, box} = builder(mesh, x, y, 0, Math.atan2(b, a)), long = Math.hypot(to[0] - x, to[1] - y) * 16, last = long - STAGE_AT * 16, [thin, wide] = PIER.map(v => v * 16), RAMP = 9, low = z * 16 + .4;
+  const BOARDS = [186, 138, 86], EDGE = [142, 98, 62], POSTS = [86, 58, 46];
+  const deck = (l, r, w, h, g) => {  // the boards lie across, and what holds them shows along the sides
+    face([[l, w, h], [l, -w, h], [r, -w, g], [r, w, g]].map(([u, v, k]) => [u, v, k]), BOARDS, MADE.WOOD, 1.06, {up: 1});
+    for (const s of [-1, 1]) face([[l, w * s, h - 1.1], [r, w * s, g - 1.1], [r, w * s, g], [l, w * s, h]], EDGE, MADE.WOOD, s > 0 ? 1 : .8);
+    face([[l, w, h - 1.1], [l, -w, h - 1.1], [r, -w, g - 1.1], [r, w, g - 1.1]], EDGE, MADE.WOOD, .55);
+  };
+  deck(0, RAMP, thin, low, DECK), deck(RAMP, last, thin, DECK, DECK), deck(last, long, wide, DECK, DECK);
+  for (const u of [last, long]) face([[u, -wide, DECK - 1.1], [u, wide, DECK - 1.1], [u, wide, DECK], [u, -wide, DECK]], EDGE, MADE.WOOD, u === long ? .95 : .8);
+  const post = (u, v, up) => box([u - .7, u + .7], [v - .7, v + .7], [-14, up], POSTS, MADE.WOOD);
+  for (let u = RAMP; u < last - 4; u += 12.8) for (const s of [-1, 1]) post(u, (thin + .3) * s, DECK + .3);
+  for (const u of [last + 1, long - .6]) for (const s of [-1, 1]) post(u, (wide - .4) * s, DECK + 3.4);  // to tie a boat to
+}
+// What a boat leaves behind it on the water, as a model of its own.
+export function wake() {
+  const mesh = new Mesh();
+  for (let k = 0; k < 13; k++) for (const s of [-1, 1]) {
+    const d = -.4 - k * .13, w = (.13 + k * .032) * s, l = .055 + (k % 3) * .012, t = .016 + .016 * (1 - k / 13), dim = 1 - k * .022;
+    if ((k + s) % 5) mesh.quad(PLAIN, [[d - l, w - t, 0], [d + l, w - t, 0], [d + l, w + t, 0], [d - l, w + t, 0]], {data: [.84 * dim, .93 * dim, .91 * dim, 0]});
+  }
+  return mesh;
 }
 // A station's platform: a waiting room of brick at the back, benches, and a roof on iron posts. `side` is where the track is, 1 or -1 across.
 const STONE = [140, 142, 158], IRON = [52, 74, 80], TIN = [94, 168, 152], BRICKS = [158, 92, 74], PLANKS = [148, 100, 66], LIGHT = [255, 214, 132];
@@ -521,16 +621,17 @@ function shade({X, Y}, shady, things) {
 const pool = (mesh, x, y, z, r, wake) => mesh.quad(POOL, [[x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z]], {uv: [[-1, -1], [1, -1], [1, 1], [-1, 1]], wake});
 // A sprite one tile wide that looks the same from any side: its foot is in the middle of the tile, eight rows under where the sheet says.
 // People and sheep are drawn large on the map, to be seen at all. Next to a house of the same size they're about half that.
-const SMALL = /^(walker|sheep)/, PLANTS = {tree: [1, 0], 'tree-small': [.7, 0], bush: [1, 1]};
+const SMALL = /^(walker|sheep)/, PLANTS = {tree: [1, 0], 'tree-small': [.7, 0], bush: [1, 1], 'palm-0': [1.15, 3], 'palm-1': [1.05, 3], 'palm-2': [.85, 3]};
 function sprite(mesh, name, x, y, z, more) {
   if (PLANTS[name]) return plant(mesh, PLANTS[name][0] * (.85 + dice(`${x} ${y} size`) * .4), PLANTS[name][1], x, y, z / 16, more);
   const size = (SMALL.test(name) ? .5 : 1) / 16;
   const [sx, sy, w, h, , ay] = WHERE[name];
   mesh.stand(SHEET, [x, y, z / 16], [sx, sy, w, h], w * size, h * size, (h - ay - 8) * size, more);
 }
-// Something round, which the graphics card works out from a few balls: 0 a tree, 1 a bush, 2 a stone.
+// Something round, which the graphics card works out from a few balls: 0 a tree, 1 a bush, 2 a stone, 3 a palm. Each reaches so far aside and up.
+const REACH = [[.8, 1.5], [.56, .56], [.56, .56], [1.05, 1.5]];
 function plant(mesh, size, what, x, y, z, more) {
-  const a = (what ? .56 : .8) * size, h = (what ? .56 : 1.5) * size;
+  const [a, h] = REACH[what].map(v => v * size);
   mesh.quad(PLANT, [[x, y, z]], {aside: [[-a, -.08], [a, -.08], [a, h], [-a, h]], data: [size, dice(`${x} ${y}`), what, 0], ...more});
 }
 
@@ -565,26 +666,26 @@ export function light(had, names, put) {
   }
 }
 
-// The cars on the streets. The map works out where all of them are at once, along with its trains and what each looks like from above. That takes
+// The cars on the streets and the boats on the sea. The map works out where all of them are at once, along with its trains and what each looks like from above. That takes
 // longer than all else a picture from a train needs, and only the cars near by show in it. So it's asked where they'll be a BEAT from now, and until
 // then they go straight there from where they were.
 export const BEAT = .25;
-const DRIVEN = new Set(autos);
+const DRIVEN = new Set([...autos, ...BOATS]);
 export class Traffic {
   at(s, clock) {
     const now = s.clock;
     s.clock = clock, s.tick(0), s.clock = now;
     return s.moving.filter(t => DRIVEN.has(t.art));
   }
-  // Those that are `near(x, y)`, each to `show(art, x, y, z, way)`.
+  // Those that are `near(x, y, art)`, each to `show(art, x, y, z, way, ahead)`.
   each(s, near, show) {
     const beat = Math.floor(s.clock / BEAT), f = s.clock / BEAT - beat;
     if (this.s !== s || this.beat !== beat) Object.assign(this, {from: this.s === s && this.beat === beat - 1 ? this.to : this.at(s, beat * BEAT), to: this.at(s, (beat + 1) * BEAT), s, beat});
     this.from.forEach((a, k) => {
-      if (!near(a.x, a.y)) return;
+      if (!near(a.x, a.y, a.art)) return;
       const b = this.to[k], turn = Math.atan2(Math.sin(b.way - a.way), Math.cos(b.way - a.way));
-      if (Math.abs(turn) > 1) { const {x, y, z, way} = f < .5 ? a : b; return show(a.art, x, y, z, way); }  // it turns back at the end of a street
-      show(a.art, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, a.way + turn * f);
+      if (Math.abs(turn) > 1) { const {x, y, z, way} = f < .5 ? a : b; return show(a.art, x, y, z, way, a.ahead); }  // it turns back at the end of a street
+      show(a.art, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, a.way + turn * f, a.ahead);
     });
   }
 }

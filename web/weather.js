@@ -1,6 +1,7 @@
 // The weather over the map and the cities: which kind it is, and the rain, snow, fog and lightning themselves.
 import {calm} from './common.js';
 import {BAYER, patches, rng, tiled} from './ground.js';
+import {dots} from './icons.js';
 import * as meteors from './meteors.js';
 import {here} from './sun.js';
 
@@ -8,7 +9,6 @@ export const KINDS = [['random', 'Random'], ['real', 'Real time'], ['clear', 'Cl
 
 // ---------- a small picture of each ----------
 
-// Drawn as rows of dots: a letter is a colour and a space is nothing.
 const INK = {y: '#f2b63c', o: '#d98324', w: '#f4f8ff', g: '#a9b8cf', d: '#7486a6', b: '#3f8fd8', k: '#2c2a38', r: '#cf4326'};
 const PICTURES = {
   random: ['kkkkkkkkk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kwwwkwwwk', 'kwwwwwwwk', 'kwkwwwkwk', 'kwwwwwwwk', 'kkkkkkkkk'],
@@ -22,7 +22,7 @@ const PICTURES = {
   meteors: ['       bb', '     bbb ', '   y bb  ', '   yb  b ', ' yyyyy b ', '  yyo b  ', '  yoo    ', ' yy oo   ', '         '],
   meteorstorm: ['      r o', '    r oy ', '   royyo ', '  royywyo', '  kkoyyo ', ' kddkoor ', ' kddk r  ', '  kk     ', 'o    r  o'],
 };
-export const icon = kind => `<svg viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">${PICTURES[kind].flatMap((row, y) => [...row].map((c, x) => c === ' ' ? '' : `<path fill="${INK[c]}" d="M${x} ${y}h1v1h-1z"/>`)).join('')}</svg>`;
+export const icon = kind => dots(PICTURES[kind], INK);
 
 // ---------- which kind it is ----------
 

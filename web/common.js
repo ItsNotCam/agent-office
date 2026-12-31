@@ -84,6 +84,9 @@ const ICON = {
   say: ['Said', '####### #.....# #.....# ####### .##.... .#.....'],
 };
 const icon = k => pixels(ICON[k][1]);
+// Fills a menu with these choices, [value, name] each, and `icon` has the picture for a value.
+export const menu = (el, all, icon) => { el.innerHTML = `<button><selectedcontent></selectedcontent></button>${all.map(([k, said]) => `<option value="${k}">${icon(k)}<span>${said}</span></option>`).join('')}`; };
+
 const opened = new Set();  // what the reader has open, as "agent:chapter"
 document.addEventListener('toggle', e => {
   const key = e.target.dataset?.chapter;
