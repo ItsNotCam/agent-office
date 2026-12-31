@@ -37,8 +37,10 @@ function obstacles({all, dc, land, rail, biome: key}, wild, up) {
   for (const s of rail.stops) out.push({x: s.x - s.dir[0], y: s.y - s.dir[1], r: 1.9, top: track(s.at) / 16 + 2.2 + up, order: s.x + s.y});
   rail.line.forEach(([x, y], n) => { if (n % 5 === 0) out.push({x, y, r: .8, top: track(n * RAIL) / 16 + 1.75, order: -1e9}); });  // with its wires, or its beam
   for (const b of rail.bores) add(b.x, b.y, b.wide / 22.6 + .9, b.high / 8 * 1.25 + .5, {round: true});
-  for (const {x, y, r, tall, ...more} of biome(key).map.tall?.(land, all, dc) ?? []) add(x, y, r, tall, more);
+  const told = new Set();  // what of the wild the biome itself says how large it is
+  for (const {x, y, r, tall, name, ...more} of biome(key).map.tall?.(land, all, dc) ?? []) add(x, y, r, tall, more), told.add(name);
   for (const [u, v, what] of wild) {
+    if (told.has(what)) continue;
     const [x, y] = land.tile(u, v);
     if (what.width) add(x, y, what.wide / (what.kind ? 22.6 : 27) * 1.1 + .6, what.high / (what.kind ? 8.5 : 14 / 1.25) + .5, {round: what.round ?? !what.kind});
     else add(x, y, .5, grown(what));

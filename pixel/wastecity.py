@@ -122,7 +122,7 @@ def ruin(s, part, k, look):  # what's left of a house of concrete, with its floo
             if dice("bar", k, i) < .7:
                 s.bar((45, 8 + i * 8, 1), (48, 8 + i * 8, -1 - i % 3), ink("rust", 2))
     else:
-        s.box(3, 3, 0, 42, 42, 2, bare("rock", 2), bare("rock", 1), bare("rock", 3, f"rr{k}", .35, 4))
+        s.box(2, 2, 0, 44, 44, 2, bare("rock", 2), bare("rock", 1), bare("rock", 3, f"rr{k}", .35, 4))
         broken = lambda seed: lambda a, z: None if z > 5 + 9 * dice(seed, int(a) // 5) else ink("rock", 3 - (dice(seed, int(a) // 3, int(z) // 2, "x") < .3))
         s.box(3, 3, 2, 42, 3, 15, broken(f"w{k}"), dark(broken("e"))), s.box(3, 3, 2, 3, 30, 15, broken("d"), dark(broken(f"v{k}")))
         s.art("rubble" if k else "junk8", 28, 28, 2)

@@ -138,6 +138,34 @@ if (parts.reduce((n, p) => n + p.levels[0].many, 0) !== mesh.i.length) say('some
 for (const c of all) if (!parts.some(p => away(p, c) < .01 && p.levels[0].many > 60)) say(`${c.kind} ${c.key} isn't there from a wagon`);
 """
 
+# The warship goes through nothing that has a shape: every face is laid out in small squares by how high it reaches, and the whole way round is held against those.
+FLIGHT = HERE + """
+import {WING} from '/flight.js';
+const C = .2, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), DEEP = .19;  // how far the hull reaches under its middle
+for (const n of [2, 6, 11]) {
+  const list = repos(n, 'fly');
+  localStorage.removeItem(KEPT);
+  await painted(canvas, list, `the map of ${n}`);
+  const s = build(canvas, list, () => {}), {land, all} = s.site, tops = new Map(), key = (i, j) => i * 1e4 + j;
+  const mesh = {i: [], quad(kind, [a, b, c, d]) {
+    const N = Math.ceil(Math.max(far(a, b), far(d, c)) / C) + 1, M = Math.ceil(Math.max(far(a, d), far(b, c)) / C) + 1;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const [u, v] = [i / N, j / M], [x, y, z] = [0, 1, 2].map(k => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v), q = key(Math.floor(x / C), Math.floor(y / C)); if (!(tops.get(q) >= z)) tops.set(q, z); }
+  }};
+  wide.train.stand({detailed: {mesh, parts: []}, high: land.high, pool() {}, pools: {}, shady: [], sprite() {}}, {land, all});
+  const from = s.plane.at(0), out = Math.ceil(WING / C), hit = new Set();
+  let d = 0;
+  for (; d < 3000; d += .2) {
+    const p = s.plane.at(d);
+    if (d > 5 && far([p.x, p.y], [from.x, from.y]) < .15) break;
+    for (let i = -out; i <= out; i++) for (let j = -out; j <= out; j++) if (Math.hypot(i, j) * C <= WING && tops.get(key(Math.floor(p.x / C) + i, Math.floor(p.y / C) + j)) > p.z - DEEP) {
+      hit.add([...land.wild, ...all].sort((a, b) => away(a, p) - away(b, p)).map(o => o.name ?? o.kind)[0]);
+    }
+  }
+  if (d < 40 || d >= 3000) say(`with ${n} places its way is ${d} long`);
+  if (hit.size) say(`with ${n} places it flies through ${[...hit]}`);
+}
+"""
+
 # Its weather: what there is, that the map gets done in all of it, that nothing lies on the ground, that what blows fades at the end of the land, and that light comes and goes softly.
 WEATHER = HERE + """
 const kinds = weather.kinds().map(([k]) => k), list = repos(5, 'weather');
@@ -194,6 +222,9 @@ if (falls({kind: 'off'}) || !falls(now)) say('bombs come at the wrong time');
 class WastelandTest(unittest.TestCase):
     def test_every_kind_of_place_is_on_the_map(self):
         result(self, MAP + END)
+
+    def test_the_warship_flies_through_nothing(self):
+        result(self, FLIGHT + END)
 
     def test_every_chat_is_there_close_by(self):
         result(self, CITY + END)

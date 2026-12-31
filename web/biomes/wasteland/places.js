@@ -4,6 +4,7 @@ import {dice} from '../../dice.js';
 import {rng} from '../../ground.js';
 import * as burrow from './burrow.js';
 import {bridge, heart, red} from './dust.js';
+import {reach as takes} from './reach.js';
 import {ground} from './yard.js';
 
 const {PI, abs, ceil, cos, floor, hypot, max, min, round, sin} = Math;
@@ -75,12 +76,8 @@ const FIELD = [1, 9, 16, 25], fair = {
 const YARD = [1, 4, 9, 16, 26];
 // Within a wall of scrap, round a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
 const walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
-// What stands so high in one that whoever flies has to stay clear of it: where, how far round it and how high, in tiles.
-export const peaks = c => {
-  const w = wide(walls(c.key, c.size)), what = heart(c.key, c.size > 1), all = [[what, 0, -w * .02]];
-  if (c.size > 2) all.push(['tank', -w * .23, -w * .05]);
-  return all.map(([name, u, v]) => ({x: c.x + u / 32 + v / 16, y: c.y + v / 16 - u / 32, r: name === 'mast' ? 1.2 : .9, tall: high(name) / 16}));
-};
+// What stands so high in one that whoever flies has to stay clear of it, with its place on the page from the middle.
+const peaks = c => { const w = wide(walls(c.key, c.size)); return [[heart(c.key, c.size > 1), 0, -w * .02], ...c.size > 2 ? [['tank', -w * .23, -w * .05]] : []]; };
 const settlement = {
   often: 4,
   towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(walls(key, size))) + .3, up: high(walls(key, size)) + (size > 2 ? 20 : 60)})},
@@ -114,12 +111,12 @@ function crowd(put, c, reach, clear, [u0, v0], looks, also = []) {
   rest.forEach(([u, v], i) => { if (i < 5 || r() < .6) put(`junk${(from + i * 5) % JUNK}`, u, v); });
 }
 // No plan at all: shacks in two rows and a fire, under a broken motorway or by a plane that came down.
-const long = n => 60 + n * 30, shanty = {
+const ruin = c => bridge(c.key) ? ['deck0', 10, -26] : ['plane', 20, -38], long = n => 60 + n * 30, shanty = {
   often: 4, most: 12,
   towns: {hut: false, grown: k => step([1, 4, 7, 10, 13, 17, 21], k), plan: (key, r, most, size) => ({...none, ext: 7.4 + size * 1.5, up: 130})},
   map: {town(tools, c, {looks}) {
     const put = placer(tools, c), n = looks.length, w = long(n), r = rng(`${c.key} huts`), over = bridge(c.key);
-    put(over ? 'deck0' : 'plane', over ? 10 : 20, over ? -26 : -38, -.6);
+    put(...ruin(c), -.6);
     shacks(put, c, looks.map((_, i) => [-w / 2 + (i + .5) * w / n + r() * 8 - 4, (i % 2 ? 4 : 34) + r() * 8]), looks);
     put('camp', w * .1 + 18, 58), put('tyres', -w / 2 - 26, 42), put('car0', w / 2 + 30, 30);
     return {top: over ? 150 : 128, hut: spot(c, -20, 74, tools.ground)};
@@ -130,6 +127,19 @@ const long = n => 60 + n * 30, shanty = {
 shelter.city = {center: 'wv-core', plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
 for (const [name, kind] of Object.entries({crater, fair, settlement, shanty})) kind.city = {ground: ground(name)};
 export const kinds = {shelter, crater, fair, settlement, shanty};
+// How far a place reaches, for whoever flies over it, as shapes.js builds it. All of it is told in small squares, each as high as what's there, as the ship goes round large ones and would leave the place out.
+export const over = c => {
+  const name = {shelter: `hill${c.size}-off`, crater: `bowl${c.size}`, fair: `park${c.size}`, settlement: walls(c.key, c.size)}[c.kind], W = name ? wide(name) / 16 : 0, R = W * .345, out = [];
+  // How high it is at x, y from its middle.
+  const hill = (x, y) => {
+    const e = hypot((x - y) * Math.SQRT1_2 / .34, (x + y) * Math.SQRT1_2 / .2) / W - .5, door = W * (c.size ? .085 : .1), [u, v] = [x + W * .055, y - W * (c.size ? .14 : .17)];
+    return max(e < 1 ? W * .31 * (1.08 - .85 * max(0, e)) : 0, abs(u) < door * 3.9 && v > -door * 3.6 && v < door * 2.2 ? door * 3.4 + .5 : 0);
+  };
+  const tall = {shelter: hill, fair: () => 2.8, crater: () => 3.1, settlement: (x, y) => hypot(x, y) > R - 1.8 ? 4.3 : 3.1, shanty: () => 3.1}[c.kind], half = c.kind === 'shelter' ? W * .46 : max(c.ext * .8, R + .6), n = ceil(half / .6);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [x, y] = [i, j].map(k => ((k + .5) / n * 2 - 1) * half), h = tall(x, y); if (h > 1.5) out.push({x: c.x + x, y: c.y + y, r: .65, tall: h}); }
+  if (c.kind === 'fair') { const h = W * .245; for (const [u, v] of [[-h - 1.25, h - .5], [-h - 1.25, -h - 1.25], [h - .5, -h - 1.25]]) out.push({x: c.x + u, y: c.y + v, r: .9, tall: 6.4}); }
+  return [...out, ...(c.kind === 'settlement' ? peaks(c) : c.kind === 'shanty' ? [ruin(c)] : []).flatMap(([name, u, v]) => takes(name, c.x + u / 32 + v / 16, c.y + v / 16 - u / 32))];
+};
 // Where the track from the road comes up to a place, as a tile from its middle.
 export const way = ({kind, key, size = 0}) => {
   const from = (u, v) => [(u / 16 + v / 8) / 2, (v / 8 - u / 16) / 2];
