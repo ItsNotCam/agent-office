@@ -55,11 +55,12 @@ const waste = levels => { const inside = within(levels.map(([x, y, r]) => ({x, y
 
 // ---------- its colours ----------
 
-const ASH = [0x4b403c, 0x61534b, 0x786759, 0x917d69, 0xac957a, 0xc6ad8b].map(rgb), SUN = [0xdcbd8c, 0xf0d6a4].map(rgb), MUD = [0x473b35, 0x5a4a3f, 0x6d5a4a].map(rgb), CRACK = rgb(0x38322f), RUST = rgb(0x7d4a33);
-const SEA = [0x6f7a7c, 0x5a6669, 0x4b575c, 0x3e4a51, 0x343f47].map(rgb), SCUM = [0xb3aa98, 0x938f86].map(rgb), GLINT = [0xe3c596].map(rgb);
+// By how light they are: the offices are the brightest things there are, then what joins them, then the small buildings, and the ground is dark and nearly even.
+const ASH = [0x4a3f3a, 0x574a42, 0x63554a, 0x6f5f52, 0x7a695a, 0x857361].map(rgb), SUN = [0x968067, 0xa58d6e].map(rgb), MUD = [0x473b35, 0x5a4a3f, 0x6d5a4a].map(rgb), CRACK = rgb(0x38322f), RUST = rgb(0x7d4a33);
+const SEA = [0x5c686b, 0x505c60, 0x47535a, 0x3e4a51, 0x37424a].map(rgb), SCUM = [0x7f7c75, 0x6d6e6b].map(rgb), GLINT = [0xa89878].map(rgb);
 const CREEP = [0x3f5a3a, 0x4a6e3c, 0x5c8444].map(rgb);  // where green gets out
-const LAWN = [0x2f7d44, 0x3f9148, 0x55a54c, 0x74b953].map(rgb), LONG = [0x246a40, 0x2f7d44, 0x46944a].map(rgb), BLOOM = [0xea6cab, 0xf8a4ca, 0xfaf9f7, 0xffe08a].map(rgb), EARTH = [0x6b4a34, 0x7d583d].map(rgb), CROP = [0x7fc04e, 0xbfe06c, 0x4a9a48].map(rgb);
-const LAKE = [0xb6f0e2, 0x7fdccb, 0x4cc6b6, 0x2fadaa, 0x1f9c98, 0x178a8d].map(rgb), LILY = [0x4a9a48, 0xf8a4ca].map(rgb), STONE = [0xfaf9f7, 0xd2d5dd, 0xa6aabb].map(rgb);
+const LAWN = [0x36703f, 0x3a7741, 0x3f7d43, 0x458446].map(rgb), LONG = [0x30683d, 0x346f3f, 0x3a7741].map(rgb), BLOOM = [0x9c6382, 0xb08097, 0xb9b8ac, 0xaf9f68].map(rgb), EARTH = [0x55473a, 0x5e4e3f].map(rgb), CROP = [0x527f49, 0x628c50, 0x447648].map(rgb);
+const LAKE = [0x6fa8a2, 0x4b9191, 0x3b8286, 0x34787e, 0x2e6e76, 0x29656e].map(rgb), LILY = [0x3f7d43, 0xb08097].map(rgb), STONE = [0x99978f, 0x86857f, 0x6d6f70].map(rgb);
 export const INKS = [];
 const at = {};
 for (const [name, list] of Object.entries({ASH, SUN, GLINT, MUD, CRACK: [CRACK], RUST: [RUST], SEA, SCUM, CREEP, LAWN, LONG, BLOOM, EARTH, CROP, LAKE, LILY, STONE})) at[name] = INKS.length, INKS.push(...list);
@@ -78,13 +79,13 @@ export function pick(deep, tint, i, v, b = BAYER[(v & 3) * 4 + (i & 3)], crop = 
     if (deep > -.09) return at.STONE + +(b > .8);  // a kerb of white stone round the water
     const kind = Math.floor((tint - 20) / 10), lush = tint - 20 - kind * 10;
     if (kind === 3) { const row = (i + 2 * v) % 8; return row < 3 ? at.EARTH + +(b > .6) : at.CROP + ((i * 7 + (i + 2 * v >> 3) * 5) % 9 < 2 ? 1 : ((i + 2 * v) >> 3) % 3 === 0 ? 2 : 0); }
-    if (kind === 2 && fine > .77) return at.BLOOM + ((i >> 3) + (v >> 2) * 3) % 4;
+    if (kind === 2 && fine > .88) return at.BLOOM + ((i >> 3) + (v >> 2) * 3) % 4;
     if (kind === 1) return at.LONG + cap(Math.floor(lush * .5 + (b - .5) * 1.2), 0, 2);
     return at.LAWN + cap(Math.floor(lush * .62 + (slow - .5) + (b - .5) * .9), 0, 3);
   }
   if (face) return at.MUD + +(face > 1 + b);
   if (deep > 0) {
-    if (quick > .84 && fine > .72 && b > .3) return at.GLINT;  // the low sun on it
+    if (quick > .9 && fine > .8 && b > .4) return at.GLINT;  // the low sun on it
     if (deep < .1 + slow * .12) return at.SCUM + +(b > .6);
     if (Math.abs(deep - .5 - slow * .4) < .05 && quick > .5) return at.SCUM + 1;
     return at.SEA + cap(Math.floor(deep * .8 + (slow - .5) * 1.3 + (b - .5) * .8 + .3), 0, 4);
@@ -179,8 +180,8 @@ export function* wilds(land, hidden, plain) {
     const [u, v] = at(a, b);
     if (field(pond, u, v) > -.32) continue;
     const kind = growing(a, b), belt = out > d.ext + 1.6, z = field(rise, u, v), wet = field(pond, u, v) > -1;
-    const wood = woods(a, b), pink = drifts(a, b) > .6;  // they grow in groves, with open lawn between them, and the blossom keeps together
-    if (luck > (kind === 3 ? .07 : wood > .52 ? .74 : belt ? .26 : .3)) continue;
+    const wood = woods(a, b), pink = drifts(a, b) > .7;  // they grow in groves, with open lawn between them, and the blossom keeps together
+    if (luck > (kind === 3 ? .07 : wood > .57 ? .6 : belt ? .08 : .04)) continue;
     const what = kind === 3 ? 'sol-fruit' : pink && more < .7 ? (more < .5 ? of(PINK) : 'sol-flower') : more < .5 ? of(belt || wood > .6 ? TREES : ['sol-bush', 'sol-flower', TREES[1]]) : more < (wet ? .78 : .56) ? of(PALMS) : more < .84 ? 'sol-cypress' : more < .94 ? 'sol-bush' : 'sol-flower';
     all.push([u, v, what, z]);
   }
@@ -215,7 +216,7 @@ export function* wilds(land, hidden, plain) {
 export const land = {...meadow.land, shape, shore: false, lift: 5, sunk: 3, cut: false, river: false, fields: false, bores: () => [], bare: waste, tree: () => null};
 export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null, scatter: wilds, grows: GROWS, over: behind, streets: paths, lamps: false,
-  paving: [[0xb4a78f, 0xc2b69f, 0xcfccc8, 0xa89c86, 0xc9b98f], [0xdacbad, 0xe9dcc1, 0xfaf9f7, 0xc9b893, 0xffe08a]], dirt: 0x6a5a48,
-  rails: {sleeper: 0xb3824d, rail: 0x8d94a4, cope: 0xfaf9f7, ballast: [0xc9c6c4, 0xb7b4b6]},
-  bridge: {stone: [0xecedf0, 0xdcdde2, 0xb9bcc8], dim: [0x8f93a2, 0x7f8393]},
+  paving: [[0x6f695e, 0x756e63, 0x7f786c, 0x68625a, 0x857a60], [0x898172, 0x908878, 0x9f9786, 0x7e7668, 0xb3a279]], dirt: 0x6a5a48,
+  rails: {sleeper: 0x7d6448, rail: 0x70757f, cope: 0xc9c7c0, ballast: [0x8f8c87, 0x85827e]},
+  bridge: {stone: [0xc9c7c0, 0xb9b7b1, 0x98979a], dim: [0x75767f, 0x696a73]},
 };

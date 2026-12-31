@@ -21,12 +21,12 @@ export default {
       roof: () => CORNERS.map(([x, y, r], n) => ball(x, y, 1.6, r, n === 2 ? 31 : 20, 0))},
   },
   low: {
-    'sol-rotunda': {windows: ['', 'ffe08a', 'fff4c9'], solids: [slab(disc(18, 20, 20), 0, 12.8), slab(disc(10.6, 20, 20), 12.8, 6.6), ball(20, 20, 19.4, 9, 8, 0)]},
-    'sol-villa': {windows: ['', 'ffe08a', 'fff4c9'], solids: [slab(rounded(2, 26, 8), 0, 13.8), box(6, 6, 13.8, 16, 14, 3), slab(rounded(0, 19, 6).map(([x, y]) => [x + 1, y + 20]), 0, 9.8), slab(rounded(0, 14, 5).map(([x, y]) => [x + 24, y + 24]), 0, 1)]},
-    'sol-row': {windows: ['', 'ffe08a', 'fff4c9'], solids: [[2, 15], [15, 11], [28, 15]].flatMap(([y, h]) => [box(4, y, 0, 32, 12, h + 1.4), box(6, y + 1.5, h + 1.4, 13, 9, 3)])},
-    'sol-glass': {windows: ['', 'ffe08a', 'fff4c9'], solids: [box(1, 5, 0, 38, 28, 1.4), box(2, 6, 1.4, 36, 26, 8), ...[0, 1, 2, 3, 4, 5].map(k => box(2, 6 + 2 * k, 9.4 + 1.5 * k, 36, 26 - 4 * k, 1.5))]},
-    'sol-market': {windows: ['', 'ffe08a', 'fff4c9'], solids: [slab(rounded(1, 39, 12), 0, .8), ball(14, 14, 12, 7), ...[[22, 4], [4, 24], [23, 23]].flatMap(([x, y]) => [box(x, y, .8, 13, 9, 4), box(x - 1, y - 1, 10, 15, 12, 3)])]},
-    'sol-orchard': {windows: ['', 'ffe08a', 'fff4c9'], solids: [slab(rounded(0, 40, 9), 0, .6), slab(disc(9, 13, 13), .6, 8), ball(13, 13, 8.6, 12, 7, 0), ...[[33, 7], [33, 19], [33, 31], [8, 33], [20, 33]].map(([x, y]) => ball(x, y, 7, 4.4))]},
+    'sol-rotunda': {windows: ['', '9c906e', '9d9988'], solids: [slab(disc(18, 20, 20), 0, 12.8), slab(disc(10.6, 20, 20), 12.8, 6.6), ball(20, 20, 19.4, 9, 8, 0)]},
+    'sol-villa': {windows: ['', '9c906e', '9d9988'], solids: [slab(rounded(2, 26, 8), 0, 13.8), box(6, 6, 13.8, 16, 14, 3), slab(rounded(0, 19, 6).map(([x, y]) => [x + 1, y + 20]), 0, 9.8), slab(rounded(0, 14, 5).map(([x, y]) => [x + 24, y + 24]), 0, 1)]},
+    'sol-row': {windows: ['', '9c906e', '9d9988'], solids: [[2, 15], [15, 11], [28, 15]].flatMap(([y, h]) => [box(4, y, 0, 32, 12, h + 1.4), box(6, y + 1.5, h + 1.4, 13, 9, 3)])},
+    'sol-glass': {windows: ['', '9c906e', '9d9988'], solids: [box(1, 5, 0, 38, 28, 1.4), box(2, 6, 1.4, 36, 26, 8), ...[0, 1, 2, 3, 4, 5].map(k => box(2, 6 + 2 * k, 9.4 + 1.5 * k, 36, 26 - 4 * k, 1.5))]},
+    'sol-market': {windows: ['', '9c906e', '9d9988'], solids: [slab(rounded(1, 39, 12), 0, .8), ball(14, 14, 12, 7), ...[[22, 4], [4, 24], [23, 23]].flatMap(([x, y]) => [box(x, y, .8, 13, 9, 4), box(x - 1, y - 1, 10, 15, 12, 3)])]},
+    'sol-orchard': {windows: ['', '9c906e', '9d9988'], solids: [slab(rounded(0, 40, 9), 0, .6), slab(disc(9, 13, 13), .6, 8), ball(13, 13, 8.6, 12, 7, 0), ...[[33, 7], [33, 19], [33, 31], [8, 33], [20, 33]].map(([x, y]) => ball(x, y, 7, 4.4))]},
   },
   centers: {
     glade: {

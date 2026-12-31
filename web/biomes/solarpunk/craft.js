@@ -2,7 +2,7 @@
 import {pen, sheetOf} from '../../ground.js';
 import {CAR, carve, facing, mouth} from '../../voxel.js';
 
-const MARBLE = [246, 245, 242], SHADE = [214, 216, 224], GOLD = [226, 176, 66], TIMBER = [172, 116, 68], DARK = [44, 50, 64], GLASS = [66, 128, 156], PALE = [168, 216, 228], LEAF = [74, 154, 72], FERN = [46, 122, 66], PINK = [236, 124, 178];
+const MARBLE = [220, 216, 206], SHADE = [178, 176, 172], GOLD = [206, 160, 62], TIMBER = [172, 116, 68], DARK = [44, 50, 64], GLASS = [66, 128, 156], PALE = [168, 216, 228], LEAF = [74, 154, 72], FERN = [46, 122, 66], PINK = [236, 124, 178];
 const PANEL = [38, 72, 128], CELL = [84, 132, 190], WARM = [255, 214, 138, 1], HEAD = [255, 240, 190, 1], TAIL = [255, 96, 76, 1], AQUA = [128, 236, 222, 1];
 const bump = (u, v) => Math.sin(u * 1.7 + v * 2.3) + Math.sin(u * .9 - v * 1.9 + 2);
 

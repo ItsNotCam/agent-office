@@ -112,24 +112,26 @@ function pane(dome, lit, faint) {
     if (sun > .975 + g * .02) a += 150, ink = [255, 250, 226]; else if (sun > .945 + g * .03) a += 74, ink = [255, 246, 214]; else if (sun > .87 + g * .06) a += 30, ink = [250, 244, 220];
     const streak = Math.abs(nx * .8 + nz * .35 + .52 - ny * .1);  // a long soft reflection down the lit side
     if (streak < .035 && nz > .12 && nz < .8) a += 34 * (1 - streak / .035) * (g > .3 ? 1 : .5), ink = [250, 250, 240];
-    put(i, j, ink, Math.min(200, a));
+    put(i, j, ink, Math.min(200, a) * (faint ? .55 : .8));
   }
+  // Where we look straight in, the steel fades away, so that nothing runs across the offices: 1 at the outline, 0 in the middle.
+  const seen = (a, t) => { const u = Math.cos(t) * Math.cos(a) / R, v = Math.cos(t) * Math.sin(a) / R, w = Math.sin(t) / high, l = Math.hypot(u, v, w * 16), look = (u * .612 + v * .612 + w * 16 * .5) / l; return Math.max(0, Math.min(1, (.62 - look) / .3)); };
   const line = (a, from, to, ink, alpha, thick) => {
     const steps = Math.ceil((to - from) * (R * OVER + high));
     for (let n = 0; n <= steps; n++) {
       const t = from + (to - from) * n / steps;
       if (!front(dome, a, t)) continue;
-      const [x, y] = onGlass(dome, a, t);
-      for (let k = 0; k < thick; k++) put(wide + x + k - thick / 2, up + y, ink[k] ?? ink.at(-1), alpha);
+      const [x, y] = onGlass(dome, a, t), much = alpha * seen(a, t);
+      if (much > 6) for (let k = 0; k < thick; k++) put(wide + x + k - thick / 2, up + y, ink[k] ?? ink.at(-1), much);
     }
   };
   for (const [t, alpha] of [[.3, 120], [.62, 120], [.94, 140], [1.22, 170]]) for (let n = 0, many = R * 160; n < many; n++) {  // rings round it
     const a = n / many * 2 * Math.PI;
-    if (front(dome, a, t)) { const [x, y] = onGlass(dome, a, t); put(wide + x, up + y, lit ? WARM : STEEL[1], alpha); }
+    if (front(dome, a, t)) { const [x, y] = onGlass(dome, a, t); const much = alpha * seen(a, t); if (much > 6) put(wide + x, up + y, lit ? WARM : STEEL[1], much); }
   }
   for (let k = 0; k < RIBS * 2; k++) line(k / RIBS * Math.PI, 0, 1.22, [STEEL[2]], 50, 1);  // thin bars between the ribs
   for (let k = 0; k < RIBS; k++) line(ribAt(k), 0, 1.5, [STEEL[2], STEEL[1], STEEL[0]], faint ? 120 : 205, 3);
-  for (const t of [.3, .62, .94]) for (let k = 0; k < RIBS; k++) if (front(dome, ribAt(k), t)) {
+  for (const t of [.3, .62, .94]) for (let k = 0; k < RIBS; k++) if (front(dome, ribAt(k), t) && seen(ribAt(k), t) > .3) {
     const [x, y] = onGlass(dome, ribAt(k), t);
     for (let i = -1; i < 2; i++) for (let j = 0; j < 2; j++) put(wide + x + i, up + y + j, i < 1 ? STRIP : GOLD);
     if (lit) for (let j = -4; j < 6; j++) for (let i = -5; i < 6; i++) if (Math.hypot(i, j) > 1.6 && Math.hypot(i, j - .5) < 5) put(wide + x + i, up + y + j, WARM, 170 - Math.hypot(i, j) * 28);

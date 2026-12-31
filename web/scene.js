@@ -38,15 +38,15 @@ export function greyed(name) {
   return grey.canvas;
 }
 
-// All sprites in the dusk that lies over what's round a scene, for things that shouldn't draw the eye (`dim`), such as the gardens between a city's buildings.
-let dim;
-function dimmed(name) {
+// All sprites in the dusk that lies over what's round a scene, for things that shouldn't draw the eye, such as the gardens between a city's buildings. `dim` is how much of it, from 0 to 1.
+const dusks = new Map();
+function dimmed(name, much) {
   if (!sheet.complete || !sheet.naturalWidth) return sheet;
-  dim ??= Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1], had: new Set()});
+  const dim = dusks.get(much) ?? dusks.set(much, Object.assign(document.createElement('canvas'), {width: SIZE[0], height: SIZE[1], had: new Set()})).get(much);
   if (!dim.had.has(name)) {
     const [x, y, w, h] = WHERE[name], c = dim.getContext('2d');
     c.drawImage(sheet, x, y, w, h, x, y, w, h);
-    c.globalCompositeOperation = 'source-atop', c.fillStyle = 'rgba(21,17,29,.42)', c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
+    c.globalCompositeOperation = 'source-atop', c.fillStyle = `rgba(21,17,29,${much})`, c.fillRect(x, y, w, h), c.globalCompositeOperation = 'source-over';
     dim.had.add(name);
   }
   return dim;
@@ -310,7 +310,7 @@ export class Scene {
     if (this.land) {  // what's around the scene, a bit darker than the scene itself
       for (const f of this.land(l, t, r, b)) this.sprite(f.name, f.x, f.y, f.z);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = 'rgba(21,17,29,.42)';
+      k.fillStyle = `rgba(21,17,29,${this.gloom ?? .42})`;
       k.fillRect(l, t, r - l, b - t);
       k.globalCompositeOperation = 'source-over';
     }
@@ -396,7 +396,7 @@ export class Scene {
       if (t.draw) t.draw(c, this, hour);  // it paints itself, such as light over all of the picture, for which figures side by side would take far too long
       else if (hour) this.lighted(hour, t);
       else if (t.img) this.figure(t);
-      else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves, t.dim ? dimmed(t.name) : sheet) : this.sitter(t);
+      else t.seat === undefined ? this.sprite(t.name, t.x, t.y, t.z ?? 0, t.moves, t.dim ? dimmed(t.name, t.dim) : sheet) : this.sitter(t);
       if (t.moves) c.globalAlpha = 1;
       const dusk = !hour && this.dusk.get(t.group), dark = dusk && greyed(t.dark ?? t.name);
       if (dark) {

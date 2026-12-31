@@ -122,7 +122,7 @@ export function lay(plan) {
 // ---------- its picture ----------
 
 const u32 = ([r, g, b], f = 1) => (0xff000000 | Math.min(255, b * f) << 16 | Math.min(255, g * f) << 8 | Math.min(255, r * f)) >>> 0, hex = (s, f) => { const v = parseInt(s, 16); return u32([v >> 16, v >> 8 & 255, v & 255], f); };
-const FLAG = ['efe3c9', 'e6d8ba', 'dccca9', 'f4ecd9', 'e2d2bf'].map(s => hex(s)), JOINT = hex('b9a684'), EDGE = [hex('faf9f7'), hex('d2d5dd')], STRIP = hex('ffe08a'), PLANK = ['c08a55', 'b27c49', 'cb9862'].map(s => hex(s)), GAP = hex('7f5636'), SIDE = [hex('d2d5dd'), hex('a6aabb')];
+const FLAG = ['a39a88', 'a0978a', '9b9280', 'a89f8d', '9e9587'].map(s => hex(s)), JOINT = hex('8d8474'), EDGE = [hex('b7af9e'), hex('aba392')], STRIP = hex('cdb67e'), PLANK = ['a39a88', '9b9280', 'a89f8d'].map(s => hex(s)), GAP = hex('7c7466'), SIDE = [hex('8a8f98'), hex('6f747e')];  // paths and footbridges are one family
 
 // Flagstones of all shapes: which one a spot is on, and whether it's in a joint.
 function slabs(x, y) {
@@ -141,7 +141,7 @@ export function picture(garden, plan, [l, t, r, b], left, top) {
   const img = sheetOf(W, H), c = img.getContext('2d'), image = c.createImageData(W, H), d = new Uint32Array(image.data.buffer), p = patches(), ox = left - l, oy = top - t, inks = INKS.map(k => u32(k)), dim = [];
   const spot = (x, y, z = 0) => [Math.round(ox + (x - y) * 16), Math.round(oy + (x + y) * 8 - z)], tile = (i, j) => { const a = (i - ox + .5) / 16, e = (j - oy + .5) / 8; return [(a + e) / 2, (e - a) / 2]; };
   // The waste, two pixels at a time, as it's further off, and darker the further.
-  for (let f = 0; f <= 8; f++) dim.push(INKS.map(k => u32(k, .92 - f * .055)));
+  for (let f = 0; f <= 8; f++) dim.push(INKS.map(k => u32(k, .74 - f * .05)));
   for (let j = 0; j < H; j += 2) for (let i = 0; i < W; i += 2) {
     const [x, y] = tile(i, j), far = Math.hypot(x - cx, y - cy);
     if (far < R - .6) continue;
@@ -181,7 +181,7 @@ export function picture(garden, plan, [l, t, r, b], left, top) {
       const k = j * W + i, deep = water(x, y), what = flat[k];
       if (what && deep <= 0) { d[k] = what === 2 ? EDGE[+(p[tiled(i, j * 3)] > .72)] : what === 3 ? STRIP : slabs(x + at, y + at), bank = j; continue; }
       if (deep <= 0) bank = j;
-      let kind = drift(x + at, y + at) > .63 ? 2 : grove(x + at, y + at) > .55 ? 1 : 0;
+      let kind = drift(x + at, y + at) > .72 ? 2 : grove(x + at, y + at) > .55 ? 1 : 0;
       for (const q of beds) if (Math.abs(q.x - x) < 2.5 && Math.abs(q.y - y) < 2.5) kind = Math.abs(Math.abs(q.x - x) - .1) < .16 ? 1 : 3;
       d[k] = inks[pick(deep, 20 + kind * 10 + tone(x + at, y + at) * 6, i, j, undefined, 0, deep > 0 && j - bank < 5 ? j - bank : 0)];
     }
@@ -236,8 +236,8 @@ export function growth(garden, plan) {
   for (let j = Math.floor((cy - R + at) / .72); j < (cy + R + at) / .72; j++) for (let i = Math.floor((cx - R + at) / .72); i < (cx + R + at) / .72; i++) {
     const d = k => dice(`grows ${i} ${j} ${k}`), x = i * .72 - at + d('x') * .6, y = j * .72 - at + d('y') * .6, off = Math.hypot(x - cx, y - cy);
     if (off > R - .8) continue;
-    const wood = grove(x + at, y + at), pink = drift(x + at, y + at) > .6, luck = d('luck'), what = d('what'), wall = off > R - 1.7;
-    if (luck > (wall ? .6 : wood > .54 ? .62 : .2)) continue;
+    const wood = grove(x + at, y + at), pink = drift(x + at, y + at) > .7, luck = d('luck'), what = d('what'), wall = off > R - 1.7;
+    if (luck > (wood > .57 ? .55 : wall ? .16 : .03)) continue;  // in groves, with open lawn between them
     const wet = water(x, y), walk = path(x, y);
     if (wet > -.28 || walk < .3 || station(x, y) || plots.some(q => (q.kind === 'beds' || q.kind === 'market' || q.kind === 'orchard') && Math.abs(q.x - x) < 2.7 && Math.abs(q.y - y) < 2.7) || houses.some(h => Math.max(Math.abs(h.x - x), Math.abs(h.y - y)) < h.round + .65) || taken.some(([a, b, w]) => Math.hypot(a - x, b - y) < w)) continue;
     const small = ['sol-bush', 'sol-flower'][+(what > .5)], tall = pink ? PINK[Math.floor(what * 2)] : wet > -1.1 && what < .6 ? PALMS[Math.floor(what * 9) % 2] : what < .7 ? TREES[Math.floor(what * 4.2)] : what < .88 ? 'sol-cypress' : 'sol-fruit';

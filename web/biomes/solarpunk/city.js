@@ -8,7 +8,7 @@ import {BOATS, DRONES, airship, bikes, bird} from './craft.js';
 import {glass, wall} from './domes.js';
 import {LIFT, growth, lay, picture} from './garden.js';
 
-const TURN = 2 * Math.PI, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
+const TURN = 2 * Math.PI, DUSK = .16, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
 // How far the middle of a sprite's foot is from where it's put.
 const HALF = [['sol-fountain', 1.5], ['sol-fall', 1.4], ['sol-stall', .95], ['sol-bikes', .8], ['sol-hives', .8], ['sol-ruin', 1.3], ['sol-wreck', 1.2], ['sol-rotunda', 1.25], ['sol-villa', 1.25], ['sol-row', 1.25], ['sol-glass', 1.25]], half = name => HALF.find(([n]) => name.startsWith(n))?.[1] ?? .5;
 
@@ -69,29 +69,29 @@ function ground(s, plan) {
   const order = (x, y) => y > track + .6 ? ORDER.before + (x + y) * .01 : x + y, {within, beyond, path} = garden.grown ??= growth(garden, plan), turning = [];
   const back = (a, b) => a.x + a.y - b.x - b.y, put = ({name, x, y, turns}) => {
     const h = half(name), t = plan.stand(turns ? `${name}-0` : name, x - h, y - h, 0);
-    t.order = order(x, y), t.dim = true;
+    t.order = order(x, y), t.dim = DUSK;
     if (turns) turning.push([t, name, turns]);
   };
   const flat = [], lie = o => flat.push({name: o.name, x: o.x - half(o.name), y: o.y - half(o.name), z: 0});  // painted into the ground, which is dimmed with all that's on it, so that the towers stand out
   for (const o of [...beyond.sort(back), ...within.filter(o => o.flat)]) lie(o);
   // Whatever nobody can pass behind is painted into the ground, once.
   for (const o of within.filter(o => !o.flat).sort(back)) if (o.turns || o.y > track + .6 || o.high > 7 && path(o.x - o.high / 26, o.y - o.high / 26) < 1.4 || path(o.x, o.y) < .8 && o.high > 7) put(o); else lie(o);
-  s.land = () => flat;
+  s.land = () => flat, s.gloom = DUSK;  // how much darker the garden is than the towers. Its colours are quiet as they are
   for (const q of plots) if (q.kind === 'market' || q.kind === 'square') for (const [k, [u, v]] of [[.2, -.3], [-.5, .7], [2.1, 1.9], [-2.2, 2]].entries()) {
     const [x, y] = q.kind === 'market' ? [q.x + u, q.y + v] : [q.x + (k % 2 ? 1.9 : -1.6), q.y + (k < 2 ? 1.7 : -1.5)];
-    if (water(x, y) < -.1) Object.assign(plan.stand(`sol-walker-${(k * 5 + q.i * 3 + q.j + 60) % 6}-0`, x - .5, y - .5, 0), {order: order(x, y), dim: true});
+    if (water(x, y) < -.1) Object.assign(plan.stand(`sol-walker-${(k * 5 + q.i * 3 + q.j + 60) % 6}-0`, x - .5, y - .5, 0), {order: order(x, y), dim: DUSK});
   }
 
   // The metro, and the wall of the dome in stretches: what stands before the metro and what's behind it.
   const part = name => name === 'pier' ? null : name === 'track' || name === 'station' ? `sol-metro-${name}` : `sol-${plan.hung ? 'mag' : 'metro'}-${name}`;
   const before = s.things.length;
   metro.build(s, n, part, false);
-  for (const t of s.things.slice(before)) t.dim = true;
+  for (const t of s.things.slice(before)) t.dim = DUSK;
   const figure = (art, x, y, z, order) => s.things.push({...art, x, y, z, order});
   const [west, east] = dome.gates, cuts = [...Array(17).keys()].map(k => -Math.PI / 4 + k / 16 * Math.PI), at = east.a;
   if (at > cuts[0] && at < cuts.at(-1)) cuts.push(at), cuts.sort((a, b) => a - b);
   garden.walls ??= [...cuts.slice(1).map((to, k) => wall(dome, cuts[k], to, () => 0)), ...west.a < 0 || west.a > Math.PI * .75 ? [wall(dome, west.a - 6 / R, west.a, () => 0, true)] : []];
-  if (!garden.dusk) for (const w of garden.walls) { const c = w.img.getContext('2d'); c.globalCompositeOperation = 'source-atop', c.fillStyle = 'rgba(21,17,29,.36)', c.fillRect(0, 0, w.img.width, w.img.height), c.globalCompositeOperation = 'source-over'; }
+  if (!garden.dusk) for (const w of garden.walls) { const c = w.img.getContext('2d'); c.globalCompositeOperation = 'source-atop', c.fillStyle = `rgba(21,17,29,${DUSK})`, c.fillRect(0, 0, w.img.width, w.img.height), c.globalCompositeOperation = 'source-over'; }
   garden.dusk = true;
   garden.walls.forEach((w, k) => figure(w, w.x, w.y, 0, k === cuts.length - 1 ? ORDER.behind : w.y > track ? ORDER.wall + k * .01 : w.x + w.y));
   figure(garden.glass ??= glass(dome, true), cx, cy, dome.wall, ORDER.glass);

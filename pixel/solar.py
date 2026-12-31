@@ -6,7 +6,7 @@ from PIL import Image
 from city import ring, rounded
 from engine import INK, LEFT, NAMES, RIGHT, TOP, Sprite, noise
 from isles import Palm
-from tiles import keep
+from tiles import ALL, keep
 
 FLOOR = 11
 C = 24  # the middle of a building
@@ -801,3 +801,30 @@ for i, (top, legs, hat) in enumerate((("marble", "aqua", "gold"), ("bloom", "mar
             s.ball(7.7, 7.7, 9.2 + k * .6, 1.5, "wood" if i == 1 else "black")
             s.ball(9.4, 9.4, 5.4 + k * .6, 1.3, "bloom" if i == 3 else "verd", lit=1, line=False)  # flowers, or greens from the market
         keep(s)
+
+
+# ---------- what isn't an office ----------
+
+def quiet(rgb, keep, much=1):
+    """A colour made duller and darker, the lighter it is the more, so that only the offices are bright. `keep` is how much of its hue is left, and `much` how far it goes."""
+    grey = rgb @ np.array([.3, .59, .11])
+    return np.round((grey[..., None] + (rgb - grey[..., None]) * keep) * (1 - much * (.2 + .18 * grey[..., None] / 255)))
+
+
+# Everything in the gardens but the chats' buildings, and half as much the bridges that join those. What's outside the domes is dull as it is.
+LOUD = ("sol-walker", "sol-ruin", "sol-wreck", "sol-dead", "sol-stump", "sol-rubble", "sol-pylon")
+def hushed(draw, keep, much=1):
+    def drawn():
+        im, at = draw()
+        a = np.array(im)
+        ink = (a[..., :3] == [int(INK[i:i + 2], 16) for i in (1, 3, 5)]).all(-1) | (a[..., 3] == 0)
+        a[..., :3] = np.where(ink[..., None], a[..., :3], quiet(a[..., :3].astype(float), keep, much))
+        return Image.fromarray(a), at
+    return drawn
+
+
+for s in ALL:
+    if s.name.startswith("sol-sky"):
+        s.draw = hushed(s.draw, .85, .5)
+    elif s.name.startswith("sol-") and not s.name.startswith(LOUD):
+        s.draw = hushed(s.draw, .82 if s.name.startswith(("sol-tree", "sol-palm", "sol-cypress", "sol-bush", "sol-blossom", "sol-flower")) else .62)
