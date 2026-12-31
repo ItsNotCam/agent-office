@@ -151,7 +151,7 @@ export function streets({
       if (stops.bay) lay(`${stops.bay}-${way}`, ...at(way === 'x' ? 2 : 1, 5));
       if (stops.shelter) stand(`${stops.shelter}-${way}`, x, y).order = (b + k) * PITCH + 5.1;  // against the building, with everyone in front of it
     }
-    if (rail) metro.build(s, n, part);
+    if (rail) metro.build(s, n, part, plan.hung);
     const poles = [];
     if (signals) for (const j of sim.junctions.values()) for (const [way, x, y] of [['x', 4.3, 6.75], ['y', 6.75, 4.3]]) {
       const u = j.i * PITCH + x, v = j.j * PITCH + y;
@@ -174,7 +174,7 @@ export function streets({
         const u = b * PITCH + (way === 'x' ? 2.5 : 1.6) + p.spot * .5, v = k * PITCH + 4.1 + Math.min(1, p.out) * .35 + Math.max(0, p.out - 1) * .85;
         walker(p.who, ...way === 'x' ? [u, v] : [v, u], p.out !== 1, Math.min(1, p.out * 2));
       }
-      if (rail) metro.show(train, s.clock, add, part, walkers);
+      if (rail) metro.show(train, s.clock, add, part, walkers, plan.hung);
       return out;
     };
     return {step: dt => { sim.step(dt); if (rail) train.step(dt); }, moving};

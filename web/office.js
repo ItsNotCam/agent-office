@@ -22,6 +22,7 @@ import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {ready, run} from './scene.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
+import {hung} from './trains.js';
 import * as weather from './weather.js';
 import {badge, yours} from './stage.js';
 import * as windows from './windows.js';
@@ -311,7 +312,7 @@ function drawFloor() {
     return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)};  // as high as the lower of the two
   }));
   const {busy, failed} = t ? rack.of(t.chats) : {}, own = t && {group: TOWN + town, busy, failed};
-  make(['city', land, town, n, dc, blocks, spans, own ?? storeys], `city ${land} ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own, land));
+  make(['city', hung(), land, town, n, dc, blocks, spans, own ?? storeys], `city ${land} ${n} ${dc} ${blocks.map(b => [b.i, b.j])}`, () => city.build($('picture'), n, dc, blocks, spans, own, land));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(f => f.every(([c]) => c.state === 'dormant')).map(f => f[0][0].id));
   resize();
@@ -338,7 +339,7 @@ function drawMap() {
   center.grow({busy, failed});
   forget(all.map(t => t.key));
   const from = all.map(t => ({key: t.key, k: t.chats.length, states: t.chats.map(c => hero(c).state), run: (({busy, failed}) => ({busy, failed}))(rack.of(t.chats))}));
-  make(['map', biomes.picked(), from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
+  make(['map', hung(), biomes.picked(), from, busy, failed], 'map', () => map.build($('picture'), from, painted, live.ver));
   center.dress(scene, stats);
   scene.dim = new Set(all.filter(t => mood(t).look === 'dormant').map(t => TOWN + t.key));
   resize();
@@ -632,6 +633,7 @@ export function draw() {
   $('view').classList.toggle('inside', !!cur);
   $('back').hidden = !cur;
   $('to-map').hidden = !cab.riding() && (!!cur || town === null);
+  views();
   $('by-repo').hidden = !!cur || town !== null;
   $('hour').hidden = !onMap();
   $('weather').hidden = $('weather-on').hidden = !outside();
@@ -788,6 +790,8 @@ function pick({chat: c, agent: a}) {
   a ? visit(c, a) : c === cur ? undefined : go(c);
 }
 
+// The button that shows a train from outside while you're on it, or from its cab again.
+const views = () => { $('train-view').hidden = !cab.riding(), $('train-view').textContent = cab.outside() ? 'CAB VIEW' : 'OUTSIDE VIEW'; };
 // Into the cab of a train on the map, and out again.
 function getOn(n) {
   hover = tip = null;
@@ -893,7 +897,7 @@ export function start() {
     const dt = Math.min(.05, Math.max(.008, (at - then) / 1000));
     then = at;
     const left = Math.log(goal / zoom);
-    if (calm() || Math.abs(left) < .004) zoom = goal, easing = 0;
+    if (calm() || cab.riding() || Math.abs(left) < .004) zoom = goal, easing = 0;  // from a train the map isn't drawn, so there's nothing to see
     else zoom *= Math.exp(left * (1 - Math.exp(-15 * dt))), easing = requestAnimationFrame(glide);
     if (easing) resize(), ride(), scene.draw(), sky.follow(), drawTip();  // on the way there, nothing is built or measured again
     else draw(), aim = null;
@@ -947,6 +951,11 @@ export function start() {
     live.draw();
   };
   $('to-map').onclick = leave;
+  const turn = () => { cab.step(!cab.outside()), views(); };
+  $('train-view').onclick = turn;
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 'v' && cab.riding() && !o.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select')) turn();
+  });
   const pressed = () => $('by-repo').setAttribute('aria-pressed', grouped);
   pressed();
   $('by-repo').onclick = () => {
@@ -989,5 +998,6 @@ export function start() {
   wake = run(() => o.hidden || cab.riding() ? null : scene, calm);  // on a train, the cab keeps the map going
   const again = () => { if (!o.hidden && live.ver) draw(); };
   document.addEventListener('usage', again);
+  document.addEventListener('trains', again);
   new ResizeObserver(again).observe(v);
 }

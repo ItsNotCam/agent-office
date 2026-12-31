@@ -5,6 +5,7 @@ import {Scene} from './scene.js';
 import {hall, small, turn} from './datacenter.js';
 import {lit} from './streets.js';
 import {PITCH, clear, reach} from './traffic.js';
+import {hung} from './trains.js';
 
 const FLOOR = 11, BASE = 14, MOST = 7;  // a block is 3 tiles of building and 1 of pavement each side. Taller ones would hide the block behind.
 export const ONE = biome('meadow').city.one;  // for towns.js, until it asks the biome
@@ -70,7 +71,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
     if (!(s.tops[b.group]?.up <= up)) s.tops[b.group] = {up, at: [x + 1.5, y + 1.5, over]};
   }
 
-  const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null};
+  const plan = {biome: key, n, dc, blocks, spans, own, used, from: -dc[0], W, mid, to, base: BASE, floor: FLOOR, hung: hung(), plot, stand, roof: (i, j) => roofs.get(`${i},${j}`) ?? null};
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.tick = dt => {

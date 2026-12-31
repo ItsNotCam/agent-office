@@ -11,8 +11,8 @@ const sheet = fetch(SHEET).then(found => found.blob()).then(createImageBitmap);
 const quick = load();
 const all = job => { let step; while (!(step = job.next()).done); return step.value; };
 
-// With `land` it only has to be painted again, as other cities are `awake` now. The picture is kept under `key`.
-async function chart({map, land: known, awake, key}) {
+// With `land` it only has to be painted again, as other cities are `awake` now or other trains run, which are `hung` or not. The picture is kept under `key`.
+async function chart({map, land: known, awake, hung, key}) {
   await quick;
   let land = known && alive(known);
   if (!land) {
@@ -20,7 +20,7 @@ async function chart({map, land: known, awake, key}) {
     land = laid.land;
     postMessage(['laid', {...laid, land: still(land)}]);
   }
-  const picture = all(paint(await sheet, wake(land, awake))), {spots} = picture, kind = key && spots.kind.slice(), image = picture.transferToImageBitmap();
+  const picture = all(paint(await sheet, wake(land, awake, hung))), {spots} = picture, kind = key && spots.kind.slice(), image = picture.transferToImageBitmap();
   if (key) pen(picture).drawImage(image, 0, 0);
   postMessage(['painted', {image, spots}], [image, spots.kind.buffer]);
   if (key) await save(key, Object.assign(picture, {spots: {...spots, kind}}));  // making a file of it takes a while, so nobody waits for that

@@ -1,4 +1,5 @@
-// The city's metro: one raised track past the front of the city, a station on it, and a train that goes one way, then back.
+// The city's metro: one raised track past the front of the city, a station on it, and a train that goes one way, then back. A futuristic one hangs from a
+// beam instead.
 import {PITCH, clear, dice, reach} from './traffic.js';
 
 const TOP = 1.9, GAIN = .4, BRAKE = .5;        // tiles/s, tiles/s²
@@ -77,25 +78,29 @@ export class Metro {
 }
 
 // Everything of it goes over the streets it passes, and nothing in the city stands in front. So it's drawn after all that, in this order.
-const ORDER = {pier: 9000, track: 9100, train: 9200, station: 9300, people: 9400};
+const ORDER = {pier: 9000, track: 9100, train: 9200, beam: 9250, station: 9300, people: 9400};
 
-// `name` gives the sprite for each part of it, 'track', 'pier', 'station', 'car', 'front' and 'back', or null to leave that one out.
+// `name` gives the sprite for each part of it, or null to leave that one out. The parts are 'track', 'pier', 'station', 'car', 'front' and 'back',
+// and for trains that hang (`hung`) 'beam', 'pylon', 'station', 'tube-rear', 'tube-front' and 'tube-back'.
 const own = part => `metro-${part}`;
-export function build(s, n, name = own) {
-  const y = line(n), {mid, to} = reach(n), [i] = station(n);
+// Which type runs, when whoever calls doesn't say. trains.js can't be asked from here: it reads the browser's settings as soon as it's loaded,
+// which a worker can't, and a worker loads this along with the biomes.
+const hanging = () => globalThis.localStorage?.getItem('train-type') === 'futuristic';
+export function build(s, n, name = own, hung = hanging()) {
+  const y = line(n), {mid, to} = reach(n), [i] = station(n), [track, pier] = hung ? ['beam', 'pylon'] : ['track', 'pier'];
   const stand = (part, x, v, order) => name(part) && Object.assign(s.put(name(part), x, v, {solid: false}), {order: order + x * .01, moves: true, fade: clear(n, x + .5, y + .5)});
   for (let x = Math.floor(mid - to); x < mid + to; x++) if (clear(n, x + .5, y + .5) > .02) {
-    stand('track', x, y, ORDER.track);
-    if ([0, 4].includes((x % PITCH + PITCH) % PITCH)) stand('pier', x, y, ORDER.pier);
+    stand(track, x, y, ORDER[track]);
+    if ([0, 4].includes((x % PITCH + PITCH) % PITCH)) stand(pier, x, y, ORDER.pier);
   }
   stand('station', i * PITCH + BACK, y + 1, ORDER.station);
 }
 
 // The train and the people on the platform, as sprites for this moment. `add` is (name, x, y, z, order, fade).
-export function show(m, clock, add, name = own, walker = 'walker') {
-  const y = line(m.n);
+export function show(m, clock, add, name = own, walker = 'walker', hung = hanging()) {
+  const y = line(m.n), end = m.dir > 0 ? 'front' : 'back', cars = hung ? ['tube-rear', `tube-${end}`] : ['car', end];
   if (m.rest <= 0) [m.x, m.x + CAR].forEach((x, k) => {
-    const fade = clear(m.n, x + 1, y + .5), art = name(k ? m.dir > 0 ? 'front' : 'back' : 'car');
+    const fade = clear(m.n, x + 1, y + .5), art = name(cars[k]);
     if (art && fade > .02) add(art, x, y, 0, ORDER.train + k, fade);
   });
   if (walker) for (const p of m.people) {
