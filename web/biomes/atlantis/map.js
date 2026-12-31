@@ -81,7 +81,7 @@ const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - 
 export default {
   peak,
   still(land, figure, cities, spot) {
-    const out = [], long = land.line.length * land.step, many = Math.round(long);
+    const out = [], long = land.line.length * land.step, many = Math.round(long / 1.7);
     for (let n = 0; n < many; n++) {
       const d = (n + .5) * long / many, p = spot(d, .5);
       if (!p || p.lo > -8 || p.hi < 8 || p.over < .1) continue;  // not in the rock, nor where a train stops
@@ -99,7 +99,7 @@ export default {
     const hot = vents(land), {W, H, tile, high} = land, [x0, y0] = tile(W * .5, H * .5), span = Math.hypot(...tile(W, H).map((v, k) => v - [x0, y0][k]));
     return () => {
       if (unseen()) return [];
-      const t = s.clock, light = much => (x, y) => land.edge(...land.at(x, y)) * much, out = [...rippling(s, light(.5)), ...rippling(s, light(.16), 1e6)];
+      const t = s.clock, out = [rippling(t, .62), rippling(t, .3, true)];
       for (const [n, [x, y, z]] of hot.entries()) for (let k = 0; k < 4; k++) {
         const u = (t * .22 + k / 4 + n * .37) % 1;
         out.push({...bubble[k % 3], x: x + Math.sin(u * 9 + n) * .22 * u, y: y - Math.sin(u * 7 + n) * .22 * u, z: z + 18 + u * 74, order: x + y + .4, moves: true, fade: 1 - u * u});

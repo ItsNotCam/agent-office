@@ -5,12 +5,39 @@
 //   meteors      jellyfish that glow                                       meteorstorm   a whole swarm of them
 import {BAYER, patches, pen, rng, sheetOf, tiled} from '../../ground.js';
 
-const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift'), many = n => Array.from({length: n}, () => ({x: r(), y: r(), pace: .7 + r() * .6, phase: r() * TAU, slow: .3 + r() * .7}));
-const SPECKS = [many(170), many(70)], BUBBLES = [many(150), many(46), many(14)], JELLIES = many(26), SIDE = [613, 487, 701];
+const TAU = 2 * Math.PI, wrap = (v, n) => (v % n + n) % n, r = rng('drift');
+// What drifts is in tiles that come again and again, each moved as a whole, so a picture takes as many fills as there are tiles and not one for every speck.
+// `paint(put, x, y)` draws one of them, and `many` are on each.
+const SIDES = [307, 349, 383, 431], tiles = new Map();
+function tile(id, k, many, paint) {
+  if (tiles.has(id)) return tiles.get(id);
+  const side = SIDES[k % 4], img = sheetOf(side, side), c = pen(img), q = rng(id);
+  for (let n = 0; n < many; n++) {
+    const x = Math.floor(q() * side), y = Math.floor(q() * side), put = (ink, i, j, w, h) => { c.fillStyle = ink; for (const p of [0, side]) for (const o of [0, side]) c.fillRect(x + i - p, y + j - o, w, h); };  // what goes over an edge comes in at the other
+    paint(put, q());
+  }
+  tiles.set(id, c.createPattern(img, 'repeat'));
+  return tiles.get(id);
+}
+// One of these over all that's in view, `x` and `y` dots of `u` further than where it began.
+const over = (c, [l, t, right, b], u, fill, x, y) => { const i = Math.round(x) * u, j = Math.round(y) * u; c.save(), c.translate(i, j), c.scale(u, u), c.fillStyle = fill, c.fillRect((l - i) / u, (t - j) / u, (right - l) / u, (b - t) / u), c.restore(); };
+const JELLIES = Array.from({length: 26}, () => ({x: r(), y: r(), pace: .7 + r() * .6, phase: r() * TAU}));
 // Calls `each` with every place in view where a spot is that comes again every `side` dots.
 function everywhere([l, t, right, b], x, y, unit, side, each) {
   const wide = Math.round(side * unit), left = l + wrap(Math.round(x * unit) - l, wide), top = t + wrap(Math.round(y * unit) - t, wide);
   for (let v = top - wide; v < b; v += wide) for (let h = left - wide; h < right; h += wide) each(h, v);
+}
+// A shaft of light that leans, brightest along its middle. It fades in below the top, and out again the deeper it gets.
+let ray = null;
+function shaft() {
+  if (ray) return ray;
+  const [w, h] = [200, 160], img = sheetOf(w, h), c = pen(img), image = c.createImageData(w, h);
+  for (let y = 0, n = 0; y < h; y++) for (let x = 0; x < w; x++, n += 4) {
+    const half = 15 + y * .06, much = Math.max(0, 1 - Math.abs(x - 178 + y * .92) / half) * Math.min(1, y / 40) * (1 - y / h);
+    image.data.set([150, 245, 220, much * 235], n);
+  }
+  c.putImageData(image, 0, 0);
+  return ray = img;
 }
 // Clouds of silt, in a picture that fits against itself.
 const SILT = [512, 256];
@@ -49,16 +76,13 @@ export default {
     const u = Math.max(1, Math.round(unit)), [l, t, right, b] = part, w = right - l, h = b - t, off = kind === 'off', current = asked === 'storm' && !off;
     if (off) asked = 'clear';
     if (asked === 'cloudy' || current) c.fillStyle = `rgba(6,20,26,${current ? .22 + (Math.sin(clock * 31) * Math.sin(clock * 7.3) > .55 ? .16 : 0) : .3})`, c.fillRect(l, t, w, h);
-    if (asked === 'clear' || asked === 'meteors') for (let n = 0; n < 5; n++) {  // shafts of light that lean, and come and go
-      const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .1, wide = (22 + n * 13 % 40) * u, bright = .045 * (.55 + .45 * Math.sin(clock * .5 + n * 2.1)), step = 4 * u;
-      for (let y = 0; y < 12; y++) {  // they fade in below the top, and out again the deeper they get
-        const v = t + Math.round(h * y / 12), tall = Math.round(h * (y + 1) / 12) + t - v;
-        c.fillStyle = `rgba(150,245,220,${(bright * Math.min(1, (y + .5) / 3) * (1 - y / 12)).toFixed(4)})`;
-        for (let q = 0; q < tall; q += step) for (const part of [1, .66, .33]) {  // brightest along the middle
-          const across = Math.round((wide + (v + q - t) * .06) * part / u) * u;
-          c.fillRect(Math.round((x - (v + q - t) * .42 - across / 2) / u) * u, v + q, across, Math.min(step, tall - q));
-        }
+    if (asked === 'clear' || asked === 'meteors') {  // they come and go
+      c.imageSmoothingEnabled = true;
+      for (let n = 0; n < 5; n++) {
+        const x = l + wrap((n * .23 + clock * .004 * (n % 2 ? 1 : -1)) * w, w * 1.3) - w * .25, wide = h * (.5 + n * .37 % .5);
+        c.globalAlpha = .2 * (.55 + .45 * Math.sin(clock * .5 + n * 2.1)), c.drawImage(shaft(), x, t, wide, h);
       }
+      c.globalAlpha = 1, c.imageSmoothingEnabled = false;
     }
     if (asked === 'fog') {
       const fine = Math.max(1, Math.round(unit * 1.3)), fill = cloud(c, fine);
@@ -68,25 +92,23 @@ export default {
         c.translate(i, j), c.fillRect(l - i, t - j, w, h), c.translate(-i, -j);
       }
     }
-    SPECKS.forEach((all, n) => {  // what always drifts there: grey in the back, pale in front
-      c.fillStyle = ['rgba(120,190,176,.5)', 'rgba(206,246,230,.72)'][n];
-      const long = current ? 5 + 4 * n : 1;
-      for (const p of all) everywhere(part, p.x * SIDE[n] + clock * (current ? 150 + 90 * n : 3 + 3 * n) * p.pace, p.y * SIDE[n] + Math.sin(clock * p.slow + p.phase) * 5 + clock * (current ? 26 : 2) * p.pace, unit, SIDE[n], (x, y) => c.fillRect(x, y, long * u, u));
-    });
-    if (asked === 'snow') SPECKS.forEach((all, n) => {
-      c.fillStyle = ['rgba(150,204,192,.8)', 'rgba(226,250,240,.92)'][n];
-      const s = (n + 1) * u;
-      for (let m = 0; m < 2; m++) for (const p of all) everywhere(part, p.y * SIDE[m] + Math.sin(clock * p.slow * .7 + p.phase) * 9, p.x * SIDE[m] + clock * (9 + 8 * n) * p.pace, unit, SIDE[m], (x, y) => c.fillRect(x, y, s, s));
-    });
-    if (asked === 'rain' || current) BUBBLES.forEach((all, n) => {
-      const big = [1, 3, 5][n];
-      for (const p of all) everywhere(part, p.x * SIDE[n] + Math.sin(clock * 2 * p.slow + p.phase) * (3 + n) + (current ? clock * 70 : 0), p.y * SIDE[n] - clock * (42 + 26 * n) * p.pace, unit, SIDE[n], (x, y) => {
-        c.fillStyle = n ? 'rgba(178,250,232,.85)' : 'rgba(150,226,210,.75)';
-        if (!n) return c.fillRect(x, y, u, u);
-        c.fillRect(x + u, y, (big - 2) * u, u), c.fillRect(x + u, y + (big - 1) * u, (big - 2) * u, u), c.fillRect(x, y + u, u, (big - 2) * u), c.fillRect(x + (big - 1) * u, y + u, u, (big - 2) * u);
-        c.fillStyle = '#f0fffb', c.fillRect(x + u, y + u, u, u);
+    for (let k = 0; k < 4; k++) {  // what always drifts there: grey in the back, pale in front
+      const near = k > 1, long = current ? near ? 9 : 5 : 1, fill = tile(`specks ${k} ${long}`, k, near ? 26 : 62, put => put(near ? 'rgba(206,246,230,.72)' : 'rgba(120,190,176,.5)', 0, 0, long, 1));
+      over(c, part, u, fill, clock * (current ? 130 + 55 * k : 2 + 1.6 * k), Math.sin(clock * (.4 + k * .13) + k * 2) * 5 + clock * (current ? 20 + 5 * k : 1.4 + k * .5));
+    }
+    if (asked === 'snow') for (let k = 0; k < 6; k++) {
+      const big = k % 3 === 2 ? 2 : 1;
+      over(c, part, u, tile(`flakes ${k}`, k, big > 1 ? 50 : 90, put => put(big > 1 ? 'rgba(226,250,240,.92)' : 'rgba(150,204,192,.8)', 0, 0, big, big)), Math.sin(clock * (.22 + k * .05) + k * 1.7) * 12, clock * (8 + 2.6 * k));
+    }
+    if (asked === 'rain' || current) for (let k = 0; k < 6; k++) {
+      const big = [1, 1, 3, 3, 5, 5][k], ink = big > 1 ? 'rgba(178,250,232,.85)' : 'rgba(150,226,210,.75)';
+      const fill = tile(`bubbles ${k}`, k, [46, 46, 13, 13, 4, 4][k], put => {
+        if (big === 1) return put(ink, 0, 0, 1, 1);
+        for (const e of [0, big - 1]) put(ink, 1, e, big - 2, 1), put(ink, e, 1, 1, big - 2);
+        put('#f0fffb', 1, 1, 1, 1);
       });
-    });
+      over(c, part, u, fill, Math.sin(clock * (.9 + k * .2) + k) * (3 + k) + (current ? clock * (62 + 6 * k) : 0), -clock * (40 + 12 * k));
+    }
   },
   glow(c, part, unit, clock, {kind, asked}) {
     const u = Math.max(1, Math.round(unit * 1.2));

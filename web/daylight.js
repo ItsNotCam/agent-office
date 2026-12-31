@@ -269,6 +269,7 @@ function lampsOf({left, top, site: {all: cities, rail, land}}) {
 const coat = document.createElement('canvas');
 export const hour = {
   stamp: '',  // changes with the light, and is empty by day
+  get light() { return state; },  // for a mover that paints itself, see scene.js
   // A new drawing begins.
   turn() {
     if (!behind) want = {stamp: hour.stamp, inks};

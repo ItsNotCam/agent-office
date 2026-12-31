@@ -1,52 +1,42 @@
-// The light that ripples over everything under water: a web of bright lines that never stands still, drawn as pictures that fit against themselves.
+// The light that ripples over everything under water: a web of soft lines that never stands still, drawn as pictures that fit against themselves.
 import {BAYER, pen, rng, sheetOf} from '../../ground.js';
 
-export const WEB = [256, 128], FRAMES = 40, PACE = 8;  // how large such a picture is, how many there are before the first comes again, and how many go by in a second
-const CELLS = 7, DOTS = [WEB[0] / 2, WEB[1] / 2], r = rng('ripples'), knots = Array.from({length: CELLS * CELLS}, () => [.28 + r() * .44, .28 + r() * .44, r() * 6.3, r() * 6.3, .14 + r() * .14]), kept = [];
+export const WEB = [512, 256], FRAMES = 24, PACE = 10;  // how large such a picture is, how many there are before the first comes again, and how many go by in a second
+const CELLS = 9, [W, H] = WEB.map(v => v / 2), r = rng('ripples'), knots = Array.from({length: CELLS * CELLS}, () => [.28 + r() * .44, .28 + r() * .44, r() * 6.3, r() * 6.3, .13 + r() * .13]), kept = [];
+const wave = (many, by, fn = Math.sin) => Float32Array.from({length: many}, (_, n) => fn(n / many * 6.2832 * by));
+const [PX2, QX2, PX5, QX5] = [wave(W, 2), wave(H, 2), wave(W, 5), wave(H, 5)];
 // One of the pictures. It's as if the bottom were seen from the side, so it's half as high as it's wide.
 export function web(n) {
   const at = (Math.floor(n) % FRAMES + FRAMES) % FRAMES;
   if (kept[at]) return kept[at];
-  const [w, h] = DOTS, small = sheetOf(w, h), c = pen(small), image = c.createImageData(w, h), d = image.data, turn = at / FRAMES * 2 * Math.PI;
+  const small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = new Uint32Array(image.data.buffer), turn = at / FRAMES * 6.2832, near = new Float64Array(9 * CELLS * CELLS * 2);
   const spots = knots.map(([x, y, a, b, far]) => [x + Math.cos(turn + a) * far, y + Math.sin(turn + b) * far]);  // each goes round a place of its own
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) {
-    const p = i / w * 6.283, q = j / h * 6.283, x = i / w * CELLS + Math.sin(q * 2 + turn + Math.sin(p * 2)) * .3 + Math.sin(q * 5 - p * 2) * .1, y = j / h * CELLS + Math.sin(p * 2 - turn + Math.cos(q * 2)) * .3 + Math.sin(p * 5 + q * 2) * .1, a = Math.floor(x), b = Math.floor(y);
+  for (let b = 0, k = 0; b < CELLS; b++) for (let a = 0; a < CELLS; a++) for (let v = b - 1; v <= b + 1; v++) for (let u = a - 1; u <= a + 1; u++) { const s = spots[(v + CELLS) % CELLS * CELLS + (u + CELLS) % CELLS]; near[k++] = u + s[0], near[k++] = v + s[1]; }
+  for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) {
+    const p = i / W * 6.2832, q = j / H * 6.2832, calm = .5 + .3 * Math.sin(p + Math.sin(q + turn) * 1.3) + .3 * Math.sin(2 * q - p + Math.cos(p - turn) * 1.1) + .2 * Math.sin(3 * p + q * 2 + turn);  // the light comes in patches: here and there it's hardly there at all
+    if (calm < .05) continue;
+    const x = (i / W * CELLS + Math.sin(q * 2 + turn + PX2[i]) * .3 + QX5[j] * .1 + CELLS) % CELLS, y = (j / H * CELLS + Math.sin(p * 2 - turn + QX2[j]) * .3 + PX5[i] * .1 + CELLS) % CELLS;
     let one = 9, two = 9, three = 9;  // the three nearest: a line is where two are as near, and it's brightest where three are
-    for (let m = b - 1; m <= b + 1; m++) for (let n = a - 1; n <= a + 1; n++) {
-      const s = spots[(m % CELLS + CELLS) % CELLS * CELLS + (n % CELLS + CELLS) % CELLS], far = Math.hypot(n + s[0] - x, m + s[1] - y);
+    for (let m = (Math.floor(y) * CELLS + Math.floor(x)) * 18, end = m + 18; m < end; m += 2) {
+      const u = near[m] - x, v = near[m + 1] - y, far = u * u + v * v;
       if (far < one) three = two, two = one, one = far; else if (far < two) three = two, two = far; else if (far < three) three = far;
     }
-    const calm = .5 + .27 * Math.sin(p + Math.sin(q + turn) * 1.3) + .27 * Math.sin(2 * q - p + Math.cos(p - turn) * 1.1);  // here and there it's hardly there at all
-    const line = Math.max(0, 1 - (two - one) / (.07 + .15 * calm)), knot = Math.max(0, 1 - (three - one) / .3), step = Math.floor((line * line * (.25 + calm) + knot * knot * (.3 + calm * 1.1)) * 2.7 + BAYER[(j & 3) * 4 + (i & 3)] * .9);
-    if (step > 0) d[k] = 168, d[k + 1] = 250, d[k + 2] = 226, d[k + 3] = [0, 44, 96, 168, 235][Math.min(4, step)];
+    one = Math.sqrt(one), two = Math.sqrt(two), three = Math.sqrt(three);
+    const line = Math.max(0, 1 - (two - one) / (.12 + .22 * calm)), knot = Math.max(0, 1 - (three - one) / .36), step = Math.floor((line * line * (.2 + calm) + knot * knot * calm * 1.3) * 3.6 + BAYER[(j & 3) * 4 + (i & 3)] * .95);
+    if (step > 0) d[k] = [0, 30, 62, 100, 146, 196, 240][Math.min(6, step)] << 24 | 0xe2faa8;
   }
   c.putImageData(image, 0, 0);
   const large = sheetOf(...WEB), l = pen(large);
   l.imageSmoothingEnabled = false, l.drawImage(small, 0, 0, ...WEB);
-  return kept[at] = large;
+  return kept[at] = l.createPattern(large, 'repeat');
 }
-// A part of it, an eighth as wide and as high, for where it has to end softly.
-const PARTS = 8, cut = new Map();
-function part(n, m) {
-  const at = (Math.floor(n) % FRAMES + FRAMES) % FRAMES, id = at * 64 + m;
-  if (cut.has(id)) return cut.get(id);
-  const [w, h] = WEB.map(v => v / PARTS), img = sheetOf(w, h);
-  pen(img).drawImage(web(at), -(m % PARTS) * w, -(m >> 3) * h), cut.set(id, img);
-  return img;
-}
-// The web over a floor, for a scene's `moving`: as many of these pictures side by side as the part in view needs. `left, top` is where tile 0, 0 is in the
-// drawing, and `much(x, y)` how strong it is at a spot in tiles, from 0 to 1. With an `order` of 1e6 it lies over all that stands there as well.
-export function rippling({part: [l, t, r, b], left, top, clock}, much, order = -2e6) {
-  const n = clock * PACE + (order > 0 ? FRAMES / 2 : 0), out = [], [w, h] = WEB, at = (p, q) => [((p - left) / 16 + (q - top) / 8) / 2, ((q - top) / 8 - (p - left) / 16) / 2];
-  const put = (img, u, v, fade) => { if (fade > .02) { const [x, y] = at(u, v); out.push({img, ax: 0, ay: 0, x, y, z: 0, order, moves: true, fade}); } };
-  [l, t, r, b] = [l - w, t - h, r + w, b + h];  // a bit more, as the view may move before the next drawing
-  for (let v = Math.floor(t / h) * h; v < b; v += h) for (let u = Math.floor(l / w) * w; u < r; u += w) {
-    const ends = [0, 1, 2, 3].map(k => much(...at(u + (k & 1) * w, v + (k >> 1) * h))), most = Math.max(...ends);
-    if (most - Math.min(...ends) < .04) put(web(n), u, v, most);
-    else for (let m = 0; m < PARTS * PARTS; m++) {
-      const x = u + m % PARTS * w / PARTS, y = v + (m >> 3) * h / PARTS;
-      if (x < r && y < b && x + w / PARTS > l && y + h / PARTS > t) put(part(n, m), x, y, much(...at(x + w / PARTS / 2, y + h / PARTS / 2)));
-    }
-  }
-  return out;
-}
+// The web over all of a scene that shows, as a mover that paints itself in one go: `much` is how strong it is, from 0 to 1. It lies on the floor, or, with
+// `high`, over all that stands there as well. Where nothing is drawn there's no light, and at night there's less of it.
+export const rippling = (clock, much, high = false) => ({
+  x: 0, y: 0, z: 0, order: high ? 1e6 : -2e6, moves: true, fade: 1,
+  draw(c, {part: [l, t, r, b], left, top}, hour) {
+    const [u, v] = high ? [left + 190, top + 70] : [left, top], [red, green] = hour?.light ?? [1, 1];
+    c.save(), c.globalCompositeOperation = 'source-atop', c.globalAlpha = much * (.25 + .75 * (red + green) / 2);
+    c.translate(u, v), c.fillStyle = web(clock * PACE + (high ? FRAMES / 2 : 0)), c.fillRect(l - u, t - v, r - l, b - t), c.restore();
+  },
+});
