@@ -22,7 +22,7 @@ function stroll(line, step, who, r) {
 export default {
   ...meadow, autos: [], afloat: [], carved: [], walkers: 'ws-folk', glow: '255,196,110', trains: type => KITS[type] ?? KITS.default,
   tall: (land, cities) => [
-    ...cities.filter(c => c.kind === 'shelter').map(c => ({x: c.x, y: c.y, r: c.ext * .8, tall: 5 + (c.size ?? 0) * .6, round: true})), ...cities.filter(c => c.kind === 'settlement').flatMap(peaks), ...cities.filter(c => c.kind === 'fair').map(c => ({x: c.x, y: c.y, r: c.ext * .8, tall: 6}))],
+    ...cities.filter(c => c.kind === 'shelter').map(c => ({x: c.x, y: c.y, r: c.ext * .8, tall: 5 + (c.size ?? 0) * .6, round: true})), ...cities.filter(c => c.kind === 'settlement').flatMap(peaks), ...cities.filter(c => c.kind === 'crater').map(c => ({x: c.x, y: c.y, r: 1.4, tall: 3.4 + (c.size ?? 0) * 1.2})), ...cities.filter(c => c.kind === 'fair').map(c => ({x: c.x, y: c.y, r: c.ext * .8, tall: 6}))],
   // Light on the ground round what glows out there, and before the door of a shelter.
   pools: ({pits = []}) => pits.map(p => ({x: p.x, y: p.y, r: p.name === 'ws-pit2' ? 90 : 56, much: .34, at: .2})),
   moving(s, land, unseen, cities) {

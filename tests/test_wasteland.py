@@ -66,8 +66,43 @@ for (const kind of KINDS) for (const n of [1, 2, 7, 13, 30]) for (const tall of 
   s.draw();
   for (const b of blocks) if (!s.things.some(t => t.group === b.group)) say(`${name}: ${b.id} isn't there`);
   for (const t of [...s.things, ...s.moving]) if (t.name && !WHERE[t.name]) say(`${name}: no such sprite as ${t.name}`); else if (![t.x, t.y, t.z ?? 0, t.order ?? 0].every(Number.isFinite)) say(`${name}: ${t.name} is nowhere`);
-  if (kind === 'shelter' && s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length !== n) say(`${name} has ${s.things.filter(t => /^ws-room-/.test(t.name ?? '')).length} rooms`);
+  if (kind === 'shelter' && s.things.filter(t => /^wv-say-/.test(t.name ?? '')).length !== n) say(`${name} has ${s.things.filter(t => /^wv-say-/.test(t.name ?? '')).length} rooms`);
 }
+"""
+
+# Inside a vault: whoever is awake can be counted, no two rooms share a tile, each has a door to a corridor, everybody is in their own room, and no room moves because another chat comes or goes.
+VAULT = HERE + """
+import * as city from '/city.js';
+import * as plots from '/plots.js';
+import {families} from '/families.js';
+const chat = (k, from) => ({id: `c${k}`, title: `${k}`, state: 'working', from: from == null ? null : {id: `c${from}`, title: ''}, agents: Array.from({length: [1, 8, 3, 4, 1, 12, 2, 5, 1, 20][k % 10]}, (_, a) => ({id: `${k}-${a}`, state: STATES[(k + a) % 6], steps: [], name: ''}))});
+const vault = (chats, tall = true) => {
+  const fams = families(chats), {n, dc, at, tie, look} = plots.spread(fams, tall, '/src/v', undefined, 'shelter');
+  const blocks = fams.flatMap(f => f.map(([c]) => ({id: c.id, group: f[0][0].id, style: look[f[0][0].id], i: at[c.id][0], j: at[c.id][1], floors: city.floors(c.agents), looks: city.each(c.agents)})));
+  const block = new Map(blocks.map(b => [b.id, b])), spans = fams.flatMap(f => f.slice(1).map(([c]) => { const a = block.get(c.id), b = block.get(tie[c.id]); return {group: a.group, style: a.style, a: [a.i, a.j], b: [b.i, b.j], floors: a.floors.slice(0, b.floors.length)}; }));
+  const s = city.build(canvas, n, dc, blocks, spans, {group: 'town:/src/v', busy: 1, failed: 0}, undefined, 'shelter');
+  s.step(.1);
+  return {s, blocks, lots: Object.fromEntries(blocks.map(b => [b.id, `${b.i - dc[0]},${b.j - dc[1]}`]))};
+};
+const awake = c => city.each(c.agents).filter(l => l !== 'off').length;
+let list = Array.from({length: 14}, (_, k) => chat(k, k === 6 ? 4 : k === 11 ? 1 : null));
+const first = vault(list), {s} = first, tiles = new Map();
+for (const f of families(list)) {
+  const id = f[0][0].id, want = f.reduce((n, [c]) => n + awake(c), 0), folk = s.moving.filter(t => t.group === id && /^wv-folk/.test(t.name));
+  if (folk.length !== want) say(`${id} shows ${folk.length} of ${want}`);
+  if (new Set(folk.map(t => `${t.x} ${t.y}`)).size !== folk.length) say(`two of ${id} are in one spot`);
+  const own = s.things.filter(t => t.group === id && /^wv-(floor|path)/.test(t.name ?? ''));
+  for (const t of own) { const k = `${t.x},${t.y}`; if (tiles.has(k)) say(`${id} and ${tiles.get(k)} share ${k}`); tiles.set(k, id); }
+  for (const t of folk) if (tiles.get(`${Math.floor(t.x)},${Math.floor(t.y)}`) !== id) say(`someone of ${id} is outside`);
+  const doors = s.things.filter(t => t.group === id && /^wv-(way-|wall-.-door)/.test(t.name ?? '')).length;
+  if (doors !== f.length) say(`${id} has ${doors} doors for ${f.length} rooms`);
+}
+const same = (was, now, what) => { for (const [id, at] of Object.entries(now.lots)) if (was.lots[id] && was.lots[id] !== at) say(`${id} moves from ${was.lots[id]} to ${at} when ${what}`); };
+const more = vault([...list, chat(14), chat(15), chat(19)]);
+same(first, more, 'three more come');
+const less = vault([...list, chat(14), chat(15), chat(19)].filter(c => !['c2', 'c5', 'c14'].includes(c.id)));
+same(more, less, 'three go');
+if (s.things.some(t => t.name && !WHERE[t.name])) say('something has no sprite');
 """
 
 # From a wagon everything on the map has a shape, but for people and dead trees, and every shape is somewhere.
@@ -149,6 +184,9 @@ class WastelandTest(unittest.TestCase):
 
     def test_every_chat_is_there_close_by(self):
         result(self, CITY + END)
+
+    def test_a_vault_close_by(self):
+        result(self, VAULT + END)
 
     def test_everything_has_a_shape_from_a_wagon(self):
         result(self, SHAPED + END)

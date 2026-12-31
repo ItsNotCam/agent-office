@@ -76,6 +76,7 @@ function draw(canvas, at) {
   const c = canvas.getContext('2d');
   if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, {width: w, height: h});
   else c.setTransform(1, 0, 0, 1, 0, 0), c.clearRect(0, 0, w, h);
+  if (scene.buried) return;  // no weather underground
   const [x, y] = [Math.round(l * k), Math.round(t * k)], part = [x, y, x + w, y + h], unit = Math.max(DOT, scene.zoom) * sharp;
   const over = () => { if (clouded && air.clouds) c.setTransform(k, 0, 0, k, -l * k, -t * k), clouds.draw(c, scene, k); };
   if (!air.shelter) over();

@@ -60,7 +60,7 @@ export const afar = ({x: X, y: Y, r: R}) => k => { const a = -PI * .75 + (dice(`
 
 // Whatever needs somebody comes first, then whoever is at work.
 const whole = looks => ['red', 'on', 'calm'].find(l => looks.includes(l)) ?? 'off';
-export const cog = (key, looks) => `ws-cog${floor(dice(`${key} number`) * 3)}-${whole(looks)}`;  // the door of a vault, always with the same number
+export const gate = (key, looks) => `gate${floor(dice(`${key} number`) * 3)}-${whole(looks)}`;  // the door of a vault, always with the same colour on it
 export const red = key => dice(`${key} pumps`) < .45;                                         // whether a settlement is round a filling station
 
 // ---------- who's about ----------

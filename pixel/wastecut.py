@@ -39,7 +39,8 @@ PIECES = {
         (36, 28, 420, 328), (496, 48, 860, 312), (964, 28, 1300, 312), (28, 388, 388, 616), (464, 364, 904, 628), (980, 364, 1312, 632), (20, 636, 424, 968), (496, 648, 876, 964), (940, 736, 1308, 960)))},
     **{f"tower{k}": ("city", box, round((box[2] - box[0]) / 2.3), "ink rock earth rust") for k, box in enumerate((
         (56, 52, 300, 516), (408, 76, 712, 504), (764, 84, 1100, 508), (1160, 144, 1500, 516), (24, 608, 344, 940), (404, 548, 684, 948), (736, 664, 1116, 904), (1136, 684, 1516, 932)))},
-    "station": ("big", (84, 36, 680, 444), 190, JUNK), "plane": ("big", (772, 36, 1456, 452), 250, JUNK), "mast": ("big", (76, 420, 388, 984), 96, JUNK + " fire"),
+    "plane": ("big", (772, 36, 1456, 452), 250, JUNK), "mast": ("big", (76, 420, 388, 984), 96, JUNK + " fire"),
+    **{f"sunk{k}": ("big", (1096, 472, 1464, 880), wide, JUNK) for k, wide in enumerate((62, 84, 108))},  # the same dish without its foot, for the pool of a crater
     "dish": ("big", (1096, 472, 1464, 980), 116, JUNK), "tank": ("big", (612, 492, 880, 984), 72, JUNK),
     **{f"deck{k}": ("road", box, round((box[2] - box[0]) / 1.6), "ink rock earth rust pale") for k, box in enumerate(((24, 88, 520, 392), (540, 136, 1008, 392), (1096, 212, 1312, 408)))},
     "pylon": ("road", (736, 444, 844, 644), 58, "ink rock rust"), "fallen": ("road", (880, 528, 1044, 628), 84, "ink rock rust"), "board": ("road", (1068, 472, 1172, 640), 34, "ink rock rust wood pale"),

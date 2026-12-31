@@ -30,10 +30,10 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key, in the order they came. A new one goes last. Each gets a block of the sheet below those before
 # it, so nothing that was there moves when a biome is added or changed, and the train view only takes its own biome's block to the graphics card.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled", "wastemap")}
-# The large pictures that the train view never shows, as it has shapes for them, by how their names begin. They go below all blocks: a block and what's shared are one picture for the
-# graphics card, and many take none higher than 8192.
-SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|room|m-)")
+BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wasteland", "wastecity", "wastesettled", "wastemap", "vault")}
+# The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all blocks: a block and
+# what's shared are one picture for the graphics card, and many take none higher than 8192.
+SOLID = re.compile("ws-(rock|cog|ball|arches|seats|green|bowl|peak|motorway|airliner|boom|m-)|wv-")
 # What wastemap.py has taken the place of. A sheet can't be higher than 16383, so these aren't in it any more.
 GONE = re.compile("ws-(rock|ball|arches|seats|green|bowl|peak|pool)")
 groups, solid = [list(ALL)], []

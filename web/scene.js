@@ -266,7 +266,7 @@ export class Scene {
     const was = this.dusk;
     this.dusk = new Map();
     for (const id of new Set(this.things.map(t => t.group))) if (id !== undefined) {
-      const to = this.dim.has(id) ? 1 : 0, v = was.get(id) ?? to, next = to ? Math.min(1, v + dt / 1.2) : Math.max(0, v - dt / .5);
+      const to = this.dim.has(id) && !this.dozes ? 1 : 0, v = was.get(id) ?? to, next = to ? Math.min(1, v + dt / 1.2) : Math.max(0, v - dt / .5);
       if (next !== v) busy = true;
       this.dusk.set(id, next);
     }

@@ -1,123 +1,192 @@
-// A shelter close by: its mountain cut open. Behind the one great door is a lift, and off that a room for every chat, in rows over one another. How a room is lit says how its chat is, and
-// so does the sign along the top of its wall, by its shape: a long white bar is at work, two amber blocks are waiting, a short green one is done, and a small dark one asleep.
+// A vault close by, seen from above without its ceiling: steel rooms in the solid rock, one for every chat, along corridors that all lead to the hall with the great door. How a room is lit says how
+// its chat is, and so does the sign over its back wall, by its shape: a long white bar is at work, a split amber board waits for you, a green one with a tick is done, a small dark one is asleep.
 import {dice} from '../../dice.js';
-import {pen, sheetOf} from '../../ground.js';
-import {bombs} from './bombs.js';
-import {afar, caravan, cog, ink, litter, paint, place, walker} from './dust.js';
+import {gate} from './dust.js';
 
-const {abs, ceil, floor, hypot, max, min, round, sin} = Math;
-const ACROSS = 112, UP = 86, LIFT = 30, FIRST = -1.5;  // a room and the wall to the next, a row and the rock to the one above, in pixels. And the row of blocks where the lowest rooms are
-const column = ([a, b]) => a + (FIRST - b), row = ([, b]) => (FIRST - b) * 2, block = (c, r) => [c - r / 2, FIRST - r / 2];
+const {abs, ceil, floor, max, min, round} = Math;
 
-// Rooms stand in columns and rows. A row is half a block further back and higher, which on the page is straight up.
+// ---------- where everything is ----------
+
+// A chat's block [a, b] is the number of a lot, not a place. The main corridor runs down the page from the great door, at x 0 to 3 in tiles, with the lots a = 0, 1, 2 … on its right and -1, -2 … on
+// its left. Corridors cross it, and of the rows b the even ones lie behind one and the odd ones before it. A lot's place and size only follow from its number, so no room moves because of another.
+const WAY = 3, BACK = 8, FRONT = 5, WIDE = 9, SLIM = 5;                          // how wide a corridor is, how deep the rows behind and before one are, and how wide lots are
+const HIGH = 28, CORE = {x: 3, y: -7, w: 7, h: 7}, GATE = {x: -1, y: -14, w: 6, h: 6};  // how high a wall is in pixels, and the two rooms that are always there
+const wide = a => (a >= 0 ? a % 3 === 0 : (-1 - a) % 3 === 1) ? WIDE : SLIM, path = c => c * (WAY + FRONT + BACK);
+const left = a => { let x = a >= 0 ? WAY : 0; for (let k = 0; k < a; k++) x += wide(k); for (let k = -1; k >= a; k--) x -= wide(k); return x; };
+const lot = ([a, b]) => ({x: left(a), y: b % 2 ? path((b - 1) / 2) + WAY : path(b / 2) - BACK, w: wide(a), h: b % 2 ? FRONT : BACK});
+const holds = ({w, h}) => w * h > 60 ? Infinity : w * h > 30 ? 5 : 3;             // how many agents a lot has room for
+const size = (n, l) => [min(l.w, n < 2 ? 4 : n < 4 ? 5 : n < 6 ? l.w > SLIM ? 7 : 5 : 9), min(l.h, n < 2 ? 4 : n < 4 ? 5 : n < 6 ? l.w > SLIM ? 6 : 7 : 8)];
+// The room of a chat with `n` agents: against its corridor, on the side of the main one. What it leaves of its lot is rock.
+const roomIn = ([a, b], n) => { const l = lot([a, b]), [w, h] = size(n, l); return {x: a >= 0 ? l.x : l.x + l.w - w, y: b % 2 ? l.y : l.y + l.h - h, w, h}; };
+
 export const plots = {
-  near: (p, q) => abs(p[0] - q[0]) + abs(p[1] - q[1]) < .9,
-  slots: rows => Array.from({length: rows}, (_, r) => Array.from({length: rows + 2}, (_, k) => block(k - (rows >> 1) - 2, r))).flat(),
-  size(cells, tall) {
-    const own = cells.filter(p => p[0] || p[1]), c = own.map(column), r = own.map(row);
-    if (!own.length) return 0;
-    const wide = max(...c) - min(...c) + 1, high = max(...r) + 1, gaps = wide * high - own.length;
-    return max((wide * ACROSS + 190) / (tall ? .8 : 1.45), high * UP + wide * ACROSS / 2 + 120) + gaps * 3 + r.reduce((a, b) => a + b, 0);  // low rows fill up first
+  near: (p, q) => p[0] === q[0] && p[1] === q[1],
+  slots: rows => Array.from({length: rows}, (_, b) => Array.from({length: 2 * rows}, (_, k) => [k - rows, b])).flat().filter(([a, b]) => a || b),
+  // How large the vault is. It counts for little, as a room that's there shouldn't move when another chat goes: only once all of it could be less than half as large does it close up.
+  size(cells) {
+    const all = cells.map(lot), of = k => all.map(l => l[k]), across = max(12, ...all.map(l => l.x + l.w)) - min(-5, ...of('x')), down = max(8, ...all.map(l => l.y + l.h)) + 14;
+    return (across + down) ** .32 / 100;
   },
-  out: p => hypot(column(p) + 1.5, row(p) * .8),
-  beside: ([a, b]) => { const up = [a - .5, b - .5], down = [a + .5, b + .5]; return [[a + 1, b], [a - 1, b], up, ...b < FIRST ? [down] : []]; },
-  keeps: ([, b]) => b <= FIRST && Number.isInteger(b * 2 - FIRST * 2),
-  frame: cells => [floor(min(...cells.flat())), ceil(max(...cells.flat()))],
+  out: ([a, b]) => { const l = lot([a, b]); return (abs(l.x + l.w / 2 - WAY / 2) + abs(l.y + l.h / 2)) / 100; },
+  // What's beside a room: the next one along the corridor, or the one at its back. Not across a corridor.
+  beside: ([a, b]) => [[a + 1, b], [a - 1, b], ...b % 2 ? [[a, b + 1]] : b ? [[a, b - 1]] : []].filter(([c]) => c >= 0 === a >= 0),
+  keeps: ([a, b]) => Number.isInteger(a) && Number.isInteger(b) && b >= 0 && !!(a || b),
+  fits: (p, n) => { const l = lot(p), [w, h] = size(n, l); return n > holds(l) ? Infinity : (l.w * l.h - w * h) / 180; },
 };
 
-const KINDS = ['desks', 'diner', 'garden', 'workshop', 'music', 'school'], WORST = ['red', 'on', 'calm', 'off'], rooms = new WeakMap();
-const plain = look => /^on/.test(look) ? 'on' : look;
-// One chat's room, and in it someone for every agent it has at work.
+// ---------- a room ----------
+
+const WORST = ['red', 'on', 'calm', 'off'], plain = look => /^on/.test(look) ? 'on' : look, KINDS = {bunk: 3, hall: Infinity};  // which rooms there are so far, by how many agents they're for
+const about = b => { const looks = (b.looks ?? b.floors).map(plain); return {looks, look: WORST.find(l => looks.includes(l)) ?? 'off', kind: Object.keys(KINDS).find(k => looks.length <= KINDS[k])}; };
+const number = (plan, i, j) => [i - plan.dc[0], j - plan.dc[1]];                 // a block of the plan as the lot it is
+const origin = plan => { const [x, y] = plan.plot(...plan.dc); return [x - CORE.x - 2, y - CORE.y - 2]; };  // the data center stands in the middle of its room
+
+// Only says where its sign goes: all rooms are drawn together in `ground`, as they share their walls.
 export function room(s, plan, b) {
-  const [x, y] = plan.plot(b.i, b.j), r = round((FIRST - (b.j + plan.from)) * 2), z = r * LIFT + 1, looks = b.floors.map(plain), look = WORST.find(l => looks.includes(l)) ?? 'off', kind = look === 'off' ? 'bunks' : KINDS[floor(dice(`${b.group} room`) * KINDS.length)];
-  const put = (name, u, w, up, k) => Object.assign(plan.stand(name, x + u / 16, y + w / 16, z + up), {group: b.group, order: x + y + 3 + k});
-  put(`ws-room-${kind}-${look}`, 0, 0, 0, 0), put(`ws-say-${look}`, 0, 2, 42, .01);
-  const awake = looks.filter(l => l !== 'off'), folk = awake.map((l, n) => ({n, l, group: b.group, x: x + (awake.length > 1 ? 16 + 72 * n / (awake.length - 1) : 48) / 16, y: y + (n % 2 ? 24 : 33) / 16, z, order: x + y + 3.1 + n * .01, seed: `${b.group} ${n}`}));
-  if (!rooms.has(plan)) rooms.set(plan, []);
-  rooms.get(plan).push({x, y, z, r, folk});
-  return {roof: z + 40, sign: [x + 52 / 16, y + 4 / 16, z + 60]};
+  const [ox, oy] = origin(plan), r = roomIn(number(plan, b.i, b.j), about(b).looks.length);
+  return {roof: HIGH, sign: [ox + r.x + r.w / 2, oy + r.y, HIGH + 18]};
 }
-// What joins two rooms of one chat: a passage to the next, or a ladder to the one above.
-export function join(s, plan, {group, a, b}) {
-  const lower = a[1] >= b[1] ? a : b, first = a[0] < b[0] ? a : b, [i, j] = a[1] === b[1] ? first : lower, [x, y] = plan.plot(i, j), z = round((FIRST - (j + plan.from)) * 2) * LIFT + 1;
-  if (a[1] === b[1]) Object.assign(plan.stand('ws-join-x', x + 99 / 16, y + 20 / 16, z), {group, order: x + y + 3.5});
-  else Object.assign(plan.stand('ws-join-z', x + 80 / 16, y + 8 / 16, z), {group, order: x + y + 3.05});
-}
+export const join = () => {};                                                    // the same goes for the passage between two rooms of one chat
 
-// ---------- the mountain ----------
-
-const ROCK = [0x45474d, 0x64666a, 0x878884, 0xa9a89d, 0xc8c5b6].map(h => ink(h)), EARTH = [0x3d2f29, 0x54423a, 0x604d42, 0x6d584c].map(h => ink(h)), LINE = ink(0x2b2c34);
-// Fills a shape of straight sides, dot for dot.
-function fill(px, W, H, pts, colour) {
-  const lo = max(0, floor(min(...pts.map(p => p[1])))), hi = min(H - 1, ceil(max(...pts.map(p => p[1]))));
-  for (let y = lo; y <= hi; y++) {
-    const cuts = [];
-    pts.forEach(([a, b], k) => { const [c, d] = pts[(k + 1) % pts.length], v = y + .5; if (b <= v !== d <= v) cuts.push(a + (c - a) * (v - b) / (d - b)); });
-    cuts.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < cuts.length; k += 2) for (let x = max(0, round(cuts[k])); x < min(W, round(cuts[k + 1])); x++) { const c = typeof colour === 'function' ? colour(x, y) : colour; if (c !== null) px[y * W + x] = c; }
-  }
-}
-const kept = new Map();
-// The mountain round rooms from 0 to `wide` and `high` over the ground, in pixels along its foot and up. Its foot runs down to the right, as the rooms do.
-function mountain(wide, high) {
-  const key = `${wide} ${high}`;
-  if (kept.has(key)) return kept.get(key);
-  const L = 236, R = 190, T = 230 + round(wide * .14), W = L + wide + R, H = high + T + ceil((wide + R) / 2) + 8, sheet = sheetOf(W, H), c = pen(sheet), image = c.createImageData(W, H), px = new Uint32Array(image.data.buffer);
-  const at = ([u, z]) => [u + L, high + T + u / 2 - z], shape = (pts, colour) => fill(px, W, H, pts.map(at), colour), edge = (a, b) => { const [p, q] = [at(a), at(b)], n = ceil(max(abs(q[0] - p[0]), abs(q[1] - p[1]))); for (let k = 0; k <= n; k++) { const x = round(p[0] + (q[0] - p[0]) * k / n), y = round(p[1] + (q[1] - p[1]) * k / n); if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = LINE; } };
-  // The peaks behind it: each has a light side and a dark one.
-  const peak = (u, z, l, r, foot) => { const ridge = [u + (r - u) * .22, foot]; shape([[u, z], [l, foot], ridge], ROCK[3]), shape([[u, z], ridge, [r, foot]], ROCK[1]), edge([u, z], ridge), edge([u, z], [l, foot]), edge([u, z], [r, foot]); };
-  const top = high + 34, w = wide + 60;
-  peak(w * .84, top + 96 + wide * .05, w * .46, w + 66, high * .5), peak(w * .08 - 20, top + 104 + wide * .03, -176, w * .46, high * .5), peak(w * .46, top + 170 + wide * .08, -10, w * .9, high * .5), peak(w * .64, top + 92 + wide * .05, w * .3, w * .98, high * .5);
-  // Its face: rock on the left for the door, a rim over the rooms, and a dark side.
-  const face = [[-226, 0], [-196, high * .5 + 40], [-120, top + 12], [w * .3, top + 40], [w * .74, top + 26], [w + 34, top - 16], [w + 74, high * .5], [w + 92, 0]];
-  shape(face, ROCK[2]), shape([[-120, top + 12], [w * .3, top + 40], [w * .22, top - 6], [-70, top - 26]], ROCK[4]), shape([[w * .3, top + 40], [w * .74, top + 26], [w * .7, top - 12], [w * .22, top - 6]], ROCK[3]), shape([[-226, 0], [-196, high * .5 + 40], [-150, high * .4], [-178, 0]], ROCK[3]);
-  shape([[w * .74, top + 26], [w + 34, top - 16], [w + 74, high * .5], [w + 92, 0], [w + 14, 0], [w - 6, top - 30], [w * .7, top - 12]], ROCK[1]);
-  for (let k = 0; k < face.length - 1; k++) edge(face[k], face[k + 1]);
-  // And where it's cut open, earth in layers with stones in it.
-  const cut = [[-52, -2], [-50, high * .6], [-30, top - 26], [w * .5, top - 18], [w - 8, top - 34], [w + 6, high * .5], [w + 8, -2]], bends = x => sin(x / 47) * 5 + sin(x / 19 + 1) * 2;
-  shape(cut, (x, y) => { const z = high + T + (x - L) / 2 - y + bends(x), n = floor(z / 43 + 40), stone = dice(`stone ${x >> 5} ${floor(z / 24)}`); return stone < .1 && hypot((x & 31) - 16, ((z % 24 + 24) % 24 - 12) * 1.5) < 5 + stone * 40 ? EARTH[3] : EARTH[z % 43 < 2.4 && z > 0 ? 0 : n % 2 ? 1 : 2]; });
-  for (let k = 0; k < cut.length - 1; k++) edge(cut[k], cut[k + 1]);
-  c.putImageData(image, 0, 0);
-  if (kept.size > 7) kept.clear();
-  const out = {img: sheet, ax: L, ay: high + T};
-  kept.set(key, out);
-  return out;
-}
+// Tables in the common hall for so large a room, and the chairs round one: where, which picture, and how its sitter looks.
+const TABLES = ({w, h}) => w > 7 ? [[2.4, 2.9], [5.9, 2.9], [2.4, 5.5], [5.9, 5.5]] : w > SLIM ? [[2, 2.7], [5, 2.7]] : [[2.5, 2.4], [2.4, 4.8]].filter(([, y]) => y < h - 1);
+const CHAIRS = [[-1, 0, 'chair', 'sit', ''], [0, 1, 'chairback', 'back', '-l'], [0, -1, 'chair-l', 'sit', '-l'], [1, 0, 'chairback-l', 'back', '']];
+const SPOTS = [[2.2, 2.9], [3, 1.9], [1.7, 3.7]];         // where whoever has a bunk room stands
+// What stands in a room, as [name, x, y], and who is in it, as [x, y, pose, turned].
+const FURNISH = {
+  bunk({w, h}, look, n) {
+    const things = [[look === 'off' ? 'bed' : 'bunk', 1.6, .8], ['locker-l', .5, 2.1], ['trunk', .85, h - .75], ['desk', w - 1.1, 2.6]];
+    if (w > 4) things.push(['stool', w - 2.2, 3.4], ['sprout', w - .5, h - .5]);
+    return {things, people: Array.from({length: n}, (_, k) => { const [x, y] = SPOTS[k % SPOTS.length]; return [x, y, 'stand', k % 2 ? '-l' : '']; })};
+  },
+  hall(r, look, n) {
+    const {w, h} = r, tables = TABLES(r), things = [['jukebox', w > 7 ? 2.2 : 1.5, .7], ['plant', .5, .5], ...w > 7 ? [['sofa', 7.4, .8]] : []], people = [];
+    for (const [x, y] of tables) things.push(['table', x, y]), CHAIRS.forEach(([u, v, name]) => things.push([name, x + u, y + v]));
+    for (let k = 0; k < n; k++) {
+      const [x, y] = tables[k % tables.length], c = CHAIRS[floor(k / tables.length)];
+      if (c) people.push([x + c[0], y + c[1], c[3], c[4]]);
+      else { const m = k - 4 * tables.length; people.push([w - .7 - floor(m / 6) * .9, 1.9 + m % 6 * (h - 3.4) / 5, 'stand', m % 2 ? '-l' : '']); }  // when all chairs are taken
+    }
+    return {things, people};
+  },
+};
+const PLATES = [[.74, 'plain'], [.82, 'dark'], [.88, 'stain'], [.935, 'crack'], [.97, 'chip'], [1, 'gone']], PANELS = ['plain', 'plain2', 'vent', 'pipes', 'screen', 'box', 'torn', 'rust', 'plain2', 'plain'];
+const pick = (list, v) => list.find(([to]) => v < to)[1];
 
 // ---------- all of it ----------
 
 export function ground(s, plan) {
-  const all = rooms.get(plan) ?? [], {dc, from} = plan, key = plan.own?.group.slice(5) ?? 'shelter', [dx, dy] = plan.plot(...dc);
-  const cells = plan.blocks.map(b => [b.i + from, b.j + from]), lo = cells.length ? min(...cells.map(column)) : -2, hi = cells.length ? max(...cells.map(column)) : -1, rows = cells.length ? max(...cells.map(row)) + 1 : 1;
-  const [fx, fy] = plan.plot(round(lo) - from, FIRST - from), wide = round(hi - lo + 1) * ACROSS - 8, high = rows * UP, Fy = fy + 44 / 16;  // the front of the lowest room on the left, and how large they all are
-  // The whole mountain shows, and the yard before it.
-  const u = s.left + (fx - Fy) * 16, v = s.top + (fx + Fy) * 8, more = (...sides) => sides.map(k => max(0, ceil(k)));
-  plan.widen(...more(250 - u, high + 230 + wide * .14 - v, u + wide + 180 - s.w, v + wide / 2 + 110 - s.h));
-  const X = (fx + wide / 32 + dx + 1.5) / 2, Y = (Fy + dy + 1.5) / 2 + .5, R = max(11, hypot(wide / 32 + 5, 7)), here = {x: X, y: Y, r: R, road: max(dy + 8, Y + 9)};
-  const apron = [ink(0x7d7a70), ink(0x74716a)], door = fx - 132 / 16;
-  const path = [ink(0x9b8b66), ink(0xa3936c)];
-  paint(s, plan, {...here, own: (x, y, d, b) => y > Fy && y < Fy + 3.4 && x > door - 3 && x < fx + wide / 16 + 1 ? apron[(floor(x / 1.5) + floor(y / 1.5)) & 1] : abs(x - door + sin(y) * .12) < .8 && y > Fy || max(abs(x - dx - 1.5), abs(y - dy - 1.5)) < 2.2 || y > Fy && abs(y - Fy - 4.6 + sin(x) * .1) < .6 && x > door && x < dx + 4 ? path[b > .6 ? 1 : 0] : null});
-  litter(s, plan, here, (x, y) => { const a = (x - y) * 16 - (fx - Fy) * 16, up = (fx + Fy) * 8 + a / 2 - (x + y) * 8; return a > -240 && a < wide + 200 && up > -20 && up < high + 260; });
-  s.things.push({...mountain(wide, high), x: fx, y: Fy, z: 0, order: -300});
-  const looks = plan.blocks.flatMap(b => b.floors.map(plain)), order = fx + Fy;
-  place(s, cog(key, looks), door, Fy + .2, {order: order - 200});
-  // The lift: its shaft goes up past every row, and the cage calls at one after another.
-  const lift = fx - 34 / 16, shaft = [];
-  for (let r = rows - 1; r >= 0; r--) shaft.push(place(s, 'ws-shaft', lift, Fy - .2, {z: r * UP, order: order - 100 + (rows - r) * .01}));
-  const calls = n => n ? floor(dice(`${key} lift ${n}`) * rows) : 0, cage = clock => { const EVERY = 6, n = floor(clock / EVERY), f = max(0, min(1, (clock / EVERY - n) * 2.4 - .6)), soft = f * f * (3 - 2 * f), a = calls(n), b = calls(n + 1); return {name: 'ws-cage', x: lift, y: Fy - .2, z: (a + (b - a) * soft) * UP, order: order - 50, moves: true, fade: 1}; };
-  s.lights.push({kind: 'lamp', where: 'floor', flat: true, x: door, y: Fy + 2, r: 90});
-  for (const [name, x, y] of [['ws-tower', door - 5, Fy + 3], ['ws-drum0', door + 3, Fy + 5.6], ['ws-crops', dx + 7, dy + 2], ['ws-washing', dx + 6, dy + 5.6]]) place(s, name, x, y);
-  const at = Fy + 1.4, end = fx + wide / 16 - 1, walkers = [walker('armour', [[door - 1.6, at + 3], [door + 4, at + 3]], `${key} guard`), walker('butler', [[door + 1, at + 1], [end, at + 1]], `${key} urn`), walker('dog', [[door, at + 3.4], [door, here.road - 2.4]], `${key} dog`),
-    ...['folk0', 'folk1', 'wanderer', 'folk2'].map((who, k) => walker(who, k % 2 ? [[door + .4, Fy + 1], [door + .4, Fy + 4.6], [dx + 3.6, Fy + 4.6]] : [[door + 3 + k, at + k * .3], [end - k, at + k * .3]], `${key} ${k}`))];
-  const convoy = caravan(here, plan.hung), falling = bombs(s, afar(here)), people = all.flatMap(r => r.folk);
+  const [ox, oy] = origin(plan), key = plan.own?.group.slice(5) ?? 'vault', cells = new Map(), at = (x, y) => cells.get(`${x},${y}`), doors = new Map(), roll = (...v) => dice(`vault ${v.join(' ')}`);
+  const area = (r, of) => { for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) cells.set(`${x},${y}`, of); };
+  const rooms = plan.blocks.map(b => { const p = number(plan, b.i, b.j), it = about(b); return {...it, ...roomIn(p, it.looks.length), p, id: `${p}`, group: b.group}; }), looks = rooms.flatMap(r => r.looks);
+  const put = (name, x, y, z, order, group) => { const t = Object.assign(s.put(`wv-${name}`, ox + x, oy + y, {solid: false, z}), {order: ox + oy + order}); if (group !== undefined) t.group = group; return t; };
+
+  // The rooms, and corridors as far as the last room on each.
+  const HALL = {id: 'hall', look: 'hall', path: true}, core = {id: 'core', look: 'on', kind: 'core', ...CORE}, rows = [];
+  const reach = (b, r) => { const c = floor(b / 2), had = rows[c] ?? [0, WAY]; rows[c] = [min(had[0], r.x), max(had[1], r.x + r.w)]; };
+  area(GATE, {id: 'gate', look: 'hall', path: true}), area(core, core), reach(0, CORE);
+  for (const r of rooms) area(r, r), reach(r.p[1], r);
+  for (const [c, ends] of rows.entries()) if (ends) area({x: ends[0], y: path(c), w: ends[1] - ends[0], h: WAY}, HALL);
+  area({x: 0, y: GATE.y + GATE.h, w: WAY, h: path(rows.length - 1) + WAY - GATE.y - GATE.h}, HALL);
+  for (let x = 0; x < WAY; x++) doors.set(`${x},${GATE.y + GATE.h},y`, 'open');
+  // A door is in the wall between a room and its corridor, which is always the room's back or front one.
+  const way = r => r.w > 7 ? 5 : r.w - 1;
+  doors.set(`${CORE.x + 5},0,y`, 'door');
+  for (const r of rooms) doors.set(`${r.x + (r.p[1] % 2 ? way(r) : r.w - 1)},${r.p[1] % 2 ? r.y : r.y + r.h},y`, 'door');
+  // Two rooms of one chat have an open way between them, through the rock if there's any.
+  for (const {group, a, b} of plan.spans) {
+    const [p, q] = [a, b].map(v => rooms.find(r => r.id === `${number(plan, ...v)}`)).sort((p, q) => p.x + p.y - q.x - q.y);
+    if (!p || !q) continue;
+    const along = p.p[1] === q.p[1], [one, two] = along ? [p, q].sort((p, q) => p.x - q.x) : [p, q].sort((p, q) => p.y - q.y), look = WORST.find(l => one.look === l || two.look === l);
+    const lo = along ? max(one.y, two.y) : max(one.x, two.x), hi = along ? min(one.y + one.h, two.y + two.h) : min(one.x + one.w, two.x + two.w), v = min(hi - 1, lo + 1), from = along ? one.x + one.w : one.y + one.h, to = along ? two.x : two.y;
+    if (to > from) area(along ? {x: from, y: v, w: to - from, h: 1} : {x: v, y: from, w: 1, h: to - from}, {id: `join ${one.id} ${two.id}`, look, group, path: true});
+    for (const e of new Set([from, to])) doors.set(along ? `${e},${v},x` : `${v},${e},y`, 'open');
+  }
+
+  // The floors first. Then walls: a high one at the back of every tile where another room or corridor begins, and a low one where the rock begins in front.
+  const kerb = (name, x, y, order, group) => { feet.push([`wv-foot${name}`, ox + x, oy + y]), put(`kerb${name}`, x, y, 0, order, group); }, feet = [], paths = [];  // what's below the floors is laid before them
+  const walls = new Set(), kerbs = new Set(), wallAt = (x, y, side) => walls.has(`${x},${y},${side}`);
+  for (const [k, c] of cells) {
+    const [x, y] = k.split(',').map(Number);
+    if (c.path) {
+      const v = roll('path', x, y), line = c.id === 'hall' && y >= 0 ? (y % (WAY + FRONT + BACK) < WAY ? 'y' : 'x') : '', mid = line === 'y' ? y % (WAY + FRONT + BACK) === 1 : line === 'x' && x === 1;
+      const name = `wv-path-${mid || c.id !== 'hall' && c.id !== 'gate' ? v < .12 ? 'grate2' : 'grate' : v < .12 ? 'plate2' : v < .22 ? 'plate3' : 'plate'}`;
+      if (c.group) put(name.slice(3), x, y, 0, -1e5 + (x + y) * .01, c.group); else paths.push([name, ox + x, oy + y]);
+    } else {
+      const front = min(c.x + c.w - 1 - x, c.y + c.h - 1 - y), dim = front < 1 ? 0 : front < 2 ? 1 : roll('dim', x >> 1, y >> 1) < .5 ? 3 : 2, plate = pick(PLATES, roll('plate', x, y)), taken = doors.has(`${x},${y},y`);
+      const tile = put(`floor-${c.kind}-${taken && plate === 'gone' ? 'plain' : plate}-${dim}-${c.look}`, x, y, 0, -1e5 + (x + y) * .01, c.group);
+      if (c === core) tile.group = plan.own?.group;
+    }
+    for (const [side, bx, by] of [['y', x, y - 1], ['x', x - 1, y]]) {
+      const back = at(bx, by), door = doors.get(`${k},${side}`);
+      if (back?.id === c.id || door === 'open' || back && back.id !== c.id && back.path && c.path && !back.group && !c.group) continue;
+      walls.add(`${k},${side}`);
+      if (c.id === 'gate' && side === 'x' && y > GATE.y && y < GATE.y + GATE.h - 1) continue;  // the great door is there
+      const run = side === 'y' ? x : y, name = run % 3 === 1 ? 'lamp' : PANELS[floor(roll('panel', side, x, y) * PANELS.length)], group = c.group ?? (c === core ? plan.own?.group : back?.group ?? (back === core ? plan.own?.group : undefined));
+      const shown = door ? c.path ? `way-${side === 'y' ? 'x' : 'y'}-${back?.look ?? 'on'}` : `wall-${side === 'y' ? 'x' : 'y'}-door-${c.look}` : `wall-${side === 'y' ? 'x' : 'y'}-${name}-${c.look}`;
+      put(shown, x, y, 0, x + y + .4, group);
+    }
+    for (const [side, fx, fy] of [['x', x, y + 1], ['y', x + 1, y]]) if (!at(fx, fy)) {
+      const v = roll('kerb', side, x, y);
+      kerbs.add(`${fx},${fy},${side}`), kerb(`-${side}-${v < .16 ? 'rust' : v < .3 ? 'hatch' : 'plain'}`, fx, fy, fx + fy + .6, c.group);
+    }
+  }
+  // The corners, where two walls meet and neither reaches.
+  const T = 6 / 16;
+  for (const k of walls) {
+    const [x, y, side] = k.split(','), X = +x, Y = +y;
+    if (side === 'y' && wallAt(X, Y, 'x') && !wallAt(X - 1, Y, 'y') && !wallAt(X, Y - 1, 'x')) put('post', X, Y, 0, X + Y - .3, at(X, Y).group);
+    if (side === 'x' && kerbs.has(`${X},${Y + 1},x`)) kerb('post', X - T, Y + 1, X + Y + 1.3, at(X, Y).group);
+    if (side === 'y' && kerbs.has(`${X + 1},${Y},y`)) kerb('post', X + 1, Y - T, X + Y + 1.3, at(X, Y).group);
+  }
+  for (const k of kerbs) {
+    const [x, y, side] = k.split(','), X = +x + 1, Y = +y;
+    if (side === 'x' && kerbs.has(`${X},${Y - 1},y`)) kerb('post', X, Y, X + Y + .7, at(X - 1, Y - 1)?.group);
+  }
+  for (const p of [...feet.sort((p, q) => p[1] + p[2] - q[1] - q[2]), ...paths]) s.lay(...p);
+  put(gate(key, looks), GATE.x, GATE.y + GATE.h / 2, 0, GATE.x + GATE.y + 1.6);
+
+  // What's in the rooms, and who.
+  const people = [];
+  for (const r of rooms) {
+    const awake = r.looks.filter(l => l !== 'off').length, {things, people: all} = FURNISH[r.kind](r, r.look, awake);
+    for (const [name, x, y] of things) put(`${name}-${r.look}`, r.x + x, r.y + y, 0, r.x + r.y + x + y - (name.startsWith('chairback') ? -.02 : 0), r.group);
+    put(`say-${r.look}`, r.x + r.w / 2, r.y - .2, HIGH, r.x + r.y + r.w / 2 + 1, r.group);
+    all.forEach(([x, y, pose, turned], k) => people.push({x: r.x + x, y: r.y + y, z: pose === 'back' ? 5 : pose === 'sit' ? 3 : 0, pose, turned, look: r.look, group: r.group, busy: r.look === 'on', seed: roll('who', r.group, r.id, k)}));
+  }
+
+  // The rock: dark, and no light falls on it. It goes on for a while past the last wall.
+  const all = [...cells.keys()].map(k => k.split(',').map(Number)), U = all.map(([x, y]) => (x + ox - y - oy) * 16), V = all.map(([x, y]) => (x + ox + y + oy) * 8), EDGE = 44;
+  const box = [min(...U) - 16 - EDGE, min(...V) - HIGH - 46 - EDGE, max(...U) + 16 + EDGE, max(...V) + 28 + EDGE];
+  plan.widen(-box[0] - s.left, -box[1] - s.top, box[2] - (s.w - s.left), box[3] - (s.h - s.top));
+  const past = max(s.w, s.h * 2, 900);
+  s.bounds = [-past, -past / 2, s.w + past, s.h + past / 2].map(round), s.fade = {x: s.w / 2, y: s.h / 2, r: past * 1.5, at: f => min(1, max(0, (1 - f) * 2.4))}, s.outskirts = 'rgba(0,0,0,0)', s.buried = true, s.dozes = true;
+  s.land = (l, t, r, b) => {
+    const out = [];
+    for (let i = floor(l / 96); i <= r / 96; i++) for (let j = floor(t / 96); j <= b / 96; j++) { const u = (i * 96 - s.left) / 16, v = (j * 96 - s.top) / 8; out.push({name: `wv-rock${floor(roll('rock', i, j) * 4)}`, x: (u + v) / 2, y: (v - u) / 2, z: 0}); }
+    return out;
+  };
+
+  // Whoever has something to do elsewhere walks along the middle of a corridor and back.
+  const walks = rows.flatMap((ends, c) => ends && ends[1] - ends[0] > 9 ? [[[ends[0] + .8, path(c) + 1.5], [ends[1] - .8, path(c) + 1.5]]] : []);
+  walks.push([[1.5, GATE.y + 3], [1.5, path(rows.length - 1) + 2.2]]);
+  const stroll = walks.map(([a, b], k) => {
+    const long = abs(b[0] - a[0]) + abs(b[1] - a[1]), pace = .8 + roll(key, 'pace', k) * .3, rest = 2.5, every = 2 * (long / pace + rest), who = floor(roll(key, 'walker', k) * 3), off = roll(key, 'off', k) * every, x = a[0] !== b[0];
+    return clock => {
+      const t = (clock + off) % every, out = t < every / 2, f = min(1, (out ? t : t - every / 2) * pace / long), far = out ? f : 1 - f, step = f < 1 ? floor(clock * 3.2) & 1 : 0, side = (out ? 1 : -1) * .32;
+      const pose = out ? `stand${step}${x ? '' : '-l'}` : `away${step}${x ? '-l' : ''}`;
+      return {name: `wv-folk${who}-${pose}-on`, x: a[0] + (b[0] - a[0]) * far + (x ? 0 : side), y: a[1] + (b[1] - a[1]) * far + (x ? side : 0), z: 0};
+    };
+  });
   return {
     step() {},
-    moving(now) {
-      const t = s.clock, out = [cage(t), ...walkers.map(w => w(t)), ...convoy(t), ...falling(now)];
-      for (const p of people) {  // at work they shift from one foot to the other, and now and then hop for joy
-        const k = dice(p.seed), busy = p.l === 'on', beat = floor(t * (busy ? 2.2 : .7) + k * 9), hop = busy && (t * .35 + k * 7) % 5 < .4 ? abs(sin(t * 9)) * 4 : 0;
-        out.push({name: `ws-dweller-${floor(k * 3)}-${busy ? beat & 1 : 0}`, x: p.x + (busy ? sin(t * .5 + k * 30) * .16 : 0), y: p.y, z: p.z + hop, order: p.order, group: p.group, moves: true, fade: 1});
+    moving() {
+      const t = s.clock, out = [];
+      for (const p of people) {
+        const beat = floor(t * (p.busy ? 1.9 : .5) + p.seed * 9) & 1;
+        out.push({name: `wv-folk${floor(p.seed * 3)}-${p.pose}${p.busy ? beat : 0}${p.turned}-${p.look}`, x: ox + p.x, y: oy + p.y, z: p.z, order: ox + oy + p.x + p.y + (p.pose === 'back' ? -.01 : .01), group: p.group, moves: true, fade: 1});
       }
+      for (const go of stroll) { const w = go(t); out.push({...w, x: ox + w.x, y: oy + w.y, order: ox + oy + w.x + w.y, moves: true, fade: 1}); }
       return out;
     },
   };

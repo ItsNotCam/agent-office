@@ -44,7 +44,7 @@ const shelter = {
 
 // ---------- the towns ----------
 
-// Whoever has the most chats gets these two. Down in a crater, on steps round a bomb that never went off and the pool it lies in.
+// Whoever has the most chats gets these two. Down in a crater, on steps round a pool of sludge and the old radio dish that sank into it.
 const CRATER = [1, 7, 15], crater = {
   often: 900, once: true, least: 6,
   towns: {hut: false, grown: k => step(CRATER, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(`bowl${size}`)) + .3, up: high(`bowl${size}`) + 14})},
@@ -74,11 +74,11 @@ const FIELD = [1, 9, 16, 25], fair = {
 // ---------- the small ones ----------
 
 const YARD = [1, 4, 9, 16, 26];
-// Within a wall of scrap, round the old red filling station, a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
-const heart = c => red(c.key) ? 'station' : c.size > 1 || dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
+// Within a wall of scrap, round a tower of junk or a water tank. From nine chats on it's a town: crooked, and so full that its lanes are what's left over.
+const heart = c => c.size > 1 || dice(`${c.key} heart`) < .5 ? 'mast' : 'tank', walls = (key, size) => size > 1 ? `town${size - 2}` : `yard${size + red(key)}`;
 // What stands so high in one that whoever flies has to stay clear of it: where, how far round it and how high, in tiles.
 export const peaks = c => {
-  const w = wide(walls(c.key, c.size)), what = heart(c), all = [[what, what === 'station' ? w * .05 + 40 : 0, what === 'station' ? -w * .05 : -w * .02]];
+  const w = wide(walls(c.key, c.size)), what = heart(c), all = [[what, 0, -w * .02]];
   if (c.size > 2) all.push(['tank', -w * .23, -w * .05]);
   return all.map(([name, u, v]) => ({x: c.x + u / 32 + v / 16, y: c.y + v / 16 - u / 32, r: name === 'mast' ? 1.2 : .9, tall: high(name) / 16}));
 };
@@ -86,7 +86,7 @@ const settlement = {
   often: 4,
   towns: {hut: false, grown: k => step(YARD, k), plan: (key, r, most, size) => ({...none, ext: reach(wide(walls(key, size))) + .3, up: high(walls(key, size)) + (size > 2 ? 20 : 60)})},
   map: {town(tools, c, {looks}) {
-    const put = placer(tools, c), name = walls(c.key, c.size), w = wide(name), what = heart(c), tall = high(what), [broad, hides] = {station: [108, 84], mast: [58, 104], tank: [50, 70]}[what], u0 = what === 'station' ? w * .05 : 0, v0 = what === 'station' ? -w * .05 : -w * .02;
+    const put = placer(tools, c), name = walls(c.key, c.size), w = wide(name), what = heart(c), tall = high(what), [broad, hides] = {mast: [58, 104], tank: [50, 70]}[what], u0 = 0, v0 = -w * .02;
     const clear = ([u, v]) => abs(u - u0) > broad || v < v0 - hides || v > v0 + 26;  // neither behind it nor in it
     put(name, 0, 0, -w / 32), put(what, u0, v0);
     if (c.size < 2) shacks(put, c, some([...arc(w * .35, 185, 355, 52), ...arc(w * .35, 20, 60, 52), ...arc(w * .2, 0, 360, 52)].filter(clear), looks.length), looks);
@@ -127,8 +127,8 @@ const long = n => 60 + n * 30, shanty = {
   }},
 };
 
-// Close by, a shelter is its mountain cut open, and the others are a yard each.
-shelter.city = {plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
+// Close by, a shelter is its rooms and corridors seen from above, and the others are a yard each.
+shelter.city = {center: 'wv-core', plots: burrow.plots, building: burrow.room, link: burrow.join, ground: burrow.ground};
 for (const [name, kind] of Object.entries({crater, fair, settlement, shanty})) kind.city = {ground: ground(name)};
 export const kinds = {shelter, crater, fair, settlement, shanty};
 // Where the track from the road comes up to a place, as a tile from its middle.
