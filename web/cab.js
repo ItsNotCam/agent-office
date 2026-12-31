@@ -13,7 +13,7 @@ import * as daylight from './daylight.js';
 import {rng} from './ground.js';
 import {HEAT, debug, dotted, due} from './limits.js';
 import {FALLS} from './plane.js';
-import {planeOf, seated} from './planes.js';
+import {beat, planeOf, seated} from './planes.js';
 import {during} from './timing.js';
 import {sheet} from './scene.js';
 import {depth} from './snow.js';
@@ -117,10 +117,10 @@ function dress(card, key) {
   if (card.key === known) return card;
   for (const o of [card.ground, card.deepGround, card.things, card.sky, card.glass]) if (o) gl.deleteProgram(o.p);
   for (const m of [...card.models?.values() ?? [], ...card.flown?.all ?? []]) m.free();
-  const ground = groundShader(look, plane), [outside, inside, ...turning] = [cockpit.model(plane, false), cockpit.model(plane, true), ...cockpit.propellers(plane)].map(mesh => solid(gl, mesh));
+  const ground = groundShader(look, plane), [[outside, inside], turning, frames] = [[cockpit.model(plane, false), cockpit.model(plane, true)], cockpit.propellers(plane), cockpit.frames(plane)].map(all => all.map(mesh => solid(gl, mesh)));
   card.cabin.fit(look.cabin);
-  return Object.assign(card, {key: known, flown: {of: plane, outside, inside, turning, all: [outside, inside, ...turning]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look, air.clouds)), glass: look.glass && program(gl, glassShader(look)),
-    models: new Map([...map.autos, ...map.afloat].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
+  return Object.assign(card, {key: known, flown: {of: plane, outside, inside, turning, frames, all: [outside, inside, ...turning, ...frames]}, ground: program(gl, ground), deepGround: program(gl, [ground[0], DEEP_GROUND[1]]), things: program(gl, thingsShader(look)), sky: program(gl, skyShader(look, air.clouds)), glass: look.glass && program(gl, glassShader(look)),
+    models: new Map([...map.autos, ...map.afloat, ...map.carved].map(art => [art, model(gl, art)])), afloat: new Set(map.afloat)});
 }
 // What voxel.js carves, in 3D. The smooth tube of a train that hangs has an `end` in place of that, see cabland.js.
 function model(gl, art) { const m = new land.Mesh(); art.end === undefined ? land.carved(m, art.size, art.paint) : land.tube(m, art.end); return solid(gl, m); }
@@ -340,6 +340,7 @@ function draw(s, dt) {
   if (flying() || Math.hypot(x - ex, y - ey) < SAILS && inView(x, y, 1.2)) {
     const {flown} = card, roll = eye.roll ?? p.lean, as = cockpit.turn(p, roll);
     put(x, y, z, as), show(flying() && !out ? flown.inside : flown.outside);
+    if (flown.frames.length) show(flown.frames[beat(flown.of, s.clock)]);
     // Each propeller turns round its own middle, which is so far from that of the plane
     flown.turning.forEach((one, n) => { const {at} = flown.of.propellers[n], [px, py, pz] = [x, y, z].map((v, k) => v + (at[0] * as[k] + at[1] * as[k + 3] + at[2] * as[k + 6]) / 16); put(px, py, pz, cockpit.turn(p, roll + (calm() ? 0 : s.clock * cockpit.SPIN % (2 * Math.PI)))), show(one); });
   }

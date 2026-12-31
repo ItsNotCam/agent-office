@@ -10,6 +10,7 @@
 //               at least 2.5 wide. The pilot, the windscreen and the dials come by themselves. Wings may reach to v = 7.5, as that's what it keeps clear of the
 //               houses, see WING in flight.js, and nothing may be further than 10 from its middle to the front or back, 9 to a side or 7 up or down
 //   propellers  what turns, any number of them, also none
+//   frames      what changes all the time, such as a flame: lists of more parts, shown one after the other, twelve a second, or []. They may reach 16 to the back, and have no shadow
 //   ink         colours of its own, or others for the shared ones, see INK in planes.js
 // Another biome's can start from this one, here in blue and with floats:
 //   {...meadow, ink: {red: [60, 120, 180]}, parts: [...meadow.parts, {tube: [[-5, .3, .3, -4], [0, .9, .7, -4], [6, .2, .2, -3.6]], v: 2.7, both: true, ink: 'cream'}]}
@@ -29,6 +30,7 @@ export default {
     {box: [[1.1, 1.9], [2.38, 3.02], [-4.2, -3.6]], both: true, ink: 'tire'},
     {tube: [[-.5, .16, .25, -3.1], [.2, .43, .7, -3.1], [1.6, .53, .85, -3.1], [2.8, .34, .55, -3.1], [3.4, .09, .15, -3.1]], v: 2.7, both: true, ink: 'red'},
   ],
+  frames: [],
   // `at` is what each turns round, as [u, v, w], and every blade is strips from there out: [how far out, half as wide, half as thick]
   propellers: [{at: [7.45, 0, 0], blades: 2, blade: [[.4, .16, .12], [1.4, .34, .1], [2.8, .32, .06], [3.4, .14, .04]], ink: ['wood', 'wood', 'yellow']}],
 };

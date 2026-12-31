@@ -9,6 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(os.path.dirname(HERE), "web")
 KEYS = sorted(os.listdir(WEB + "/biomes"))
 
+# Words for something else that a biome has for a name too: the moon that shows on the clock at night, and the moon base, a theme for a chat's room.
+ELSEWHERE = {"moon": {"clock.js", "private.js", "rack.js", "room.js"}}
+
 START = """
 import {WHERE} from '/atlas.js';
 import {BIOMES, biome, looks, named} from '/biomes.js';
@@ -105,7 +108,8 @@ class NamesTest(unittest.TestCase):
             if f == "biomes.js":
                 code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("?? meadow", "").replace("meadow.key", "")
             for key in KEYS:
-                self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")
+                if f not in ELSEWHERE.get(key, ()):
+                    self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")
 
     def test_no_biome_loads_what_loads_the_biomes(self):
         """Or whichever comes first would find the other half made."""

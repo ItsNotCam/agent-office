@@ -39,6 +39,8 @@
 //            a flower head or null
 //   stone    null, or the stones in the grass, as one of `plants`
 //   poles    whether there are poles with wires along the line
+//   board    the colours of a station's sign: its edge, the line in that, the ground, and the name
+//   shadow   what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun
 //   falls    null: rain and snow come down as the weather says. Or `({rain, snow, …weather.now}) => ({much, speed, long, ink, near})` for
 //            what's in the air instead, at any weather: how much of it from 0 to 1, how fast it comes down in tiles a second (below 0 it
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
@@ -206,6 +208,8 @@ export default {
   tufts: {greens: [['#2b5531', '#42733c', '#6a9c4b'], ['#23472c', '#356336', '#4f8a45'], ['#4a6b35', '#7d8f45', '#b9ad5c']], tips: [null, null, null, null, '#e8c266', '#e9e6f2', '#d98aa0', '#9fb4e8']},
   stone: {size: 1, what: 2, reach: [.56, .56], shadow: [.2, .12]},
   poles: true,
+  board: ['#0c1f17', '#5d9a63', '#25503a', '#f3f8e6'],
+  shadow: 'vec3(.52, .58, .74)',
   falls: null,
   gale: null,
   tunnel: 0,

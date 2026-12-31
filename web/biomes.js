@@ -3,9 +3,10 @@
 import archipelago from './biomes/archipelago/index.js';
 import desert from './biomes/desert/index.js';
 import meadow from './biomes/meadow/index.js';
+import moon from './biomes/moon/index.js';
 import {dots} from './icons.js';
 
-const ALL = [meadow, archipelago, desert];
+const ALL = [meadow, archipelago, desert, moon];
 export const BIOMES = ALL.map(b => [b.key, b.name]);
 export const biome = key => ALL.find(b => b.key === key) ?? meadow;
 export const picked = () => biome(localStorage.getItem('biome')).key;

@@ -4,7 +4,7 @@ import {biome, looks, picked} from './biomes.js';
 import {Scene} from './scene.js';
 import {hall, small, turn} from './datacenter.js';
 import {FALLS, plane} from './plane.js';
-import {planeOf} from './planes.js';
+import {beat, planeOf} from './planes.js';
 import {lit} from './streets.js';
 import {PITCH, clear, reach} from './traffic.js';
 import {hung} from './trains.js';
@@ -44,8 +44,8 @@ function crop(s, blocks, dc) {
 
 // The plane passes over the middle of what you see again and again, high above the roofs, and each time another way. Between two of those it's out of sight for a while.
 const AWAY = 4, PACE = 4;  // seconds, and tiles/s
-function overhead(s, flier) {
-  const to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.lid ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
+function overhead(s, of) {
+  const flier = plane(of), to = Math.max(s.w, 2 * s.h) / 45 + 9, high = 34 + Math.max(60, s.lid ?? 0, ...Object.values(s.tops).map(t => t.at[2])), every = 2 * to / PACE + AWAY;
   const across = (s.w / 2 - s.left) / 16, down = (s.h / 2 - s.top + high) / 8, [u, v] = [(down + across) / 2, (down - across) / 2];
   const now = () => {
     const k = Math.floor(s.clock / every), far = (s.clock - k * every) * PACE - to, way = k * 2.4 + .5, aside = (k * 7 % 5 - 2) * 1.2;
@@ -57,7 +57,7 @@ function overhead(s, flier) {
   };
   return () => {
     const {way, x, y, fade} = now(), [u, v] = FALLS.map((off, k) => [x, y][k] + off * high / 16);
-    return fade > .02 ? [{...flier.passed(way), x: u, y: v, z: 0, order: -1e6, moves: true, fade: .3 * fade}, {...flier.passing(way), x, y, z: high, order: 1e6, moves: true, fade, bright: true, rim: 'train:plane'}] : [];
+    return fade > .02 ? [{...flier.passed(way), x: u, y: v, z: 0, order: -1e6, moves: true, fade: .3 * fade}, {...flier.passing(way, beat(of, s.clock)), x, y, z: high, order: 1e6, moves: true, fade, bright: true, rim: 'train:plane'}] : [];
   };
 }
 
@@ -100,7 +100,7 @@ export function build(canvas, n, dc, blocks, spans, own = null, key = picked()) 
   for (const span of spans) kit.link(s, plan, span);
   const ground = kit.ground(s, plan);
   s.fade ||= {x: 0, y: 0, r: 1e6, at: () => 1};  // snow reads it, so a ground that wants none gets one that never sets in
-  const flying = own ? overhead(s, plane(planeOf(key))) : () => [];  // it's only on the map that you can ride along
+  const flying = own ? overhead(s, planeOf(key)) : () => [];  // it's only on the map that you can ride along
   s.tick = dt => {
     if (hut) hut.spin();
     else s.center.roof.name = `${s.center.name}-roof-${turn(s)}`;

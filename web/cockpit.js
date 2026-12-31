@@ -27,11 +27,10 @@ function builder(mesh) {
 const ring = (u, half, tall, mid, many = 12) => Array.from({length: many}, (_, k) => { const a = (k + .5) / many * 2 * Math.PI; return [u, Math.cos(a) * half, mid + Math.sin(a) * tall]; });
 const slab = (from, to, at, thick) => [[to, at], [(from + 2 * to) / 3, at + thick], [from + (to - from) * .2, at + thick * .6], [from, at], [from + (to - from) * .2, at - thick * .3], [(from + 2 * to) / 3, at - thick * .5]];
 
-// All of it but what turns, from its parts, see biomes/meadow/plane.js. From `within` there's no pilot, as that's you, and there's more to see in front of you.
-export function model(plane, within) {
-  const mesh = new Mesh(), {face, loft, box} = builder(mesh), ink = colours(plane), lift = seated(plane);
-  const {dark: DARK, steel: STEEL, wood: WOOD, pane: PANE, skin: SKIN, cap: CAP, scarf: SCARF} = ink;
-  for (const part of plane.parts) for (const y of part.both ? [1, -1] : [1]) {
+// Parts as they're written in biomes/meadow/plane.js.
+function build({loft, box}, plane, parts) {
+  const ink = colours(plane);
+  for (const part of parts) for (const y of part.both ? [1, -1] : [1]) {
     const {tube, wing, fin, stripe, v: off = 0} = part, look = i => ink[inked(part, i)];
     if (tube) {
       const many = Math.max(...tube.map(r => r[1])) > 1 ? 12 : 8, beside = k => { const up = Math.sin((k + 1) / many * 2 * Math.PI); return up > -.1 && up < .6; };
@@ -41,6 +40,12 @@ export function model(plane, within) {
     if (fin) loft(fin.map(([w, back, front, thick]) => slab(back, front, off * y, thick).map(([u, v]) => [u, v, w])), look);
     if (part.box) box(part.box[0], part.box[1].map(v => v * y).sort((a, b) => a - b), part.box[2], look(0));
   }
+}
+// All of it but what turns or changes, from its parts. From `within` there's no pilot, as that's you, and there's more to see in front of you.
+export function model(plane, within) {
+  const mesh = new Mesh(), {face, loft, box} = builder(mesh), ink = colours(plane), lift = seated(plane);
+  const {dark: DARK, steel: STEEL, wood: WOOD, pane: PANE, skin: SKIN, cap: CAP, scarf: SCARF} = ink;
+  build(builder(mesh), plane, plane.parts);
   // The cockpit: its hole with a padded edge, and the windscreen in a frame. The pilot sees the panel in front of the edge.
   const far = within ? .4 : 0;
   const hole = (grow, up) => Array.from({length: 10}, (_, k) => { const a = k / 10 * 2 * Math.PI, u = -.9 - far + Math.cos(a) * (1.75 - far + grow), v = Math.sin(a) * (1.02 + grow), [half, tall, mid] = body(plane, u); return [u, v, mid + tall * Math.sqrt(Math.max(.1, 1 - (v / half) ** 2)) + up]; });
@@ -84,6 +89,8 @@ export const propellers = plane => (plane.propellers ?? []).map(one => {
   }
   return mesh;
 });
+// What changes, a mesh for each of its frames.
+export const frames = plane => (plane.frames ?? []).map(parts => { const mesh = new Mesh(); build(builder(mesh), plane, parts); return mesh; });
 export const SPIN = 34;  // radians that it turns each second
 
 // ---------- where the eyes are ----------

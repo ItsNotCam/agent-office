@@ -35,6 +35,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 | `across`, `down`, `gap` | how much room there is between two cities, on the page and on the ground |
 | `level: [least, span]` | how high a city lies, in pixels |
 | `plan: null` or `(key, r, LOTS) => ({streets, lots})` | its streets, `[main, main, ring]` as lines of tiles from its middle, and up to LOTS building plots from the middle out. `key` is the repo, and `r` its dice |
+| `keep: null` or `city => tiles` | how far from its middle a city has something round it that the railway may not cut into, such as a dome. It's asked of the data center too, whose `key` is null. The line stays 1.3 tiles further out, and a station 2.4. With null the line only keeps clear of the buildings |
 
 The buildings themselves come from `city.one`, and the small ones between them from `city.low`.
 
@@ -106,13 +107,15 @@ which makes a colour for `spot`, and `grain(x, y)`. It isn't asked where the tra
 |---|---|
 | `peak` | the colours of the mountains over tunnels, `{lit, shaded, white, blue, foot}` as in mountain.js, or null for bare rock. `foot` is the grass at the bottom, and can be left out |
 | `hill: null` or `(r, wide, high, f, peak) => canvas` | what stands over a tunnel instead of a mountain, such as a mesa. It's asked as `mountain()` is, and gives a picture that stands on the same spot: in the middle, 16 pixels up from its bottom |
-| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. `spot` is for what goes along the railway, and `dc` is the data center, see below |
+| `still: null` or `(land, figure, cities, spot, dc) => [figures]` | what else stands there. `figure(art, x, y, z, order)` makes one, and snow lies on it if it has `stays`. With `night`, a picture as large as its own, that goes over it when the lamps are on, as bright as it is. `spot` is for what goes along the railway, and `dc` is the data center, see below |
 | `lights: null` or `land => [{x, y, z, r}]` | the lamps of those |
 | `tall: null` or `(land, cities, dc) => [{x, y, r, tall}]` | what the plane has to stay clear of besides houses, trees, mountains and the railway: where it is and how far it reaches from there, in tiles, and how high it is above the land. See `plane` below |
+| `pools: null` or `land => [{x, y, r, much, at}]` | more light on the ground after sunset, besides that of windows and street lamps: how far it reaches in pixels, how strong it is and which share of all lamps is on when it comes on, both from 0 to 1 |
 | `moving: null` or `(scene, land, unseen, cities) => () => [figures]` | what moves besides trains and cars |
 | `autos` | what drives in the streets, as things from voxel.js |
 | `walkers` | null, or what the sprites of those who wait at the stations begin with, in place of `walker` |
 | `afloat` | what else moves and is carved, so that a train's passengers see it too. Each leaves a wake |
+| `carved` | the same for what goes on the ground or in the air, or stands there and moves, such as a door: no wake, and `autos` doesn't have to have it, whose things drive in the streets by themselves |
 | `trains: null` or `type => ({train, station, mouth, up, hung})` | what trains look like, for each type in trains.js: `train` is `{front, middle, back}`, `station(turn, side)` a platform and `mouth(turn)` the end of a tunnel, all carved with voxel.js. `up` is how much higher than the line it runs, in pixels, and `hung` whether it hangs from a beam, with its shadow below. A hung one may say what the beam and pylons are made of on the map, as `iron` and `stone`, [r, g, b] each. It gives the very same things every time it's asked for a type, as what's made of them is kept by them |
 
 `train.front`, `.middle` and `.back` are each `(way, lo, hi, climb) => picture`, as `facing` of voxel.js makes them, and as long as the meadow's
@@ -156,6 +159,8 @@ biome's map.
 | `gale` | left out, or `now => 0…1`: how hard it blows. Every shader of the ride has it as `u_gale`, for what bends, breaks or churns, and the sky races with cloud. 0 with reduced motion. `falls` may then give a list, each with its own `blow` in tiles a second and `slant` for its streaks |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
+| `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
+| `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
 | `stand: null` or `(tools, map) => …` | what else stands there |
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
@@ -325,6 +330,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | field | |
 |---|---|
 | `tint: null` or `[r, g, b]` | what the light of any hour is multiplied by, each from 0 to 1. On the map, from a train, and in a city, which is otherwise always seen by day |
+| `hues: null` or `{dusk, dawn}` | the light of the hours itself, in place of the usual one: five colours each, `[r, g, b]` from 0 to 1, from the middle of the night to full day |
 | `weather: {kind: other}` | which weather comes instead of one that makes no sense here, as `{rain: 'clear'}`. The kinds are those of `KINDS` in `weather.js`, but for `random` and `real` |
 | `kinds: null` or `{kind: name}` | which kinds of weather there are here at all, in the menu and by chance, and what each is called: `{clear: 'Clear skies', storm: 'Sandstorm'}`. In place of a name it can be `[name, picture]`, nine rows of nine letters in the colours of `INK` in `weather.js`. `clear` has to be one of them. `null` is all of them |
 | `clouds` | whether there are any, and their shadows. Without them `weather.now.cloud` is 0 |
@@ -358,6 +364,7 @@ It goes round through all the cities, passes over the city you're in, and can be
 | `called` | what it is, in small letters: `plane` makes "Plane ride" and "Ride this plane" |
 | `parts` | what it's built of. `biomes/meadow/plane.js` explains how, and the rules for it |
 | `propellers` | what turns, or `[]` |
+| `frames` | what changes all the time, such as a flame: lists of more parts, shown one after the other, twelve a second, or `[]`. They may reach 16 to the back, and have no shadow. `biomes/moon/plane.js` has a flame |
 | `ink` | its own colours, or others for the shared ones: `INK` in `planes.js`. The pilot is in `skin`, `cap` and `scarf`, and the windscreen in `pane` |
 
 It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over

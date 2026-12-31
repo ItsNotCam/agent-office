@@ -1,6 +1,7 @@
 // What there is to know about planes, for whoever draws them. What each looks like is its biome's, see biomes/meadow/plane.js: the map carves its pictures from
 // those parts, see plane.js, and the ride builds it in 3D from the same ones, see cockpit.js.
 import {biome} from './biomes.js';
+import {calm} from './common.js';
 
 // Colours that every plane has. One of its own goes in its `ink`, also to change one of these. With a fourth number, 1, it glows.
 const INK = {
@@ -35,5 +36,7 @@ export function flat(plane) {
   });
   return all.filter(([a, b, c, d]) => (b - a) * (d - Math.max(0, c)) > .8).map(r => r.map(v => v / 16));
 }
+// Which of its frames is shown right now, if it has any: twelve a second, and always the first for whoever wants things to keep still.
+export const beat = (plane, clock) => plane.frames?.length && !calm() ? Math.floor(clock * 12) % plane.frames.length : 0;
 // How far out its wings go.
 export const span = plane => Math.max(...plane.parts.flatMap(p => p.wing ? p.wing.map(r => r[0]) : [1]));

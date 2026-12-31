@@ -90,7 +90,7 @@ function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores
 // Everything else about it: the railway, the streets, the land, and each city's trees and the ways its cars go. It pauses between its parts, so that a
 // page without a worker can go on. `map` has where the cities are, their data center and the edges.
 export function* lay(map) {
-  const {all, dc, edges: [l, t, r, b], origin, area, biome: key} = map, {shape, shore, lift, sunk, cut, river: flows, fields, bores: kept, tree} = biome(key).land, rail = yield* plan(all, dc);
+  const {all, dc, edges: [l, t, r, b], origin, area, biome: key} = map, {shape, shore, lift, sunk, cut, river: flows, fields, bores: kept, tree} = biome(key).land, rail = yield* plan(all, dc, biome(key).towns.keep);
   if (kept) rail.bores = kept(rail.bores, levels(map));
   const {line, stops, bores} = rail;
   yield;

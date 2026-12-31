@@ -491,14 +491,14 @@ function tufts(album, {greens: GREENS, tips: TIPS}) {
   });
 }
 // A sign with a station's name.
-function board(album, text) {
+function board(album, text, [edge, line, ground, ink]) {
   const pad = blank(1, 1).getContext('2d'), font = '10px "Office Pixel",system-ui,sans-serif';
   pad.font = font;
   let said = text;
   while (said.length > 3 && pad.measureText(said).width > 150) said = `${said.replace(/…$/, '').slice(0, -1)}…`;
   const one = blank(Math.ceil(pad.measureText(said).width) + 12, 17), c = one.getContext('2d'), {width: w, height: h} = one;
-  for (const [ink, n] of [['#0c1f17', 0], ['#5d9a63', 1], ['#25503a', 2]]) c.fillStyle = ink, c.fillRect(n, n, w - 2 * n, h - 2 * n);
-  c.font = font, c.fillStyle = '#f3f8e6', c.textBaseline = 'middle', c.fillText(said, 6, h / 2 + .5);
+  for (const [ink, n] of [[edge, 0], [line, 1], [ground, 2]]) c.fillStyle = ink, c.fillRect(n, n, w - 2 * n, h - 2 * n);
+  c.font = font, c.fillStyle = ink, c.textBaseline = 'middle', c.fillText(said, 6, h / 2 + .5);
   return album.add(one);
 }
 
@@ -520,7 +520,7 @@ export function build(map, names, things = [], up = 0) {
     if (look.platform) look.platform(tools, {x, y, z, way, side, stop: s}, map);
     else platform(mesh, x, y, z, way, side), up && legs(mesh, x, y, z, way, up * 16);
     crowd(detailed, map.works.still.filter(t => t.waits === s.key), way + side * Math.PI / 2);
-    const sign = board(album, names.get(s.key) ?? '');
+    const sign = board(album, names.get(s.key) ?? '', look.board);
     if (sign) mesh.stand(OWN, [x, y, z + 1.3], sign, sign[2] / 40, sign[3] / 40, 0, {data: [0, 0, 1, 0]});
   }
 
@@ -783,7 +783,7 @@ export class Traffic {
   at(s, clock) {
     const now = s.clock;
     s.clock = clock, s.tick(0), s.clock = now;
-    const {autos, afloat} = biome(s.site.land.biome).map, driven = new Set([...autos, ...afloat]);
+    const {autos, afloat, carved} = biome(s.site.land.biome).map, driven = new Set([...autos, ...afloat, ...carved]);
     return s.moving.filter(t => driven.has(t.art));
   }
   // Those that are `near(x, y, art)`, each to `show(art, x, y, z, way, ahead)`.

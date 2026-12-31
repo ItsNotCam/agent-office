@@ -96,7 +96,7 @@ void main() {
     q = vec2(dot(q, u_plane.zw), abs(dot(q, vec2(-u_plane.w, u_plane.z))));
     if (${under(plane)}) dark = 1.;
   }
-  c *= mix(vec3(1), mix(vec3(.52, .58, .74), vec3(.8), u_on.x), dark);
+  c *= mix(vec3(1), mix(${look.shadow}, vec3(.8), u_on.x), dark);
   o = vec4(behind(${over(look, 'hazy(lit(c, v_at, 1.), v_at, 1.)', 'v_at', '1.')}), 1);
 }`];
 

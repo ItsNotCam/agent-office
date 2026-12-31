@@ -10,7 +10,7 @@ import * as monorail from './monorail.js';
 import {mountain} from './mountain.js';
 import {paint, scatter, sketch} from './paint.js';
 import {FALLS, plane, sized} from './plane.js';
-import {planeOf} from './planes.js';
+import {beat, planeOf} from './planes.js';
 import {STEP, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
@@ -321,7 +321,7 @@ function moving(s, map, drives) {
   const flying = () => {
     if (unseen) return [];
     const {x, y, z, way, climb, lean, order} = flight.at(flight.where(s.clock)), high = z - ground(x, y), by = sized(s.zoom), [u, v] = FALLS.map((off, k) => [x, y][k] + off * high * (1 + by) / 2);  // a larger one hides less of its shadow if that's further off
-    return [figure({...flier.shadow(way, by), moves: true, fade: .34}, u, v, ground(u, v) * 16, -1e6), figure({...flier.art(way, climb, lean, by), way, floor: ground(x, y) * 16, plane: true, bright: true, rim: 'train:plane'}, x, y, z * 16, by > 1 ? 1e6 : order)];
+    return [figure({...flier.shadow(way, by), moves: true, fade: .34}, u, v, ground(u, v) * 16, -1e6), figure({...flier.art(way, climb, lean, by, beat(planeOf(map.biome), s.clock)), way, floor: ground(x, y) * 16, plane: true, bright: true, rim: 'train:plane'}, x, y, z * 16, by > 1 ? 1e6 : order)];
   };
   // Which train is at this spot on the page, or 'plane', measured from the canvas's corner. They're small, so close by will do. The plane is above the trains, so it comes first.
   s.train = (left, top) => {

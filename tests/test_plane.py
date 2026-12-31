@@ -112,11 +112,11 @@ try {
 
 LOOKS = """
 import {FLOATS} from '/cabland.js';
-import {model, propellers} from '/cockpit.js';
+import {frames, model, propellers} from '/cockpit.js';
 import {WING} from '/flight.js';
 import {plane} from '/plane.js';
 import {BIOMES} from '/biomes.js';
-import {colours, flat, planeOf, span} from '/planes.js';
+import {beat, colours, flat, planeOf, span} from '/planes.js';
 const dots = ({img}) => img.getContext('2d').getImageData(0, 0, img.width, img.height).data, many = (img, [r, g, b]) => { const d = dots(img); let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] && Math.abs(d[k] / (d[k + 2] + 1) - r / (b + 1)) < .25 * r / (b + 1) && Math.abs(d[k + 1] / (d[k + 2] + 1) - g / (b + 1)) < .25 * g / (b + 1)) n++; return n; };
 try {
   // One that somebody might add: in another colour, with floats, two propellers and a higher body.
@@ -127,11 +127,20 @@ try {
     const spots = one.parts.flatMap(({tube, wing, fin, box, v = 0}) => tube ? tube.flatMap(([u, half, tall, w]) => [[u, Math.abs(v) + half, w + tall], [u, 0, w - tall]]) : wing ? wing.flatMap(([v, back, front, w]) => [[back, v, w], [front, v, w]]) : fin ? fin.flatMap(([w, back, front]) => [[back, v, w], [front, v, w]]) : box[0].flatMap(u => box[1].flatMap(v => box[2].map(w => [u, v, w]))));
     if (spots.some(([u, v, w]) => Math.abs(u) > 10 || Math.abs(v) > 9 || Math.abs(w) > 7)) say(`${name}: part of its plane is too far out to be drawn`);
     if (!flat(one).length || flat(one).some(r => !r.every(Number.isFinite))) say(`${name}: its plane throws no shadow`);
-    const known = colours(one), inks = [...one.parts, ...one.propellers ?? []].flatMap(p => [p.ink, p.stripe ?? []].flat());
+    const known = colours(one), inks = [...one.parts, ...(one.frames ?? []).flat(), ...one.propellers ?? []].flatMap(p => [p.ink, p.stripe ?? []].flat());
     for (const ink of inks) if (!known[ink]) say(`${name}: there's no colour ${ink}`);
     if (!one.parts[0].tube) say(`${name}: it doesn't begin with its body`);
     if (span(one) > WING * 16) say(`${name}: its wings are wider than what's kept clear for it`);
-    for (const [mesh, what] of [[model(one, false), 'the plane'], [model(one, true), 'the cockpit'], ...propellers(one).map(p => [p, 'a propeller'])]) if (!mesh.n || !mesh.v.subarray(0, mesh.n * FLOATS).every(Number.isFinite)) say(`${name}: ${what} has a corner nowhere`);
+    for (const [mesh, what] of [[model(one, false), 'the plane'], [model(one, true), 'the cockpit'], ...propellers(one).map(p => [p, 'a propeller']), ...frames(one).map(p => [p, 'a flame'])]) if (!mesh.n || !mesh.v.subarray(0, mesh.n * FLOATS).every(Number.isFinite)) say(`${name}: ${what} has a corner nowhere`);
+  }
+  // One with a flame behind it: it's never the same twice in a row, and isn't in its shadow.
+  PLANES.flame = {...first, frames: [2, 5, 3].map(far => [{tube: [[-9 - far, .1, .1, 0], [-9, 1, 1, 0]], ink: 'tail'}])};
+  for (const [name, one] of Object.entries(PLANES)) {
+    const {art, passing, shadow} = plane(one), shown = (one.frames ?? []).map((_, n) => [art(1, 0, 0, 1, n), passing(1, n)].map(p => dots(p).join()));
+    for (const part of (one.frames ?? []).flat()) if ([part.tube, part.wing, part.fin].some(p => p?.some(r => r.some(v => Math.abs(v) > 16))) || part.box?.[0].some(u => Math.abs(u) > 16)) say(`${name}: what changes on its plane is too far out to be drawn`);
+    if (shown.some((p, n) => p.some((v, k) => v === shown[(n + 1) % shown.length][k]))) say(`${name}: a flame looks the same twice in a row`);
+    if (name === 'flame' && dots(shadow(1)).join() !== dots(plane(first).shadow(1)).join()) say('a flame throws a shadow');
+    if (beat(one, 0) || (one.frames?.length ? beat(one, .1) !== 1 : beat(one, .1))) say(`${name}: the wrong frame is shown`);
   }
   if (planeOf('nowhere') !== first) say('land that nobody knows has the wrong plane');
   const [red, own] = [first, PLANES.floats].map(plane);
