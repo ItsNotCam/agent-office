@@ -1,6 +1,6 @@
 // The city's traffic: cars, motorcycles, buses, traffic lights and people on foot. Only the rules, nothing here draws.
 // The same city always starts out with the same traffic.
-import {hash} from './room.js';
+import {dice} from './dice.js';
 
 export const PITCH = 7;                 // a block and the road after it: 5 tiles of block, then a lane each way
 const LINE = 3.8, PAST = 8.05;          // in a lane, counted from a block's start: where to wait, and where a junction and its zebras are behind you
@@ -10,7 +10,7 @@ const STOP = 2.9, DWELL = 4.5, BOARD = .9;  // where in a block a bus stops, and
 const KERB = 4.85;  // where people wait to cross
 const KINDS = {car: {long: .88, top: 1.15}, moto: {long: .86, top: 1.35}, bus: {long: 1.75, top: 1}};
 const LOOKS = {car: ['car-red', 'car-white', 'car-blue', 'car-taxi', 'car-white', 'car-blue'], moto: ['moto-red', 'moto-teal'], bus: ['bus']};
-export const dice = s => hash(`${s} rolled`);  // `hash` barely differs between names that differ only at the end, so they get a longer one
+export {dice};
 const pick = (all, r) => all[Math.floor(r * all.length)];
 
 // How much of the world is left at a spot, from 1 in the city to 0 far outside, where it has faded away. Roads end there.

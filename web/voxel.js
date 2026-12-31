@@ -25,7 +25,7 @@ export function carve(turn, [long, wide, high], paint) {
   const solid = (i, j) => i >= 0 && j >= 0 && i < W && j < H && near[j * W + i] > -1e9;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!solid(i, j) && (solid(i - 1, j) || solid(i + 1, j) || solid(i, j - 1) || solid(i, j + 1))) d.set([21, 17, 29, 210], (j * W + i) * 4);
   const img = Object.assign(document.createElement('canvas'), {width: W, height: H});
-  img.getContext('2d').putImageData(dots, 0, 0);
+  img.getContext('2d', {willReadFrequently: true}).putImageData(dots, 0, 0);  // it's read again to light it at night, which is slow from the graphics card
   return {img, ax: R, ay: base};
 }
 // The same thing facing each of 64 ways, carved when first needed.

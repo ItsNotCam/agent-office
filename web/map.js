@@ -1,85 +1,27 @@
 // The map: one city per repo, as big as it has chats, and a railway that runs through all of them. Which chats they are is inside.
+import {HALL, PAD, lay, levels, wake} from './chart.js';
 import {storeys, top} from './city.js';
 import {hall, small, turn} from './datacenter.js';
-import {bare, rng, survey} from './ground.js';
+import {alive, bare, rng, still} from './ground.js';
 import {save, saved} from './mapcache.js';
 import {mountain} from './mountain.js';
 import {paint, sketch} from './paint.js';
-import {STEP, band, even, plan, timetable} from './railway.js';
+import {STEP, timetable} from './railway.js';
 import {Scene, sheet} from './scene.js';
 import {cover, dust} from './snow.js';
 import {dice} from './traffic.js';
-import {far, settle, toTile} from './towns.js';
+import {far, settle} from './towns.js';
 import {CAR, autos, mouth, station, train} from './voxel.js';
 
-const PAD = [420, 300];  // pixels of land around it all
 const COACH = 1.66;  // tiles from one coach to the next
 const LOOK = {needs: 'red', failed: 'red', idle: 'calm', quiet: 'off', dormant: 'off'};
-const LIFT = 1, HALL = 1.38;  // pixels that houses stand above the land, and how far each of the data center's halls is from its middle
+const LIFT = 1;  // pixels that houses stand above the land
 
-// ---------- the land ----------
-
-// How far a street gets from its middle before it meets the railway. A ring road only has a gap there.
-function untilTrack(line, free, ring) {
-  if (ring) return line.filter(free);
-  let a = line.length >> 1, b = a;
-  while (a > 0 && free(line[a - 1])) a--;
-  while (b < line.length - 1 && free(line[b + 1])) b++;
-  return line.slice(a, b + 1);
-}
-// Trees wherever there's a gap between a city's houses, as [name, x, y].
-function trees(c, rail, dc) {
-  const r = rng(`${c.key} trees`), out = [], road = c.streets.flat().filter((_, n) => n % 3 === 0);
-  const taken = (x, y) => c.plots.some(q => Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) < 1.95) || road.some(p => far(p, [x, y]) < 1);
-  const railed = p => rail.line.some((q, n) => n % 3 === 0 && far(q, p) < 1.9) || rail.stops.some(t => far([t.x, t.y], p) < 3.2) || rail.bores.some(b => far([b.x, b.y], p) < b.r) || far([dc.x, dc.y], p) < 6;
-  for (let n = 0; n < 160 && out.length < 4 + c.used.length; n++) {
-    const a = r() * 6.29, d = Math.sqrt(r()) * (c.ext + 2.2), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    if (!taken(x, y) && !railed([c.x + x, c.y + y])) out.push([r() < .75 ? 'tree' : 'bush', c.x + x, c.y + y]);
-  }
-  return out;
-}
 // Where these cities are and how large the map is, which is known at once.
 function place(cities) {
   const {all, dc, edges} = settle(cities), [l, t, r, b] = edges, size = [Math.ceil(r - l), Math.ceil(b - t)];
   return {all, dc, edges, origin: [Math.round(-l), Math.round(-t)], size, area: [-PAD[0], -PAD[1], size[0] + PAD[0], size[1] + PAD[1]]};
 }
-const levels = ({all, dc}) => [...all.map(c => [c.x, c.y, c.ext + 3, c.level]), [dc.x, dc.y, 6, dc.level]];
-// Everything else about it: the railway, the streets and the land. It pauses between its parts, so the page can go on.
-function* lay(map) {
-  const {all, dc, edges: [l, t, r, b], origin, area} = map, rail = yield* plan(all, dc), {line, stops, bores} = rail;
-  yield;
-  const course = [...Array(91)].map((_, k) => toTile(l - PAD[0] + (r - l + 2 * PAD[0]) * k / 90, t + (b - t) * (.86 - k / 90 * .62) + Math.sin(k / 90 * 11 + 1) * 60));
-  const banks = [...all.map(c => [c.x, c.y, c.ext + 5.5]), [dc.x, dc.y, 8], ...stops.map(s => [s.x, s.y, 7]), ...bores.map(b => [b.x, b.y, b.r + 3])];
-  const river = even(band(course, banks, 120), .3, false).map(([x, y], k) => [x, y, 1 + Math.sin(k * .07) * .3]);
-  const close = (p, x, y, r) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r, track = line.filter((_, n) => n % 6 === 0);
-  const free = p => !track.some(q => close(p, q[0], q[1], 1.5)) && !bores.some(b => close(p, b.x, b.y, b.r + .6));
-  const streets = all.flatMap(c => c.streets.slice(0, c.used.length < 12 ? 2 : 3).map((line, n) => {
-    const ring = n === 2, near = line.filter(p => Math.hypot(...p) < c.ext + (ring ? 1.6 : 3.4)).map(([x, y]) => [c.x + x, c.y + y]);
-    return {key: c.key, mid: [c.x, c.y], until: c.ext + 1.9, points: untilTrack(near, free, ring)};
-  }));
-  const yard = (key, x, y, r) => Object.assign([x, y, r], {key});
-  const yards = [...all.flatMap(c => c.plots.map(q => yard(c.key, c.x + q.x, c.y + q.y, 2.75))), yard(null, dc.x, dc.y, 4.7), ...stops.map(s => yard(s.key, s.x - s.dir[0], s.y - s.dir[1], 1.7))];
-  yield;
-  const land = yield* survey(area, origin, {yards, streets, rail, river, levels: levels(map)});
-  land.lots = lots(map);
-  yield;
-  for (const c of all) {
-    yield;
-    c.trees = trees(c, rail, dc);
-    c.drives = c.streets.slice(0, c.used.length < 12 ? 2 : 3).map(line => even(line.filter(p => Math.hypot(...p) < c.ext + 1.4), .2, false).map(([x, y]) => [c.x + x, c.y + y])).filter(line => line.length > 30);
-  }
-  return {rail, land, hills: bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))};
-}
-// Where every building stands, to pave and shade the ground around it: {key, x, y, name, up}, with x, y the tile its sprite stands on.
-function lots({all, dc}) {
-  const hall = (key, x, y) => ({key, x: x - 1.5, y: y - 1.5, name: 'dc', up: 42});
-  return [...all.flatMap(c => [
-    ...c.used.map(q => ({key: c.key, x: c.x + q.x - 1.5, y: c.y + q.y - 1.5, name: q.tall ? `${q.style}-base` : q.name, up: q.tall ? 14 + q.tall * 11 : 18})), hall(c.key, c.x + c.hut[0], c.y + c.hut[1]),
-  ]), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => hall(null, dc.x + a * HALL, dc.y + b * HALL))];
-}
-// The same land with the streets of the cities in `awake` brighter.
-const wake = (land, awake) => ({...land, awake, yards: land.yards.map(y => Object.assign([y[0], y[1], y[2], y.key === null || awake.has(y.key)], {key: y.key})), streets: land.streets.map(s => ({...s, awake: awake.has(s.key)}))});
-
 let kept = null, next = null;  // the map on show, and the one that's being painted to take its place
 let show = null;  // draws the map afresh
 // While nobody sees the map, as from a train on it, what moves on it isn't carved and the land stays as it is. Making other land, and the view
@@ -93,30 +35,63 @@ export function hide(to) {
 let version = null;  // of the installed office. A picture painted by another version isn't used again
 
 const LAID = 'laid';  // the land is known, and it's still to be painted
+function begin() {
+  try {
+    const worker = new Worker(new URL('./maker.js', import.meta.url), {type: 'module'});
+    worker.onerror = e => { e.preventDefault(), worker.broken = true; };  // it may be before there's any work for it
+    return worker;
+  } catch { return null; }
+}
+let ready = begin();  // the first one, started early, as that takes a while
+// Has a worker chart the land and paint it, which would hold up the page. Its two answers are promises, and each is null when there's no worker to
+// be had, so the page has to do it.
+function hire(map, awake, key) {
+  const answers = {}, promised = Object.fromEntries(['laid', 'painted'].map(k => [k, new Promise(done => { answers[k] = done; })])), stop = () => worker?.terminate(), worker = ready ?? begin();
+  ready = null;
+  try {
+    if (worker.broken) throw worker;
+    worker.onmessage = ({data: [what, found]}) => answers[what](found);
+    worker.onerror = e => { e.preventDefault(); stop(); for (const done of Object.values(answers)) done(null); };
+    const {dc, edges, origin, area, land} = map, all = map.all.map(({key, x, y, ext, level, used, plots, streets, hut}) => ({key, x, y, ext, level, used, plots, streets, hut}));
+    worker.postMessage({map: {all, dc, edges, origin, area}, land: land && still(land), awake, key});
+  } catch { for (const done of Object.values(answers)) done(null); }
+  return {...promised, stop};
+}
 // Everything that has to be done for a map, in slices.
 function* make(map, awake) {
-  if (!map.all) Object.assign(map, place(map.cities));
-  if (!map.land) Object.assign(map, yield* lay(map));
+  const key = version && JSON.stringify([version, map.id, map.look, map.all.map(c => [c.x, c.y])]), kept = key && saved(key), job = map.job = hire(map, awake, key);
+  yield;
+  if (!map.land) {
+    const found = yield job.laid, {rail, land, wild} = found ?? (yield* lay(map));
+    map.all.forEach((c, n) => Object.assign(c, wild[n]));
+    Object.assign(map, {rail, land: found ? alive(land) : land, hills: rail.bores.map((b, n) => mountain(rng(`tunnel ${n}`), b.wide, b.high, 1))});
+  }
   map.land = wake(map.land, awake);
   yield LAID;
-  map.works ??= works(map);
+  map.works ??= yield* works(map);
   yield;
-  return Object.assign(yield* cover(painted(map), map.land), {reach: map.area});
+  return Object.assign(yield* cover(painted(map, job, kept, key), map.land), {reach: map.area});
 }
 // The land of a map as a picture: the one that was kept, or a new one.
-function* painted(map) {
-  const key = version && JSON.stringify([version, map.id, map.look, map.all.map(c => [c.x, c.y])]);
-  let picture = key && (yield saved(key));  // a promise, which `work` waits for
-  if (!picture) {
-    picture = yield* paint(sheet, map.land);
-    if (key) save(key, picture);
+function* painted(map, job, kept, key) {
+  let picture = kept && (yield kept);  // a promise, which `work` waits for
+  if (picture) return job.stop(), picture;
+  const found = yield job.painted;
+  if (found) {
+    const {image, spots} = found;
+    picture = Object.assign(document.createElement('canvas'), {width: image.width, height: image.height, spots});
+    picture.getContext('2d').drawImage(image, 0, 0);
+    image.close();
+    return picture;
   }
+  picture = yield* paint(sheet, map.land);
+  if (key) save(key, picture);
   return picture;
 }
 // Does it while the page goes on, and then has the map shown.
 function work(map, job) {
   const go = got => {
-    if (next !== map && kept !== map) return;  // another one is wanted by now
+    if (next !== map && kept !== map) return map.job?.stop();  // another one is wanted by now
     if (unseen && kept.picture) return void (held = () => go(got));
     const until = performance.now() + (kept.picture ? 8 : 16);  // with only a coarse map to look at, there's less to hold up
     let step = job.next(got);
@@ -129,6 +104,7 @@ function work(map, job) {
   };
   // With a map already there, more changes may follow, and only the last is painted.
   const start = () => setTimeout(go, kept.picture ? 1200 : 0);
+  if (!kept.picture) job.next();  // the worker can begin right away
   sheet.complete ? start() : sheet.addEventListener('load', start, {once: true});
 }
 // The map to show for these cities. When they change, the last finished one stays until the new one is.
@@ -139,10 +115,10 @@ function current(cities) {
   if (same(kept)) next = null;
   else if (!same(next)) {
     next = {...[next, kept].find(map => map?.id === id) ?? {}, id, look, cities, picture: null};
+    if (!next.all) Object.assign(next, place(cities));
     const job = make(next, awake);
     if (!kept?.picture) {  // nothing to look at yet, so the cities stand on plain grass for now, and the rest comes as it's ready
       kept = next;
-      if (!kept.all) Object.assign(kept, place(cities));
       for (const c of kept.all) c.trees ??= [], c.drives ??= [];
       const land = kept.land ?? (kept.bare = {...kept.bare ?? bare(kept.area, kept.origin, levels(kept)), awake});
       kept.rough = dust(sketch(land), land);
@@ -224,17 +200,19 @@ const along = ({line, long}, d) => {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 };
 // What stands by the tracks: `platforms` and `holes` say where trains stop and where they're inside a mountain, and `still` is how it all looks.
-function works({rail, land: {high, track}, hills}) {
-  const still = [], platforms = rail.stops.map(t => {
+function* works({rail, land: {high, track}, hills}) {
+  const still = [], platforms = [], holes = [];
+  for (const t of rail.stops) {
     const {dir, along: [u, v]} = t, side = Math.sign(u * dir[1] - v * dir[0]), x = t.x - dir[0] * .98, y = t.y - dir[1] * .98, z = track(t.at), order = x + y, front = Math.sign(dir[0] + dir[1]);
     still.push(figure({...station(Math.atan2(v, u), side), town: `town:${t.key}`}, x, y, z, order));
     for (let n = 0; n < 3; n++) {  // people who wait
       const d = -1.1 + n * .95 + dice(`${t.key} waits ${n}`) * .5, who = Math.floor(dice(`${t.key} who ${n}`) * 4);
       still.push({name: `walker-${who}-0`, x: x + u * d + dir[0] * .22 - .5, y: y + v * d + dir[1] * .22 - .5, z: z + 3, order: order + .05 * front, moves: true, fade: 1, waits: t.key});
     }
-    return {at: [t.x, t.y], x, y, z, order, front};
-  });
-  const holes = rail.bores.map((b, n) => {
+    platforms.push({at: [t.x, t.y], x, y, z, order, front});
+    yield;
+  }
+  for (const [n, b] of rail.bores.entries()) {
     const img = hills[n], order = b.x + b.y, from = b.from * STEP, to = b.to * STEP;
     still.push(figure({img, ax: img.width / 2, ay: img.height - 16}, b.x, b.y, high(b.x, b.y), order));
     const ends = [[from, -1], [to, 1]].map(([d, way]) => {
@@ -243,8 +221,9 @@ function works({rail, land: {high, track}, hills}) {
       still.push(figure(mouth(out), x - Math.cos(out) * .55, y - Math.sin(out) * .55, track(d) - 1, o));
       return o + Math.sign(front) * .02;
     });
-    return {from, deep: to - from, ends};
-  });
+    holes.push({from, deep: to - from, ends});
+    yield;
+  }
   for (const f of still) f.stays = true;  // so snow can lie on it
   return {still, platforms, holes};
 }

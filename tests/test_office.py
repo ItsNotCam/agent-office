@@ -98,7 +98,7 @@ class ServerTest(unittest.TestCase):
             self.assertNotEqual(tag, zipped)
             r = self.get("/a.js", Accept_Encoding="gzip", If_None_Match=zipped)
             self.assertEqual((r.status, r.read(), r.headers["X-Content-Type-Options"]), (304, b"", "nosniff"))
-            self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+            self.assertIn("default-src 'self'; script-src 'self' 'wasm-unsafe-eval';", r.headers["Content-Security-Policy"])
             write("let b = 2;\n" * 300)
             r = self.get("/a.js", If_None_Match=tag)
             self.assertEqual((r.status, r.read()), (200, b"let b = 2;\n" * 300))

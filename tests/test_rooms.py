@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
@@ -148,8 +149,10 @@ class Pages(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path == "/wait":  # the browser's clock stands still meanwhile, and it doesn't wait for workers
+            time.sleep(.02)
         page = {"/check.html": ("text/html", '<!DOCTYPE html><meta charset="utf-8"><body><header></header><script type="module" src="/check.js"></script>'),
-                "/check.js": ("text/javascript", self.check)}.get(self.path)
+                "/check.js": ("text/javascript", self.check), "/wait": ("text/plain", "")}.get(self.path)
         if not page:
             return super().do_GET()
         self.send_response(200)

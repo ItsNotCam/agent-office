@@ -1,10 +1,9 @@
 // The cities on the map: what each one looks like for the chats it has, and where it is.
 import {ONE, top} from './city.js';
 import {rng} from './ground.js';
-import {dice} from './traffic.js';
+import {dice, far, toPx, toTile} from './dice.js';
 
-export const toTile = (sx, sy) => [(sy / 8 + sx / 16) / 2, (sy / 8 - sx / 16) / 2], toPx = (x, y) => [(x - y) * 16, (x + y) * 8];
-export const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export {far, toPx, toTile};
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 const LOW = ['low-shops', 'low-flats', 'low-houses', 'low-school', 'low-houses', 'low-depot'], LOTS = 46;
 

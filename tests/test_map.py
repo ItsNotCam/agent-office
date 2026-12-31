@@ -12,6 +12,13 @@ import {sheet} from '/scene.js';
 const bad = new Set(), say = m => bad.add(m), r = rng('test'), STATES = ['working', 'idle', 'needs', 'dormant', 'failed', 'thinking'];
 if (!sheet.complete) await new Promise(done => sheet.onload = done);
 const repos = (n, name) => Array.from({length: n}, (_, i) => { const k = 1 + Math.floor(r() ** 3 * 12); return {key: `/src/${name}-${i}`, k, states: Array.from({length: k}, () => STATES[Math.floor(r() * 6)]), run: {busy: Math.floor(r() * 9), failed: +(r() < .2)}}; });
+// Has a map shown until it's painted, which a worker does while the page's clock runs on much too fast.
+const painted = async (canvas, list, name) => {
+  let done = false;
+  const again = () => { const {backdrop, site} = build(canvas, list, again); done ||= !!backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k])); };
+  again();
+  for (let n = 0; !done; n++) { if (n > 1000) throw new Error(`${name} was never painted`); await fetch('/wait'), await new Promise(go => setTimeout(go, 60)); }
+};
 const mids = ({all, dc}) => Object.fromEntries([...all, {...dc, key: 'center'}].map(c => [c.key, [c.sx - c.off[0], c.sy - c.off[1]]]));
 const moved = (a, b) => Object.keys(b).filter(k => a[k] && Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) > .01);
 const ground = c => { const x = (c.sx - c.off[0]) / 16, y = (c.sy - c.off[1]) / 8; return [(y + x) / 2, (y - x) / 2]; };
@@ -64,10 +71,7 @@ if (loose > 2.01 * size(settle(left))) say('the map stays far too roomy');
 SHOWN = """
 const canvas = document.createElement('canvas'), isTrain = t => t.img && t.moves === undefined;
 // The cities come first, then the land, and the painted map last.
-const until = (list, name) => new Promise((done, fail) => {
-  const again = () => { const {backdrop, site} = build(canvas, list, again); if (backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k]))) done(); };
-  setTimeout(() => fail(new Error(`${name} was never painted`)), 20000), again();
-});
+const until = (list, name) => painted(canvas, list, name);
 const finite = (s, name) => { for (const t of [...s.things, ...s.moving]) if (![t.x, t.y, t.z ?? 0, t.order].every(Number.isFinite)) say(`${name}: ${t.name ?? 'something carved'} is nowhere`); };
 try {
   for (const n of [1, 2, 3, 5, 8, 12]) {
@@ -105,10 +109,7 @@ import * as land from '/cabland.js';
 import {hide} from '/map.js';
 import {faces} from '/shapes.js';
 import {scatter} from '/paint.js';
-const canvas = document.createElement('canvas'), until = list => new Promise((done, fail) => {
-  const again = () => { const {backdrop, site} = build(canvas, list, again); if (backdrop.reach && site.id === JSON.stringify(list.map(c => [c.key, c.k]))) done(); };
-  setTimeout(() => fail(new Error('never painted')), 20000), again();
-});
+const canvas = document.createElement('canvas'), until = list => painted(canvas, list, 'the map');
 const whole = (mesh, name) => {
   const v = mesh.v.subarray(0, mesh.n * land.FLOATS);
   if (!mesh.n || !v.every(Number.isFinite)) say(`${name} is empty or has a corner nowhere`);
@@ -204,6 +205,32 @@ try {
 } catch (e) { say(e.stack); }
 """
 
+# What the worker does with WebAssembly, and what the page does without either.
+SAME = """
+import {lay, wake} from '/chart.js';
+import {fast, load} from '/fast.js';
+import {paint} from '/paint.js';
+const done = job => { let step; while (!(step = job.next()).done); return step.value; }, pixels = c => new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer);
+const make = list => {
+  localStorage.removeItem('map');
+  const {all, dc, edges} = settle(list), [l, t, right, b] = edges, {rail, land, wild} = done(lay({all, dc, edges, origin: [Math.round(-l), Math.round(-t)], area: [-420, -300, Math.ceil(right - l) + 420, Math.ceil(b - t) + 300]}));
+  const picture = done(paint(sheet, wake(land, new Set(list.slice(1).map(c => c.key)))));
+  return {...land, line: rail.line.flat(), wild: JSON.stringify(wild), pixels: pixels(picture), kind: picture.spots.kind};
+};
+const lists = [1, 4, 14].map(n => repos(n, `${n} alike`)), slow = lists.map(make);
+await load();
+if (!fast(0)) say('the loops in WebAssembly never loaded');
+lists.map(make).forEach((quick, n) => { for (const [k, v] of Object.entries(slow[n])) if (ArrayBuffer.isView(v) || Array.isArray(v) && typeof v[0] === 'number') { const off = v.reduce((sum, q, i) => sum + (q !== quick[k][i]), 0); if (off || v.length !== quick[k].length) say(`${lists[n].length} repos: ${k} differs in ${off} places`); } else if (k === 'wild' && v !== quick[k]) say(`${lists[n].length} repos: the trees differ`); });
+"""
+ALONE = """
+import {sheet} from '/scene.js';
+delete globalThis.Worker;
+const {build} = await import('/map.js'), canvas = document.createElement('canvas'), list = [{key: '/src/alone', k: 3, states: ['idle', 'working', 'needs'], run: {busy: 0, failed: 0}}];
+await sheet.decode();
+const good = await new Promise(done => { const again = () => { if (build(canvas, list, again).backdrop.reach) done(true); }; setTimeout(() => done(false), 20000), again(); });
+document.body.textContent = `RESULT ${+!good} wrong|${good ? '' : 'without a worker the map never comes'}|END`;
+"""
+
 
 @unittest.skipUnless(CHROME, "needs Chrome or Chromium")
 class MapTest(unittest.TestCase):
@@ -212,6 +239,12 @@ class MapTest(unittest.TestCase):
 
     def test_trains_wait_for_their_tracks(self):
         result(self, START + SHOWN + END)
+
+    def test_webassembly_changes_nothing(self):
+        result(self, START + SAME + END)
+
+    def test_a_page_without_workers(self):
+        result(self, ALONE)
 
     def test_the_view_from_a_train(self):
         result(self, START + CAB + END)

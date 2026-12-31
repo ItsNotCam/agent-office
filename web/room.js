@@ -3,11 +3,12 @@
 // Whoever leads the chat has a corner office in it, behind glass. With the room to themselves, it's a smaller one of the
 // same kind, laid out as their own office.
 import {WHERE} from './atlas.js';
+import {hash} from './dice.js';
 import {PRIVATE} from './private.js';
 import {SCENERY} from './rack.js';
 import {Scene} from './scene.js';
 
-export const hash = s => [...String(s)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(), 16777619) >>> 0, 2166136261) / 2 ** 32;
+export {hash};
 export const door = s => [s.wide - 3, 0];
 
 // ---------- where the desks go ----------

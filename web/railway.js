@@ -1,6 +1,7 @@
 // The railway that runs through all the cities: its stations, the line between them, the mountains it goes through, and when the trains are where.
+import {far, toPx} from './dice.js';
+import {fast, plain} from './fast.js';
 import {rng} from './ground.js';
-import {far, toPx} from './towns.js';
 
 export const STEP = .12;  // tiles from one point of the line to the next
 const END = 2.6;  // tiles that are straight, each way from the middle of a station
@@ -28,6 +29,7 @@ export function band(points, round, rounds) {
       const p = points[k];
       for (const i of [0, 1]) p[i] += ((was[k - 1][i] + was[k + 1][i]) / 2 - p[i]) * .6 + drift[k][i] * loose;
       for (const [x, y, r] of round) {
+        if ((p[0] - x) ** 2 + (p[1] - y) ** 2 > r * r * 1.001) continue;  // much quicker than how far it is
         const d = Math.hypot(p[0] - x, p[1] - y), push = d < r ? (r - d) / (d || 1) * .7 : 0;
         p[0] += (p[0] - x) * push, p[1] += (p[1] - y) * push;
       }
@@ -35,55 +37,85 @@ export function band(points, round, rounds) {
   }
   return points;
 }
-// Finds which of these circles, [x, y, r], a point may be in, without going through them all. `each` gets them in their order, and may move the point.
-const SQUARE = 6, square = p => Math.floor(p[0] / SQUARE) * 1e5 + Math.floor(p[1] / SQUARE);
-function finder(round) {
-  const all = new Map();
-  round.forEach(([x, y, r], n) => {
-    for (let i = Math.floor((x - r) / SQUARE); i <= (x + r) / SQUARE; i++) for (let j = Math.floor((y - r) / SQUARE); j <= (y + r) / SQUARE; j++) {
-      const key = i * 1e5 + j, had = all.get(key);
-      had ? had.push(n) : all.set(key, [n]);
-    }
-  });
-  return (p, each) => {
-    let key = square(p), here = all.get(key), last = -1;
-    for (let k = 0; here && k < here.length; k++) {
-      const n = here[k];
-      if (n <= last) continue;
-      each(round[last = n], n);
-      const now = square(p);
-      if (now !== key) key = now, here = all.get(key), k = -1;  // it goes on with those that come after, where it is now
-    }
-  };
+// Which of these circles are near each square of the ground, so nobody has to go through them all. The ones of square k are in `who` from `first[k]`
+// up to `first[k + 1]`, in their order.
+const SQUARE = 6;
+function squares(x, y, r) {
+  const many = x.length, low = (v, k) => Math.floor((v[k] - r[k]) / SQUARE) | 0, high = (v, k) => Math.floor((v[k] + r[k]) / SQUARE) | 0;
+  let left = Infinity, top = Infinity, right = -Infinity, end = -Infinity;
+  for (let k = 0; k < many; k++) left = Math.min(left, low(x, k)), right = Math.max(right, high(x, k)), top = Math.min(top, low(y, k)), end = Math.max(end, high(y, k));
+  const wide = right - left + 1, deep = end - top + 1, first = new Int32Array(wide * deep + 2);
+  for (let k = 0; k < many; k++) for (let i = low(x, k) - left, to = high(x, k) - left; i <= to; i++) for (let q = i * deep + low(y, k) - top, last = i * deep + high(y, k) - top; q <= last; q++) first[q + 2]++;
+  for (let q = 2; q < first.length; q++) first[q] += first[q - 1];
+  const who = new Int32Array(first[first.length - 1]);
+  for (let k = 0; k < many; k++) for (let i = low(x, k) - left, to = high(x, k) - left; i <= to; i++) for (let q = i * deep + low(y, k) - top, last = i * deep + high(y, k) - top; q <= last; q++) who[first[q + 1]++] = k;
+  return {x, y, r, left, top, wide, deep, first, who};
+}
+// Moves point k out of the circles it's in, one after the other. With a `long` line they are every third point of that same line, and those close by along it don't count.
+function clear(X, Y, k, {x, y, r, left, top, wide, deep, first, who}, long) {
+  let px = X[k], py = Y[k], i = (Math.floor(px / SQUARE) | 0) - left, j = (Math.floor(py / SQUARE) | 0) - top, last = -1;
+  if (i < 0 || j < 0 || i >= wide || j >= deep) return;
+  let at = i * deep + j;
+  for (let m = first[at], end = first[at + 1]; m < end; m++) {
+    const n = who[m];
+    if (n <= last) continue;
+    last = n;
+    if (long) { const gap = Math.abs(n * 3 - k); if (gap <= 9 || long - gap <= 9) continue; }
+    const dx = px - x[n], dy = py - y[n], d = dx * dx + dy * dy;
+    if (d >= r[n] * r[n]) continue;
+    const push = (r[n] / (Math.sqrt(d) || 1) - 1) * .6;
+    px += dx * push, py += dy * push;
+    i = (Math.floor(px / SQUARE) | 0) - left, j = (Math.floor(py / SQUARE) | 0) - top;
+    if (i < 0 || j < 0 || i >= wide || j >= deep) break;
+    if (i * deep + j === at) continue;
+    at = i * deep + j, m = first[at] - 1, end = first[at + 1];  // it goes on with those that come after, where it is now
+  }
+  X[k] = px, Y[k] = py;
+}
+// Every point goes toward where it would lie smoothly between its neighbours, as they were in `U` and `V`, and then out of everybody's way.
+function ease(X, Y, U, V, fixed, around, others) {
+  const L = X.length;
+  for (let k = 0; k < L; k++) {
+    if (fixed[k]) continue;
+    const a = k < 2 ? k + L - 2 : k - 2, b = k ? k - 1 : L - 1, c = k + 1 < L ? k + 1 : 0, d = k + 2 < L ? k + 2 : k + 2 - L;
+    X[k] += ((4 * (U[b] + U[c]) - U[a] - U[d]) / 6 * .8 + (U[b] + U[c]) / 2 * .2 - X[k]) * .7;
+    Y[k] += ((4 * (V[b] + V[c]) - V[a] - V[d]) / 6 * .8 + (V[b] + V[c]) / 2 * .2 - Y[k]) * .7;
+    if (others) clear(X, Y, k, others, L);  // two stretches of it never crowd each other
+    clear(X, Y, k, around, 0);
+  }
 }
 // The same for the railway, a closed line, but like a steel rail: it bends as gently as it can, and goes straight on at its fixed points.
 function* bend(points, round, rounds) {
-  const L = points.length, around = finder(round);
+  const L = points.length, quick = fast(1 << 22), [X, Y] = [0, 1].map(i => quick ? quick.take(Float64Array, points.map(p => p[i])) : Float64Array.from(points, p => p[i])), fixed = (quick?.take ?? plain)(Uint8Array, points.map(p => +!!p.fixed));
+  if (quick) {
+    const circles = [0, 1, 2].map(i => quick.take(Float64Array, round.map(p => p[i])));
+    quick.bend(...quick.at(X, Y, fixed), L, ...quick.at(...circles), round.length, rounds, ...quick.at(quick.take(Float64Array, 0)));
+  } else yield* bent(X, Y, fixed, round, rounds);
+  points.forEach((p, k) => { p[0] = X[k], p[1] = Y[k]; });
+  return points;
+}
+function* bent(X, Y, fixed, round, rounds) {
+  const L = X.length, around = squares(...[0, 1, 2].map(i => Float64Array.from(round, p => p[i]))), U = new Float64Array(L), V = new Float64Array(L);
+  const third = Math.ceil(L / 3), wide = new Float64Array(third).fill(5.5);
+  const X3 = new Float64Array(third), Y3 = new Float64Array(third);
   for (let n = 0; n < rounds; n++) {
     if (n % 20 === 19) yield;
-    const was = points.map(p => [p[0], p[1]]), others = n % 5 === 0 && finder(was.filter((_, o) => o % 3 === 0).map(([x, y]) => [x, y, 5.5]));
-    const clear = (p, x, y, r) => {
-      const dx = p[0] - x, dy = p[1] - y, d = dx * dx + dy * dy;
-      if (d >= r * r) return;
-      const push = (r / (Math.sqrt(d) || 1) - 1) * .6;
-      p[0] += dx * push, p[1] += dy * push;
-    };
-    points.forEach((p, k) => {
-      if (p.fixed) return;
-      const [a, b, c, d] = [-2, -1, 1, 2].map(o => was[(k + o + L) % L]);
-      for (const i of [0, 1]) p[i] += ((4 * (b[i] + c[i]) - a[i] - d[i]) / 6 * .8 + (b[i] + c[i]) / 2 * .2 - p[i]) * .7;
-      if (others) others(p, ([x, y, r], o) => { const gap = Math.abs(o * 3 - k); if (Math.min(gap, L - gap) > 9) clear(p, x, y, r); });  // two stretches of it never crowd each other
-      around(p, ([x, y, r]) => clear(p, x, y, r));
-    });
+    U.set(X), V.set(Y);
+    for (let o = 0; o < third; o++) X3[o] = U[o * 3], Y3[o] = V[o * 3];
+    ease(X, Y, U, V, fixed, around, n % 5 === 0 ? squares(X3, Y3, wide) : null);
   }
-  return points;
 }
 // Where two stretches of this closed line run across each other, or false.
 export function crosses(line) {
-  const p = line.filter((_, k) => k % 8 === 0), N = p.length, side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-  for (let i = 0; i < N; i++) for (let j = i + 2; j < N - (i ? 0 : 1); j++) {
-    const [a, b, c, d] = [p[i], p[i + 1], p[j], p[(j + 1) % N]];
-    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return a;
+  const p = line.filter((_, k) => k % 8 === 0), N = p.length, X = Float64Array.from(p, q => q[0]), Y = Float64Array.from(p, q => q[1]);
+  for (let i = 0; i < N; i++) {
+    const n = i + 1 < N ? i + 1 : 0, ax = X[i], ay = Y[i], bx = X[n], by = Y[n], ux = bx - ax, uy = by - ay;
+    for (let j = i + 2, to = N - (i ? 0 : 1); j < to; j++) {
+      const m = j + 1 < N ? j + 1 : 0, cx = X[j], cy = Y[j], dx = X[m], dy = Y[m], c = ux * (cy - ay) - uy * (cx - ax), d = ux * (dy - ay) - uy * (dx - ax);
+      if (!(c < 0 && d > 0 || c > 0 && d < 0)) continue;
+      const vx = dx - cx, vy = dy - cy, a = vx * (ay - cy) - vy * (ax - cx), b = vx * (by - cy) - vy * (bx - cx);
+      if (a < 0 && b > 0 || a > 0 && b < 0) return p[i];
+    }
   }
   return false;
 }
@@ -205,8 +237,12 @@ function* lay(all, dc, stops) {
   yield* bend(points, [...all.flatMap(c => c.plots.map(b => [c.x + b.x, c.y + b.y, 3])), [dc.x, dc.y, 6]], 120);
   let line = even(points, STEP, true);
   for (let k = 0; k < 2; k++) {  // every point becomes the mean of those around it
-    const N = line.length, mean = (n, i) => { let t = 0; for (let o = -5; o <= 5; o++) t += line[(n + o + N) % N][i] / 11; return t; };
-    line = even(line.map((_, n) => [mean(n, 0), mean(n, 1)]), STEP, true);
+    const N = line.length;
+    line = even(line.map((_, n) => {
+      let x = 0, y = 0;
+      for (let o = -5; o <= 5; o++) { const p = line[(n + o + N) % N]; x += p[0] / 11, y += p[1] / 11; }
+      return [x, y];
+    }), STEP, true);
   }
   return line;
 }
@@ -237,7 +273,11 @@ export function* plan(all, dc) {
     stops = stations(all, dc, way);
     line = yield* lay(all, dc, stops);
   }
-  for (const s of stops) s.at = line.reduce((best, p, k) => far(p, [s.x, s.y]) < far(line[best], [s.x, s.y]) ? k : best, 0) * STEP;
+  for (const s of stops) {
+    let best = 0, least = Infinity;
+    line.forEach(([x, y], k) => { const d = (x - s.x) ** 2 + (y - s.y) ** 2; if (d < least) least = d, best = k; });
+    s.at = best * STEP;
+  }
   stops.sort((p, q) => p.at - q.at);
   return {line, step: STEP, stops, long: line.length * STEP, bores: tunnels(line, all, stops, dc)};
 }

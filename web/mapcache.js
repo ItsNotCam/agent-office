@@ -25,14 +25,12 @@ export async function saved(key) {
 }
 
 // Keeps a picture as it is right now, before snow or lights go on it.
-export function save(key, picture) {
-  const spots = {...picture.spots, kind: picture.spots.kind.slice()};
-  picture.toBlob(async png => {
-    try {
-      const store = await maps('readwrite');
-      store.put({png, spots, at: Date.now()}, key);
-      const keys = store.getAllKeys(), all = await ask(store.getAll()), old = all.map((m, n) => [m.at, keys.result[n]]).sort((a, b) => b[0] - a[0]).slice(KEEP);
-      for (const [, k] of old) store.delete(k);
-    } catch {}  // no room, or no storage at all
-  });
+export async function save(key, picture) {
+  const spots = {...picture.spots, kind: picture.spots.kind.slice()}, making = picture.convertToBlob?.() ?? new Promise(done => { picture.toBlob(done); });
+  try {
+    const png = await making, store = await maps('readwrite');
+    store.put({png, spots, at: Date.now()}, key);
+    const keys = store.getAllKeys(), all = await ask(store.getAll()), old = all.map((m, n) => [m.at, keys.result[n]]).sort((a, b) => b[0] - a[0]).slice(KEEP);
+    for (const [, k] of old) store.delete(k);
+  } catch {}  // no room, or no storage at all
 }
