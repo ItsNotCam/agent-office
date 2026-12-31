@@ -45,6 +45,7 @@ for (const p of [...land.wild, ...land.pits]) {
 // Whoever walks about is somewhere, and what turns goes on turning.
 const was = new Set();
 for (let k = 0; k < 40; k++) { s.step(.1); for (const t of s.things) if (/^ws-(pump|drum)/.test(t.name ?? '')) was.add(t.name); for (const t of s.moving) if (![t.x, t.y, t.z ?? 0].every(Number.isFinite)) say(`${t.name} is nowhere`); else if (t.name && !WHERE[t.name]) say(`no such sprite: ${t.name}`); }
+for (const t of s.moving) if (/^ws-go-(moss|knight|dog|windup|urn|armour|horned|butler)/.test(t.name ?? '')) for (const c of all) if (away(t, c) < c.ext) say(`${t.name} walks through ${c.key}`);
 if (was.size < 4) say(`nothing turns: ${[...was]}`);
 if (!s.moving.some(t => /^ws-go-/.test(t.name ?? ''))) say('nobody walks about');
 """

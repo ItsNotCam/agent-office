@@ -22,7 +22,9 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 2. **Make `web/biomes/<key>/index.js`** with `{key, name, picture, ink}` and nothing else, and add it to `ALL` in `web/biomes.js`. That's a whole biome already: every
    part and every field you leave out is the meadow's. Give a file per part when you change that part, and say only what differs. There's nothing to copy from the meadow.
 3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`, as the last one. Build
-   with `python3 -B pixel/build.py`. Every biome has a block of the sheet of its own, so nobody else's sprites move.
+   with `python3 -B pixel/build.py`. Every biome has a block of the sheet of its own, so nobody else's sprites move. What all share and your block
+   have to stay below 8192 rows together, which is as much as many graphics cards take: `BLOCKS` in `web/atlas.js` says how many each has. Large pictures that the
+   train view has shapes for can go below all blocks, see `SOLID` in `pixel/build.py`.
 4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
 5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
