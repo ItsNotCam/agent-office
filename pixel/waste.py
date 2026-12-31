@@ -15,6 +15,7 @@ OWN = {  # by what a thing is: ground dull and even, rock dark, roads pale grey,
     "wsgrass": "#474128 #595233 #6c643e #80774b #958b5b #aca172",
     "wslawn": "#2f3a24 #40502d #546638 #697d44 #829555 #a3b172",
     "wsrock": "#2b2c34 #45474d #64666a #878884 #a9a89d #c8c5b6",
+    "wsearth": "#2a201d #3d2f29 #54423a #6d584c #877064 #a18b7c",
     "wsochre": "#2a1d1a #46302a #67493a #8a664c #ab8664 #c6a582",
     "wscog": "#11151d #202833 #36424f #51606e #74848f #a3b0b4",
     "wsdisc": "#3b2d0f #665018 #96791f #c3a02c #dfc04c #f3de85",
@@ -62,12 +63,13 @@ def light(n):
 
 class Lump:
     """Something convex. `n` and `d` are its planes: inside is where n . p <= d for all of them. `skin(u, w, z, side)` gives (where, ramp, steps) or a list of such,
-    measured from its own place and turned with it. `cuts` are lumps that are taken out of it. `glow` is lit by itself, with no shadow on it."""
+    measured from its own place and turned with it. `cuts` are lumps that are taken out of it. `glow` is lit by itself, with no shadow on it, and what is `indoors` gets no
+    shadow from the sun but is lit by lamps."""
 
-    def __init__(self, n, d, ramp, lit=0, skin=None, line=True, glow=False, soft=0, shadow=True):
+    def __init__(self, n, d, ramp, lit=0, skin=None, line=True, glow=False, soft=0, shadow=True, indoors=False):
         self.n, self.d = np.array(n, float), np.array(d, float)
         self.n, self.d = self.n / np.linalg.norm(self.n, axis=1)[:, None], self.d / np.linalg.norm(self.n, axis=1)
-        self.ramp, self.lit, self.skin, self.line, self.glow, self.soft, self.shadow = ramp, lit, skin, line, glow, soft, shadow
+        self.ramp, self.lit, self.skin, self.line, self.glow, self.soft, self.shadow, self.indoors = ramp, lit, skin, line, glow, soft, shadow, indoors
         self.cuts, self.at, self.way, self.ball = [], np.zeros(3), WAYS["L"], None
 
     def cut(self, *others):
@@ -237,7 +239,7 @@ def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=()):
     o = np.stack([sx / 2, -sx / 2, -sy], 1)
     N = len(sx)
     near, ramp, tone, part, side = np.full(N, -1e9), np.full(N, -1), np.zeros(N), np.full(N, -1), np.full(N, -1)
-    norm, line, glow, soft = np.zeros((N, 3)), np.zeros(N, bool), np.zeros(N, bool), np.zeros(N)
+    norm, line, glow, soft, inside = np.zeros((N, 3)), np.zeros(N, bool), np.zeros(N, bool), np.zeros(N), np.zeros(N, bool)
     W = shape[1]
     if ground:
         near[:] = sy
@@ -258,7 +260,7 @@ def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=()):
         if not m.any():
             continue
         idx, h, n, sd, hole = idx[m], h[m], n[m], sd[m], hole[m]
-        near[idx], norm[idx], part[idx], side[idx], line[idx], glow[idx], soft[idx] = h, n, i, sd + hole * 100, l.line, l.glow, l.soft
+        near[idx], norm[idx], part[idx], side[idx], line[idx], glow[idx], soft[idx], inside[idx] = h, n, i, sd + hole * 100, l.line, l.glow, l.soft, l.indoors
         ramp[idx], t = NAMES.index(l.ramp), light(n) + l.lit
         if l.skin:
             p = o[idx] + h[:, None]
@@ -274,7 +276,7 @@ def shoot(lumps, wide, up, down, ground=None, shadows=True, lamps=()):
     dark = np.zeros(N, bool)
     if shadows:
         q = p + norm * .6
-        face = full & ~glow & (norm @ SUN > .02)
+        face = full & ~glow & ~inside & (norm @ SUN > .02)
         for l in lumps:
             if not l.shadow:
                 continue
@@ -360,6 +362,13 @@ def outlined(rgb, full):
 # ---------- a vault's door and what's round it ----------
 
 TEETH = 10
+
+
+def stripes(wide=4):
+    """Warning paint."""
+    return lambda u, w, z, side: [(np.mod(np.floor((u + z + w) / wide), 2) == 0, "wsblack", 1)]
+
+
 FIGURES = "111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001010010 111101111101111 111101111001111".split()  # 3 by 5 dots each
 
 
@@ -556,6 +565,82 @@ def cliff(seed=0, tall=150, r=20, wide=None, deep=70, crown=True, roll=-1):
 def hold(state="open", number="12", seed=0, tall=150, r=20, roll=-1, **k):
     """A whole chat of a vault city: its entrance, the ground before it and the cliff it lies in."""
     return vault(state, number, r, roll) + forecourt(r, seed=seed, on=state == "open", roll=roll) + cliff(seed, tall, r, roll=roll, **k)
+
+
+def lookout(state="open", wide=32, tall=20):
+    """A chat of a vault, as the map shows it: a window of concrete in the rock with a steel shutter. Up and white with someone at it = at work, half down over amber =
+    waiting, shut under a green lamp = done, shut and dark = asleep. Its middle is at u = 0, its foot at z = 0 and the face of the rock at w = 0."""
+    h, on, less = wide / 2, state != "asleep", -1 if state == "asleep" else 0
+    drop = {"open": .84, "ajar": .5}.get(state, 0) * (tall - 7) + 4                # how far down the shutter comes
+    slats = lambda u, w, z, side: [((side == 2) & (np.mod(z, 4) < 1), None, -1)]
+    out = [block(-h, -30, 0, wide, 38, tall, "wscon", lit=less).cut(block(-h + 3.4, 2, 4, wide - 6.8, 40, tall - 7, "wscon")), block(-h - 2, -30, tall, wide + 4, 40, 2.6, "wscon", lit=.4 + less),
+           block(-h - 1, 4, -2.4, wide + 2, 5.4, 2.4, "wscog", lit=1 + less), block(-h + 3.4, 2, drop, wide - 6.8, 2, tall - 3 - drop, "wsteel", lit=.6 + less * 1.6, skin=slats, line=False)]
+    if drop > 4:
+        out.append(block(-h + 3.4, 1, 4, wide - 6.8, 1.4, drop - 4, "wslight" if state == "open" else "wsmust", glow=True, lit=1 if state == "open" else .4, line=False))
+    if state == "open":                                                       # someone's at the window
+        out += [ball(h * .2, 4.4, 10.4, 2.7, "skin1", lit=.6, line=False), block(h * .2 - 3.2, 3, 4, 6.4, 2.6, 4, "wsblue", line=False)]
+    say = {"open": "wslight", "ajar": "wsmust", "shut": "wsglow", "asleep": "wsblack"}[state]
+    return out + [ball(0, 4.4, tall + 5.4, 3, say, glow=on, lit=.6 if on else 0)]
+
+
+def tiers(n):
+    """How a vault's chats stand in their rock: (how many side by side at most, how many in each row from the foot up). The lowest row has the door beside it, which takes the room of three."""
+    for c, rows in ((4, 1), (5, 1), (4, 2), (5, 2), (5, 3), (6, 3), (6, 4), (7, 4), (7, 5)):
+        room = [c - 3] + [c - k for k in range(rows - 1)]
+        if sum(room) >= n:
+            break
+    out = []
+    for i, k in enumerate(room):
+        rest = sum(room[i + 1:])
+        out.append(min(k, max(n - sum(out) - rest, (n - sum(out) + rest // 2) // (len(room) - i), 1), n - sum(out)))
+    return c, [k for k in out if k]
+
+
+def mountain(states, number="12", seed=0, r=25, together=(), across=52, up=43):
+    """A vault city as the map shows it: one mountain with its one door and a window for each chat. It grows with them, from a crag to a massif, while its door keeps its size.
+    `together` are pairs of neighbours that belong together. The middle of its foot is at 0, 0. Returns its lumps, its lamps and where each window is."""
+    c, rows = tiers(max(len(states), 1))
+    wide, rest = c * across, not states or all(s == "asleep" for s in states)
+    left, tall, dim = -wide / 2, 84 + up * max(len(rows) - 1, 0), -1 if rest else 0
+    door, du = "asleep" if rest else "open" if "open" in states else "ajar" if "ajar" in states else "shut", left + 80
+    lean = lambda z: 4 - z * .06
+    spots = []
+    for i, k in enumerate(rows):
+        z = 26 if i == 0 else 88 + up * (i - 1)
+        u0 = left + 3 * across + 26 if i == 0 else -(k - 1) * across / 2 + (0 if k == c else (-1) ** i * across * .16)
+        spots += [(u0 + j * across, lean(z), z) for j in range(k)]
+    out = [l.put((du, 0, 0)) for l in vault(door, number, r, -1) + forecourt(r, on=not rest, seed=seed)]
+    lamps = []
+    at = lamp_of(door, r)
+    if at and not rest:
+        lamps.append((np.array((du, 0, 0)) + at[0], *at[1:]))
+    g = np.random.default_rng(seed + 40)
+    top = tall + 26 + wide * .1
+    planes = [([0, 1, .06], (0, 4, 0)), ([1, .3, .22], (-left + 24, 0, 0)), ([-1, .35, .16], (left - 16, 0, 0)), ([0, -1, .1], (0, -wide * .55, 0)), ([0, 0, -1], (0, 0, -2)),
+              ([-.25, .5, 1], (0, -6, top)), ([.7, .2, 1], (-left * .5, 0, top - 8)), ([-.8, .2, 1], (left * .6, 0, top - 20))]
+    rock = [Lump([n for n, _ in planes], [np.dot(n, q) for n, q in planes], "wsrock", skin=strata(seed + 3), line=False, lit=dim)]
+    for u, w, a, b, h, l in ((.1, -.42, .95, .62, 1.42, .34), (-.34, -.5, .6, .55, 1.12, .34)):
+        rock.append(crag(u * wide, w * wide - 6, -2, a * wide, b * wide, h * top * g.uniform(.94, 1.06), seed * 7 + int(h * 10), lean=l, peak=.5, line=False, lit=dim))
+    hole = [c_.put((du, 0, 0)) for c_ in opening(r)]
+    out += [l.cut(*hole) if i == 0 else l for i, l in enumerate(rock)]
+    for (u, w, z), state in zip(spots, states):
+        out += [l.put((u, w, z)) for l in lookout(state)]
+        if state in ("open", "ajar"):
+            lamps.append((np.array((u, w + 18, z + 8)), 34, .5, (255, 244, 214)) if state == "open" else (np.array((u, w + 18, z + 8)), 34, .45, (255, 176, 60)))
+    for a, b in together:
+        (u0, w, z), (u1, _, z1) = spots[a], spots[b]
+        if z == z1:
+            out += [block(u0 + 17, w - 2, z - 2.4, u1 - u0 - 34, 10, 2.6, "wsmust", lit=.4 + dim), bar((u0 + 17, w + 7, z + 8), (u1 - 17, w + 7, z + 8), .8, "wsmust", lit=1 + dim), *[bar((u, w + 7, z), (u, w + 7, z + 8), .7, "wsmust", lit=dim) for u in (u0 + 18, (u0 + u1) / 2, u1 - 18)]]
+    return out, lamps, spots
+
+
+def clear(u, w, z, wide, deep, tall):
+    """All that would stand between the eye and a box: cut it out of the rock before a room, and every dot of the room is seen."""
+    n = [[-1, 0, 0], [0, -1, 0], [0, 0, -1], [1, -1, 0], [-1, 1, 0], [1, 0, -1], [-1, 0, 1], [0, 1, -1], [0, -1, 1]]
+    a, b = np.array([u, w, z], float), np.array([u + wide, w + deep, z + tall], float)
+    cut = Lump(n, [np.where(np.array(m) > 0, b, a) @ m for m in n], "wsearth")
+    cut.box = np.stack([a, b + 1000])                                         # it has no far end
+    return cut
 
 
 def person(coat="wswood", k=1.):
@@ -760,30 +845,36 @@ def footbridge(p, q, wide=8, ramp="wscon"):
     return [l.put(p, way) for l in out]
 
 
-def crater(r=150, seed=5, gate_at=np.pi / 4):
-    """The bowl itself, in three steps, with a wall of scrap on its rim. Its towers stand on the steps."""
-    step = lambda z: (np.abs(z + 16) < .6) | (np.abs(z + 34) < .6) | (np.abs(z + 52) < .6)
+def crater(r=150, seed=5, gate_at=np.pi / 4, rings=2):
+    """The bowl itself, going down in steps to the pool, with a wall of scrap on its rim. Its towers stand on the steps: `rings` is how many there are above the pool."""
+    step = lambda z: (z < -15) & (np.abs(np.mod(z + 16 + 9, 18) - 9) < .6)
     dirt = lambda p: [(~step(p[:, 2]), "wsochre", -.6), (~step(p[:, 2]) & (np.mod(p[:, 2] + 3 * np.sin(p[:, 0] / 9), 9) < 2), None, -1), (step(p[:, 2]) & (noise(np.floor(p[:, 0] / 6), np.floor(p[:, 1] / 6)) > .95), None, -1)]
     dirt.world = True
     # cut out: wide steps going down to the pool
-    bowl = pole(0, 0, -72, r + 24, 72, "wsground", 28, skin=dirt)
-    for a, z, b in ((r, -16, 5), (r - 50, -34, 4), (r - 98, -52, 4)):
-        bowl.cut(pole(0, 0, z, a - b, {-16: 80, -34: 96, -52: 114}[z], "wsground", 28, taper=-b * 5))
-    out = [bowl]
+    bowl = pole(0, 0, -36 - 18 * rings, r + 24, 36 + 18 * rings, "wsground", 28, skin=dirt)
+    for i in range(rings + 1):
+        a, b = r - 50 * i + (2 if i == rings else 0), 5 if i == 0 else 4
+        bowl.cut(pole(0, 0, -16 - 18 * i, a - b, (80, 96, 114, 132, 150)[i], "wsground", 28, taper=-b * 5))
+    return [bowl] + scrapwall(r, seed, gate_at)
+
+
+def scrapwall(r=150, seed=5, gate_at=np.pi / 4, tall=1.):
+    """A round wall of scrap, lower towards us, with a gate."""
+    out = []
     g = np.random.default_rng(seed)
-    n = 44
+    n = int(44 * r / 150 + .5) if r != 156 else 44
     for i in range(n):
         a = i * 2 * np.pi / n
         near = max(0, np.cos(a - np.pi / 4))
-        if abs(np.mod(a - gate_at + np.pi, 2 * np.pi) - np.pi) < .17:                   # the gate looks at us
+        if abs(np.mod(a - gate_at + np.pi, 2 * np.pi) - np.pi) < .17 * 156 / r:             # the gate looks at us
             continue
-        tall = g.uniform(24, 40) * (1 - .52 * near)
+        high = g.uniform(24, 40) * (1 - .52 * near) * tall
         paint = g.choice(["wsrust", "wsrust", "wsteel", "wscon", "wsrust", "wscream"])
         w = 2 * np.pi * (r + 8) / n / 2 + 2
-        out.append(block(-w, -1.5 + g.uniform(-2, 2), -4, 2 * w, 3, tall + 4, paint, lit=0, skin=lambda u, q, z, side, s=i: [(np.mod(u, 4) < 1.2, None, -1), (noise(np.floor(u / 6), np.floor(z / 9), s) > .8, "wsrust", -1), ((side == 4), None, 0)])
+        out.append(block(-w, -1.5 + g.uniform(-2, 2), -4, 2 * w, 3, high + 4, paint, lit=0, skin=lambda u, q, z, side, s=i: [(np.mod(u, 4) < 1.2, None, -1), (noise(np.floor(u / 6), np.floor(z / 9), s) > .8, "wsrust", -1), ((side == 4), None, 0)])
                    .put((np.cos(a) * (r + 8), np.sin(a) * (r + 8), 0), facing(a)))
         if i % 3 == 0:
-            out.append(bar((np.cos(a) * (r + 4), np.sin(a) * (r + 4), 0), (np.cos(a) * (r + 4), np.sin(a) * (r + 4), tall + 7), 1.3, "wsteel"))
+            out.append(bar((np.cos(a) * (r + 4), np.sin(a) * (r + 4), 0), (np.cos(a) * (r + 4), np.sin(a) * (r + 4), high + 7), 1.3, "wsteel"))
     # the gate: two posts, a beam with lamps, and doors of two old wings, drawn up
     way = facing(gate_at)
     m = (np.cos(gate_at) * (r + 8), np.sin(gate_at) * (r + 8), 0)
@@ -845,6 +936,82 @@ def boiler():
 
 
 # ---------- what the bombs do ----------
+
+def fire():
+    """A fire of logs in a ring of stones."""
+    ring = [ball(np.cos(a) * 6.4, np.sin(a) * 6.4, 1, 2, "wscon", lit=-.5) for a in np.arange(8) * np.pi / 4]
+    return ring + [bar((-4, -2, 1), (4, 2, 3), 1.2, "wswood"), bar((-4, 2, 1), (4, -2, 3), 1.2, "wswood"), pole(0, 0, 2, 3.6, 10, "wsfire", 6, taper=3.4, glow=True, lit=0), pole(.6, .6, 2, 2.2, 6, "wsmust", 6, taper=2, glow=True, lit=1)]
+
+
+def tower(tall=44):
+    """A lookout's tower: four legs, a hut with a railing and a lamp."""
+    legs = [bar((a * 9, b * 9, 0), (a * 6, b * 6, tall), 1.2, "wswood") for a in (-1, 1) for b in (-1, 1)]
+    legs += [bar((-9 + 3 * t, 8.6 - 3 * t, tall * t), (9 - 3 * t - 1, 8.6 - 3 * t, tall * (t + .3)), .7, "wswood") for t in (.1, .5)] + [bar((8.6 - 3 * t, -9 + 3 * t, tall * t), (8.6 - 3 * t, 8 - 3 * t, tall * (t + .3)), .7, "wswood") for t in (.1, .5)]
+    return legs + [block(-10, -10, tall, 20, 20, 2, "wswood", lit=1), block(-8, -8, tall + 2, 16, 16, 6, "wsrust"), *[bar((a * 7, b * 7, tall + 8), (a * 7, b * 7, tall + 18), .8, "wswood") for a in (-1, 1) for b in (-1, 1)],
+                   Lump([[1, 0, .9], [-1, 0, .9], [0, 1, .9], [0, -1, .9], [0, 0, -1]], [11 + .9 * (tall + 18)] * 4 + [-(tall + 18)], "wsteel", lit=.4), ball(0, 9, tall + 14, 2.4, "wslight", glow=True)]
+
+
+# ---------- how a settlement grows ----------
+
+def crater_town(states, seed=0):
+    """The crater town: a ring round the bomb for up to six chats, two for up to fourteen, three for more. The bomb, its pool and the houses keep their size. Returns lumps, lamps and houses."""
+    rings = 1 if len(states) <= 6 else 2 if len(states) <= 14 else 3
+    r, gate_at = 56 + 50 * rings, np.radians(82)
+    out, lamps = crater(r, seed + 5, gate_at, rings) + [l.put((0, 0, -16 - 18 * rings)) for l in bomb()], []
+    fits = {1: [6], 2: [5, 9], 3: [5, 8, 12]}[rings]                               # from the pool outwards
+    spots, more = [], len(states)
+    for i, k in enumerate(fits):
+        have = min(k, more if i == rings - 1 else round(len(states) * k / sum(fits)))
+        more -= have
+        a, b = (150, 300) if rings > 1 and i == 0 else (128, 348)
+        spots += [(np.radians(a + (b - a) * (j + .5) / have), r - 50 * (rings - 1 - i) - 27, -16 - 18 * (rings - 1 - i)) for j in range(have)]
+    paints = ["wsteal", "wscream", "wsred", "wsmust", "wsblue"]
+    for i, ((a, far, z), state) in enumerate(zip(spots, states)):
+        p, way = np.array((np.cos(a) * far, np.sin(a) * far, z)), "L" if np.cos(a) < .3 or i % 2 else "R"
+        out += [l.put(p, way) for l in shack(i + seed, 2 + (i * 7 + seed) % 3 if np.sin(a) < .3 else 2, paints[(i * 3 + seed) % 5], state)]
+        lamps += [(p + np.array((0, 20, 14.)) @ WAYS[way], 52, much)] if (much := {"open": .8, "ajar": .56, "shut": .2, "asleep": 0}[state]) else []
+    return out, lamps + [(np.array((0, 0, -10. - 18 * rings)), 70, .35)], r
+
+
+def camp(states, seed=0):
+    """A small settlement: a shack or two by a fire, from five a yard with a fence and a tower, from thirteen a town with a gate and a market. Returns lumps, lamps and how wide it is."""
+    n = len(states)
+    size = 0 if n < 5 else 1 if n < 13 else 2
+    r = (46, 104, 172)[size]
+    out, lamps = [l for l in fire()] if size < 2 else [], [(np.array((0, 0, 9.)), 60, .9, (255, 150, 60))] if size < 2 else []
+    if size:
+        out += scrapwall(r, seed + 9, np.radians(78), .62) if size == 2 else fence(r, np.radians(78))
+        out += [l.put((np.cos(a) * (r - 6), np.sin(a) * (r - 6), 0)) for a in ([np.radians(-20)] if size == 1 else [np.radians(-20), np.radians(112)]) for l in tower()]
+    if size == 2:
+        out += boiler()
+        for a, c in ((20, "wsred"), (75, "wsteal"), (130, "wsmust"), (320, "wsteal")):
+            q = np.array((np.cos(np.radians(a)) * 44, np.sin(np.radians(a)) * 44, 0))
+            out += [l.put(q, "L" if a % 20 else "R") for l in stall(0, c)]
+            lamps.append((q + (0, 8, 12), 30, .5))
+    rows = [(n, r - 26 if size else 44)] if size < 2 else [(n - n // 4, r - 26), (n // 4, r - 84)]
+    paints, i = ["wsteal", "wsmust", "wsred", "wscream", "wsblue"], 0
+    for k, far in rows:
+        a, b = (165, 285) if size == 0 else (108, 342) if far > 100 or size == 1 else (150, 300)
+        for j in range(k):
+            t = np.radians(a + (b - a) * (j + .5) / k)
+            p, way = np.array((np.cos(t) * far, np.sin(t) * far, 0)), "L" if np.cos(t) < .3 or j % 2 else "R"
+            out += [l.put(p, way) for l in shack(i + seed + 40, 1 + (i * 5 + seed) % 2, paints[(i * 2 + seed) % 5], states[i])]
+            lamps += [(p + np.array((0, 20, 14.)) @ WAYS[way], 48, much)] if (much := {"open": .8, "ajar": .56, "shut": .2, "asleep": 0}[states[i]]) else []
+            i += 1
+    return out, lamps, r
+
+
+def fence(r, gate_at):
+    """A ring of posts and rails with a gap to walk in by."""
+    out, n = [], int(r / 4)
+    at = lambda i: (np.cos(gate_at + i * 2 * np.pi / n) * r, np.sin(gate_at + i * 2 * np.pi / n) * r)
+    for i in range(1, n):
+        x, y = at(i)
+        out.append(bar((x, y, 0), (x, y, 11), 1.2, "wswood"))
+        if i < n - 1:
+            out += [bar((x, y, z), (*at(i + 1), z), .9, "wsrust", lit=.4) for z in (5, 9)]
+    return out
+
 
 def cloud(t=.6, seed=3):
     """The cloud of a bomb, `t` from 0 (the flash is just over) to 1 (it stands in full, and drifts off): a cap of rolling lumps lit from below, a stem with a
