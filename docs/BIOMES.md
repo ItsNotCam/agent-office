@@ -73,6 +73,7 @@ likes: without one, it's water.
 | `inks` | every colour of the wild land, as `[r, g, b]` |
 | `pick(deep, tint, i, v, b, crop, face, j)` | which of them a dot has, as its place in `inks`: how deep the water is, how lush, where it is, its place in the dither pattern, the field it's in, and the far bank of water. `crop` is 0 outside the fields, and else 1 + 2 × which of `crops` + which of its two colours. `face` is 0, or how many dots down the far bank of sunken water a dot is. `v` is the dot's row in the picture and `j` its row before the land was lifted, for what lies on the ground and has to follow its height, such as a dune's crest. The loops of `wasm/land.c` don't have `j` |
 | `coarse(deep, tint, i, v)` | the same for the rough picture that shows while the real one is painted, a dot for every cell |
+| `lights: null` or seven numbers | what a slope multiplies its colour by, from the one facing most away from the sun to the one facing it most. `null` runs from about half to almost one and a half, which turns pale sand cream |
 | `quick: null` or a number | which `pick` of `wasm/land.c` does the same, faster: 0 is the meadow's, 1 the archipelago's. Without one, `pick` is asked for every dot |
 | `paving`, `dirt`, `crops` | streets and squares `[paving, paler, curb, road, line]` asleep and awake, tracks out of town, and fields |
 | `rails: {sleeper, rail, cope, ballast}`, `bridge: {stone, dim}` | the railway and its bridges. `ballast` and `dim` are two colours, `stone` three |

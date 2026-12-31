@@ -149,14 +149,14 @@ export function pick(deep, tint, i, v, b, crop, face, j = v) {
   if (tint >= 3.8) return tint < 4.2 ? A + 4 : A + 1 + +(speck(i, v * 2) > .66);
   if (tint >= 2.25) return L + (speck(i, v * 1.4) > .6 ? 2 : 1);
   if (tint >= 1.15) return E + 1;
-  if (tint <= -2.3) return W + 2;  // salt
+  if (tint <= -2.3 + (b - .5) * 1.4) return W + 1;  // salt, which comes and goes at its edge
   if (tint <= -.85) return S + 3;  // stony ground
   return sand(i, j, dunes(tint));
 }
 // The same, rough, while the real one is painted.
 export function coarse(deep, tint) {
   if (deep > 0) return deep < .9 ? S + 2 : A + 1;
-  return tint >= 3.8 ? A + 2 : tint >= 2.25 ? L + 1 : tint >= 1.15 ? E + 1 : tint <= -2.3 ? W + 2 : tint <= -.85 ? S + 2 : D + 3;
+  return tint >= 3.8 ? A + 2 : tint >= 2.25 ? L + 1 : tint >= 1.15 ? E + 1 : tint <= -2.3 ? W + 1 : tint <= -.85 ? S + 2 : D + 3;
 }
 
 
@@ -167,6 +167,7 @@ export const land = {
 };
 export const paint = {
   ...meadow.paint, inks: INKS, pick, coarse, quick: null,
+  lights: [.9, .93, .96, 1, 1.025, 1.045, 1.06],  // a slope in the sun stays within a step of the sand round it
   grass: GRASS, water: BLUES, crops: CROPS,
   // Paving a little darker than the sand, and lanes of one red-brown earth with no line down them: in a city that's asleep, and in one that's awake.
   paving: [[0xc9b49c, 0xc4ae96, 0xae8f78, 0xa8866e, 0xa8866e], [0xd6bd99, 0xd1b793, 0xbb9474, 0xb78b6c, 0xb78b6c]], dirt: 0xb9987e,
