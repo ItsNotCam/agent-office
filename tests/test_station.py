@@ -101,6 +101,58 @@ try {
 document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].join('|')}|END`;
 """
 
+# Lightning is behind the wheels: not a dot of it lies on a deck, though it does strike close enough to be hidden in part. On the map and in a city.
+LIGHTNING = """
+import {biome, pick as land} from '/biomes.js';
+import {build} from '/city.js';
+import {change} from '/sheet.js';
+import {over} from '/sky.js';
+import {deck, outline} from '/biomes/station/wheel.js';
+await change('station'), land('station');
+const bad = new Set(), say = m => bad.add(m), {air} = biome('station');
+try {
+  const real = build(document.createElement('canvas'), 5, [2, 2], [], [], null, 'station'), {x, y} = real.wheels[0];
+  if (!real.wheels[0].rings?.length || real.wheels[0].r !== real.wheels[0].rings.at(-1).out) say('a city no longer knows its wheel');
+  if (outline(real.wheels[0])) say('a whole wheel is cut out in one frame');
+  if (build(document.createElement('canvas'), 5, [2, 2], [], [], null, 'station').wheels[0] !== real.wheels[0]) say('the same wheel is cut out again whenever its city is drawn');
+  const W = 1500, H = 900, canvas = Object.assign(document.createElement('canvas'), {width: W, height: H}), c = canvas.getContext('2d', {willReadFrequently: true});
+  const at = deck(real.wheels[0]), left = W / 2 - (x - y) * 16, top = H / 2 - (x + y) * 8;
+  const flat = [[0, {...real, left, top, wheels: real.wheels, site: null}], [1, {left, top, site: {land: {wheels: real.wheels, W: 100, H: 100, tile: (u, v) => [x - 25 + u / 2, y - 25 + v / 2], edge: () => 9}}}]];
+  for (const [map, scene] of flat) {
+    const name = map ? 'on the map' : 'in the city';
+    let lit = 0, cut = 0;
+    for (let t = .02; t < 40; t += .23) {
+      c.setTransform(1, 0, 0, 1, 0, 0), c.globalAlpha = 1, c.clearRect(0, 0, W, H);
+      air.behind(c, t, {ions: 1}, scene);
+      const d = c.getImageData(0, 0, W, H).data;
+      let on = 0, near = 0;
+      for (let j = 0; j < H; j += 3) for (let i = 0; i < W; i += 3) {
+        if (!d[(j * W + i) * 4 + 3]) continue;
+        const a = (i - W / 2 + .5) / 16, b = (j - H / 2 + .5) / 8;
+        on++;
+        if (at((a + b) / 2, (b - a) / 2)) say(`${name}: lightning lies on a deck`);
+        else if (Math.hypot((a + b) / 2, (b - a) / 2) < real.wheels[0].r + .6) near++;
+      }
+      lit += on > 0, cut += near > 0;
+    }
+    if (!lit) say(`${name}: there's no lightning`);
+    if (!cut) say(`${name}: lightning still keeps away from the wheel`);
+  }
+  // None without a storm, and at a standstill or underground the drawing doesn't ask for it.
+  const none = {...flat[0][1]}, pen = new Proxy({}, {get: () => () => say('it flashes when it should not'), set: () => true});
+  air.behind(pen, 5, {ions: 0}, none), air.behind(pen, 0, {ions: 1}, none);
+  const kept = air.behind; let asked = 0;
+  air.behind = () => asked++;
+  document.body.insertAdjacentHTML('beforeend', document.getElementById('sky') ? '' : '<canvas id="sky"></canvas>');
+  over(real), real.draw();
+  if (!asked) say("the drawing doesn't ask for what's behind it");
+  asked = 0, real.buried = true, real.draw();
+  if (asked) say('there is lightning underground');
+  over(null), air.behind = kept;
+} catch (e) { say(e.stack); }
+document.body.textContent = `RESULT ${bad.size} wrong|${[...bad].slice(0, 20).join('|')}|END`;
+"""
+
 
 class StationMapTest(test_map.MapTest):
     biome = "station"
@@ -116,6 +168,9 @@ class StationCityTest(unittest.TestCase):
 
     def test_its_weather(self):
         result(self, WEATHER)
+
+    def test_lightning_is_behind_the_wheels(self):
+        result(self, LIGHTNING)
 
 
 if __name__ == "__main__":

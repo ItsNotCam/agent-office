@@ -513,6 +513,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 | `hits` | whether the rocks in a storm of meteors come down on the land. With `false` they all fly past, as in space |
 | `draw: null` or `(c, part, unit, clock, now, scene) => …` | draws over everything, such as bubbles or dust, on the map and in the city |
 | `glow: null` or `(c, part, unit, clock, now, scene) => …` | the same, but for what gives light, so it's drawn after the light of the hour has gone over it all |
+| `behind: null` or `(c, clock, now, scene) => …` | draws what's far off, such as lightning in a nebula: over the ground, and behind all that stands on it. It's in the drawing's own pixels, and gets the light of the hour like the rest of it. The ground is one picture, so what should hide it there, such as a wheel of the space station, has to be cut out of it. Not called underground or with reduced motion |
 | `look: null` or `(clock, now, scene) => key` | differs whenever `draw` would draw something else. Without one it's drawn again whenever the clock moves on |
 | `shelter: null` or `scene => [[[x, y], …], …]` | what's under a roof, such as a dome, as outlines in the drawing's own pixels: no rain, snow or fog of `weather.js` is drawn in those. `draw` has to leave them out by itself |
 | `haze` | how thick the air is from a train, 1 being the meadow's |
@@ -520,7 +521,7 @@ whose walls go on down into the ground: every small building, the base of a styl
 **What a kind of weather is made of**: `cloud`, `rain`, `snow` and `fog` from 0 to 1, `wind` as `[across, down]`, `gloomy` for grey clouds, `thunder` for lightning now and then, `meteors`, 1 for a shower and 2 for a storm of them, and
 `often`, how likely it is by chance. What `sorts` leaves out is as that kind is on the meadow, or with `as` as another kind is there: `{storm: {as: 'fog', thunder: true}}` is a dry storm in thick dust. A kind that the meadow doesn't have begins as clear skies.
 
-Any other number in there is the biome's own: `{storm: {as: 'fog', rads: 1}}`. All numbers come and go over two seconds, and `weather.now` has them for `draw`, `glow`, `map.moving`, and `falls`, `murk` and `tell` of the ride: `now.rads` there. `now.kind` is the kind itself, which changes at once.
+Any other number in there is the biome's own: `{storm: {as: 'fog', rads: 1}}`. All numbers come and go over two seconds, and `weather.now` has them for `draw`, `glow`, `behind`, `map.moving`, and `falls`, `murk` and `tell` of the ride: `now.rads` there. `now.kind` is the kind itself, which changes at once.
 What it looks like is for `draw` and the ride to say: under water `rain: {as: 'clear'}` keeps the drops away, `draw` makes bubbles where `now.kind === 'rain'`, and `kinds` calls it Bubbles.
 
 **Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another

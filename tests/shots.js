@@ -14,7 +14,7 @@ localStorage.clear(), localStorage.setItem('biome', BIOME);
 const {lacks, ready} = await import('/sheet.js');
 await ready;
 const [map, city, plots, {families}, daylight, cab, trains, weather, {biome}] = await Promise.all(['/map.js', '/city.js', '/plots.js', '/families.js', '/daylight.js', '/cab.js', '/trains.js', '/weather.js', '/biomes.js'].map(m => import(m)));
-const {tint, draw, glow} = biome(BIOME).air;
+const {tint, draw, glow, behind} = biome(BIOME).air;
 const tidy = async () => { await rest(0), window.gc?.(); };  // drops old pictures at once, which else pile up
 const put = async (name, canvas) => { const blob = await new Promise(go => canvas.toBlob(go, 'image/png')); await fetch(`/put?${name}`, {method: 'POST', body: blob}), await tidy(); };
 const wanted = name => !ONLY || ONLY.some(o => name.includes(o) || o.startsWith(name));
@@ -39,7 +39,9 @@ async function brightest(s, part, times) {
   for (let n = 0; n < 300; n++) {
     s.step(.1), weather.drift(.1, s);
     const over = aloft(s, part, times);
-    k.clearRect(0, 0, 200, 125), k.drawImage(over, 0, 0, 200, 125);
+    k.clearRect(0, 0, 200, 125);
+    if (behind) k.save(), k.scale(200 / over.width * times, 125 / over.height * times), k.translate(-part[0], -part[1]), s.behind(k), k.restore();
+    k.drawImage(over, 0, 0, 200, 125);
     const d = k.getImageData(0, 0, 200, 125).data;
     let much = 0;
     for (let i = 0; i < d.length; i += 4) much += Math.max(0, d[i] + d[i + 1] + d[i + 2] - 420) * d[i + 3];  // only what's bright, not rain or fog
@@ -53,6 +55,7 @@ async function brightest(s, part, times) {
 async function shot(name, s, part, times = 1) {
   const [l, t, r, b] = part.map(Math.round);
   Object.assign(s, {part: [l, t, r, b], reach: s.site ? undefined : [l, t, r, b], times, zoom: times}), Object.assign(s.canvas, {width: (r - l) * times, height: (b - t) * times});
+  if (behind) s.behind = c => behind(c, s.clock, weather.now, s);  // as sky.js does it
   if (!wanted(name)) return;  // only now, as the plane is as large as the last view's zoom has it
   if (tint && !s.site) s.hour = daylight.inCity();
   else if (tint) s.hour ??= daylight.hour;

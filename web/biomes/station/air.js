@@ -2,6 +2,7 @@
 // lightning deep inside it, and gas that drifts by. What each looks like on the map and in a city is here, and from a train in train.js.
 import {dice} from '../../dice.js';
 import {BAYER, ashore, pen, rng, sheetOf} from '../../ground.js';
+import {below, outline, reach} from './wheel.js';
 
 const {abs, cos, floor, hypot, max, min, round, sin, PI} = Math, TAU = 2 * PI;
 const NIGHT = [.36, .35, .52], hues = [NIGHT, [.5, .47, .64], [.74, .7, .82], [.93, .9, .95], [1, 1, 1]];
@@ -49,7 +50,7 @@ function drifting(c, [l, t, r, b], unit, clock, much) {
 
 // ---------- an ion storm ----------
 
-// Lightning inside the nebula: a heap of gas that lights up from within, and the bolt that does it. It's behind the wheels, so it only strikes well away from them.
+// Lightning inside the nebula: a heap of gas that lights up from within, and the bolt that does it. It's behind the wheels: they are cut out of it, as the nebula and their decks are one picture by then.
 const WIDE = 210, HIGH = 130, KINDS = 4, bolt = k => drawn(`bolt ${k}`, WIDE, HIGH, (x, y, b) => {
   const r = kept[`way ${k}`] ??= (r => { let at = WIDE / 2 - 20 + r() * 40; const way = Array.from({length: HIGH}, () => at += (r() - .5) * 5.4 + (r() < .1 ? (r() - .5) * 15 : 0)); return {way, side: r() < .5 ? -1 : 1, from: 40 + r() * 25}; })(rng(`ion ${k}`));
   if (y > 22 && y < HIGH - 24) { const a = r.way[y], n = r.way[y - 1]; if (x >= min(a, n) - .8 && x <= max(a, n) + .8) return [255, 250, 255, 255]; if (y > r.from && y < r.from + 28 && abs(x - r.way[floor(r.from)] - r.side * (y - r.from) * 1.3) < 1) return [214, 206, 255, 255]; }
@@ -58,16 +59,27 @@ const WIDE = 210, HIGH = 130, KINDS = 4, bolt = k => drawn(`bolt ${k}`, WIDE, HI
 });
 // How bright it is `t` seconds after it struck: twice in a row, and then it fades.
 const flash = t => t < .08 ? 1 : t < .15 ? .35 : t < .25 ? .95 : max(0, .8 - (t - .25) * 1.5);
-function lightning(c, [l, t, , b], clock, much, scene) {
-  const {part, site} = scene, k = (b - t) / (part[3] - part[1]), wheels = site ? site.land.wheels : scene.wheels, home = site ? null : wheels?.[0], dot = 2 * max(1, round(k));
+const flare = {};
+function lightning(c, clock, much, scene) {
+  const {site} = scene, wheels = site ? site.land.wheels : scene.wheels, home = site ? null : wheels?.[0], W = WIDE * 2, H = HIGH * 2;
+  if (!wheels) return;
+  let ready = 0;
+  while (ready < wheels.length && outline(wheels[ready])) ready++;  // does a little of the first that isn't
+  c.imageSmoothingEnabled = false;
   for (let n = 0; n < 5; n++) {
     const every = 2.1 + n * .83, one = floor(clock / every), on = flash(clock - one * every), luck = id => dice(`ion ${n} ${one} ${id}`);
-    if (!on || !wheels) continue;
+    if (!on) continue;
     let x, y;
-    if (home) { const a = luck('way') * TAU, far = home.r + 7 + luck('far') * 24; x = home.x + cos(a) * far, y = home.y + sin(a) * far; }
+    if (home) { const a = luck('way') * TAU, far = home.r * .75 + luck('far') * 24; x = home.x + cos(a) * far, y = home.y + sin(a) * far; }
     else { const {W, H, tile, edge} = site.land, u = luck('u') * W, v = luck('v') * H; [x, y] = tile(u, v); if (edge(u, v) < .8) continue; }
-    if (wheels.some(w => hypot(w.x - x, w.y - y) < (w.r ?? w.rings?.at(-1)?.out ?? w.hub) + 3.4)) continue;
-    c.globalAlpha = much * on, c.drawImage(bolt(floor(luck('kind') * KINDS)), round(l + (scene.left + (x - y) * 16 - part[0]) * k - WIDE * dot / 2), round(t + (scene.top + (x + y) * 8 - part[1]) * k - HIGH * dot / 2), WIDE * dot, HIGH * dot);
+    if (wheels.some(w => hypot(w.x - x, w.y - y) < (w.rings.at(-1)?.out ?? w.hub) * .7)) continue;  // none would be left to see
+    const at = (x, y) => [round(scene.left + (x - y) * 16), round(scene.top + (x + y) * 8)], [u, v] = at(x, y).map((k, i) => k - [W, H][i] / 2);
+    const near = wheels.filter(w => { const [wide, high] = reach(w), [p, q] = at(w.x, w.y); return p + wide >= u && p - wide <= u + W && q + high + below(w) >= v && q - high <= v + H; });
+    if (near.some(w => wheels.indexOf(w) >= ready)) continue;
+    const img = flare.img ??= sheetOf(W, H), f = pen(img);
+    f.imageSmoothingEnabled = false, f.globalCompositeOperation = 'copy', f.drawImage(bolt(floor(luck('kind') * KINDS)), 0, 0, W, H), f.globalCompositeOperation = 'destination-out';
+    for (const w of near) { const o = outline(w), [p, q] = at(w.x, w.y); f.drawImage(o.img, p - o.ax - u, q - o.ay - v); }
+    c.globalAlpha = much * on, c.drawImage(img, u, v);
   }
 }
 
@@ -83,6 +95,6 @@ export default {
     if (wind) solar(c, part, unit, clock, wind);
     c.globalAlpha = 1, ashore(c, part, scene);
   },
-  glow(c, part, unit, clock, {ions = 0}, scene) { if (ions && clock) lightning(c, part, clock, ions, scene); c.globalAlpha = 1; },
-  look: (clock, {solar: wind, ions, gas: thick}) => wind || ions || thick ? clock : '',
+  behind(c, clock, {ions = 0}, scene) { if (ions && clock) lightning(c, clock, ions, scene); },
+  look: (clock, {solar: wind, ions, gas: thick}) => wind || thick ? clock : ions || '',  // the lightning isn't in there
 };

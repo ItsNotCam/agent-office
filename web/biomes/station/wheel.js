@@ -82,10 +82,10 @@ export function wall({thick = 1}, {part, ring}, x, y, k, awake, tell) {
   return all[shade];
 }
 const SPIKE = 30;
-// Goes through every dot that shows a wheel from above, `each(i, j, what, where)`, counted from its middle: first the ink of a spot of the deck, or 0 and then the colour of a wall.
-export function drawn(w, awake, each) {
-  const at = deck(w), [wide, high] = reach(w), thick = w.thick ?? 1, tell = {lamp: false}, last = {part: 0, ring: null};
-  for (let i = -wide; i <= wide; i++) {
+// Goes through every dot that shows a wheel from above, or only its columns `from` to `to`, `each(i, j, what, where)`, counted from its middle: first the ink of a spot of the deck, or 0 and then the colour of a wall.
+export function drawn(w, awake, each, from = -reach(w)[0], to = -from) {
+  const at = deck(w), high = reach(w)[1], thick = w.thick ?? 1, tell = {lamp: false}, last = {part: 0, ring: null};
+  for (let i = from; i <= to; i++) {
     let since = 99, lx = 0, ly = 0;
     for (let j = -high; j <= high + below(w); j++) {
       const a = (i + .5) / 16, b = (j + .5) / 8, x = (a + b) / 2, y = (b - a) / 2, ink = j <= high ? at(x, y) : NONE;
@@ -107,6 +107,19 @@ export function lamps(w) {
   drawn(w, true, (i, j, ink, colour, lamp) => { if (lamp) image.data.set([...colour, 255], ((j + high) * W + i + wide) * 4); });
   c.putImageData(image, 0, 0);
   return {img, ax: wide, ay: high};
+}
+
+// All of it in one colour, to cut out of what passes behind it. That takes a while, so every call does a few of its columns, and gives null until it's finished.
+const cut = new WeakMap(), AT_ONCE = 2e4;  // dots
+export function outline(w) {
+  const [wide, high] = reach(w), H = 2 * high + below(w) + 1, o = cut.get(w) ?? {img: sheetOf(2 * wide + 1, H), ax: wide, ay: high, next: -wide};
+  cut.set(w, o);
+  if (o.next > wide) return o;
+  const from = o.next, to = min(wide, from + ceil(AT_ONCE / H) - 1), c = pen(o.img), W = to - from + 1, image = c.createImageData(W, H);
+  drawn(w, false, (i, j, ink, colour) => { if (ink || colour) image.data[((j + high) * W + i - from) * 4 + 3] = 255; }, from, to);
+  c.putImageData(image, from + wide, 0);
+  o.next = to + 1;
+  return o.next > wide ? o : null;
 }
 
 // ---------- the plan of a city ----------

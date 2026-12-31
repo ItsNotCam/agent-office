@@ -405,6 +405,7 @@ export class Scene {
     this.underlay(l, t, r - l, b - t);
     c.setTransform(this.times, 0, 0, this.times, -l * this.times, -t * this.times);
     c.imageSmoothingEnabled = false;
+    if (this.behind) c.save(), this.behind(c), c.restore();  // weather far off, behind all that stands here
     const people = this.people.map(p => ({...p, name: p.look ?? this.look(p), order: p.x + p.y + 1 + (p.trip || p.stands ? .02 : 0)}));
     const all = [...this.things, ...this.moving, ...people].filter(t => !gone(t)).sort((a, b) => a.order - b.order);
     const edged = new Set(), hour = this.hour?.stamp ? this.hour : null;  // the light of the hour, when it isn't plain day

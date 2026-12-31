@@ -2,5 +2,5 @@
 export default {
   tint: null, hues: null,
   sorts: {}, kinds: null, clouds: false, haze: 1, hits: false,
-  draw: null, glow: null, look: null, shelter: null,
+  draw: null, glow: null, behind: null, look: null, shelter: null,
 };

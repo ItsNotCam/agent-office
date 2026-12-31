@@ -14,7 +14,7 @@ let scene = null, going = 0, last = 0, drawn = '';
 export function over(s) {
   scene = s;
   $('sky').hidden = !s;
-  if (s) light(s);
+  if (s) s.behind = c => { const {air} = biome(picked()); if (air.behind && !s.buried && !calm()) air.behind(c, weather.time(), weather.now, s); }, light(s);
   if (s && !going) last = performance.now(), going = requestAnimationFrame(tick);
 }
 
