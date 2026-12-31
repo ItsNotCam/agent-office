@@ -46,16 +46,16 @@ export const levels = ({all, dc}) => [...all.map(c => [c.x, c.y, c.ext + 3, c.le
 // between the cities that are wide enough, round the mountains, and with little of it along the railway. `from` and `to` are how far down it comes in and goes out, and `spots` what's paved.
 const ROOM = 5.5, STRAY = 130;  // tiles from the middle of the river to the nearest paving, where there's that much, and pixels up or down that it would rather not go to get by
 function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores}) {
-  const U = 24, V = 12, cols = Math.ceil((right - left) / U) + 1, rows = Math.ceil((bottom - top) / V) + 1, cells = cols * rows, rough = hills('river', 5), at = k => toTile(left + k % cols * U, top + Math.floor(k / cols) * V);
-  const free = new Float32Array(cells).fill(ROOM), cost = new Float32Array(cells);
+  const U = 24, V = 12, cols = Math.ceil((right - left) / U) + 1, rows = Math.ceil((bottom - top) / V) + 1, cells = cols * rows, rough = hills('river', 5), tiles = Array.from({length: cells}, (_, k) => toTile(left + k % cols * U, top + Math.floor(k / cols) * V));
+  const away = (x, y, u, v) => Math.sqrt((x - u) * (x - u) + (y - v) * (y - v)), free = new Float32Array(cells).fill(ROOM), cost = new Float32Array(cells);
   const round = (x, y, r, tell) => {  // every spot less than `r` tiles away
     const [u, v] = toPx(x, y), i0 = Math.max(0, Math.ceil((u - r * 22.7 - left) / U)), i1 = Math.min(cols - 1, Math.floor((u + r * 22.7 - left) / U)), j0 = Math.max(0, Math.ceil((v - r * 11.4 - top) / V)), j1 = Math.min(rows - 1, Math.floor((v + r * 11.4 - top) / V));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * cols + i, d = far(at(k), [x, y]); if (d < r) tell(k, d); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * cols + i, d = away(x, y, tiles[k][0], tiles[k][1]); if (d < r) tell(k, d); }
   };
   for (const [x, y, r] of spots) round(x, y, r + ROOM, (k, d) => { free[k] = Math.min(free[k], d - r); });
   for (let k = 0; k < cells; k++) {
     const aside = (Math.floor(k / cols) * V + top - from - (to - from) * (k % cols) / cols) / STRAY;
-    cost[k] = 1 + rough(...at(k)) * 1.5 + aside * aside + (ROOM - free[k]) * .3 + Math.max(0, 3.2 - free[k]) * 40;
+    cost[k] = 1 + rough(...tiles[k]) * 1.5 + aside * aside + (ROOM - free[k]) * .3 + Math.max(0, 3.2 - free[k]) * 40;
   }
   for (const [n, [x, y]] of line.entries()) if (n % 6 === 0) round(x, y, 2, k => { cost[k] = Math.max(cost[k], 6); });
   const shut = [...bores.map(b => [b.x, b.y, b.r + 3]), ...stops.map(s => [s.x, s.y, 5])];  // by a platform there can't be a bridge
@@ -75,10 +75,10 @@ function flow([left, top, right, bottom], [from, to], spots, {line, stops, bores
     }
   }
   const way = [];
-  for (let k = end; k >= 0; k = back[k]) way.push(at(k));
+  for (let k = end; k >= 0; k = back[k]) way.push([...tiles[k]]);
   // Its corners are rounded off, but never into where it can't be.
-  const close = near(way, 9), by = spots.filter(([x, y]) => close(x, y)), room = (x, y) => by.reduce((d, [u, v, r]) => Math.min(d, Math.hypot(x - u, y - v) - r), ROOM);
-  const fits = ([x, y]) => room(x, y) > 3 && !shut.some(([u, v, r]) => far([u, v], [x, y]) < r);
+  const close = near(way, 9), by = spots.filter(([x, y]) => close(x, y)), room = (x, y) => { let d = ROOM; for (const [u, v, r] of by) if (Math.abs(x - u) < d + r) d = Math.min(d, away(x, y, u, v) - r); return d; };
+  const fits = ([x, y]) => room(x, y) > 3 && !shut.some(([u, v, r]) => away(u, v, x, y) < r);
   for (let n = 0; n < 16; n++) for (let k = 1; k < way.length - 1; k++) {
     const to = [0, 1].map(i => way[k][i] * .4 + (way[k - 1][i] + way[k + 1][i]) * .3);
     if (fits(to) || !fits(way[k])) way[k] = to;
