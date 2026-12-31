@@ -4,7 +4,7 @@ import city from './city.js';
 import {land, paint, towns} from './land.js';
 import looks from './looks.js';
 import map from './map.js';
-import plane from '../meadow/plane.js';
+import plane from './plane.js';
 import train from './train.js';
 
 export default {
