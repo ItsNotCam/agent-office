@@ -384,6 +384,32 @@ class WakeTest(test_controls.Base):
         self.assertNotIn("hi\n", out[1][1])
         self.assertEqual((os.listdir(self.data + "/listening"), os.listdir(self.data + "/wake")), ([], []))
 
+    def test_one_that_leaves_lets_the_next_one_stay(self):
+        """The old one is slow between seeing that the file is its own and removing it: the new one's must still be there after."""
+        with open(test_hooks.HOOK) as f:
+            hook = f.read()
+        slow = self.data + "/slow.py"
+        with open(slow, "w") as f:
+            f.write(hook.replace("os.remove(ear)", "open(DATA + '/leaving', 'w').close(), time.sleep(1), os.remove(ear)"))
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "OFFICE_PORT": str(self.port), "OFFICE_DATA": self.data}
+        d = json.dumps({"session_id": "s1", "hook_event_name": "Stop"}).encode()
+
+        def start(*command):
+            p = subprocess.Popen([sys.executable, *command], stdin=subprocess.PIPE, env=env)
+            self.addCleanup(p.wait)
+            self.addCleanup(p.kill)
+            p.stdin.write(d)
+            p.stdin.close()
+            return p
+        claude = start("-c", "import subprocess, sys; subprocess.run([sys.executable, '-I', '-S', sys.argv[1], 'wait'], stdin=sys.stdin)", slow)
+        self.until(lambda: self.steer.listens("s1"))
+        claude.kill()
+        self.until(lambda: os.path.exists(self.data + "/leaving"))
+        new = start("-I", "-S", test_hooks.HOOK, "wait")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            new.wait(2.5)
+        self.assertTrue(self.steer.listens("s1"))
+
     def until(self, ready):
         end = time.monotonic() + 3
         while time.monotonic() < end:

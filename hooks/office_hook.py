@@ -139,6 +139,7 @@ def session(raw):
 
 def wait(raw):
     """Stay until the office has a note for this chat, its next turn ends, or Claude Code goes. Returns whether to wake it."""
+    import fcntl
     import time
     parent, chat = os.getppid(), session(raw)
     if not named(chat) or not os.path.isdir(DATA):
@@ -151,7 +152,10 @@ def wait(raw):
         os.remove(bell)  # from before
     with open(f"{ear}.{os.getpid()}", "w", encoding="utf-8") as f:
         f.write(me)
+    lock = os.open(os.path.dirname(ear), os.O_RDONLY)  # the folder itself, so that no file is left behind
+    fcntl.flock(lock, fcntl.LOCK_EX)
     os.replace(f.name, ear)
+    fcntl.flock(lock, fcntl.LOCK_UN)
 
     def mine():
         try:
@@ -163,6 +167,7 @@ def wait(raw):
     while not rung and os.getppid() == parent and mine():
         time.sleep(0.5)
         rung = os.path.exists(bell)
+    fcntl.flock(lock, fcntl.LOCK_EX)  # or the next turn's could take over between the two lines below, lose its file and leave. Ending lets go of it
     if mine():
         os.remove(ear)
         if rung:
