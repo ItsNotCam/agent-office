@@ -1,13 +1,14 @@
-"""The archipelago's sprites: what stands on its islands and in its sea, as islecut.py brought it down to our pixels, and close by the towers of its chats, their power house, and what swims and flies.
-A building's 0, 0 is the back corner of its three by three tiles, as in every city. What moves in its streets is in islestreet.py. Every name begins with isle."""
+"""Neo Archipelago's sprites: what stands on its islands and in its sea, as neocut.py brought it down to our pixels, and close by the towers of its chats, their power house, and what swims and flies.
+A building's 0, 0 is the back corner of its three by three tiles, as in every city. What moves in its streets is in islecars.py. Every name begins with neo."""
 import glob
 import os
 
 import numpy as np
 from PIL import Image
 
+import islecars
 import town
-from islecut import ART
+from neocut import ART
 from tiles import keep
 from town import shade, wall
 from wastecut import RAMPS
@@ -43,14 +44,14 @@ for path in sorted(glob.glob(ART + "/*.png")):
     if name.startswith("wall"):
         continue
     if not name.startswith("home"):
-        keep(Drawn(f"isle-m-{name}", px, name.startswith(THIN)))
+        keep(Drawn(f"neo-m-{name}", px, name.startswith(THIN)))
         continue
     lit = [(px[..., :3] == c).all(-1) & (px[..., 3] > 0) for c in LAMP]
     for look, inks in WINDOWS.items():
         new = px.copy()
         for m, to in zip(lit, inks):
             new[m, :3] = rgb(to)
-        keep(Drawn(f"isle-m-{name}-{look}", new))
+        keep(Drawn(f"neo-m-{name}-{look}", new))
 
 
 # ---------- the towers of the chats: a ground floor of 14, floors of 11, and a roof ----------
@@ -161,7 +162,7 @@ def awning(s, n, x, y, z, w, d, way):
         s.box(X, Y, z + 2 - k, *((w, d / 3) if way == "x" else (d / 3, w)), 1, lambda a, _: stripe(a, a), lambda a, _: stripe(a, a), stripe)
 
 
-NAMES = ("isleblanca", "islecolony", "islebamboo", "islepagoda", "islecoral", "islepier")
+NAMES = ("neoblanca", "neocolony", "neobamboo", "neopagoda", "neocoral", "neopier")
 straw, tile, green, slate = courses("thatch", 3, "straw", 3, 3), courses("tile", 2, "tile", 3, 2), courses("mint", 0, "green", 3, 2), courses("blue", 1, "slate", 4, 3)
 blue = lambda u, t: i("blue", int(np.clip(2.6 - u * 1.4 - t * .2, 0, 3)))
 gold = lambda u, t: i("gold", int(np.clip(2.4 - u * 1.3, 0, 3)))
@@ -287,7 +288,7 @@ for n, style in enumerate(NAMES):
         roof(s, n, k)
 
 for way in "xy":  # what joins two towers of one chat: a hanging bridge with flags on its ropes
-    s = Town(f"isle-gang-{way}")
+    s = Town(f"neo-gang-{way}")
     put = (lambda u, v: (u, v)) if way == "x" else (lambda u, v: (v, u))
     sag = lambda n: .22 * 1.5 * abs(n - 6.5) ** 1.4
     for n in range(14):
@@ -322,11 +323,11 @@ def hall(seed, high, light, at):
 
 for hot in ("", "-hot"):
     edge = HOT[1] if hot else "#ffd571"
-    s = Town(f"isledc{hot}", CITY)
+    s = Town(f"neodc{hot}", CITY)
     s.box(1, 1, 0, 46, 46, 4, lambda a, z: i("lime", 2 + (dice("reef", int(a) // 3, int(z) // 2) > .5)), None, paved("sand", 3, "quay")).block(0, 4, 26, hall("pl", 26, edge, 23), shade(hall("pr", 26, edge, 23)), plain("white", 3))
     for n, (kind, inks) in enumerate(GAUGES):
         for level in range(7):
-            s = Town(f"isledc-{kind}{hot}-{level}", CITY, edge=False)
+            s = Town(f"neodc-{kind}{hot}-{level}", CITY, edge=False)
             def lamp(a, z, wide, level=level, inks=inks, hot=hot):
                 if a < 1 or a >= wide - 1 or z < 1 or z >= 18:
                     return i("teak", 2 if (int(a) + int(z)) % 5 else 3)
@@ -336,13 +337,13 @@ for hot in ("", "-hot"):
             s.box(44.5, 38.6 - n * 6, 6.5, .5, 5, 19, lambda a, z: None, lambda a, z, f=lamp: f(a, z, 5))
 for failed in (0, 1):
     for many in range(5):
-        s = Town(f"isledc-up-{many}-{failed}", CITY)
+        s = Town(f"neodc-up-{many}-{failed}", CITY)
         edge = HOT[1] if failed else "#ffd571"
         pane = lambda n, a, z, many=many: rgb("#ffd571" if z > 5 else "#eba93b") if n < many else rgb("#2b3044")
         cut = lambda skin, at: (lambda a, z: next((pane(n, a, z) if p + 1 <= a < q - 1 and 4 <= z < 9 else i("teak", 2) for n, (p, q) in enumerate(at) if p <= a < q and 3 <= z < 10), None) or skin(a, z))
         s.block(0, 0, 14, cut(hall("u", 14, edge, 11), [(3.5 + n * 8.7, 10.5 + n * 8.7) for n in range(4)]), shade(cut(hall("v", 14, edge, 11), [(5 + n * 6, 10 + n * 6) for n in range(4)][::-1])), plain("white", 3))
 for turn in (0, 1):  # a fan that turns in the sea wind, a pool, and sun panels
-    s = Town(f"isledc-roof-{turn}", CITY)
+    s = Town(f"neodc-roof-{turn}", CITY)
     parapet(s, "white", 4, boards("dc", 3))
     def blades(a, b, turn=turn):
         d, w = np.hypot(a, b), np.arctan2(b, a) + turn * np.pi / 6
@@ -387,7 +388,7 @@ def whale(back, water_, tail=0):
 
 
 for n, (back, blow, tail) in enumerate(((2, 0, 0), (5, 0, 0), (7, 7, 0), (7, 13, 0), (5, 9, 0), (2, 0, 5), (0, 0, 12), (0, 0, 7))):
-    sea(f"isle-whale{n}", whale(back, blow, tail))
+    sea(f"neo-whale{n}", whale(back, blow, tail))
 for n in range(5):  # a dolphin on its way over the water, and the same the other way
     for way in (1, -1):
         def dolphin(put, n=n, way=way):
@@ -404,6 +405,8 @@ for n in range(5):  # a dolphin on its way over the water, and the same the othe
             if n in (0, 4):
                 for x in (-3, 0, 3, 5):
                     put((x + 4 * (1 if n else -1)) * way, 3 - x % 2, i("foam", 1))
-        sea(f"isle-dolphin{n}{'l' if way < 0 else 'r'}", dolphin)
+        sea(f"neo-dolphin{n}{'l' if way < 0 else 'r'}", dolphin)
 for n, tips in enumerate((-2, 1)):
-    sea(f"isle-gull{n}", lambda put, tips=tips: [put(x, 8 + int((tips if abs(x) > 1 else 0) * (1 if abs(x) < 4 else 1.5)), i("white", 4 if abs(x) < 4 else 1)) for x in range(-5, 6)])
+    sea(f"neo-gull{n}", lambda put, tips=tips: [put(x, 8 + int((tips if abs(x) > 1 else 0) * (1 if abs(x) < 4 else 1.5)), i("white", 4 if abs(x) < 4 else 1)) for x in range(-5, 6)])
+
+islecars.street("neo")

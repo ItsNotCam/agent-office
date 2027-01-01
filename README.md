@@ -75,7 +75,7 @@ Click a train on the map to ride in its cab, past the cities, over the bridges a
 
 The gear at the top right opens the settings, in two parts that open with a click.
 
-Under **World**, **Biome** is the land the cities stand on. **Meadow** is what it starts with: woods, rivers and mountains. **Archipelago** puts every city on an island of its own: a harbour with a tall ship, a hotel over a lagoon, a temple, a pirates' fort or a white town on a hill. An old teak tram runs from one to the next on trestles, past limestone needles, a lighthouse and a volcano, with ferries, sailing boats, whales and dolphins in the sea between them. Cities keep their places on each of them, and your browser remembers which one you picked. Changing it takes you off a train.
+Under **World**, **Biome** is the land the cities stand on. **Meadow** is what it starts with: woods, rivers and mountains. **Archipelago** puts every city on an island of its own, with bridges for the railway, ferries between the piers, sailing boats, a lighthouse and a volcano. **Neo Archipelago** is the same sea built anew, and each city there is one of five kinds of town: a harbour with a tall ship, a hotel over a lagoon, a temple, a pirates' fort or a white town on a hill. An old teak tram runs from one to the next on trestles, past limestone needles, a lighthouse and a volcano, with ferries, sailing boats, whales and dolphins in the sea between them. Cities keep their places on each of them, and your browser remembers which one you picked. Changing it takes you off a train.
 
 **Train type** is what runs on the map and in the cities: **Default** trains on a track, or **Futuristic** ones that hang from a beam overhead and have a glass nose to ride in.
 

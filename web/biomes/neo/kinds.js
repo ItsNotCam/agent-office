@@ -13,7 +13,7 @@ const plans = new Map();
 export function layout(kind, size) {
   const id = `${kind}${size}`;
   if (plans.has(id)) return plans.get(id);
-  const [n, rows] = SIZES[size], name = `isle-m-${kind}${n}`, [, , w, , , up] = WHERE[name], long = w / 32, half = (long + STREET + rows * HOUSE) / 2, spots = [];
+  const [n, rows] = SIZES[size], name = `neo-m-${kind}${n}`, [, , w, , , up] = WHERE[name], long = w / 32, half = (long + STREET + rows * HOUSE) / 2, spots = [];
   for (let r = 0; r < rows; r++) {
     const d = long + STREET + (r + .5) * HOUSE - half;
     for (let k = 1; d - k * HOUSE > -half + 1.1; k++) spots.push([d - k * HOUSE, d, r], [d, d - k * HOUSE, r]);  // where the two rows would meet is the lane
@@ -37,8 +37,8 @@ const town = kind => ({
   },
   map: {town({stand, ground}, c, {looks}) {
     const {name, spots, big, street, up, half} = layout(kind, c.size), roll = (p, k) => dice(`${c.key} ${p} ${k}`), homes = HOMES[kind], from = floor(roll('homes', 0) * homes.length);
-    const put = (what, x, y, more) => stand(`isle-m-${what}`, c.x + x, c.y + y, ground, {order: c.x + c.y + x + y, ...more});
-    put(name.slice(7), big, big);
+    const put = (what, x, y, more) => stand(`neo-m-${what}`, c.x + x, c.y + y, ground, {order: c.x + c.y + x + y, ...more});
+    put(name.slice('neo-m-'.length), big, big);
     const all = [...spots].sort((p, q) => p[2] - q[2] || roll(p, 'at') - roll(q, 'at'));
     looks.forEach((look, i) => { const [x, y] = all[i % all.length], off = floor(i / all.length); put(`home${homes[(from + i * 7) % homes.length]}-${look}`, x + off * .5, y + off * .5); });
     // Where nobody lives yet there's a garden, a stall or a well.

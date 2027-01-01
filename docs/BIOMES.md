@@ -46,11 +46,11 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 ### Cut art
 
-Most sprites are drawn by code. What stands on the maps of the wasteland, the overgrown city and the archipelago, and the furniture of the vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
+Most sprites are drawn by code. What stands on the maps of the wasteland, the overgrown city and Neo Archipelago, and the furniture of the vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
 
-- The small pieces are in the repo, `pixel/wasteart/`, `pixel/vault/`, `pixel/overart/` and `pixel/isleart/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py`, `pixel/vaultcut.py`, `pixel/overcut.py` and `pixel/islecut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
+- The small pieces are in the repo, `pixel/wasteart/`, `pixel/vault/`, `pixel/overart/` and `pixel/neoart/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py`, `pixel/vaultcut.py`, `pixel/overcut.py` and `pixel/neocut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
   measured by hand for exactly those sheets.
-- The large sheets are in the repo too, `pixel/sheets/wasteland/`, `pixel/sheets/vault/`, `pixel/sheets/overgrowth/` and `pixel/sheets/archipelago/`, 124 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
+- The large sheets are in the repo too, `pixel/sheets/wasteland/`, `pixel/sheets/vault/`, `pixel/sheets/overgrowth/` and `pixel/sheets/neo/`, 124 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
   can be cut at another size. So never change one: a new picture gets a new name.
 - For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, the sheets in `pixel/sheets/<key>/`, and a line at the top that says a model made the sheets.
 
@@ -210,7 +210,7 @@ likes: without one, it's water.
 | `pick(deep, tint, i, v, b, crop, face, j)` | which of them a dot has, as its place in `inks`: how deep the water is, how lush, where it is, its place in the dither pattern, the field it's in, and the far bank of water. `crop` is 0 outside the fields, and else 1 + 2 × which of `crops` + which of its two colours. `face` is 0, or how many dots down the far bank of sunken water a dot is. `v` is the dot's row in the picture and `j` its row before the land was lifted, for what lies on the ground and has to follow its height, such as a dune's crest. The loops of `wasm/land.c` don't have `j` |
 | `coarse(deep, tint, i, v)` | the same for the rough picture that shows while the real one is painted, a dot for every cell |
 | `lights: null` or seven numbers | what a slope multiplies its colour by, from the one facing most away from the sun to the one facing it most. `null` runs from about half to almost one and a half, which turns pale sand cream |
-| `quick: null` or a number | which `pick` of `wasm/land.c` does the same, faster: 0 is the meadow's, 1 the archipelago's. Without one, `pick` is asked for every dot |
+| `quick: null` or a number | which `pick` of `wasm/land.c` does the same, faster: 0 is the meadow's, 1 that of both archipelagos. Without one, `pick` is asked for every dot |
 | `paving`, `dirt`, `crops` | streets and squares `[paving, paler, curb, road, line]` asleep and awake, tracks out of town, and fields |
 | `rails: {sleeper, rail, cope, ballast}`, `bridge: {stone, dim}` | the railway and its bridges. `ballast` and `dim` are two colours, `stone` three |
 | `grass`, `water` | the meadow's greens and blues, which the view from a train still takes |
@@ -526,7 +526,7 @@ What it looks like is for `draw` and the ride to say: under water `rain: {as: 'c
 
 **Weather that makes no sense here**, such as snow in a desert, is left out of `kinds`. Then it's not in the menu, never comes by chance, and is clear skies when it really snows outside. When it was picked in another
 biome, this one has random weather, and that one has its snow again later: what was picked is kept in the browser by its key. So a key of a kind may not change once people have it. `Real time`, the weather outside, is only offered where `kinds` has
-`real: 'Real time'`: it's for land like that at home, as the meadow and the archipelago are, and not for the moon. Where no kind has `snow` in it, none lies.
+`real: 'Real time'`: it's for land like that at home, as the meadow and the archipelagos are, and not for the moon. Where no kind has `snow` in it, none lies.
 
 **`draw`** gets the canvas of the sky after the clouds and the weather, and before the light of the hour goes over it all, so it leaves the tint alone.
 `part` is what's in view as `[left, top, right, bottom]` in the canvas's pixels, `unit` how large a dot of what falls is in those (a pixel of the

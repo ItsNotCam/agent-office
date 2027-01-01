@@ -8,8 +8,8 @@ const {ceil, floor} = Math;
 export const seeded = (name, x, y) => `${name} ${x.toFixed(2)} ${y.toFixed(2)}`;
 export const turnOf = (what, seed) => /karst|palm|jungle|wreck|ship|freighter|yacht|boat|canoe|catamaran|outrigger|trawler|raft|floating|fire|crates|pots|scooter/.test(what) ? dice(`${seed} lies`) * 6.28 : 0;
 // Half as wide as the plot of something is, and how wide and high the great ones of the sea are, in sixteenths of a tile.
-export const half = name => WHERE[`isle-m-${name}`][2] / 4;
-export const VOLCANO = n => { const r = WHERE[`isle-m-volcano${n}`][2] * .354; return {r, high: r * 1.32}; };
+export const half = name => WHERE[`neo-m-${name}`][2] / 4;
+export const VOLCANO = n => { const r = WHERE[`neo-m-volcano${n}`][2] * .354; return {r, high: r * 1.32}; };
 export const KARST = [{r: 13, high: 150}, {r: 32, high: 138}, {r: 30, high: 142}, {r: 34, high: 116}, {r: 24, high: 158}, {r: 34, high: 46}, {r: 27, high: 128}, {r: 30, high: 50}];
 const GREAT = {harbour: [.3, 1.3], lagoon: [.3, .9], temple: [.5, 1.7], fort: [.4, 1.3], hilltown: [.5, 1.7]};
 

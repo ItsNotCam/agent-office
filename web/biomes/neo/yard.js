@@ -184,8 +184,8 @@ let now = null;  // the layout that the streets' traffic asks for, as it's the s
 const drives = streets({
   tiles: Object.fromEntries(['road', 'zebra', 'pave', 'grass', 'dirt', 'water', 'bank'].map(name => [name, ''])),  // the floor is a picture of its own
   low: [], outside: () => ({ground: '', put: []}), parks: {kinds: [], edge: []},
-  trees: 'isle-m-palm3', lamps: 'islelantern', signals: null, stops: {bay: null, shelter: 'isleshelter'},
-  vehicles: {car: ['islebuggy-white', 'islebuggy-taxi', 'islebuggy-red', 'islebuggy-blue'], moto: ['islescoot-red', 'islescoot-teal'], bus: ['islebus'], parked: []},
+  trees: 'neo-m-palm3', lamps: 'neolantern', signals: null, stops: {bay: null, shelter: 'neoshelter'},
+  vehicles: {car: ['neobuggy-white', 'neobuggy-taxi', 'neobuggy-red', 'neobuggy-blue'], moto: ['neoscoot-red', 'neoscoot-teal'], bus: ['neobus'], parked: []},
   beyond(x, y) { return now.out(x + .5, y + .5) < -BEACH || y === now.deck || y === now.deck + 1 ? null : ''; },
 });
 let boats = null, sheet = null;  // kept when the city is drawn again, so nothing jumps
@@ -199,7 +199,7 @@ export const ground = kind => (s, plan) => {
   for (const {name, x, y} of put) {
     const fade = clear(n, x, y);
     if (fade < .05) continue;
-    Object.assign(s.put(`isle-m-${name}`, x, y, {solid: false, z: 0}), {order: x + y, dim: DUSK, ...fade < 1 && {moves: true, fade}});
+    Object.assign(s.put(`neo-m-${name}`, x, y, {solid: false, z: 0}), {order: x + y, dim: DUSK, ...fade < 1 && {moves: true, fade}});
     if (name === 'fire' || name === 'torch') s.lights.push({kind: 'lamp', where: 'floor', flat: true, x, y, r: 48});
   }
   for (let x = floor(mid - to); x < mid + to; x++) if (out(x + .5, deck + 1) > -.5) for (const [name, y, order] of [['span-front', deck + 1, .6], ['span-back', deck, -.6]]) {

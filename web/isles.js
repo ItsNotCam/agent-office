@@ -1,7 +1,6 @@
-// The archipelago: open sea with an island under every city, and small ones between them. It's another lie of the land for ground.js, and other
-// colours for paint.js. What moves on the water is in boats.js, and what stands on the islands in biomes/archipelago/.
-import {WHERE} from './atlas.js';
-import {BAYER, LUSH, hills, patches, rgb, rng, tiled} from './ground.js';
+// The archipelagos: open sea with an island under every city, and small ones between them. It's another lie of the land for ground.js, and other
+// colours and other things that grow for paint.js. What moves on the water is in boats.js.
+import {BAYER, LUSH, STAGE, hills, patches, pen, rgb, rng, sheetOf, tiled} from './ground.js';
 import {even} from './railway.js';
 
 const ease = t => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); }, cap = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -19,35 +18,26 @@ function off(q, x, y, rough) {
   return d < q.r ? Math.min(out, .72) : out;  // the lagoon inside is shallow all over
 }
 
-// Finds room for the small islands: a volcano, what the archipelago is known for, atolls, and plain ones with palms on them, and for the rocks that stand up out of the sea. `peaks` are the pictures of all
-// that's large, each {name, u, v, x, y, wide, high}, half as wide and high as its picture and with its foot at u, v. `shoals` have no land, only shallow water round what stands there.
-const KARSTS = ['karst1', 'karst2', 'karst4', 'karst3', 'karst0', 'karst6', 'karst0', 'karst5', 'karst2', 'karst7'];
+// Finds room for the small islands: a volcano, some rocks, atolls, and plain ones with palms on them. `peaks` are the pictures that stand on them.
 function scattered({W, H, tile, at, edge, field}, clear, line) {
-  const r = rng('isles'), all = [], peaks = [], shoals = [], seen = line.map(([x, y]) => at(x, y)), size = name => WHERE[`isle-m-${name}`];
+  const r = rng('isles'), all = [], peaks = [], seen = line.map(([x, y]) => at(x, y));
   const spots = Array.from({length: 2600}, () => {
     const u = r() * W, v = r() * H, [x, y] = tile(u, v);
     return {u, v, x, y, rim: edge(u, v), room: Math.min(field(clear, u, v) - 4.9, Math.sqrt(line.reduce((m, p) => Math.min(m, (p[0] - x) ** 2 + (p[1] - y) ** 2), 1e9)) - 1.5)};
   });
-  const free = (p, size) => Math.min(p.room, ...[...all, ...shoals].map(q => Math.hypot(q.x - p.x, q.y - p.y) - q.r * 1.25 - 1.1)) > size;
-  // Whether a picture would stand before a city or the railway, which are drawn over it, close behind one that hides it, `below` its foot, or behind the top of the map.
-  const hides = ({u, v}, name, below = 40) => {
-    const [, , w, h, ax, ay] = size(name), l = u - ax, t = v - ay;
-    for (let b = t + h + below; b > t - 24; b -= 16) for (let a = l - 12; a <= l + w + 12; a += 16) if (field(clear, a, b) < 1.6) return true;
-    return t < 20 || seen.some(([a, b]) => a > l - 14 && a < l + w + 14 && b < t + h + 4 && b > t - 20);
+  const free = (p, size) => Math.min(p.room, ...all.map(q => Math.hypot(q.x - p.x, q.y - p.y) - q.r * 1.25 - 1.1)) > size;
+  // Whether a picture this large would stand before a city or the railway, which are drawn over it.
+  const hides = ({u, v}, wide, high) => {
+    for (let b = v + 10; b > v - high * 2 - 24; b -= 16) for (let a = u - wide - 12; a <= u + wide + 12; a += 16) if (field(clear, a, b) < 1.6) return true;
+    return v - high * 2 < 20 || seen.some(([a, b]) => Math.abs(a - u) < wide + 14 && b < v + 14 && b > v - high * 2 - 20);
   };
   const add = (p, kind, size, more) => { const turn = r() * Math.PI, q = {x: p.x, y: p.y, r: size, kind, turn, gap: r() * 6.28 - 3.14, c: Math.cos(turn), s: Math.sin(turn), long: kind === 'isle' ? 1 + r() * .4 : 1 + r() * .16, ...more}; all.push(q); return q; };
-  const rise = ({u, v, x, y}, name) => { const [, , w, h] = size(name); peaks.push({name, u, v, x, y, wide: w / 2, high: h / 2}); };
-  const over = name => size(name)[2] / 45.3;  // half of how many tiles wide it is, corner to corner
+  const rise = (p, kind, wide, high) => peaks.push({u: p.u, v: p.v, x: p.x, y: p.y, kind, wide, high, round: kind === 'volcano', seed: `${kind} ${peaks.length}`});
 
-  // One volcano, as large as there's room for, in sight and rather at the back. Then what there's one of each, in the open.
-  const best = (list, r, aside) => { for (const name of list) { const p = spots.filter(p => p.rim > .84 && free(p, r(name)) && !hides(p, name, 90)).sort((a, b) => aside(a) - aside(b))[0]; if (p) return [p, name]; } return null; };
-  const fire = best(['volcano2', 'volcano1', 'volcano0'], name => over(name) * .86, p => Math.abs(p.u / W - .5) * .8 + Math.abs(p.v / H - .34) * 1.5);
-  if (fire) add(fire[0], 'volcano', over(fire[1]) * .9), rise(...fire);
-  for (const [name, land, u, v] of [['light', false, .5, .7], ['heads', true, .2, .6], ['sunken', false, .8, .5], ['serpent', true, .7, .9]]) {
-    const found = best([name], name => over(name) * (land ? .98 : .8), p => Math.abs(p.u / W - u) + Math.abs(p.v / H - v));
-    if (!found) continue;
-    land ? add(found[0], 'isle', over(name) * 1.04, {long: 1}) : shoals.push({...found[0], r: over(name) * .8});
-    rise(...found);
+  for (const wide of [122, 104, 88, 72]) {  // one volcano, as large as there's room for, in sight and rather at the back
+    const high = Math.round(wide * .56), size = wide / 18.5;
+    const aside = p => Math.abs(p.u / W - .5) * .8 + Math.abs(p.v / H - .34) * 1.5, p = spots.filter(p => p.rim > .8 && free(p, size) && !hides({...p, v: p.v + 14}, wide, high)).sort((a, b) => aside(a) - aside(b))[0];
+    if (p) { add(p, 'volcano', size), rise({x: p.x + .875, y: p.y + .875, u: p.u, v: p.v + 14}, 'volcano', wide, high); break; }
   }
   const take = (many, size, kind, ok, then) => {
     for (const p of spots) {
@@ -58,21 +48,19 @@ function scattered({W, H, tile, at, edge, field}, clear, line) {
     }
   };
   const area = W * H / 1e6;
-  // Rocks straight up out of the sea, a few of them close together.
-  let many = 0;
-  take(Math.round(2 + area * 2), () => 2.1, 'rock', p => p.rim > .55, p => {
-    const from = shoals.length, near = [p, ...spots.filter(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 8.5)];
-    for (const q of near) {
-      const name = KARSTS[many % KARSTS.length], s = over(name) * .8;
-      if (shoals.length - from > 3) break;
-      if (q.room < s || q.rim < .5 || hides(q, name) || all.some(o => Math.hypot(o.x - q.x, o.y - q.y) < o.r * 1.25 + s + 1) || shoals.some((o, n) => Math.hypot(o.x - q.x, o.y - q.y) < (o.r + s) * (n < from ? 1.3 : 1.05))) continue;
-      shoals.push({...q, r: s}), rise(q, name), many++;
+  take(Math.round(2 + area * 1.5), () => 1.2 + r() * 1.1, 'rock', p => !hides(p, 34, 44), (p, s) => {
+    add(p, 'rock', s, {long: 1});
+    const many = 1 + Math.floor(r() * 2.4);
+    for (let n = 0; n < many; n++) {
+      const wide = Math.round((n ? 9 : 14) + r() * 8), a = r() * 6.28, d = n * s * .62;
+      const [x, y] = [p.x + Math.cos(a) * d, p.y + Math.sin(a) * d], [u, v] = at(x, y);
+      rise({x, y, u, v}, 'rock', wide, Math.round(wide * (1.25 + r() * .75)));
     }
   });
-  take(Math.round(1 + area * .6), () => 2.4 + r() * 1.5, 'atoll', () => true, (p, s) => add(p, 'atoll', s));
-  take(Math.round(2 + area), () => 2.8 + r() * 1.6, 'isle', () => true, (p, s) => add(p, 'isle', s));  // a few large ones first
-  take(Math.round(2 + area * 1.6), () => .8 + r() ** 2 * 1.8, 'isle', () => true, (p, s) => add(p, 'isle', s));
-  return {all, peaks, shoals};
+  take(Math.round(1 + area * .7), () => 2.4 + r() * 1.5, 'atoll', () => true, (p, s) => add(p, 'atoll', s));
+  take(Math.round(2 + area * .8), () => 2.8 + r() * 1.6, 'isle', () => true, (p, s) => add(p, 'isle', s));  // a few large ones first
+  take(Math.round(3 + area * 2.6), () => .8 + r() ** 2 * 1.8, 'isle', () => true, (p, s) => add(p, 'isle', s));
+  return {all, peaks};
 }
 
 // How far a spot is from the middle of the strait between the two cities nearest to it, in tiles.
@@ -88,8 +76,9 @@ export const ashore = (bores, levels) => bores.filter(b => strait(levels, b.x, b
 // are level, what it gives back tells what else is known of it.
 // `quick` has the loops in WebAssembly, or is null.
 const HIGH = {volcano: () => 11, rock: () => 3, atoll: () => 1.5, isle: r => 1 + r * 2};  // how high each kind of small island is
-export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quick) {
-  const {W, H, cols, rows, cells, X, Y, at} = g, line = rail.line.filter((_, n) => n % 8 === 0), {all, peaks, shoals} = scattered(g, clear, line);
+// `find` gives the small islands as `scattered` does, and maybe `shoals`, spots {x, y, r} in the sea with shallow water round them, and where the `smoke` and the `light` are.
+export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quick, find = scattered) {
+  const {W, H, cols, rows, cells, X, Y, at} = g, line = rail.line.filter((_, n) => n % 8 === 0), {all, peaks, shoals = [], ...marks} = find(g, clear, line);
   const track = Float32Array.from(line.flat()), noise = [hills('coast', 5.5), hills('inlets', 2.2), hills('shelf', 11), hills(LUSH, 6), hills('hills', 4)], [coast, inlet, shelf, tone, bump] = noise;
   if (quick) {
     const {take} = quick, small = all.flatMap(q => [q.x, q.y, q.r, q.c, q.s, q.long, q.turn, q.gap, HIGH[q.kind](q.r), +(q.kind === 'atoll')]);
@@ -127,8 +116,8 @@ export function sea(g, {clear, rise, pond, green}, {levels, streets, rail}, quic
     }
   }
   return () => {
-    const piers = jetties(g, pond, streets, line), one = of => peaks.find(p => p.name.startsWith(of)) ?? null;
-    return {peaks, shoals, piers, ...lanes(g, pond, rail, piers, peaks), smoke: one('volcano'), light: one('light')};
+    const piers = jetties(g, pond, streets, line);
+    return {peaks, shoals, piers, ...lanes(g, pond, rail, piers, peaks), smoke: peaks.find(p => p.kind === 'volcano') ?? null, light: 'light' in marks ? null : beacon(g, pond, clear, all), ...marks};
   };
 }
 // The sea before anything is known but where its cities are.
@@ -155,6 +144,13 @@ function jetties({at, field}, pond, streets, line) {
     return {key, way, from, to};
   });
 }
+// The lighthouse stands on a small island near the middle, in front of the rest.
+function beacon({W, H, at, field}, pond, clear, all) {
+  const cost = q => { const [u, v] = at(q.x, q.y); return Math.abs(u / W - .5) + Math.abs(v / H - .62) * 1.2 + (field(pond, u, v) > -.6 ? 9 : 0); };
+  const q = all.filter(q => q.kind === 'isle' && q.r > 1.3).sort((a, b) => cost(a) - cost(b))[0];
+  return q ? {x: q.x, y: q.y} : null;
+}
+
 // ---------- where boats go ----------
 
 // Ferries go from pier to pier, and sailing boats all over the place. They stay clear of land, of the bridges, and of what's drawn over the sea.
@@ -168,7 +164,7 @@ function lanes({cols, rows, cells, X, Y, tile, at, field, edge}, pond, {line}, p
     const [u, v] = at(...p).map(n => Math.round(n / 8));
     for (let j = v - 4; j <= v + 2; j++) for (let i = u - 3; i <= u + 3; i++) if (i >= 0 && j >= 0 && i < cols && j < rows) shut[j * cols + i] = 1;
   }
-  for (const {u, v, wide, high} of peaks) for (let j = Math.floor((v - 2 * high) / 8); j <= (v + Math.max(20, wide * .6)) / 8; j++) for (let i = Math.floor((u - wide) / 8) - 1; i <= (u + wide) / 8 + 1; i++) if (i >= 0 && j >= 0 && i < cols && j < rows) shut[j * cols + i] = 1;
+  for (const {u, v, wide, high, front = 0} of peaks) for (let j = Math.floor((v - 2 * high) / 8); j <= (v + Math.max(20, front)) / 8; j++) for (let i = Math.floor((u - wide) / 8) - 1; i <= (u + wide) / 8 + 1; i++) if (i >= 0 && j >= 0 && i < cols && j < rows) shut[j * cols + i] = 1;
   const part = new Int32Array(cells), size = [0];  // which stretch of water a cell is in, as the railway cuts the sea in pieces
   const near = [-1, 1, -cols, cols, -cols - 1, -cols + 1, cols - 1, cols + 1];
   for (let k = 0; k < cells; k++) if (!shut[k] && !part[k]) {
@@ -243,6 +239,113 @@ export function pick(deep, tint, i, v) {
   if (deep > -.2 - b * .08) return DUNE;
   if (deep > -strand - (b - .5) * .3) return DUNE + 1 + +(b + (quick - .5) * .7 > .62);
   return LEAF + Math.max(0, Math.min(4, Math.floor(tint + (b - .5) * .8 + (deep > -strand - .5 ? 1.1 : .3))));
+}
+
+// ---------- what stands there ----------
+
+const PALMS = ['palm-0', 'palm-1', 'palm-2'];
+export const GROWS = ['tree', 'bush', ...PALMS];
+export const plant = r => r() < .7 ? PALMS[Math.floor(r() * 3)] : r() < .5 ? 'bush' : 'tree';  // between a city's houses
+// The palms along the shores, the woods behind them, and the peaks, like `scatter` in paint.js.
+export function* wilds(land, hidden, plain) {
+  const {W, H, tile, edge, field, rise, pond, clear, peaks} = land, r = rng('trees'), woods = hills('woods', 5), all = [];
+  for (let py = 0; py < H; py += 9) for (let px = 0; px < W; px += 17) {
+    const u = px + r() * 17, v = py + r() * 9, luck = r(), kind = r(), which = PALMS[Math.floor(r() * 3)], deep = field(pond, u, v);
+    if (deep > -.45 || field(clear, u, v) < 1.2 || edge(u, v) < .1) continue;
+    const shore = deep > -1.7, dense = woods(...tile(u, v));
+    if (luck > (shore ? .34 : dense > .5 ? .88 : dense > .4 ? .5 : .16)) continue;
+    const z = field(rise, u, v), at = Math.round(v - z) - 2;
+    if (!hidden(u, v, at)) all.push([u, v, shore ? kind < .85 ? which : 'bush' : kind < .5 ? 'tree' : kind < .82 ? which : 'bush', z]);
+  }
+  yield;
+  for (const p of peaks) {
+    const {u, v, kind, wide, high, seed} = p;
+    if (plain) { all.push([u, v, {...p, width: wide}, 0]); continue; }  // who asks for that builds them in 3D
+    all.push([u, v, Object.assign((kind === 'volcano' ? volcano : rock)(rng(seed), wide, high, edge(u, v - high)), {wide, high}), 0]);
+    yield;
+  }
+  return all;
+}
+
+// A picture of so many dots, each two by two, and what sets one of them.
+function easel(W, H, f) {
+  const small = sheetOf(W, H), c = pen(small), image = c.createImageData(W, H), d = image.data;
+  const put = (x, y, ink) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const k = (y * W + x) * 4;
+    for (let n = 0; n < 3; n++) d[k + n] = STAGE[n] + (ink[n] - STAGE[n]) * f;
+    d[k + 3] = 255;
+  };
+  const done = () => {
+    c.putImageData(image, 0, 0);
+    const out = sheetOf(W * 2, H * 2), k = pen(out);
+    k.imageSmoothingEnabled = false;
+    k.drawImage(small, 0, 0, W * 2, H * 2);
+    return out;
+  };
+  return {put, done, solid: (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 0};
+}
+const INK = rgb(0x17151f), JUNGLE = [0x74a14b, 0x538a40, 0x3a743a, 0x2a5e35, 0x1f4a31, 0x183b2b].map(rgb);
+export const PEAKS = {JUNGLE, ASH: [0x8a7468, 0x6d5a55, 0x54464a, 0x3f363f, 0x2e2833].map(rgb), LAVA: [0xfff1c4, 0xfbb04d, 0xe8622f, 0x8b2f26].map(rgb), STONE: [0xc2bba6, 0xa39c8d, 0x837d77, 0x625e62, 0x474550].map(rgb)}, {ASH, LAVA, STONE} = PEAKS;
+const SHINE = [0xffecb4, 0xffce78, 0xff5442, 0xe65040].map(rgb);
+
+// A volcano: slopes that get steeper towards a wide crater, woods up to halfway, gullies, and lava that runs down on the lit side.
+// With `glow` it's only the lava, in colours that shine at night.
+export function volcano(r, wide, high, f, glow = false) {
+  const W = wide + 4, H = high + 16, {put: dot, done, solid} = easel(W, H, f), put = (x, y, ink) => { const n = LAVA.indexOf(ink); if (!glow) dot(x, y, ink); else if (n >= 0) dot(x, y, SHINE[n]); }, mid = W * (.46 + r() * .08), top = 3, base = H - 13, tall = base - top, mouth = wide * .085;
+  const a = r() * 6, b = r() * 6, half = (y, side) => { const t = (y - top) / tall; return mouth + (wide / 2 - mouth) * (t * .42 + t ** 2.3 * .58) + Math.sin(y * .5 + a * side) * .7 + Math.sin(y * .21 + b * side) * 1.3 * t; };
+  const ribs = Array.from({length: 8}, (_, n) => ({at: -1 + (n + .5) / 4 + (r() - .5) * .2, from: .06 + r() * .4, to: .55 + r() * .5, bend: r() * 6})), p = patches();  // gullies, as a part of the way out to the side
+  const flow = -.36 - r() * .12, long = tall * (.5 + r() * .16);
+  for (let y = top; y < H; y++) {
+    const t = Math.min(1, (y - top) / tall), west = half(Math.min(y, base), -1), east = half(Math.min(y, base), 1);
+    for (let x = Math.ceil(mid - west); x <= mid + east; x++) {
+      const u = (x - mid) / (x < mid ? west : east), bow = 11 * Math.sqrt(Math.max(0, 1 - u * u)) + (x * 7 % 5 > 2 ? 1 : 0), g = BAYER[(y & 3) * 4 + (x & 3)];
+      if (y > base + bow) continue;
+      if (y - top < 2.4 * (1 - (u * 1.05) ** 2)) continue;  // the crater's far rim is behind its near one
+      let shade = 1.5 + u * 1.5 + (g - .5) * .7;  // from the lit side to the shaded one
+      for (const q of ribs) {
+        const e = (u - q.at - Math.sin(t * 7 + q.bend) * .05 * t) * west;
+        if (t < q.from || t > q.to) continue;
+        if (Math.abs(e) < .7 + t * .6) shade += .9; else if (e < 0 && e > -3 - t * 2) shade -= .55;
+      }
+      const lump = p[tiled(x * 5 + 40, y * 8)];
+      const green = t > .5 + Math.sin(x * .33 + a) * .05 + Math.sin(x * .9) * .025 + (g - .5) * .1 + (u > .1 ? .03 : 0);
+      let ink = green ? JUNGLE[cap(Math.round(shade + 1 + (lump > .68 ? -1 : lump < .3 ? .9 : 0)), 0, 5)] : ASH[cap(Math.round(shade + (lump > .75 ? -.7 : lump < .25 ? .6 : 0)), 0, 4)];
+      const run = x - (mid + (flow + Math.sin((y - top) * .23 + b) * .05) * west), far = y - top;
+      if (far > 1 && far < long && Math.abs(run) < 1.7 - far / long * 1.1) ink = Math.abs(run) < .6 && far < long * .62 ? LAVA[1] : LAVA[far > long * .72 ? 3 : 2];
+      if (x === Math.ceil(mid - west) || x + 1 > mid + east) ink = INK;
+      put(x, y, ink);
+    }
+  }
+  for (let x = Math.ceil(mid - mouth); x <= mid + mouth; x++) {  // into the crater
+    const u = (x - mid) / mouth, deep = 2.6 * Math.sqrt(Math.max(0, 1 - u * u));
+    put(x, Math.round(top - deep * .8), INK), put(x, Math.round(top - deep * .8) + 1, ASH[2]);
+    for (let y = Math.round(top - deep * .8) + 2; y < top + deep * .75; y++) put(x, y, LAVA[y > top ? 1 : 2]);
+    if (Math.abs(u) < .5) put(x, top + 1, LAVA[0]);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!solid(x, y) && y < base - 6 && (solid(x, y + 1) && y < top + 6)) put(x, y, INK);
+  return done();
+}
+
+// A rock that stands straight up out of the sea, with streaks down its walls and green on top that hangs over the edge.
+export function rock(r, wide, high, f) {
+  const W = wide + 6, H = high + 10, {put, done, solid} = easel(W, H, f), mid = W / 2, base = H - 8, top = 2, dome = wide * (.45 + r() * .25), a = r() * 6, b = r() * 6;
+  const half = y => { const v = y - top, t = v / (base - top), round = v < dome ? Math.sqrt(1 - ((dome - v) / dome) ** 2) : 1; return wide / 2 * round * (.86 + .1 * Math.sin(t * 5 + a) + .05 * Math.sin(t * 13 + b)) * (t > .93 ? .9 : 1); };
+  const drop = Array.from({length: W}, (_, x) => .3 + .12 * Math.sin(x * .7 + a) + .13 * Math.sin(x * 1.9 + b) + r() * .16), streak = Array.from({length: W}, () => r());
+  for (let y = top; y < H; y++) {
+    const w = half(Math.min(y, base)), lean = Math.round(Math.sin(y * .08 + b) * 1.2);
+    for (let x = Math.ceil(mid - w); x <= mid + w; x++) {
+      const u = (x - mid) / (w || 1), t = (y - top) / (base - top), g = BAYER[(y & 3) * 4 + (x & 3)], X = cap(x + lean, 0, W - 1);
+      if (y > base + 4 * Math.sqrt(Math.max(0, 1 - u * u))) continue;
+      let shade = 1.3 + u * 1.7 + (g - .5) * .5 + (streak[X] > .72 ? 1.1 : streak[X] < .2 ? -.7 : 0), ink = STONE[cap(Math.round(shade), 0, 4)];
+      if (t < drop[X] || (t > .5 && t < .9 && streak[X] > .5 && Math.sin(y * .8 + X * 2.3) > .86)) ink = JUNGLE[cap(Math.round(1.4 + u * 1.5 + (Math.sin(x * 2.1) * Math.sin(y * 1.7) > .25 ? -1 : 0) + (t > drop[X] - .06 ? 1.6 : 0)), 0, 5)];
+      else if (t < drop[X] + .05) ink = STONE[4];
+      if (y > base + 1) ink = STONE[3 + +(u > 0)];
+      if (x === Math.ceil(mid - w) || x + 1 > mid + w || y === top) ink = INK;
+      put(x, y, ink);
+    }
+  }
+  return done();
 }
 
 // ---------- the piers ----------

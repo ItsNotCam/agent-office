@@ -82,13 +82,13 @@ import {families} from '/families.js';
 import {spread} from '/plots.js';
 import {change} from '/sheet.js';
 let read = false;
-for (change('archipelago').then(() => read = true); !read;) await fetch('/wait');  // reading the sheet of pictures takes longer than the browser's clock would run
-const bad = new Set(), say = m => bad.add(m), kit = biome('archipelago').city, usual = kit.ground;
+for (change('KEY').then(() => read = true); !read;) await fetch('/wait');  // reading the sheet of pictures takes longer than the browser's clock would run
+const bad = new Set(), say = m => bad.add(m), kit = biome('KEY').city, usual = kit.ground;
 const chats = [...Array(40).keys()].map(k => ({id: `c${k}`, title: `${k}`, state: 'working', from: null, agents: []}));
 for (const count of [0, 1, 2, 5, 12, 40]) {
-  const fams = families(chats.slice(0, count)), {n, dc, at, look} = spread(fams, false, null, 'archipelago');
+  const fams = families(chats.slice(0, count)), {n, dc, at, look} = spread(fams, false, null, 'KEY');
   const blocks = fams.map(([[c]]) => ({id: c.id, group: c.id, style: look[c.id], i: at[c.id][0], j: at[c.id][1], floors: ['on']}));
-  const s = build(document.createElement('canvas'), n, dc, blocks, [], null, 'archipelago'), c = s.backdrop.getContext('2d'), [l, t, r, b] = s.bounds;
+  const s = build(document.createElement('canvas'), n, dc, blocks, [], null, 'KEY'), c = s.backdrop.getContext('2d'), [l, t, r, b] = s.bounds;
   const pixels = c.getImageData(0, 0, s.backdrop.width, s.backdrop.height).data, tiled = new Set([...s.floor, ...s.land(l, t, r, b)].filter(f => !f.z).map(f => `${Math.floor(f.x)} ${Math.floor(f.y)}`));
   const wet = (x, y) => {  // how the picture of the sea is there: blue or turquoise, or sand and grass
     const u = Math.floor((s.left + (x - y) * 16 - l) / (r - l) * s.backdrop.width), v = Math.floor((s.top + (x + y) * 8 - t) / (b - t) * s.backdrop.height), at = (v * s.backdrop.width + u) * 4;
@@ -330,7 +330,10 @@ class CityTest(unittest.TestCase):
         result(self, HOOKS)
 
     def test_a_city_on_an_island_keeps_to_the_land(self):
-        result(self, ISLAND)
+        result(self, ISLAND.replace("KEY", "archipelago"))
+
+    def test_a_city_on_an_island_of_neo_does_too(self):
+        result(self, ISLAND.replace("KEY", "neo"))
 
 
 if __name__ == "__main__":

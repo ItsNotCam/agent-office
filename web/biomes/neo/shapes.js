@@ -314,7 +314,7 @@ export function lantern(k, s, h = 17) { k.bar(s, [0, 0, -2], [0, 0, h + 3.4], 1,
 
 // What's only something round: [which, how large].
 const ROUND = {palm0: [2, 1.45], palm1: [2, 1.3], palm2: [2, 1.35], palm3: [2, .9], palm4: [2, 1.4], mango: [0, 1.25], flame: [3, 1.35], banana: [2, 1.05], fan: [2, 1], fern: [1, 1.5], hibiscus: [4, 1.3], marigold: [4, 1.25]};
-const NAME = /^isle-m-([a-z]+)(\d*)(?:-([a-z]+))?$/;
+const NAME = /^neo-m-([a-z]+)(\d*)(?:-([a-z]+))?$/;
 export const sort = name => { const [, what, n, look] = NAME.exec(name) ?? []; return ROUND[what + n] ? [what + n, 0, look] : SHAPES[what] ? [what, +n, look] : null; };
 export const shaped = name => !!sort(name);
 

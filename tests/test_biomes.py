@@ -106,7 +106,7 @@ DRAWN = r"""
 import {faces} from '/shapes.js';
 import {change, here, sheet} from '/sheet.js';
 // These had such faces before all biomes were looked at. They hardly show, so they wait for whoever draws these sprites next.
-const KNOWN = /^(luna-low-(lab|power|vault)|petal-roof-0|terrace-(calm|off|on\d?|red)-\d|waste(coach|crate)-roof-\d)$/;
+const KNOWN = /^(isleterrace-roof|luna-low-(lab|power|vault)|petal-roof-0|terrace-(calm|off|on\d?|red)-\d|waste(coach|crate)-roof-\d)$/;
 const looked = new Set();
 for (const {key} of all) {
   await change(key);

@@ -255,13 +255,14 @@ await load();
 if (!fast(0)) say('the loops in WebAssembly never loaded');
 lists.map(make).forEach((quick, n) => { for (const [k, v] of Object.entries(slow[n])) if (ArrayBuffer.isView(v) || Array.isArray(v) && typeof v[0] === 'number') { const off = v.reduce((sum, q, i) => sum + (q !== quick[k][i]), 0); if (off || v.length !== quick[k].length) say(`${lists[n].length} repos: ${k} differs in ${off} places`); } else if (k === 'wild' && v !== quick[k]) say(`${lists[n].length} repos: the trees differ`); });
 """
-# Land and water of the archipelago, and what stands and sails there.
+# Land and water of the archipelagos, and what stands and sails there.
 ISLES = """
+import {BEACON} from '/boats.js';
 import * as cab from '/cabland.js';
 import {lay, wake} from '/chart.js';
 import {load} from '/fast.js';
 await load();
-const done = job => { let step; while (!(step = job.next()).done); return step.value; };
+const done = job => { let step; while (!(step = job.next()).done); return step.value; }, rocks = BIOME === 'archipelago';  // the archipelago's lighthouse stands on a small island and its peaks are heaps of stone, and Neo's are all shapes
 try {
   let docks = 0, lights = 0, fires = 0;
   for (const n of [1, 2, 4, 7, 10, 14]) {
@@ -275,15 +276,17 @@ try {
     for (const p of piers) if (deep(...p.from) > .1 || deep(...p.to) < .3) say(`${name}: the pier of ${p.key} doesn't go from land to water`);
     if (new Set(piers.map(p => p.key)).size !== piers.length) say(`${name}: a city with two piers`);
     for (const line of [...ferries, ...sails]) if (line.some(([x, y]) => !(deep(x, y) > .15))) say(`${name}: a boat runs ashore`);
-    if (light && !peaks.some(p => p.name === 'light' && p.x === light.x && p.y === light.y)) say(`${name}: the lighthouse has no rock to stand on`);
+    if (light && rocks && deep(light.x, light.y) > -.3) say(`${name}: the lighthouse stands in the water`);
+    if (light && !rocks && !peaks.some(p => p.name === 'light' && p.x === light.x && p.y === light.y)) say(`${name}: the lighthouse has no rock to stand on`);
     docks += piers.length, lights += !!light, fires += !!smoke;
 
     // All of it is there from a train too.
     const map = {biome: BIOME, all, rail, land: wake(land, new Set(list.map(c => c.key))), works: {still: []}}, {mesh, detailed} = cab.build(map, new Map(list.map(c => [c.key, c.key])));
     const S = cab.FLOATS, at = ({v, n}, kind, ok) => { let sum = 0; for (let k = 0; k < n; k++) if (v[k * S + 11] === kind && ok(v.subarray(k * S, k * S + S))) sum++; return sum; }, near = (v, x, y, r) => Math.hypot(v[0] - x, v[1] - y) < r;
     for (const p of piers) if (!at(mesh, cab.KIND.BUILT, v => near(v, ...p.to, 1.3))) say(`${name}: the pier of ${p.key} is missing from the train`);
-    if (light && !at(detailed.mesh, cab.KIND.FACE, v => near(v, light.x - .7, light.y - .6, .6) && v[2] > 7)) say(`${name}: the lighthouse is missing from the train`);
-    for (const p of peaks) if (!at(detailed.mesh, cab.KIND.FACE, v => near(v, p.x, p.y, 3) && v[2] > .5)) say(`${name}: ${p.name} is missing from the train`);
+    if (light && rocks && !at(mesh, cab.KIND.PLAIN, v => near(v, light.x, light.y, .5) && v[2] > BEACON[0][2] / 16 - .5)) say(`${name}: the lighthouse is missing from the train`);
+    if (light && !rocks && !at(detailed.mesh, cab.KIND.FACE, v => near(v, light.x - .7, light.y - .6, .6) && v[2] > 7)) say(`${name}: the lighthouse is missing from the train`);
+    for (const p of peaks) if (!(rocks ? at(detailed.mesh, cab.KIND.ROCK, v => near(v, p.x, p.y, p.wide / 22) && v[12] === (p.kind === 'volcano' ? 1 : 2)) : at(detailed.mesh, cab.KIND.FACE, v => near(v, p.x, p.y, 3) && v[2] > .5))) say(`${name}: ${p.name ?? p.kind} is missing from the train`);
   }
   if (docks < 12 || lights < 4 || fires < 4) say(`only ${docks} piers, ${lights} lighthouses and ${fires} volcanoes on 6 maps`);
 } catch (e) { say(e.stack); }
@@ -515,6 +518,10 @@ class ArchipelagoTest(MapTest):
 
     def test_what_is_on_land_and_what_is_at_sea(self):
         self.on(ISLES)
+
+
+class NeoTest(ArchipelagoTest):
+    biome = "neo"
 
 
 class AtlantisTest(MapTest):

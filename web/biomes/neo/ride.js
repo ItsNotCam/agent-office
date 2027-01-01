@@ -8,7 +8,7 @@ import cab from './cab.js';
 import {platform, railway} from './line.js';
 import {shaped, stand} from './shapes.js';
 import {faces} from './skins.js';
-import {raging} from './storm.js';
+import {raging} from '../archipelago/storm.js';
 
 // From turquoise to deep blue, with reefs, as on the map.
 const SEA_WATER = `float slow = noise(p * .45 + 3.), tone = deep < 1.2 ? deep * 1.7 : deep < 3. ? 2.04 + (deep - 1.2) * .75 : 3.4 + (deep - 3.) * .36;
@@ -90,6 +90,6 @@ export default {
   stone: null, poles: false,
   board: ['#2c1a12', '#e0a94a', '#1d6f70', '#fbf0d2'],
   // What has a shape of its own in shapes.js isn't also drawn as a flat picture.
-  plants: Object.fromEntries(Object.keys(WHERE).filter(name => name.startsWith('isle-m-') && shaped(name)).map(name => [name, {size: 1, what: 0, reach: [0, 0], shadow: SHADOW.find(([what]) => what.test(name))?.[1] ?? [.25, .3]}])),
+  plants: Object.fromEntries(Object.keys(WHERE).filter(name => name.startsWith('neo-m-') && shaped(name)).map(name => [name, {size: 1, what: 0, reach: [0, 0], shadow: SHADOW.find(([what]) => what.test(name))?.[1] ?? [.25, .3]}])),
   stand, railway, platform, cabin: cab,
 };

@@ -1,4 +1,4 @@
-// What lives in the sea of the archipelago and over it, told by the clock alone: whales that come up to blow and go down again with their tails in the air, dolphins that jump, and gulls.
+// What lives in the sea of Neo Archipelago and over it, told by the clock alone: whales that come up to blow and go down again with their tails in the air, dolphins that jump, and gulls.
 import {dice} from '../../dice.js';
 
 const {floor, sin} = Math;
@@ -16,14 +16,14 @@ export function creatures(spots, [x0, y0, long], up) {
           const d = t - k * .45, jump = d % 1.9;
           if (d < 0 || d > 3.8 || jump > 1) continue;
           const u = (jump - .5) * 1.6 + floor(d / 1.9) * 3.2 - 1.6, a = x + way * (u + k * .3) + k * .5, b = y - way * u * .6 + k * .6;
-          out.push({...more, name: `isle-dolphin${floor(jump * 5)}${way > 0 ? 'r' : 'l'}`, x: a, y: b, z: sin(jump * Math.PI) * 9 - 2, order: a + b, fade: 1});
+          out.push({...more, name: `neo-dolphin${floor(jump * 5)}${way > 0 ? 'r' : 'l'}`, x: a, y: b, z: sin(jump * Math.PI) * 9 - 2, order: a + b, fade: 1});
         }
       }
-      else if (t < WHALE.length * BEAT) { const k = floor(t / BEAT), a = x + way * t * .12, b = y - t * .05; out.push({...more, name: `isle-whale${WHALE[k]}`, x: a, y: b, order: a + b, fade: k === 0 || k === WHALE.length - 1 ? .6 : 1}); }
+      else if (t < WHALE.length * BEAT) { const k = floor(t / BEAT), a = x + way * t * .12, b = y - t * .05; out.push({...more, name: `neo-whale${WHALE[k]}`, x: a, y: b, order: a + b, fade: k === 0 || k === WHALE.length - 1 ? .6 : 1}); }
     }
     for (let n = 0; n < 3; n++) {
       const t = (clock * (1.3 + n * .25) / (long + 16) + n * .37) % 1;
-      for (let k = 0; k < 4 + n; k++) out.push({name: `isle-gull${floor(clock * 2.6 + k * .7) % 2}`, x: x0 + long * t - (k % 2 ? 1 : .3) * k * .6, y: y0 + long * (.15 + n * .3) - long * t * .35 + (k % 2 ? 1 : -1) * k * .4, z: up + sin(clock * 1.5 + k * 2) * 5 - n * 24, order: 1e5, moves: true, fade: Math.min(1, t * 12, (1 - t) * 12)});
+      for (let k = 0; k < 4 + n; k++) out.push({name: `neo-gull${floor(clock * 2.6 + k * .7) % 2}`, x: x0 + long * t - (k % 2 ? 1 : .3) * k * .6, y: y0 + long * (.15 + n * .3) - long * t * .35 + (k % 2 ? 1 : -1) * k * .4, z: up + sin(clock * 1.5 + k * 2) * 5 - n * 24, order: 1e5, moves: true, fade: Math.min(1, t * 12, (1 - t) * 12)});
     }
     return out;
   };

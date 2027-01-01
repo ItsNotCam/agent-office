@@ -1,6 +1,6 @@
-// What moves on the sea of an archipelago: ferries from pier to pier, sailing boats, light on the waves, and a volcano's smoke.
+// What moves on the sea of an archipelago: ferries from pier to pier, sailing boats, light on the waves, and a volcano's smoke. Also its lighthouse.
 import {rng, sheetOf} from './ground.js';
-import {facing} from './voxel.js';
+import {carve, facing} from './voxel.js';
 
 const HULL = [226, 224, 216], DECK = [178, 130, 78], DARK = [38, 38, 50], GLASS = [44, 56, 82], WARM = [255, 206, 120, 1];
 // Both ends of a ferry are its bow, so it never has to turn round.
@@ -26,6 +26,17 @@ const sailing = (sail, hull) => facing([13, 5, 19], (u, v, z) => {
 const SAILS = [sailing([239, 231, 217], [150, 92, 76]), sailing([224, 115, 90], HULL), sailing([239, 231, 217], [59, 118, 134]), sailing([251, 208, 125], [109, 61, 45])];
 
 export const BOATS = [ferry, ...SAILS];
+
+// The lighthouse: red and white, with a lamp behind glass.
+export const BEACON = [[13, 13, 42], (u, v, z) => {
+  const d = Math.hypot(u, v);
+  if (z < 3) return d < 6 ? [131, 125, 119] : null;
+  if (z < 30) return d > 4.6 - z * .05 ? null : z < 9 && u > 3 && Math.abs(v) < 1.2 ? DARK : Math.floor((z - 3) / 5.4) % 2 ? [194, 74, 59] : HULL;
+  if (z === 30) return d < 4.6 ? DARK : null;
+  if (z < 36) return d < 2.6 ? [255, 236, 180, 1] : null;
+  return d < 3.6 - (z - 36) * .8 ? [149, 48, 48] : null;
+}];
+export const lighthouse = () => carve(0, ...BEACON);
 
 // A few white dots in two lines behind a boat, that way round.
 const wakes = [];

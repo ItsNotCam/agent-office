@@ -1,7 +1,7 @@
-"""Cuts what stands on and around the islands of the archipelago out of large sheets, which an image model made, and brings it down to our pixels, as wastecut.py does for the wasteland: python3 -B pixel/islecut.py
+"""Cuts what stands on and around the islands of Neo Archipelago out of large sheets, which an image model made, and brings it down to our pixels, as wastecut.py does for the wasteland: python3 -B pixel/neocut.py
 
-Those sheets are in pixel/sheets/archipelago/, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/isleart/, one small picture a piece, and that's
-all that pixel/build.py needs, see islemap.py.
+Those sheets are in pixel/sheets/neo/, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/neoart/, one small picture a piece, and that's
+all that pixel/build.py needs, see neomap.py.
 """
 import os
 import sys
@@ -14,7 +14,7 @@ import wastecut
 from overcut import named, row
 from wastecut import HERE
 
-ART = HERE + "/isleart"
+ART = HERE + "/neoart"
 # The sunny inks of the islands. None of them is as yellow as a lamp, so what's lit stays apart from a wall in the sun.
 INKS = {
     "sand": "#86663f #b08a56 #d3b178 #e9d19c #f7e8c2", "white": "#59627a #8891a6 #b3bac8 #d8dce0 #f6f3e8", "lime": "#35353c #55555a #7b7871 #a49c8b #cabfa5 #e6ddc4", "ash": "#19171d #2b2930 #423f47 #5d5960",
@@ -145,14 +145,14 @@ def one(name):
     if name.startswith("wall"):
         k = int(name[4:])
         x, w = WALLS[k]
-        im = Image.open(f"{HERE}/sheets/archipelago/walls.png").convert("RGB").crop((x, 6, x + w, 1018)).resize((336, 616), Image.LANCZOS)  # as wide as a tower's side and a storey 11 high, so it's squeezed first
+        im = Image.open(f"{HERE}/sheets/neo/walls.png").convert("RGB").crop((x, 6, x + w, 1018)).resize((336, 616), Image.LANCZOS)  # as wide as a tower's side and a storey 11 high, so it's squeezed first
         im = wastecut.cut(im, (0, 0, *im.size), 42, ramps("ink " + SKINS[k])).crop((1, 1, 43, 78))
         px = np.asarray(im).copy()
         px[(px[..., :3] == wastecut.RAMPS["ijungle"][0]).all(-1), :3] = wastecut.RAMPS["ink"][0]  # the black of a window
         im = Image.fromarray(px)
     else:
         sheet, box, wide, inks = PIECES[name]
-        im = wastecut.cut(Image.open(f"{HERE}/sheets/archipelago/{sheet}.png"), box, wide, inks)
+        im = wastecut.cut(Image.open(f"{HERE}/sheets/neo/{sheet}.png"), box, wide, inks)
         px = unlit(np.asarray(im).copy(), 70 if sheet.startswith("homes") else 9 + wide // 20)
         im = Image.fromarray(afloat(px) if sheet in ("rocks", "sea") or name in ("light", "sunken", "mangrove") else px)
         im = im.crop(im.getbbox())

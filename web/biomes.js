@@ -1,6 +1,7 @@
 // The kinds of land the office can stand on, and which one is picked in this browser. Each has a folder of its own in biomes/, see docs/BIOMES.md.
 // A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
 import archipelago from './biomes/archipelago/index.js';
+import neo from './biomes/neo/index.js';
 import gaps from './biomes/debug/index.js';
 import desert from './biomes/desert/index.js';
 import atlantis from './biomes/atlantis/index.js';
@@ -23,7 +24,7 @@ function whole(own) {
   if (!b.train.consts.ROCKS) b.train.consts = {...gaps.train.consts, ...b.train.consts};  // rock is drawn in these
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
-const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth, gaps].map(whole);  // as they come in the menu
+const ALL = [meadow, archipelago, neo, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth, gaps].map(whole);  // as they come in the menu
 const [first] = ALL;
 export const BIOMES = ALL.filter(b => !b.hidden).map(b => [b.key, b.name]);  // the menu
 // The biome with this key, or what it is for a city of this `kind`. The first one when there's no such biome.
