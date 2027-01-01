@@ -90,9 +90,9 @@ for (const count of [0, 1, 2, 5, 12, 40]) {
   const blocks = fams.map(([[c]]) => ({id: c.id, group: c.id, style: look[c.id], i: at[c.id][0], j: at[c.id][1], floors: ['on']}));
   const s = build(document.createElement('canvas'), n, dc, blocks, [], null, 'archipelago'), c = s.backdrop.getContext('2d'), [l, t, r, b] = s.bounds;
   const pixels = c.getImageData(0, 0, s.backdrop.width, s.backdrop.height).data, tiled = new Set([...s.floor, ...s.land(l, t, r, b)].filter(f => !f.z).map(f => `${Math.floor(f.x)} ${Math.floor(f.y)}`));
-  const wet = (x, y) => {  // how the picture of the sea is there: blue, or sand
+  const wet = (x, y) => {  // how the picture of the sea is there: blue or turquoise, or sand and grass
     const u = Math.floor((s.left + (x - y) * 16 - l) / (r - l) * s.backdrop.width), v = Math.floor((s.top + (x + y) * 8 - t) / (b - t) * s.backdrop.height), at = (v * s.backdrop.width + u) * 4;
-    return !tiled.has(`${Math.floor(x)} ${Math.floor(y)}`) && pixels[at + 2] > pixels[at];
+    return !tiled.has(`${Math.floor(x)} ${Math.floor(y)}`) && pixels[at + 2] > pixels[at] && pixels[at + 2] > pixels[at + 1] * .85;
   };
   for (const [i, j] of [dc, ...blocks.map(b => [b.i, b.j])]) for (const u of [-1, 6]) for (const v of [-1, 6]) if (wet(i * 7 + u, j * 7 + v)) say(`${count} chats: a building stands in the sea`);
   const boats = new Set();
@@ -101,7 +101,7 @@ for (const count of [0, 1, 2, 5, 12, 40]) {
     for (const f of s.moving) {
       const name = f.name ?? 'boat', x = f.x + (f.name ? .5 : 0), y = f.y + (f.name ? .5 : 0);
       if (![x, y, f.fade ?? 1].every(Number.isFinite)) say(`${count} chats: ${name} is nowhere`);
-      else if (/^(car|bus|moto|walker)/.test(name) && ![0, .06].some(d => tiled.has(`${Math.floor(x + d)} ${Math.floor(y + d)}`))) say(`${count} chats: ${name} is in the sea`);
+      else if (/^(car|bus|moto|walker)/.test(name) && wet(x, y)) say(`${count} chats: ${name} is in the sea`);
       else if (!f.name && tiled.has(`${Math.floor(x)} ${Math.floor(y)}`)) say(`${count} chats: a boat is on land`);
       if (!f.name) boats.add(f.img ?? f.key);
     }

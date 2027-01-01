@@ -38,7 +38,7 @@ for (const [what, shape] of Object.entries(SHAPES)) for (let n = 0; n < (MANY[wh
     const k = f.n.findIndex(v => Math.abs(v) > .3);
     if (f.n[k] < 0) f.n = f.n.map(v => -v);
     f.d = dot(f.n, f.four[0]);
-    const flat = f.n.map(Math.abs), off = flat.indexOf(Math.max(...flat));
+    const flat = f.n.map(Math.abs), off = flat.findIndex(v => v > Math.max(...flat) - 1e-6);
     f.flat = f.four.map(p => p.filter((_, k) => k !== off)), f.steep = flat[off];
     const id = f.n.map(v => Math.round(v * 20)).join();
     (by.get(id) ?? by.set(id, []).get(id)).push(f);

@@ -36,10 +36,10 @@ from tiles import ALL  # noqa: E402
 
 # The files with what each biome has of its own, by its key. They become a picture and a list of places in the biome's own folder, web/biomes/<key>/, so what one biome changes
 # touches no other's files, and the page only loads those of the biome on show.
-BIOMES = {"archipelago": ("islehouse", "islecity", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wastefolk", "wastecity", "wastemap", "vault"), "station": ("station",), "overgrowth": ("overgrowth",)}
+BIOMES = {"archipelago": ("islemap", "islestreet"), "desert": ("desert", "medina"), "moon": ("luna",), "atlantis": ("atlantis",), "solarpunk": ("solar",), "wasteland": ("wastefolk", "wastecity", "wastemap", "vault"), "station": ("station",), "overgrowth": ("overgrowth",)}
 # The large pictures that the train view never shows, as it has shapes for them, and all that is only inside a vault, by how their names begin. They go below all else in their biome's picture: what all share and what the
 # train view shows of a biome are one picture for the graphics card, and many take none higher than MOST.
-SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-|og-(gang|m-(ruin|tower|home|lean|church|toppled|wheel|deck|crane|zone|mall|campus|hospital|hotel|slabs|hole))")
+SOLID = re.compile("ws-(boom|wall|way|gang|m-(?!dead|stump|bones|fence))|wv-|og-(gang|m-(ruin|tower|home|lean|church|toppled|wheel|deck|crane|zone|mall|campus|hospital|hotel|slabs|hole))|isle-(gang|m-(home|harbour|lagoon|temple|fort|hilltown|volcano|karst|wreck|ship|freighter|stilts|fishfarm|liftnet|yacht|heads|light|sunken|serpent|market|chapel|boathouse|theatre|pool|rice|garden|shops|pavilion|bungalows|shrine|pottery))")
 # Sprites that wait in files of their own until something draws one of them: pictures so large that a map only needs some of them, and what's only seen inside a place. The group that matches is the name of
 # the file. The train view has none of them, so they have to be SOLID too.
 APART = {"wasteland": re.compile("(wv)-|ws-m-((?:bowl|park|town|yard)[0-9])$")}

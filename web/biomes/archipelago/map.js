@@ -1,11 +1,11 @@
-// The lighthouse, the volcano's smoke, and what sails between the islands.
-import {BOATS, lighthouse, sailors} from '../../boats.js';
-import {rng} from '../../ground.js';
-import {volcano} from '../../isles.js';
-import {GREEN} from '../../mountain.js';
+// What moves and shines on the map of the islands: boats, whales, dolphins and gulls, buggies on the sand, the lighthouse and the volcano.
+import {BOATS, sailors} from '../../boats.js';
+import {some} from '../../some.js';
 import {facing} from '../../voxel.js';
 import meadow from '../meadow/map.js';
-import {some} from '../../some.js';
+import {creatures} from './alive.js';
+import {tall} from './reach.js';
+import {KIT} from './train.js';
 
 // Beach buggies, open all round under a striped canvas, in place of cars.
 const DARK = [38, 38, 50], CANVAS = [240, 234, 222], WOOD = [150, 98, 62];
@@ -19,15 +19,14 @@ const buggy = body => facing([9, 5, 6], (u, v, z) => {
 });
 const autos = [[196, 84, 70], [86, 164, 190], [82, 150, 140], [232, 176, 76], [224, 122, 150]].map(buggy);
 
+function moving(s, land, unseen) {
+  const {W, H, tile, at, edge, peaks, ferries, sails, glints} = land, boats = sailors(s, land, unseen), routes = [...ferries, ...sails].flatMap(way => way.filter((_, n) => n % 10 === 0));
+  // Whales keep off the boats and off all that stands in the sea.
+  const calm = glints.filter(([x, y]) => edge(...at(x, y)) > .9 && !routes.some(([a, b]) => Math.hypot(a - x, b - y) < 2.5) && !peaks.some(p => Math.hypot(p.x - x, p.y - y) < p.wide / 22 + 2)).slice(0, 7);
+  const [a, b] = tile(0, H * .4), [c] = tile(W, H * .4), life = creatures(calm, [a, b, c - a], 120);
+  return () => unseen() ? boats() : [...boats(), ...life(s.clock)];
+}
 export default {
-  ...some(meadow, 'trains walkers'), autos, peak: GREEN, afloat: BOATS,
-  still({high, light, smoke}, figure) {
-    const out = [];
-    if (light) out.push(Object.assign(figure(lighthouse(), light.x, light.y, high(light.x, light.y), light.x + light.y), {stays: true}));  // snow can lie on it
-    if (smoke) { const img = volcano(rng(smoke.seed), smoke.wide, smoke.high, 1, true); out.push(figure({img, ax: img.width / 2, ay: img.height - 16}, smoke.x, smoke.y, 0, smoke.x + smoke.y)); }
-    return out;
-  },
-  tall: ({light}) => light ? [{x: light.x, y: light.y, r: .6, tall: 3}] : [],
-  lights: ({high, light, smoke}) => [...light ? [{x: light.x, y: light.y, z: high(light.x, light.y), r: 40}] : [], ...smoke ? [{x: smoke.x, y: smoke.y, z: smoke.high * 2 + 6, r: 26}] : []],
-  moving: (s, land, unseen) => land.ferries ? sailors(s, land, unseen) : () => [],
+  ...some(meadow, 'walkers peak'), autos, afloat: BOATS, moving, tall, trains: () => KIT,
+  lights: ({light, smoke}) => [...light ? [{x: light.x - .9, y: light.y + .1, z: 108, r: 40}] : [], ...smoke ? [{x: smoke.x, y: smoke.y, z: smoke.high * 1.28, r: 30}] : []],
 };

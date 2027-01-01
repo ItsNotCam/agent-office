@@ -240,8 +240,9 @@ localStorage.clear(), sessionStorage.clear();
 localStorage.setItem('view', 'office'), localStorage.setItem('by-repo', 'true'), localStorage.setItem('biome', FIRST);
 const f = Object.assign(document.createElement('iframe'), {width: 1300, height: 820, src: '/'});
 document.body.append(f);
+const roomy = setInterval(() => f.contentWindow?.performance.setResourceTimingBufferSize(2000), 1);  // it keeps 250 otherwise, and the page has more files than that
 await new Promise(r => f.addEventListener('load', r));
-f.contentWindow.performance.setResourceTimingBufferSize(2000);  // it keeps 250 otherwise, about as many as the page has files
+clearInterval(roomy);
 f.contentDocument.addEventListener('securitypolicyviolation', e => say(`it wanted ${e.blockedURI}`));
 const $ = id => f.contentDocument.getElementById(id), until = async (what, test) => { for (let n = 0; n < 400; n++) { if (test()) return; await wait(25); } say(`it never got to ${what}`); };
 await until('the map', () => $('tags').querySelector('.plate') && !$('sky').hidden);

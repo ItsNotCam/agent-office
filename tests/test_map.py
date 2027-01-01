@@ -167,7 +167,7 @@ try {
       const slack = (Math.max(...far) - Math.min(...far)) / 400 + 1e-4;
       if (far.some((d, k) => k && d < far[k - 1] - slack)) { say(`${name}: the nearest faces don't come first`); break; }
     }
-    for (const {levels: [near, far]} of made.detailed.parts) if (!(far.many > 0 && far.many < near.many / 3) || far.from !== near.from + near.many) say(`${name}: a mountain or a street's lamps aren't simpler from afar`);
+    for (const {levels: [near, far]} of made.detailed.parts) if (far || !biome(BIOME).train.stand) if (!(far?.many > 0 && far.many < near.many / 3) || far.from !== near.from + near.many) say(`${name}: a mountain or a street's lamps aren't simpler from afar`);
     if (!v.every(Number.isFinite) || i.some(k => !(k * 6 < v.length))) say(`${name}: the ground has a hole`);
     // Every block of the ground covers the same land from afar, with fewer corners. Its sides stand upright, so they cover none.
     const flat = ({from, many}) => { let sum = 0; for (let k = from; k < from + many; k += 3) { const [a, b, c] = [0, 1, 2].map(n => i[k + n] * 6); sum += Math.abs((v[b] - v[a]) * (v[c + 1] - v[a + 1]) - (v[b + 1] - v[a + 1]) * (v[c] - v[a])) / 2; } return sum; };
@@ -232,7 +232,7 @@ try {
     await new Promise(done => setTimeout(done, 1500));
     hide(false);
     await until(more);
-    const towers = s => s.site.all[0].used.filter(q => q.tall).length;  // a plan may have but so many plots, and then a tower takes the place of something low
+    const towers = ({site: {all: [c]}}) => c.kind ? c.k : c.used.filter(q => q.tall).length;  // a plan may have but so many plots, and then a tower takes the place of something low
     if (towers(build(canvas, more, () => {})) <= towers(s)) say(`${name}: a new chat has no house after a ride`);
   }
 } catch (e) { say(e.stack); }
@@ -257,7 +257,6 @@ lists.map(make).forEach((quick, n) => { for (const [k, v] of Object.entries(slow
 """
 # Land and water of the archipelago, and what stands and sails there.
 ISLES = """
-import {BEACON} from '/boats.js';
 import * as cab from '/cabland.js';
 import {lay, wake} from '/chart.js';
 import {load} from '/fast.js';
@@ -276,15 +275,15 @@ try {
     for (const p of piers) if (deep(...p.from) > .1 || deep(...p.to) < .3) say(`${name}: the pier of ${p.key} doesn't go from land to water`);
     if (new Set(piers.map(p => p.key)).size !== piers.length) say(`${name}: a city with two piers`);
     for (const line of [...ferries, ...sails]) if (line.some(([x, y]) => !(deep(x, y) > .15))) say(`${name}: a boat runs ashore`);
-    if (light && deep(light.x, light.y) > -.3) say(`${name}: the lighthouse stands in the water`);
+    if (light && !peaks.some(p => p.name === 'light' && p.x === light.x && p.y === light.y)) say(`${name}: the lighthouse has no rock to stand on`);
     docks += piers.length, lights += !!light, fires += !!smoke;
 
     // All of it is there from a train too.
     const map = {biome: BIOME, all, rail, land: wake(land, new Set(list.map(c => c.key))), works: {still: []}}, {mesh, detailed} = cab.build(map, new Map(list.map(c => [c.key, c.key])));
     const S = cab.FLOATS, at = ({v, n}, kind, ok) => { let sum = 0; for (let k = 0; k < n; k++) if (v[k * S + 11] === kind && ok(v.subarray(k * S, k * S + S))) sum++; return sum; }, near = (v, x, y, r) => Math.hypot(v[0] - x, v[1] - y) < r;
     for (const p of piers) if (!at(mesh, cab.KIND.BUILT, v => near(v, ...p.to, 1.3))) say(`${name}: the pier of ${p.key} is missing from the train`);
-    if (light && !at(mesh, cab.KIND.PLAIN, v => near(v, light.x, light.y, .5) && v[2] > BEACON[0][2] / 16 - .5)) say(`${name}: the lighthouse is missing from the train`);
-    for (const p of peaks) if (!at(detailed.mesh, cab.KIND.ROCK, v => near(v, p.x, p.y, p.wide / 22) && v[12] === (p.kind === 'volcano' ? 1 : 2))) say(`${name}: a ${p.kind} is missing from the train`);
+    if (light && !at(detailed.mesh, cab.KIND.FACE, v => near(v, light.x - .7, light.y - .6, .6) && v[2] > 7)) say(`${name}: the lighthouse is missing from the train`);
+    for (const p of peaks) if (!at(detailed.mesh, cab.KIND.FACE, v => near(v, p.x, p.y, 3) && v[2] > .5)) say(`${name}: ${p.name} is missing from the train`);
   }
   if (docks < 12 || lights < 4 || fires < 4) say(`only ${docks} piers, ${lights} lighthouses and ${fires} volcanoes on 6 maps`);
 } catch (e) { say(e.stack); }
