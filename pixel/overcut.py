@@ -1,6 +1,7 @@
-"""Cuts what stands in the overgrown city out of large drawn sheets and brings it down to our pixels, as wastecut.py does for the wasteland: python3 -B pixel/overcut.py SHEETS
+"""Cuts what stands in the overgrown city out of large sheets, which an image model made, and brings it down to our pixels, as wastecut.py does for the wasteland: python3 -B pixel/overcut.py
 
-SHEETS is a folder with the large sheets, which aren't kept here. What comes out is in pixel/overart/, one small picture a piece, and that's all that pixel/build.py needs, see overgrowth.py.
+Those sheets are in pixel/sheets/overgrowth/, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/overart/, one small picture a piece, and that's
+all that pixel/build.py needs, see overgrowth.py.
 """
 import os
 import re
@@ -69,12 +70,12 @@ WALLS = (0, 260, 516, 768, 1028, 1286)
 def one(name):
     if name.startswith("wall"):  # as wide as a tower's side and a storey 11 high, so it's squeezed first
         k = int(name[4:])
-        im = Image.open(f"{sys.argv[1]}/walls.png").convert("RGB").crop((WALLS[k] + 5, 31, WALLS[k] + 5 + 238, 979)).resize((336, 616), Image.LANCZOS)
+        im = Image.open(f"{HERE}/sheets/overgrowth/walls.png").convert("RGB").crop((WALLS[k] + 5, 31, WALLS[k] + 5 + 238, 979)).resize((336, 616), Image.LANCZOS)
         im = wastecut.cut(im, (0, 0, *im.size), 42, "ink stone brick leaf earth rust slate wood")
         im = im.crop((1, 1, 43, 78))
     else:
         sheet, box, wide, ramps = PIECES[name]
-        im = wastecut.cut(Image.open(f"{sys.argv[1]}/{sheet}.png"), box, wide, ramps)
+        im = wastecut.cut(Image.open(f"{HERE}/sheets/overgrowth/{sheet}.png"), box, wide, ramps)
         turned = re.fullmatch(r"(aslant|spire|house|great)(\d+)", name)
         if turned:  # ruin9 to 17 and in a mirror ruin18 to 26, and so on
             what, many = {"aslant": ("ruin", 9), "spire": ("tower", 6), "house": ("home", 12), "great": (("zone", "mall", "campus", "hospital", "hotel")[int(turned[2]) // 3], 3)}[turned[1]]
@@ -87,7 +88,7 @@ def one(name):
 
 
 if __name__ == "__main__":
-    only = sys.argv[2:]
+    only = sys.argv[1:]
     os.makedirs(ART, exist_ok=True)
     with Pool(4) as pool:
         print(*pool.map(one, [n for n in [*PIECES, *(f"wall{k}" for k in range(6))] if not only or any(n.startswith(o) for o in only)], chunksize=1), sep="  ")

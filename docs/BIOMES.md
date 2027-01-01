@@ -46,11 +46,11 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 ### Cut art
 
-Most sprites are drawn by code. What stands on the wasteland's map, and the furniture of its vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
+Most sprites are drawn by code. What stands on the maps of the wasteland and the overgrown city, and the furniture of the vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
 
-- The small pieces are in the repo, `pixel/wasteart/` and `pixel/vault/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py` and `pixel/vaultcut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
+- The small pieces are in the repo, `pixel/wasteart/`, `pixel/vault/` and `pixel/overart/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py`, `pixel/vaultcut.py` and `pixel/overcut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
   measured by hand for exactly those sheets.
-- The large sheets are in the repo too, `pixel/sheets/wasteland/` and `pixel/sheets/vault/`, 35 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
+- The large sheets are in the repo too, `pixel/sheets/wasteland/`, `pixel/sheets/vault/` and `pixel/sheets/overgrowth/`, 87 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
   can be cut at another size. So never change one: a new picture gets a new name.
 - For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, the sheets in `pixel/sheets/<key>/`, and a line at the top that says a model made the sheets.
 
