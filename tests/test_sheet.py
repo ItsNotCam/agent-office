@@ -171,6 +171,15 @@ def size(path):
     return (bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1
 
 
+class ShaderTest(unittest.TestCase):
+    def test_whole_numbers_are_large_everywhere(self):
+        """Without this some graphics cards count in 16 bits, though not the one here, and the wasteland's colours, which are numbers of 24, came out red."""
+        for name in ("cabshaders.js", "cabin.js"):
+            text = read(f"{WEB}/{name}")
+            self.assertGreater(text.count("precision highp float;"), 0)
+            self.assertEqual(len(re.findall(r"precision highp float;\nprecision highp int;", text)), text.count("precision highp float;"), name)
+
+
 class FilesTest(unittest.TestCase):
     """What pixel/build.py writes. Nothing in the files of one biome, or in those that all share, depends on what another one has, so two can be drawn at the same time, and a new one changes none of them."""
 

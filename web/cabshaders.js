@@ -6,6 +6,7 @@ import {STAGE} from './ground.js';
 const vec = c => `vec3(${c.map(v => (v / 255).toFixed(4))})`;
 const HEAD = `#version 300 es
 precision highp float;
+precision highp int;  // or some graphics cards count in 16 bits, and a number with a colour in it needs 24
 uniform vec3 u_eye, u_ahead, u_tint, u_sky, u_high;
 uniform vec4 u_on;    // how many of the lamps are on, the train's own light, how much snow lies, and the time
 uniform float u_fog, u_thick;  // how thick the haze is, and how thick the fog alone is, from 0 to 1
@@ -380,6 +381,7 @@ void main() { if (v_ink.a < dots(gl_FragCoord.xy / 2.)) discard; o = vec4(behind
 // Makes that picture. Green is what red is one layer up, see noise3().
 export const NOISE = [FLAT[0], `#version 300 es
 precision highp float;
+precision highp int;  // or some graphics cards count in 16 bits, and a number with a colour in it needs 24
 out vec4 o;
 ${HASH}
 void main() { vec2 p = floor(gl_FragCoord.xy); o = vec4(hash(p), hash(mod(p + vec2(37, 17), ${LATTICE}.)), 0, 1); }`];
@@ -413,6 +415,7 @@ void main() {}`];
 // How far away each spot is, from white by your eyes to black, where only the sky is. Twice as far is always as much darker.
 export const AWAY = [FLAT[0], `#version 300 es
 precision highp float;
+precision highp int;  // or some graphics cards count in 16 bits, and a number with a colour in it needs 24
 uniform highp sampler2D u_deep;
 uniform vec2 u_reach;  // how near and how far there is anything
 out vec4 o;

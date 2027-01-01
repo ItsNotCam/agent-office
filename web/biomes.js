@@ -8,6 +8,7 @@ import moon from './biomes/moon/index.js';
 import solarpunk from './biomes/solarpunk/index.js';
 import station from './biomes/station/index.js';
 import wasteland from './biomes/wasteland/index.js';
+import overgrowth from './biomes/overgrowth/index.js';
 import {dots} from './icons.js';
 
 // What a biome leaves out is as on the meadow, field by field. All but its `looks`, which are only of sprites of its own.
@@ -19,7 +20,7 @@ function whole(own) {
   const b = over(meadow, {looks: {}, kinds: null, sprites: null, ...own}, PARTS);
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
-const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station].map(whole);  // as they come in the menu
+const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth].map(whole);  // as they come in the menu
 const [first] = ALL;
 export const BIOMES = ALL.map(b => [b.key, b.name]);
 // The biome with this key, or what it is for a city of this `kind`. The first one when there's no such biome.
