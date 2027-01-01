@@ -2,6 +2,7 @@
 import * as meadow from '../meadow/land.js';
 import {round} from './dome.js';
 import * as dust from './dust.js';
+import {some} from '../../some.js';
 
 // A city is a round deck: one building in the middle, the others in rings around it, paths that cross in the middle and a ring path. Only the way it's turned
 // and small steps aside differ, so every building clears its neighbours, and the tall ones are where the bubble is highest.
@@ -27,9 +28,9 @@ function plan(key, r, LOTS) {
 }
 
 export const towns = {across: 130, down: 92, gap: 12, level: [16, 10], plan, keep: round};
-export const land = {...meadow.land, shape: dust.lie, shore: false, lift: 5, sunk: 0, cut: false, river: false, fields: false, bores: () => [], bare: null, tree: dust.plant};
+export const land = {shape: dust.lie, shore: false, lift: 5, sunk: 0, cut: false, river: false, fields: false, bores: () => [], bare: null, tree: dust.plant};
 export const paint = {
-  ...meadow.paint, inks: dust.INKS, pick: dust.pick, coarse: dust.coarse, quick: null,
+  ...some(meadow.paint, 'bridge crops grass rails water'), inks: dust.INKS, pick: dust.pick, coarse: dust.coarse, quick: null,
   // The floor under a dome is dark and quiet, so the offices are all that's bright: its paths and their edges, the bare floor, and fields. Asleep and awake.
   paving: [[0x5a5c6d, 0x5e6071, 0x686a7b, 0x3f4051, 0x3a463f], [0x74778e, 0x787b92, 0x868aa1, 0x484a5e, 0x3b5446]], dirt: 0x615f72,
   scatter: dust.strewn, grows: dust.GROWS, over: dust.over, streets: dust.decks, lamps: false, railway: dust.rails,

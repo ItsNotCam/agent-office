@@ -3,7 +3,7 @@
 import {rng} from '../../ground.js';
 import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
-import {by, here, kit, turned} from './kit.js';
+import {by, here, kit, turned} from '../../kit.js';
 import {GATE, kinds} from './places.js';
 import {DECK, HALF} from './reach.js';
 import {MADE} from './skins.js';
@@ -165,9 +165,10 @@ function wreck(k, s, seed) {
 
 // Each gets the kit, the place, its number, its look, and a seed: `at(way)` gives a place turned by `way`. They're as large as the pieces are drawn, in dots.
 export const SHAPES = {
+  mound() {},  // comes with its door, as a hill
   // A hill of boulders, and one door: a cog of blue steel in a round collar with a yellow edge, as on the map. Whoever's at work has it rolled aside, and light falls out.
   hill(k, at, n, look, seed) {
-    const W = wide(`hill${n}-off`), s = at(-PI / 4), d = at(), R = W * (n ? .085 : .1), [x, y] = [-W * .055, W * (n ? .14 : .17)], M = R + 1, N = 12, open = look === 'on' || look === 'red', spot = (a, r, v, u = 0) => d([x + u + cos(a) * r, y + v, M + sin(a) * r]), heart = spot(0, 0, -6), lamp = {on: LIGHT, red: ALARM, calm: GLOW}[look];
+    const W = wide(`mound${n}`), s = at(-PI / 4), d = at(), R = W * (n ? .085 : .1), [x, y] = [-W * .055, W * (n ? .14 : .17)], M = R + 1, N = 12, open = look === 'on' || look === 'red', spot = (a, r, v, u = 0) => d([x + u + cos(a) * r, y + v, M + sin(a) * r]), heart = spot(0, 0, -6), lamp = {on: LIGHT, red: ALARM, calm: GLOW}[look];
     // None of them before the door, whichever way it's looked at. In `s` a place lies turned by an eighth.
     const clear = (u, v, r) => { const p = (u + v) * Math.SQRT1_2, q = (v - u) * Math.SQRT1_2; return abs(p - x) > R * 1.9 + r || q + r < y - R * .4; };
     boulders(k, s, 16 + n * 5, W * .34, W * .2, W * .27, `${seed} hill`, clear);

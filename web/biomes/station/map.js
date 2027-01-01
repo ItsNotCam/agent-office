@@ -1,6 +1,7 @@
 // What stands and moves on the map of the station: docks and capsules, the lit windows of the wheels, and satellites and shuttles between them.
-import {rng} from '../../ground.js';
 import meadow from '../meadow/map.js';
+import {some} from '../../some.js';
+import {rng} from '../../ground.js';
 import {CARTS, SATELLITE, SHUTTLE, TRAINS, dock} from './cars.js';
 import {lamps, reach} from './wheel.js';
 
@@ -26,7 +27,7 @@ function rooms({W, H, tile, edge, wheels, line}, many) {
 }
 
 export default {
-  ...meadow, autos: CARTS, afloat: [], carved: [SATELLITE, SHUTTLE], trains: type => KIT[type] ?? KIT.default, walkers: 'stn-crew', glow: false,
+  ...some(meadow, 'peak'), autos: CARTS, carved: [SATELLITE, SHUTTLE], trains: type => KIT[type] ?? KIT.default, walkers: 'stn-crew',
   still: ({wheels, awake}, figure) => wheels.filter(w => w.key === null || awake.has(w.key)).map(w => ({...figure(shining(lamps(w)), w.x, w.y, 0, -1e5), town: w.key === null ? undefined : `town:${w.key}`})),
   lights: ({wheels}) => wheels.filter(w => w.key === null).map(w => ({x: w.x, y: w.y, z: 0, r: 60})),
   moving(s, land, unseen) {

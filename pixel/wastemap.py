@@ -21,11 +21,13 @@ class Drawn:
     """A picture whose foot is the middle of what it stands on: half as high as it's wide, seen from here."""
     foot = (1, 1)
 
-    def __init__(self, name, px, at=None):
-        self.name, self.px, self.at = name, px, at
+    def __init__(self, name, px, at=None, spot=None):
+        self.name, self.px, self.at, self.spot = name, px, at, spot  # `at` in parts of the picture, or `spot` in dots
 
     def draw(self):
         h, w = self.px.shape[:2]
+        if self.spot:
+            return Image.fromarray(self.px), self.spot
         x, y = self.at or (.5, 1 - min(.45, w / h / 4))
         return Image.fromarray(self.px), (round(w * x), round(h * y))
 
@@ -95,8 +97,15 @@ for path in sorted(glob.glob(HERE + "/wasteart/*.png")):
     if kind == "bowl":
         px = drained(px, "sunk" + name[-1])
     if kind == "hill":
-        for look in MOUTHS:
-            keep(Drawn(f"ws-m-{name}-{look}", door(px, name, look), MIDDLE[kind]))
+        # The boulders once, with the door shut, and over that what differs from state to state: its door.
+        looks = {look: door(px, name, look) for look in MOUTHS}
+        shut, (x, y) = looks["off"], MIDDLE[kind]
+        on = np.any([(new != shut).any(-1) for new in looks.values()], 0)
+        ys, xs = np.nonzero(on)
+        part, foot = np.s_[ys.min():ys.max() + 1, xs.min():xs.max() + 1], (round(shut.shape[1] * x) - int(xs.min()), round(shut.shape[0] * y) - int(ys.min()))
+        keep(Drawn(f"ws-m-mound{name[4:]}", shut, MIDDLE[kind]))
+        for look, new in looks.items():
+            keep(Drawn(f"ws-m-{name}-{look}", np.where(on[..., None], new, 0)[part].astype(np.uint8), spot=foot))
     elif kind == "shack":
         for look, inks in WINDOWS.items():
             new = px.copy()

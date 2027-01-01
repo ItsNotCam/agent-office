@@ -4,7 +4,7 @@ import {looks} from './biomes.js';
 import {calm} from './common.js';
 import {BAYER, STAGE, patches, tiled} from './ground.js';
 import {BUSY, CLEAR, DEEP, DRIFT, LAND, PAVED, QUIET, SHADE, TOP} from './paint.js';
-import {here, loaded, renewed, sheet} from './sheet.js';
+import {grown, here, loaded, renewed, rowOf, sheet} from './sheet.js';
 import {now, snows, sort} from './weather.js';
 
 const cap = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), grain = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
@@ -197,7 +197,7 @@ const marks = new Map(), pad = document.createElement('canvas');
 function mark(key) {
   if (marks.has(key)) return marks.get(key);
   const own = typeof key !== 'string', [x, y, w, h] = own ? [0, 0, key.width, key.height] : WHERE[key], [, colours, part = 1] = own ? [0, null, .4] : FACES.find(([is]) => is.test(key)) ?? [0, '', 1];
-  const up = colours?.split(' ').filter(Boolean).map(s => parseInt(s, 16)), rule = part < 1 ? STICKS[TOP] : ROOF, data = new Uint8Array(w * h), p = patches();
+  const row = own ? 0 : rowOf(key), up = colours?.split(' ').filter(Boolean).map(s => parseInt(s, 16)), rule = part < 1 ? STICKS[TOP] : ROOF, data = new Uint8Array(w * h), p = patches();
   Object.assign(pad, {width: w, height: h});
   const c = pad.getContext('2d', {willReadFrequently: true});
   c.drawImage(own ? key : sheet, x, y, w, h, 0, 0, w, h);
@@ -209,8 +209,8 @@ function mark(key) {
       const k = j * w + i, [r, g, e] = d.subarray(k * 4, k * 4 + 3), ink = r << 16 | g << 8 | e, b = grain(i, j), grass = !up && g > r * 1.3 && g > e * 1.3;
       if (!solid(i, j)) continue;
       if (ink === LINE || !grass && j - top >= (low - top) * part || up && !up.includes(ink)) { data[k] = NEVER; continue; }
-      const shade = g > 150 ? 0 : part < 1 ? +(b > .6) : p[tiled(i * 4 + x, j * 8 + y)] + b * .7 > .85 ? 1 : 2;
-      data[k] = pack(turns(grass ? STICKS[LAND] : rule, p[tiled(i * 2 + x, j * 4 + y)], b), shade);
+      const shade = g > 150 ? 0 : part < 1 ? +(b > .6) : p[tiled(i * 4 + x, j * 8 + row)] + b * .7 > .85 ? 1 : 2;
+      data[k] = pack(turns(grass ? STICKS[LAND] : rule, p[tiled(i * 2 + x, j * 4 + row)], b), shade);
     }
   }
   marks.set(key, data);
@@ -222,6 +222,7 @@ const caps = {canvas: document.createElement('canvas'), where: new Map(), step: 
 let names = null;  // the sprites it lies on, of those that are on the sheet
 const snowy = () => names ??= Object.keys(WHERE).filter(n => here(n) && FACES.some(([is, colours]) => colours && is.test(n)));
 renewed(() => { names = null, caps.where.clear(); for (const key of marks.keys()) if (typeof key === 'string' && !here(key)) marks.delete(key); });
+grown(() => { names = null, caps.where.clear(); });  // more of them may have come, and all others lie as they did
 const INK = INKS.map(h => (232 << 24 | (h & 255) << 16 | (h >> 8 & 255) << 8 | h >> 16) >>> 0);
 let pause = 0;  // seconds until the caps may change again
 // Finds each picture a place on the canvas, tallest first.

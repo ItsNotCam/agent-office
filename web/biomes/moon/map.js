@@ -5,12 +5,13 @@ import {amount} from './air.js';
 import {BEACON, CARTS, FIRE, LEAVES, ROCKET, SUIT, TRAINS, rover, station, truck} from './cars.js';
 import {HIGH, WIDE, bubble, round, shimmer} from './dome.js';
 import {drive, height, launch, stroll} from './town.js';
+import {some} from '../../some.js';
 
 const {atan2, cos, floor, hypot, max, min, sin, PI} = Math;
 const KIT = Object.fromEntries(['default', 'futuristic'].map(type => [type, {train: TRAINS[type], station: (turn, side) => station.back(turn, side), mouth: () => null, up: 0, hung: false}]));
 
 export default {
-  ...meadow, autos: CARTS, afloat: [], carved: [rover, truck, LEAVES[1], LEAVES[-1], BEACON, SUIT, ROCKET, FIRE], trains: type => KIT[type] ?? KIT.default,
+  ...some(meadow, 'peak walkers'), autos: CARTS, afloat: [], carved: [rover, truck, LEAVES[1], LEAVES[-1], BEACON, SUIT, ROCKET, FIRE], trains: type => KIT[type] ?? KIT.default,
   still(land, figure, cities, spot, dc) {
     const out = [];
     for (const c of [...cities, dc]) {

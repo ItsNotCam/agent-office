@@ -79,6 +79,120 @@ heard.length = 0, await Promise.all([change(keys[1]), change(keys[2])]);
 if (heard.join() !== keys[2]) say(`two at once: ${heard}`);
 """
 
+# What waits in files of its own comes once something draws it, stays right below the rest and leaves that where it was. It looks the same whatever came before it, the floor of a scene is painted again with
+# it, and it's gone with its biome. Nothing of a scene is drawn before all of it is there, so nobody sees a gap. A part that doesn't load is asked for again, and only then all else is drawn without it.
+PARTS = r"""
+localStorage.clear();
+const {change, grown, here, lacks, need, ready, rowOf, sheet} = await import('/sheet.js'), now = await import('/sheet.js'), {Scene} = await import('/scene.js');
+await ready;
+const canvas = document.createElement('canvas'), dots = (from, x, y, w, h) => { const c = Object.assign(document.createElement('canvas'), {width: w, height: h}).getContext('2d'); return c.drawImage(from, -x, -y), new Uint32Array(c.getImageData(0, 0, w, h).data.buffer); };
+const same = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]), drawn = () => { const c = canvas.getContext('2d'); return new Uint32Array(c.getImageData(0, 0, canvas.width, canvas.height).data.buffer); };
+let heard = 0;
+grown(() => heard++);
+for (const key of keys.filter(key => biome(key).sprites?.partOf.size)) {
+  const {sprites} = biome(key), parts = [...new Set(sprites.partOf.values())], of = part => part.rows.map(([name]) => name), first = {}, asleep = biome(key).paint.grows.filter(name => sprites.partOf.has(name));
+  if (asleep.length) say(`${key}: the map's picture has ${asleep} in it, which its worker never loads`);
+  for (const order of [parts, [...parts].reverse()]) {
+    await change(key);
+    const rows = sheet.height, main = dots(sheet, 0, 0, SIZE[0], rows);
+    for (const name of sprites.partOf.keys()) if (here(name)) say(`${key}: ${name} is there before anything drew it`);
+    for (const part of order) {
+      const [name] = of(part), [, , w, h] = WHERE[name], s = new Scene(canvas, 1, 1), had = now.grew, high = sheet.height;
+      s.things = [{name, x: 0, y: 0, z: 0, order: 0, group: 'a'}], s.floor = [{name, x: 0, y: 0}];
+      Object.assign(s, {left: WHERE[name][4], top: WHERE[name][5], w, h, part: [0, 0, w, h], reach: [0, 0, w, h]}), Object.assign(canvas, {width: w, height: h});
+      s.draw();
+      if (drawn().some(Boolean)) say(`${key}: something is drawn of ${name}, which isn't there`);
+      for (let n = 0; n < 200 && !here(name); n++) await wait();
+      if (now.grew !== had + 1 || heard !== now.grew) say(`${key}: ${name} came ${now.grew - had} times`);
+      s.draw();
+      const img = Object.assign(new Image(), {src: part.src});
+      await img.decode();
+      if (sheet.height !== high + img.height) say(`${key}: the sheet is ${sheet.height} high with ${name}`);
+      for (const [name, y] of part.rows) if (!here(name) || lacks(name) || WHERE[name][1] !== high + y) say(`${key}: ${name} isn't where it should be`);
+      if (!same(dots(sheet, 0, high, img.width, img.height), dots(img, 0, 0, img.width, img.height))) say(`${key}: the part with ${name} is wrong on the sheet`);
+      s.things = [];
+      const all = drawn();
+      s.draw();
+      if (!drawn().some(Boolean)) say(`${key}: ${name} never came onto the floor`);
+      if (!same(first[name] ??= all, all)) say(`${key}: ${name} looks different when it comes later`);
+    }
+    if (!same(main, dots(sheet, 0, 0, SIZE[0], rows))) say(`${key}: what was there has changed`);
+    await change(keys[0]);
+    if (sheet.height !== SIZE[1]) say(`${key}: its parts are still there after it`);
+    for (const name of sprites.partOf.keys()) if (here(name) || !lacks(name)) say(`${key}: ${name} is still there after it`);
+  }
+  // A scene is held back as a whole until all of it is there, and what's on the canvas from another one doesn't stay meanwhile.
+  const plain = Object.keys(WHERE).find(n => WHERE[n][1] < SIZE[1] && WHERE[n][3] > 20), stage = (...names) => {
+    const s = new Scene(canvas, 1, 1);
+    s.things = names.map((name, n) => ({name, x: 0, y: 0, z: 0, order: n})), s.floor = names.map(name => ({name, x: 0, y: 0})), s.under = names.join();
+    return Object.assign(canvas, {width: 1400, height: 1000}), Object.assign(s, {left: 700, top: 700, w: 1400, h: 1000, part: [0, 0, 1400, 1000], reach: [0, 0, 1400, 1000]});
+  };
+  {
+    await change(key);
+    const [name] = of(parts[0]), before = stage(plain), s = stage(plain, name);
+    before.draw();
+    if (!drawn().some(Boolean)) say(`${key}: what's there isn't drawn`);
+    s.draw();
+    if (drawn().some(Boolean)) say(`${key}: a scene shows before all of it is there`);
+    const all = need([plain, name, of(parts[1])[0]]);
+    if (!all) say(`${key}: nobody waits for ${name}`);
+    await all;
+    if (!here(name) || !here(of(parts[1])[0]) || need([plain, name])) say(`${key}: it isn't there after waiting for it`);
+    s.draw();
+    if (!drawn().some(Boolean)) say(`${key}: a scene that waited is never drawn`);
+    await change(key);
+    if (!here(name)) say(`${key}: its parts are gone when it's picked once more`);
+    await change(keys[0]);
+  }
+  // One that doesn't load at first.
+  const [part] = parts, [name] = of(part), {src} = part, other = of(parts[1])[0];
+  await change(key), part.src = '/img/none.webp';
+  const s = stage(name, other);
+  s.draw(), await need([name, other]), s.draw();
+  const without = drawn();
+  if (!without.some(Boolean)) say(`${key}: nothing is drawn as one part is missing`);
+  if (here(name) || !here(other)) say(`${key}: one that's missing keeps another away`);
+  part.src = src, await new Promise(go => setTimeout(go, 5200)), lacks(name);
+  for (let n = 0; n < 200 && !here(name); n++) await wait();
+  if (!here(name)) say(`${key}: ${name} is never asked for again`);
+  s.things = [], s.draw();
+  const late = drawn(), fresh = stage(name, other);
+  fresh.things = [], fresh.draw();
+  if (!same(late, drawn())) say(`${key}: the floor stays without ${name}`);
+  // Asked for just before another biome comes, it stays away.
+  await change(keys[0]), await change(key), lacks(name), await change(keys[0]);
+  for (let n = 0; n < 5; n++) await wait();
+  if (sheet.height !== SIZE[1]) say(`${key}: a part of it comes to another biome`);
+}
+"""
+
+# Snow on a sprite of a part lies the same whenever that part came, though it's elsewhere on the sheet, and it comes to those that arrive while it lies. No biome has such a sprite yet, so this makes one.
+SNOWED = r"""
+localStorage.clear();
+const {looks} = biomes, {change, need, ready, sheet} = await import('/sheet.js'), {Scene} = await import('/scene.js');
+await ready;
+const canvas = document.createElement('canvas'), key = keys.find(key => biome(key).sprites?.partOf.size), {sprites, air} = biome(key), parts = [...new Set(sprites.partOf.values())], [name, other] = parts.map(p => p.rows[0][0]);
+// It lies on the most common colour of it.
+await change(key), await need([name]);
+const [x, y, w, h] = WHERE[name], bytes = sheet.getContext('2d').getImageData(x, y, w, h).data, many = {};
+for (let k = 0; k < bytes.length; k += 4) if (bytes[k + 3]) { const ink = [0, 1, 2].map(n => bytes[k + n].toString(16).padStart(2, '0')).join(''); many[ink] = (many[ink] ?? 0) + 1; }
+looks.others[name] = {snow: Object.entries(many).sort((a, b) => b[1] - a[1])[0][0]}, air.sorts = {...air.sorts, snow: {}}, air.kinds = {...air.kinds, snow: 'Snow'};
+const snow = await import('/snow.js'), weather = await import('/weather.js'), flakes = {moving: []}, seen = [];
+for (const first of [[name], [other, name]]) {
+  await change(keys[0]), await change(key), weather.pick('snow');
+  snow.step(flakes, 100);
+  for (let n = 0; n < 60; n++) snow.step(flakes, .2);  // it lies before the part is there
+  for (const one of first) await need([one]);
+  const s = Object.assign(new Scene(canvas, 1, 1), {things: [{name, x: 0, y: 0, z: 0, order: 0}], left: WHERE[name][4], top: WHERE[name][5], w, h, part: [0, 0, w, h]});
+  Object.assign(canvas, {width: w, height: h}), s.draw();
+  const bare = canvas.toDataURL();
+  snow.step(flakes, .01), s.caps = flakes.caps, s.draw();
+  if (canvas.toDataURL() === bare) say(`no snow on ${name} after ${first}`);
+  seen.push(canvas.toDataURL());
+}
+if (seen[0] !== seen[1]) say(`the snow on ${name} depends on what came before it`);
+"""
+
 # When a biome's picture doesn't load, the page says so, and all stays as it was. Then it can be picked again.
 LOST = r"""
 localStorage.clear(), localStorage.setItem('biome', keys[1]);
@@ -147,6 +261,12 @@ class SheetTest(unittest.TestCase):
     def test_from_each_biome_to_every_other(self):
         result(self, START + CHANGES + END)
 
+    def test_parts_that_come_when_something_draws_them(self):
+        result(self, START + PARTS + END)
+
+    def test_snow_on_parts_that_come(self):
+        result(self, START + SNOWED + END)
+
     def test_a_picture_that_does_not_load(self):
         result(self, START + LOST + END)
 
@@ -185,7 +305,11 @@ class FilesTest(unittest.TestCase):
 
     def places(self, path):
         text = read(path)
-        return text, json.loads(re.search(r"(\{\".*\})\)?;", text)[1])
+        return text, json.loads(re.search(r"^(?:export const WHERE = |export default own\('[^']+', \d+, )(\{\".*?\})(?:\);|;|, \{)$", text, re.M)[1])
+
+    def parts(self, key):
+        """The parts of a biome that wait in files of their own, as [name, address, places]."""
+        return [(name, src, json.loads(where)) for name, src, where in re.findall(r'^"([a-z0-9]+)": \["([^"]+)", (\{.*\})\],?$', read(f"{WEB}/biomes/{key}/sprites.js"), re.M)]
 
     def test_the_files_of_a_biome_know_no_other(self):
         text, shared = self.places(WEB + "/atlas.js")
@@ -207,6 +331,19 @@ class FilesTest(unittest.TestCase):
             self.assertEqual(min(y for _, y, *_ in own.values()), 0, f"{key} begins at the top of its own picture, however much all share")
             self.assertLessEqual(max(y + h for _, y, _, h, *_ in own.values()), down)
             self.assertLessEqual(high + shown, 8192, f"{key} is too high for many graphics cards")
+            files = {"sprites.webp"}
+            for part, src, some in self.parts(key):
+                file = f"sprites-{part}.webp"
+                files.add(file)
+                self.assertRegex(src, rf"^/biomes/{key}/{file}\?v=\w+$")
+                self.assertTrue(office.FILES.fullmatch(src.split("?")[0]))
+                across, down = size(f"{WEB}/biomes/{key}/{file}")
+                self.assertLessEqual(across, wide)
+                for name, (x, y, w, h, *_) in some.items():
+                    self.assertNotIn(name, names, f"{key} and {names.get(name)}")
+                    names[name] = key
+                    self.assertTrue(x + w <= across and y + h <= down, name)
+            self.assertEqual({f for f in os.listdir(f"{WEB}/biomes/{key}") if f.endswith(".webp")}, files)
 
     def test_the_page_says_where_the_pictures_are(self):
         asked = json.loads(re.search(r"data-sprites='([^']+)'", office.read_page())[1])

@@ -1,6 +1,6 @@
 // The biplane as the ride shows it, close enough to see what it was put together from. Told in quarters of the units of plane.js, which has its parts for the map: u to the front, v to the right and h up.
 import {dice as roll} from '../../dice.js';
-import {by, kit, turned} from '../wasteland/kit.js';
+import {by, kit, turned} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {PI, cos, floor, sin} = Math, {PLAIN, MOSS, RUST, PLANK, IVY, LAMP, PANES, LEAFY, CLOTH} = MADE, FINE = 4, dice = (...what) => roll(`plane ${what.join(' ')}`);

@@ -1,20 +1,18 @@
 // What the overgrown city is made of as its passengers see it, drawn dot by dot: concrete, brick and broken glass with creepers over it, moss, rust, planks, tall grass. A face says what it's of and how
-// large it is, see kit() in ../wasteland/kit.js, and SKINS draws it, as the `rock` of ride.js. PLAIN and ROCK have the numbers that kit() knows them by.
+// large it is, see kit() in ../../kit.js, and `faces` draws it. PLAIN and ROCK have the numbers that kit() knows them by.
 export const MADE = {PLAIN: 0, GRID: 1, BRICK: 2, GLASS: 3, SLAB: 4, MOSS: 5, RUST: 6, PLANK: 7, GRASS: 8, IVY: 9, ROCK: 10, LAMP: 11, PANES: 12, LEAFY: 13, POOL: 14, CLOTH: 15, OPEN: 16, ROAD: 17, SLATE: 18, ARCH: 19, YARD: 20};
 const {GRID, BRICK, GLASS, SLAB, MOSS, RUST, PLANK, GRASS, IVY, ROCK, LAMP, PANES, LEAFY, POOL, CLOTH, OPEN, ROAD, SLATE, ARCH, YARD} = MADE;
 export const LEAVES = [[34, 48, 26], [52, 72, 34], [76, 98, 42], [108, 128, 56]];
 
-// `v_uv` is where on the face a spot is, in sixteenths of a tile, `v_data` how large that is (less than 0 for one that isn't square), what it's made of, and how fine its dots are plus a number of its own, and `v_kind`
-// when its light comes on, its colour and how much light falls on it.
-export const SKINS = `if (v_kind.z > .5) {
-      int packed = int(v_kind.z), made = int(v_data.z + .5);
-      vec3 ink = vec3(packed >> 16, packed >> 8 & 255, packed & 255) / 255., rust = vec3(.42, .22, .13), hole = vec3(.085, .095, .09);
+// `v_uv` is where on the face a spot is, in sixteenths of a tile, `v_data` how large that is (less than 0 for one that isn't square), how fine its dots are and a number of its own from 0 to 96, `v_ink` its colour and what
+// it's made of, and `v_kind.w` how much light falls on it.
+export const faces = `int made = int(v_ink.a * 255. + .5);
+      vec3 ink = v_ink.rgb, rust = vec3(.42, .22, .13), hole = vec3(.085, .095, .09);
       float dot_ = made == ${PANES} || made == ${LAMP} || made == ${GRASS} ? 2. : 1.25;
       vec2 size = abs(v_data.xy), d = floor(v_uv * dot_ + .001), u = (d + .5) / dot_, low = min(u, size - u);
-      float own = floor(fract(v_data.w) * 97.), near = 1. - smoothstep(18., 46., far * floor(v_data.w)), grit = hash(d + own), t = 0., top = size.y - u.y;
+      float own = floor(v_data.w + .5), near = 1. - smoothstep(18., 46., far * floor(v_data.z + .5)), grit = hash(d + own), t = 0., top = size.y - u.y;
       vec2 w = floor(vec2(v_at.x + v_at.y, v_at.z) * 20. + .001) / 1.25;  // where it is in the world, so that what grows goes on from one face to the next
       bool square = v_data.x > 0., glows = false, wall = made == ${GRID} || made == ${BRICK} || made == ${GLASS} || made == ${SLAB} || made == ${OPEN} || made == ${ARCH}, leafy = false;
-      shine = 0., glow = vec3(0), flatness = v_kind.w > 1.03 ? .85 : .12, light = .75;
       if (made == ${BRICK} || made == ${ARCH}) {
         float line = floor(d.y / 2.), at = d.x + mod(line, 2.) * 2., n = floor(at / 4.);
         t = floor(hash(vec2(n, line + own)) * 2.6) - 1.;
@@ -126,5 +124,4 @@ export const SKINS = `if (v_kind.z > .5) {
         ink *= 1. + (t < 0. ? t * .17 : t * .15);
       }
       c = ink * (glows ? 1. : v_kind.w);
-      if (glows) glow = c, shine = 1.;
-    }`;
+      if (glows) glow = c, shine = 1.;`;

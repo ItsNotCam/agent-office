@@ -2,6 +2,7 @@
 // is sand on the wind, under a brown veil.
 import {ashore, rng} from '../../ground.js';
 import meadow from '../meadow/air.js';
+import {some} from '../../some.js';
 
 // ---------- blowing sand ----------
 
@@ -39,7 +40,7 @@ const BLOW = ['         ', 'ooooooo  ', '       o ', 'yyyyyyyo ', '         ', '
 const BOLT = ['  ooooo  ', ' ooooooo ', 'ooooooooo', ' ooooooo ', '    ww   ', '   ww    ', '  wwww   ', ' y  w yy ', 'yy w  y  '];
 
 export default {
-  ...meadow,
+  ...some(meadow, 'hits'),
   sorts: {rain: {as: 'fog'}, storm: {as: 'fog', thunder: true}},  // neither pours, but a sandstorm has dry lightning in it: see `draw`, and `falls` in train.js
   kinds: {clear: 'Clear skies', fog: ['Dust haze', DUST], rain: ['Blowing dust', BLOW], storm: ['Sandstorm', BOLT], meteors: 'Meteor shower', meteorstorm: 'Meteor storm'},
   clouds: false,

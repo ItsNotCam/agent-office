@@ -1,5 +1,5 @@
 // Where the warship is steered from, as whoever does it sees it: an open stand before the bridge, with a wheel, a desk of gauges out of three other ships, and a frame that has lost most of its glass.
-import {by, kit} from './kit.js';
+import {by, kit} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {PI, cos, sin} = Math, {PLAIN, TIN, PLANK, PAINT, LAMP, IRON, FLAT, CLOTH} = MADE;

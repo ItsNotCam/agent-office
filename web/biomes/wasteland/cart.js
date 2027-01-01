@@ -1,6 +1,6 @@
 // What travels the road as the ride shows it, close enough to see the stitches: the same that caravan.js carves for the map, in thirds of its units, u to the front, v to the side and h up from the road.
 import {dice} from '../../dice.js';
-import {by, kit, turned} from './kit.js';
+import {by, kit, turned} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {PI, abs, cos, sin} = Math, {PLAIN, TIN, PLANK, PAINT, PANES, LAMP, IRON, HIDE, CLOTH} = MADE, FINE = 3;

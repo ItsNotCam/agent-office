@@ -1,6 +1,6 @@
 // The railway over the roofs, as those on the train see it: a deck on legs, red with rust, with dry grass between the rails and creepers down its sides. Its stations are planks and dented sheet on the same legs.
 import {dice} from '../../dice.js';
-import {by, here, kit} from '../wasteland/kit.js';
+import {by, here, kit} from '../../kit.js';
 import {MADE} from './skins.js';
 import {CON, IRON, OLD, STEEL, STRAW, VINE, WOOD, grass, hang} from './shapes.js';
 

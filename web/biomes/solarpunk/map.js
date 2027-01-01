@@ -4,6 +4,7 @@ import meadow from '../meadow/map.js';
 import {BOATS, DRONES, airship, bird, trains} from './craft.js';
 import {best, flower, green, growing, seeds, spots} from './bloom.js';
 import {WALL, domes, glass, shining, wall} from './domes.js';
+import {some} from '../../some.js';
 
 const AHEAD = Math.SQRT2;
 const named = (d, cities) => cities.find(c => Math.hypot(c.x - d.x, c.y - d.y) < .5)?.key ?? null;
@@ -114,4 +115,4 @@ function moving(s, land, unseen) {
   };
 }
 
-export default {...meadow, still, tall, moving, autos: [], afloat: BOATS, trains};
+export default {...some(meadow, 'peak walkers'), still, tall, moving, autos: [], afloat: BOATS, trains};

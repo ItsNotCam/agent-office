@@ -8,6 +8,7 @@ import {peak, vents} from './land.js';
 import {beams, bell, boat, bubbles, manta, swims, whale} from './life.js';
 import {glowing, tide} from './tide.js';
 import {rippling} from './water.js';
+import {some} from '../../some.js';
 
 const rgb = h => [h >> 16, h >> 8 & 255, h & 255], lamp = h => [...rgb(h), 1];
 const IRON = [0x0f2027, 0x1d3a42, 0x2f5a62].map(rgb), BRASS = [0x7f5421, 0xb57f2f, 0xe2b04e].map(rgb), MARBLE = [0x3a5759, 0x5b7f7a, 0x88a99d].map(rgb), HEAD = lamp(0xfff0be), TAIL = lamp(0xff5442), CYAN = lamp(0x5fe9e0), PALE = lamp(0x97ead2);
@@ -88,7 +89,7 @@ export const towersOf = c => c.used.filter(q => q.tall).map(q => ({x: c.x + q.x,
 const pod = roof => facing([7, 4, 9], (u, v, z) => z < 4 || Math.abs(u) > 3.4 - (z > 7 ? 1 : 0) || Math.abs(v) > 1.6 ? null : z === 6 ? WARM : z > 6 ? roof : IRON[1], false);
 
 export default {
-  ...meadow, peak,
+  ...some(meadow, 'walkers'), peak,
   // A city's towers as they are anywhere, and the walkways between them.
   town({houses, center, show, ground}, c) {
     houses(), c.hut && center();
@@ -113,7 +114,11 @@ export default {
     }
     return out;
   },
-  tall: null,  // nothing that swims by reaches higher than the towers
+  // The walkways, as nothing that swims by reaches higher than the towers.
+  tall: ({high}, cities) => cities.flatMap(c => walks(towersOf(c), c.hut ? [{x: c.x + c.hut[0], y: c.y + c.hut[1]}] : []).flatMap(({from, to, k}) => {
+    const many = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / .6), top = (high(c.x, c.y) + 1 + BASE + FLOOR * k + 7) / 16 + .3;
+    return Array.from({length: many + 1}, (_, n) => { const [x, y] = [0, 1].map(i => from[i] + (to[i] - from[i]) * n / many); return {x, y, r: .4, tall: top - high(x, y) / 16}; });
+  })),
   lights: land => vents(land).map(([x, y, z]) => ({x, y, z: z + 10, r: 24, ink: '255,110,80'})),
   moving(s, land, unseen, cities) {
     const bubble = bubbles(), shine = glowing(36, f => f.plane ? 26 : f.train !== undefined ? 13 : f.art === whale ? 30 : f.art === manta ? 17 : f.art === boat ? 12 : 0);

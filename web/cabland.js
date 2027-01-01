@@ -10,20 +10,22 @@ import {faces, grounded} from './shapes.js';
 import {dice} from './traffic.js';
 import {CAR, MOUTH, WARM, gate} from './voxel.js';
 
-export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10};
-export const FLOATS = 15;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up
+export const KIND = {PLAIN: 0, SHEET: 1, OWN: 2, BRIDGE: 3, RAIL: 4, TUNNEL: 5, BANK: 6, ROCK: 7, POOL: 8, PLANT: 9, BUILT: 10, FACE: 11};
+export const FLOATS = 16;  // each corner's: place 3, aside 2, in the picture 2, data 4, and kind, when its lights come on, asleep, up, and four bytes for the colour and the material of a FACE
+export const THING = [3, 2, 2, 4, 4, 'bytes'];
 const {PLAIN, SHEET, OWN, BRIDGE, RAIL, TUNNEL, BANK, ROCK, POOL, PLANT, BUILT} = KIND, ZERO = [[0, 0], [0, 0], [0, 0], [0, 0]], NONE = [0, 0, 0, 0];
 const blank = (width, height) => Object.assign(document.createElement('canvas'), {width, height}), css = h => `#${h.toString(16).padStart(6, '0')}`;
 
 // Four-sided faces, gathered for the graphics card.
 export class Mesh {
-  constructor() { this.v = new Float32Array(FLOATS * 4096), this.n = 0, this.i = []; }
+  constructor() { this.v = new Float32Array(FLOATS * 4096), this.bytes = new Uint8Array(this.v.buffer), this.n = 0, this.i = []; }
   // `at` is four corners, or one for a picture that always faces you, which reaches `aside` of it.
-  quad(kind, at, {uv = ZERO, data = NONE, aside = ZERO, wake = 0, asleep = 0, up = 0} = {}) {
-    if ((this.n + 4) * FLOATS > this.v.length) { const more = new Float32Array(this.v.length * 2); more.set(this.v), this.v = more; }
+  quad(kind, at, {uv = ZERO, data = NONE, aside = ZERO, wake = 0, asleep = 0, up = 0, ink = null} = {}) {
+    if ((this.n + 4) * FLOATS > this.v.length) { const more = new Float32Array(this.v.length * 2); more.set(this.v), this.v = more, this.bytes = new Uint8Array(more.buffer); }
     for (let k = 0, o = this.n * FLOATS; k < 4; k++, o += FLOATS) {
       const p = at.length === 1 ? at[0] : at[k], d = data.length === 4 && typeof data[0] === 'number' ? data : data[k];
       this.v.set([p[0], p[1], p[2], aside[k][0], aside[k][1], uv[k][0], uv[k][1], d[0], d[1], d[2], d[3], kind, wake, asleep, up], o);
+      if (ink) this.bytes.set(ink, (o + FLOATS - 1) * 4);  // [red, green, blue, material], whole numbers up to 255
     }
     this.i.push(this.n, this.n + 1, this.n + 2, this.n, this.n + 2, this.n + 3);
     this.n += 4;
@@ -682,7 +684,7 @@ function crowd({mesh, parts}, all, way, look) {
   for (const t of all) {
     const seed = `${t.x} ${t.y}`, turn = way + (dice(`${seed} turn`) - .5) * 1.3, [c, s] = [Math.cos(turn), Math.sin(turn)], size = SMALLER / (.94 + dice(`${seed} tall`) * .14);
     const spot = (u, v, h) => [t.x + .5 + (u * c - v * s) / size, t.y + .5 + (u * s + v * c) / size, (t.z + .1) / 16 + h / size];
-    if (look.person) look.person(mesh, p => spot(...p), seed); else carved(mesh, [8, 14, 25], (look.people ?? person)(seed), spot);
+    const paint = (look.people ?? person)(seed, mesh, p => spot(...p)); if (paint) carved(mesh, [8, 14, 25], paint, spot);
   }
   const half = mesh.i.length, mid = k => all.reduce((sum, t) => sum + t[k] + .5, 0) / all.length;
   for (const t of all) sprite(mesh, t.name, t.x + .5, t.y + .5, t.z);

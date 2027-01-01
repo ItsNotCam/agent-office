@@ -1,6 +1,6 @@
 // Where the wagons stop, as the ride shows it: the deck that caravan.js carves for the map, plank by plank, and those who wait there.
 import {dice} from '../../dice.js';
-import {by, kit} from './kit.js';
+import {by, kit} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {floor} = Math, {PLAIN, TIN, PLANK, PAINT, LAMP, IRON, CLOTH, STONE} = MADE;

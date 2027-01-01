@@ -21,7 +21,7 @@ import {forget, spread} from './plots.js';
 import * as rack from './rack.js';
 import {LEAD, OWN, furnish, roomSize, seatOf} from './room.js';
 import {run} from './scene.js';
-import {ready} from './sheet.js';
+import {grown, ready} from './sheet.js';
 import * as sky from './sky.js';
 import * as snow from './snow.js';
 import {hung} from './trains.js';
@@ -1022,7 +1022,7 @@ export function start() {
   $('cast').innerHTML = Object.entries(STYLES).map(([k, {label: said}]) => `<option value="${k}">${said}</option>`).join('');
   $('cast').value = chosen();
   $('cast').onchange = e => { choose(e.target.value); live.draw(); };
-  ready.then(() => scene?.draw());
+  ready.then(() => scene?.draw()), grown(() => { if (!cab.riding()) scene?.draw(); });
   wake = run(() => o.hidden || cab.riding() ? null : scene, calm);  // on a train, the cab keeps the map going
   const again = () => { if (!o.hidden && live.ver) draw(); };
   document.addEventListener('usage', again);

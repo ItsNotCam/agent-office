@@ -17,7 +17,7 @@
 //   building    null, or (s, plan, b, usual) => ({roof, sign}), which draws what one chat has, in place of an office building
 //   link(s, plan, span)   joins two blocks of one building. Here the floors carry on over the street.
 //
-// Another biome changes what it likes: `{...meadow, ground: streets({lamps: null}), link: myTubes}`.
+// Another biome takes what it likes by name: `{...some(meadow, 'plots building'), ground: streets({lamps: null}), link: myTubes}`, see some.js.
 import {floorsOver, streets} from '../../streets.js';
 
 const MANY = ['glass', 'sand', 'brick', 'stone', 'white'];

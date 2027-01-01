@@ -8,6 +8,7 @@ import {best, flower, green, seeds, spots} from './bloom.js';
 import {BOATS, DRONES, airship, bikes, bird} from './craft.js';
 import {glass, wall} from './domes.js';
 import {LIFT, growth, lay, picture} from './garden.js';
+import {some} from '../../some.js';
 
 const TURN = 2 * Math.PI, DUSK = .04, SOFT = .13, PLATFORM = 17, ORDER = {before: 9500, behind: 9650, wall: 9700, glass: 9800, birds: 9900};  // the metro has 9000 to 9400
 // How far the middle of a sprite's foot is from where it's put.
@@ -129,6 +130,6 @@ function ground(s, plan) {
 }
 
 export default {
-  ...meadow, many: ['frame', 'terrace', 'lattice', 'villa'], one: ['sunspire', 'tiers', 'terrace', 'crystal', 'villa', 'frame', 'lattice', 'petal'],
+  ...some(meadow, 'plots'), many: ['frame', 'terrace', 'lattice', 'villa'], one: ['sunspire', 'tiers', 'terrace', 'crystal', 'villa', 'frame', 'lattice', 'petal'],
   low: ['sol-rotunda', 'sol-villa', 'sol-row', 'sol-glass', 'sol-market', 'sol-orchard'], center: 'glade', ground, link: skybridge,
 };

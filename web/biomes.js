@@ -1,6 +1,7 @@
 // The kinds of land the office can stand on, and which one is picked in this browser. Each has a folder of its own in biomes/, see docs/BIOMES.md.
 // A worker loads this too, so nothing here or in those folders may touch the page while it's being loaded.
 import archipelago from './biomes/archipelago/index.js';
+import gaps from './biomes/debug/index.js';
 import desert from './biomes/desert/index.js';
 import atlantis from './biomes/atlantis/index.js';
 import meadow from './biomes/meadow/index.js';
@@ -10,19 +11,21 @@ import station from './biomes/station/index.js';
 import wasteland from './biomes/wasteland/index.js';
 import overgrowth from './biomes/overgrowth/index.js';
 import {dots} from './icons.js';
+import nothing from './nothing.js';
 
-// What a biome leaves out is as on the meadow, field by field. All but its `looks`, which are only of sprites of its own.
+// What a biome leaves out is a pink checkered cube, field by field, see biomes/debug/. All but its `looks`, which are only of sprites of its own.
 const PARTS = ['towns', 'land', 'paint', 'map', 'train', 'city', 'air', 'plane'];
 const over = (base, own, parts) => ({...base, ...own, ...Object.fromEntries(parts.map(p => [p, {...base[p], ...own[p]}]))});
 // Cities of another kind than the biome's own say what's different about them in the same way, see `kinds` in docs/BIOMES.md.
 const OF_CITIES = ['towns', 'land', 'map', 'city'];
 function whole(own) {
-  const b = over(meadow, {looks: {}, kinds: null, sprites: null, ...own}, PARTS);
+  const b = over(over(gaps, own.ground === false ? nothing : {}, PARTS), {looks: {}, kinds: null, sprites: null, hidden: false, ...own}, PARTS);
+  if (!b.train.consts.ROCKS) b.train.consts = {...gaps.train.consts, ...b.train.consts};  // rock is drawn in these
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
-const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth].map(whole);  // as they come in the menu
+const ALL = [meadow, archipelago, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth, gaps].map(whole);  // as they come in the menu
 const [first] = ALL;
-export const BIOMES = ALL.map(b => [b.key, b.name]);
+export const BIOMES = ALL.filter(b => !b.hidden).map(b => [b.key, b.name]);  // the menu
 // The biome with this key, or what it is for a city of this `kind`. The first one when there's no such biome.
 export function biome(key, kind) {
   const b = ALL.find(b => b.key === key) ?? first;

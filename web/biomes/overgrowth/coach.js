@@ -1,7 +1,7 @@
 // The old train as the ride shows it, close enough to look in through its smashed windows: a commuter train that was left out for twenty-five years and then made to go again. It's as large as what train.js carves for the
 // map, told in thirds of those units: u to the front, v to the side and h up from the rail.
 import {dice as roll} from '../../dice.js';
-import {by, kit, turned} from '../wasteland/kit.js';
+import {by, kit, turned} from '../../kit.js';
 import {MADE} from './skins.js';
 
 const {PI, abs, cos, floor, max, min, sin} = Math, {PLAIN, SLAB, MOSS, RUST, PLANK, GRASS, IVY, LAMP, PANES, LEAFY, CLOTH, SLATE} = MADE, FINE = 3, dice = (...what) => roll(what.join(' '));

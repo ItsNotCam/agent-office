@@ -1,6 +1,7 @@
 // The light and the weather over the sea.
 import meadow from '../meadow/air.js';
 import {at, raging} from './storm.js';
+import {some} from '../../some.js';
 
 // ---------- the hurricane, seen from above ----------
 
@@ -96,5 +97,5 @@ function draw(c, part, unit, clock, now, scene) {
 }
 
 // No snow on these islands: mist off the sea, warm rain, and a hurricane in place of a storm.
-export default {...meadow, draw, look: (clock, now) => raging(now) ? clock : 'still',
+export default {...some(meadow, 'clouds hits'), draw, look: (clock, now) => raging(now) ? clock : 'still',
   kinds: {clear: 'Clear skies', cloudy: 'Cloudy', fog: 'Sea mist', rain: 'Tropical rain', storm: 'Hurricane', meteors: 'Meteor shower', real: 'Real time'}};

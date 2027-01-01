@@ -2,7 +2,7 @@
 // leans or climbs hard, as that makes whoever rides along sick. What it can't go around like that it flies over, so it never goes through anything.
 // Like the trains it's somewhere for every moment of the map's clock.
 import {WHERE} from './atlas.js';
-import {biome} from './biomes.js';
+import {biome, looks} from './biomes.js';
 import {HALL} from './chart.js';
 import {top} from './city.js';
 import {far} from './dice.js';
@@ -26,14 +26,16 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = t => { const v = 
 // A mountain is `round`, and gets lower towards its foot, and a `dome` does so as half a ball. `order` is where the map draws it, for what it may hide. `wild` is what grows and stands out on the land, see scatter() in paint.js.
 // `up` is how much higher than the line trains run.
 const grown = name => Math.max(1.9, (WHERE[name]?.[3] ?? 0) / 14);  // tiles that something is high which the biome lets grow
+// A data center with all the storeys it can get. One whose looks don't say how far its roof reaches `above` those counts as `least` tiles.
+const center = (key, kind, least) => { const above = looks.centers[biome(key, kind).city.center]?.above; return above === undefined ? least : Math.max(least, (31 + 14 * 3 + above) / 16); };
 function obstacles({all, dc, land, rail, biome: key}, wild, up) {
   const {high, track} = land, out = [], add = (x, y, r, tall, more) => out.push({x, y, r, top: high(x, y) / 16 + tall, order: x + y, ...more});
   for (const c of all) {
     for (const q of c.used) add(c.x + q.x, c.y + q.y, WALL, q.tall ? (16 + q.tall * 11 + top(q.style)) / 16 : 1.75, {house: true});
-    if (c.hut) add(c.x + c.hut[0], c.y + c.hut[1], WALL, 3.6, {house: true});
+    if (c.hut) add(c.x + c.hut[0], c.y + c.hut[1], WALL, center(key, c.kind, 3.6), {house: true});
     for (const [name, x, y] of c.trees) add(x, y, .5, grown(name));
   }
-  for (const a of [-HALL, HALL]) for (const b of [-HALL, HALL]) add(dc.x + a, dc.y + b, WALL, 4.4, {house: true});
+  for (const a of [-HALL, HALL]) for (const b of [-HALL, HALL]) add(dc.x + a, dc.y + b, WALL, center(key, undefined, 4.4), {house: true});
   for (const s of rail.stops) out.push({x: s.x - s.dir[0], y: s.y - s.dir[1], r: 1.9, top: track(s.at) / 16 + 2.2 + up, order: s.x + s.y});
   rail.line.forEach(([x, y], n) => { if (n % 5 === 0) out.push({x, y, r: .8, top: track(n * RAIL) / 16 + 1.75, order: -1e9}); });  // with its wires, or its beam
   for (const b of rail.bores) add(b.x, b.y, b.wide / 22.6 + .9, b.high / 8 * 1.25 + .5, {round: true});

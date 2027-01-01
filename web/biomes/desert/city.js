@@ -7,6 +7,7 @@ import {PITCH, reach} from '../../traffic.js';
 import meadow from '../meadow/city.js';
 import {paint, pick} from './land.js';
 import {mesa} from './wild.js';
+import {some} from '../../some.js';
 
 const SQUARES = ['dzkasbah', 'dzarcade', 'dzwhite', 'dzrose', 'dzsolar'];
 const LOW = ['dz-low-souk', 'dz-low-tower', 'dz-low-houses', 'dz-low-riad', 'dz-low-hammam', 'dz-low-caravan'];  // from the middle of a city on the map, out
@@ -250,7 +251,7 @@ function lay(s, plan) {
 }
 
 export default {
-  ...meadow,
+  ...some(meadow, 'plots'),
   many: SQUARES, one: ['dzdome', 'dzbadgir', 'dzminar', 'dzpigeon', 'dzriad', ...SQUARES],
   low: LOW,
   center: 'dzdc',

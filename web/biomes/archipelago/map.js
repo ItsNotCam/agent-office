@@ -5,6 +5,7 @@ import {volcano} from '../../isles.js';
 import {GREEN} from '../../mountain.js';
 import {facing} from '../../voxel.js';
 import meadow from '../meadow/map.js';
+import {some} from '../../some.js';
 
 // Beach buggies, open all round under a striped canvas, in place of cars.
 const DARK = [38, 38, 50], CANVAS = [240, 234, 222], WOOD = [150, 98, 62];
@@ -19,7 +20,7 @@ const buggy = body => facing([9, 5, 6], (u, v, z) => {
 const autos = [[196, 84, 70], [86, 164, 190], [82, 150, 140], [232, 176, 76], [224, 122, 150]].map(buggy);
 
 export default {
-  ...meadow, autos, peak: GREEN, afloat: BOATS,
+  ...some(meadow, 'trains walkers'), autos, peak: GREEN, afloat: BOATS,
   still({high, light, smoke}, figure) {
     const out = [];
     if (light) out.push(Object.assign(figure(lighthouse(), light.x, light.y, high(light.x, light.y), light.x + light.y), {stays: true}));  // snow can lie on it

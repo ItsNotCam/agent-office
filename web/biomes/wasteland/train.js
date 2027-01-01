@@ -6,8 +6,9 @@ import {folk, halt} from './halt.js';
 import {RUT} from './land.js';
 import seat from './seat.js';
 import {shaped, sort, stand} from './shapes.js';
-import {SKINS} from './skins.js';
+import {faces} from './skins.js';
 import {BED, LEVELS, RIVER, SOIL} from './soil.js';
+import {some} from '../../some.js';
 
 const {max, min} = Math;
 const FLAT = Object.keys(WHERE).filter(name => name.startsWith('ws-') && shaped(name));
@@ -35,7 +36,7 @@ function streets(c, {tracks = []}) {
 
 const stormy = now => now.kind === 'storm', ashen = now => now.kind === 'snow';
 export default {
-  ...meadow,
+  ...some(meadow, 'bore lamps mouth plant'),
   consts: {
     RIVER: `const vec3 RIVER[3] = vec3[3](${list(RIVER)});`,
     WATER: `const vec3 WATER[3] = vec3[3](${list([[46, 58, 30], [66, 80, 42], [104, 118, 62]])});`,
@@ -67,7 +68,7 @@ vec3 soil(float kind, vec2 p, float low) {
       c = mix(vec3(.345, .267, .188), vec3(.47, .373, .267), step(.45, hash(vec2(n, 8.)))) * (gap < .14 ? .45 : hash(floor(v_uv * vec2(9., 30.))) < .16 ? .82 : 1.);
     }
     if (snowy(v_at.xy * .9, u_on.z * 1.5 - .2)) c = mix(c, SNOW, .8);`,
-  rock: SKINS,  // no mountains, but whatever has a shape of its own
+  faces, rock: '',  // whatever has a shape of its own, and no mountains
   // Bare peaks and broken towers far off, and when bombs fall, one cloud after another that rises between them.
   horizon: `float ridge = .02 + noise(vec2(round * 6. + 20., 1.)) * .085 + abs(fract(round * 4.1) - .5) * .035;
   if (u_own.y > .02) for (int k = 0; k < 3; k++) {
@@ -103,5 +104,5 @@ vec3 soil(float kind, vec2 p, float low) {
   shadow: 'vec3(.62, .62, .7)',
   // What has a shape of its own in shapes.js isn't also drawn as a flat picture.
   plants: Object.fromEntries(FLAT.map(name => [name, {size: 1, what: 0, reach: [0, 0], shadow: shadow(name)}])),
-  stand, streets, railway, platform, person: folk, cabin: seat,
+  stand, streets, railway, platform, people: (seed, mesh, spot) => folk(mesh, spot, seed), cabin: seat,
 };

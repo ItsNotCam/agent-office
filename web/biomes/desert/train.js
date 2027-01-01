@@ -5,6 +5,7 @@ import {SIDE, behind, posts} from '../../monorail.js';
 import {dice} from '../../traffic.js';
 import meadow, {list, water} from '../meadow/train.js';
 import {AIR, MOUTH, PLATFORM, gate, platform as station} from './coaches.js';
+import {some} from '../../some.js';
 
 // ---------- the ground ----------
 
@@ -502,7 +503,7 @@ function room(s, {SILL, TOP, BACK, POST, hung, things, extinguisher}) {
 }
 
 export default {
-  ...meadow,
+  ...some(meadow, 'board bore edge horizon people poles shadow'),
   consts: {
     DUNE: `const vec3 DUNE[7] = vec3[7](${list([[180, 138, 116], [194, 152, 122], [208, 168, 130], [222, 186, 142], [230, 198, 152], [237, 208, 162], [244, 220, 178]])});`,
     STONES: `const vec3 STONES[5] = vec3[5](${list([[166, 134, 118], [182, 150, 128], [195, 164, 138], [207, 178, 150], [218, 192, 164]])});`,

@@ -12,6 +12,7 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
                  train.js      how it looks from a train
                  city.js       the city you zoom into: its buildings, its plan, what joins them, and all that's round them
                  sprites.js, sprites.webp      its own sprites and where each is, both written by pixel/build.py
+                 sprites-….webp                more of them, only loaded once something draws one
                  looks.js      facts about its sprites: their shape in 3D, their lights, where snow lies
                  air.js        its light and its weather
                  plane.js      the plane that flies over it, and that you can ride in
@@ -21,14 +22,37 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 1. **Decide what it's about, and its colours, before drawing anything.** Write the table of roles below for it, with numbers.
 2. **Make `web/biomes/<key>/index.js`** with `{key, name, picture, ink}` and nothing else, and add it to `ALL` in `web/biomes.js`. That's a whole biome already: every
-   part and every field you leave out is the meadow's. Give a file per part when you change that part, and say only what differs. There's nothing to copy from the meadow.
+   part and every field you leave out shows as pink checkered cubes on flat grey land, so you see what's still to do. Give a file per part as you get to it. What's to be as on the meadow you take from there by name: `...some(meadow, 'board shadow')`, with `some.js`.
 3. **Draw its sprites** in `pixel/<name>.py`, its own colours with `colours(...)` at the top, and add the file to `BIOMES` in `pixel/build.py`. Build with
    `python3 -B pixel/build.py`, which writes `sprites.js` and `sprites.webp` into the biome's folder and touches no other biome's files. Import the first in `index.js`, before
    everything else, and give it as `sprites`. See *Sprites*.
 4. **Take it in this order**, looking at each with `tests/shots.py` before the next: the ground of the map (`land.js`), what stands on it (`map.js`), the city (`city.js` and
    `looks.js`), the ride (`train.js`), the weather (`air.js`), the plane.
-5. **Show somebody one map and one city early**, before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
-6. **Run `tests/test_biomes.py`** often. It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture and what no biome may do. All the tests come last.
+5. **Show somebody one picture early**: one tower before you draw seven, and one map and one city before the rest is built. What's wrong with the looks is cheap to change then, and was a third of all the work later.
+   Bring everything that's seen together to the same detail at once, or the rest looks unfinished beside it.
+6. **Run `tests/test_biomes.py` from the first day.** It says what's misspelt, which sprites are missing, which shaders don't compile, which solids have no picture, which roof doesn't fit its tower and what no biome may do. All the tests come last.
+7. **Go through what you have left out**: `python3 -B tests/taken.py <key>` lists it, also what a picture doesn't show, such as "meteors that hit the ground". `tests/test_biomes.py` only passes when there's nothing left on it. Never take a whole part with `...meadow`: that's how lamp posts came to the seabed.
+
+### Tools
+
+| | |
+|---|---|
+| `python3 -B pixel/build.py --only <key>` | draws the sprites of this biome alone, in 4 seconds instead of 35. Build once without `--only` before you commit |
+| `python3 -B tests/shots.py web OUT --biome <key> [--only close city]` | pictures of every view, always drawn alike. `--same OUT_A OUT_B` compares two sets dot for dot |
+| `… --weather storm --moment` | the same at the brightest moment within half a minute: a flash of lightning, a meteor that comes down. Take the whole map (`--only map`), as few strike in a close view |
+| `… --look plane coach:3 <name>:9:0.7:4` | one thing from close by in the ride, by day and by night: a sprite or a kind of city by how its name begins, how many tiles off, from which side in radians, how high the eye is, and which one of them. A wrong name lists those there are |
+| `python3 -B tests/speed.py /elsewhere/web web --biome <key>` | how fast it is on the real graphics card, beside another copy such as main. A frame has 16 ms by day and by night |
+| `python3 -B tests/taken.py <key>` | what it has left out, which shows in pink. `--biome debug` with `tests/shots.py` shows a world of nothing else |
+
+### Cut art
+
+Most sprites are drawn by code. What stands on the wasteland's map, and the furniture of its vaults, is cut out of large sheets that **an image model made**, and brought down to a few colours, dot by dot.
+
+- The small pieces are in the repo, `pixel/wasteart/` and `pixel/vault/`, and `pixel/build.py` needs nothing else. `pixel/wastecut.py` and `pixel/vaultcut.py` cut them. `PIECES` there says of each piece which sheet it's from and where on that,
+  measured by hand for exactly those sheets.
+- The large sheets are in the repo too, `pixel/sheets/wasteland/` and `pixel/sheets/vault/`, 35 MB in all, and the page never loads them. **They can't be made again**: a model gives another picture each time, and without them no piece
+  can be cut at another size. So never change one: a new picture gets a new name.
+- For another biome do it the same way: one script that cuts, with a table of where each piece is from, the small pieces beside it, the sheets in `pixel/sheets/<key>/`, and a line at the top that says a model made the sheets.
 
 ### Looks: what the first six taught
 
@@ -53,13 +77,14 @@ web/biomes/<key>/index.js      its name, its little picture for the menu, and th
 
 ## Rules
 
-- Every part is **whole** once `biomes.js` has it: a field you leave out is the meadow's. So say only what differs, and import the meadow's part only to build on one of its fields.
+- Every part is **whole** once `biomes.js` has it: a field you leave out is that of `web/biomes/debug/`, the flat world with pink checkered cubes. It isn't in the menu (`hidden: true`), but `localStorage.biome = 'debug'` on the page shows it.
+- What's to be as on another biome is taken by name, `...some(meadow, 'horizon poles')`, which stops at a name that isn't there.
 - A worker loads all of it, so nothing may touch the page (`document`, `localStorage`) while a file is being loaded, only when it's called.
 - These files may import what knows nothing of biomes: `ground.js`, `dice.js`, `railway.js`, `mountain.js`, `voxel.js`, `boats.js`, `isles.js`,
-  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
+  `solids.js`, `streets.js`, `traffic.js`, `parks.js`, `metro.js`, `monorail.js`, `kit.js`, `skins.js`. Never `biomes.js`, `paint.js`, `map.js`, `city.js`, `cab*.js`, `scene.js`,
   `sheet.js`, `shapes.js`, `snow.js` or `daylight.js`: those load the biomes. When a hook needs something of theirs, it's handed over as an argument.
 - The same map always looks the same. Roll dice with `rng(seed)` or `dice(seed)`, never `Math.random`.
-- A function that's `null` means: do what the meadow does.
+- A function that's `null` means: do the usual, which is what the meadow does. Say so if you want that, as a `null` that you leave out may be a pink cube.
 
 ## Sprites
 
@@ -73,9 +98,25 @@ biome on show. On the page the two are one canvas, `sheet` in `sheet.js`, with t
 - **At most 8192 rows for the train view**: what all share and a biome's own are one picture on the graphics card, and many take none higher. The build says how many you have and stops
   when it's too many. What all share takes about 3600, and the six with sprites of their own 500 to 1500 each. Large pictures that the train view builds as shapes don't count:
   name them in `SOLID` in `pixel/build.py`, and they go below the rest.
+- **Large pictures of which a map only needs some, and what only shows inside a place**, can wait in files of their own, `sprites-<part>.webp`: name them in `APART` in `pixel/build.py`, and in `SOLID` too,
+  as the train view never has them. Nothing else has to be done: drawing such a sprite asks for its part. A scene isn't drawn before all it shows is there, so nobody sees a gap, and a new map only takes
+  the place of the old one then. If a part can't be loaded, the rest is drawn without it, and it's asked for again after 5 seconds. Only what a scene gets later, such as someone who walks in, is left out for a moment.
+  How large one is `WHERE` says from the start, but it's only on the sheet once `here(name)` says so. The worker that paints the map never loads any, so none may be in `paint.grows`.
+  Whoever draws from the sheet without a scene asks `lacks(name)` first or waits for `need(names)`. Whatever has a copy of all of the sheet drops it in `grown(…)`, as the sheet is higher then, and a pattern that
+  goes by a sprite's row takes `rowOf(name)`, as parts lie on the sheet in the order they came. The wasteland's vaults and large places are such parts: its sheet has 257 KB from the start, and 479 KB wait.
 - `sheet.js` changes the biome: `change(key)` waits for the picture, and only then is anything different on the page. If it doesn't load, the old biome stays and the page says so. Whatever
   keeps a **copy of the sheet**, or of a part of it by its place, has to drop it in `renewed(…)`. `tests/test_sheet.py` goes from each biome to every other and finds those that don't.
 - Several can draw at the same time, each in their own biome: the build only writes the files of a biome whose sprites have changed. After a merge, build once more.
+
+## No ground
+
+A biome whose cities float, with only sky under them, has `ground: false` beside its parts. Then everything lies at height 0, and all that the meadow would put on its land is gone at once: hills, lakes, the
+river, fields, tunnels, trees and bushes, lamps and what they throw on the ground, the pools of light at stops, clouds and their shadows, the poles and plants along the line, and meteors that come down. From a
+train there's only something underfoot where `train.streets` paints it, and past that you look down into the sky. `web/nothing.js` has the list. What the biome says itself still counts, field by field. Taking
+one of these from the meadow brings it back, which `tests/test_biomes.py` finds.
+
+It's still up to you what the map shows where nothing is (`paint.pick`, whose `deep` is always -9, and whose `tint` is the `green` that your `land.shape` fills in), what a city stands on (`paint.streets` and
+`paint.over`), and what carries the railway (`paint.railway`, `train.railway`). The space station is built this way.
 
 ## Several kinds of city in one land
 
@@ -268,7 +309,8 @@ biome's map.
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
 | `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
-| `people` | who waits at a station: `seed => (u, v, z) => colour or null`, as `person` in cabland.js, in a box of 8 by 14 by 25. `null` is those in plain clothes |
+| `people: null` or `(seed, mesh, spot) => …` | who waits at a station, or null for those in plain clothes. It gives `(u, v, z) => colour or null`, which is carved from cubes in a box of 8 by 14 by 25, as `person` in cabland.js is. Or it gives nothing, and builds them into `mesh` itself, such as with `kit`: `spot([u, v, h])` takes 48ths of a tile, u to where they look, and they're about 25 high |
+| `faces: null` or GLSL | what the flat faces of your shapes are made of: `skins()` of `skins.js`, see below |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |
 | `board` | the colours of a station's sign: its edge, the line in that, the ground and the name |
 | `tunnel` | which sort of mountain is over the tunnels |
@@ -278,7 +320,6 @@ biome's map.
 | `streets: null` or `(c, land, usual) => …` | the paving and the streets, drawn on a canvas as they lie, in tiles. `usual()` draws the meadow's |
 | `railway: null` or `(tools, map) => …` | the line, in place of the rails, banks and bridges, or of the beam. The ground stays under its bed then, also where the map has a bridge |
 | `platform: null` or `(tools, spot, map) => …` | a station |
-| `person: null` or `(mesh, spot, seed) => …` | someone who waits there, as seen from close by, if not in the clothes of a city: `spot([u, v, h])` takes 48ths of a tile, u to where they look, and they're about 25 high |
 | `mouth: null` or `(tools, spot, map) => …` | the end of a tunnel |
 | `lamps: null` or `(tools, all) => …` | the lamps along a street, in place of the iron posts |
 | `cabin: null` or `{panes, room, play, kinds, desk, plates, edges, wipers, open, wear}` | the cab you sit in, `open` if its sides have no glass. `play` is GLSL for what falls into it in place of the sun, and `kinds` has another cab for a type of train |
@@ -288,6 +329,18 @@ whether the line is a beam overhead. `map.autos` and `map.afloat` are what drive
 and fields, and `air` tints the light, scales the haze and says whether there are clouds. `air.draw` isn't called from a train: what should be
 in the air or over the view there, such as bubbles or dust, is `falls`, `glass` or `over`. A coach whose art has an `end` is built as the smooth
 tube of today's hanging train, not from its cubes.
+
+### Shapes of flat faces (kit.js, skins.js)
+
+For what stands along the line there's a kit that all biomes share. `kit(mesh, wake, fine)` has `box`, `sheet`, `lathe`, `loft`, `bar`, `hoop`, `limb`, `hexa` and `face`, which build into any mesh that a hook is handed, and
+`here`, `by` and `turned` say where. A colour there is `[red, green, blue, material]`, with a material from `MADE`: `TIN`, `PLANK`, `STONE`, `BRICK`, `PAINT`, `PANES`, `ROCK`, `LAMP` (which gives light) and so on. Each is
+drawn dot by dot on the graphics card, so a wall of planks is one face, not forty.
+
+- Say `faces: skins()` in `train.js`. Without it such faces are of one plain colour each.
+- **Materials of your own** are GLSL by their number: `skins({[OWN]: '…'})`. They may change `ink`, say in `t` how many tones lighter or darker a dot is, or set `c` themselves, and `done` with it. The wasteland's `skins.js` has
+  its earth and the hide of its oxen that way.
+- In the mesh they're of `KIND.FACE`, with fields of their own: `data` is how wide and high a face is, how fine its dots are and a number for its dice, `ink` its colour and material as four bytes, `up` how much light falls on it.
+  Never pack several numbers into one: some graphics cards count in 16 bits, and the browser that runs the tests isn't one of them.
 
 ## `city`: the city you zoom into (city.js, plots.js, streets.js)
 
@@ -424,7 +477,7 @@ them put together. A new building, small house, data center, plant or floor tile
 |---|---|
 | `styles: {name: …}` | the office buildings, see below. A name is one lower-case word without hyphens |
 | `low: {name: {solids, windows, snow}}` | the small buildings. `windows` is `[ink of the left wall or '', of the windows in it, of those in the right wall or '']` |
-| `centers: {name: {solids, lights, snow}}` | the data centers, by what their sprites begin with: `name`, `name-hot`, `name-up-…`, `name-roof-…`, `name-cpu-…` and so on. `solids` is `rest => solids or null`, for the sprite `name + rest`, and `lights` the inks that give light |
+| `centers: {name: {solids, lights, snow, above}}` | the data centers, by what their sprites begin with: `name`, `name-hot`, `name-up-…`, `name-roof-…`, `name-cpu-…` and so on. `solids` is `rest => solids or null`, for the sprite `name + rest`, and `lights` the inks that give light. `above` is how far its roof reaches over its top floor, in pixels: with it the plane keeps clear of all three storeys that a busy one gets, and without it only of 4.4 tiles, or 3.6 for a city's own |
 | `plants`, `others: {beginning: {snow, part, glow}}` | what grows, and the rest, for every sprite whose name begins so. `snow` is the inks that face up, or null when any may, `part` how far down from the top of the picture they do (snow lies there as early as on the ground), and `glow` the inks that give light |
 | `tiles: {name: …}` | what a city's floor is made of, for the snow on it: `'paved'`, `'land'`, `'clear'` (none lies, as on water), `'street'`, or `'bare'` for what lies on the floor and stays bare |
 | `shine` | inks that give light in pictures that aren't from the sheet: trains, cars and stations |
@@ -500,5 +553,8 @@ It goes round through all the cities, passes over the city you're in, and can be
 It's carved for the map and built in 3D for the ride from the same parts, and its shadow has their shape. The route is worked out from what stands on the map, so that it never goes through anything: it bends round what's tall and climbs over
 what it can't avoid. What `map.tall` names is a square, or with `round: true` a mountain that gets lower towards its foot, or with `dome: true` half a ball. A dome over a city it always flies over, never round. Give it the `order` of the
 glass, so that the plane is drawn behind the glass where it's behind it. What `paint.scatter` yields counts by itself: a sprite by its height, and a picture by its `wide` and `high`, as a square unless it's `round` or has no `kind`.
+
+`test_it_flies_through_nothing` in `tests/test_plane.py` flies round every biome and holds the way against all that the ride shows there. So whatever your `train.stand` builds higher than a hut has to be in `map.tall`, as large as it is: the test says what
+it went through, where, and how deep.
 
 In the city you zoom into it passes above the highest roof. A `ground` that builds something higher than that, such as a dome, sets `s.lid` to how high that is, in pixels.

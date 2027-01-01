@@ -2,6 +2,7 @@
 // storm the light comes and goes softly.
 import {ashore, rng} from '../../ground.js';
 import meadow from '../meadow/air.js';
+import {some} from '../../some.js';
 
 const {PI, floor, max, min, round, sin} = Math, SIDE = 487, wrap = (v, n) => (v % n + n) % n;  // how far apart the same speck is again, in dots
 const specks = (() => { const r = rng('waste specks'); return Array.from({length: 620}, (_, n) => ({x: r() * SIDE, y: r() * SIDE, pace: .6 + r() * .8, long: 1 + floor(r() * r() * 9), ink: n % 3, phase: r() * 6.3})); })();
@@ -46,7 +47,7 @@ const HAZE = ['         ', ' ooooooo ', '         ', 'yyyyy yyy', '         ', '
 const ASH = ['  ddddd  ', ' ddddddd ', 'ddddddddd', '         ', ' g  d  g ', '    g    ', 'd  g   d ', '  d   g  ', ' g   d   '];
 const BOMB = ['    d    ', '   ddd   ', '    d    ', '   www   ', '  wwwww  ', '  rrrrr  ', '  wwwww  ', '   www   ', '    w    '];
 export default {
-  ...meadow, clouds: true, draw, glow,
+  ...some(meadow, 'hits'), clouds: true, draw, glow,
   sorts: {storm: {as: 'fog', rads: 1}, snow: {as: 'cloudy'}, meteorstorm: {as: 'cloudy', bombs: 1}},  // it's `draw` that shows what these are, and in the ride `rads` and `bombs`
   kinds: {clear: 'Clear skies', cloudy: 'Overcast', fog: ['Dust haze', HAZE], rain: 'Rain', snow: ['Falling ash', ASH], storm: 'Radiation storm', meteorstorm: ['Falling bombs', BOMB]},
 };

@@ -6,6 +6,7 @@ import cabin from './cabin.js';
 import {ROCK, SILT, cities, paint} from './land.js';
 import {mouth, platform, railway} from './railway.js';
 import {stand} from './sunken.js';
+import {some} from '../../some.js';
 
 const inks = all => all.map(h => typeof h === 'number' ? rgb(h) : h), css = ink => `rgb(${ink})`;
 const METALS = inks([0x1c3a44, 0xf0c468, 0x183640, 0xc48a34, 0x7a5426, 0x2c525a, 0xffe6ac, 0x6fe6dc, 0x3f6b70, 0x2b4a50, 0xffcf7c, 0xffd884]);  // see INK in railway.js
@@ -13,7 +14,7 @@ const KELP = [[16, 48, 46], [26, 74, 60], [46, 104, 74], [92, 144, 92]], CORAL =
 const GROUND = [[16, 38, 44], [24, 54, 60], [36, 74, 78], [52, 96, 98], [74, 122, 118], [104, 152, 142]];  // rock, from its dark side to its light one
 
 export default {
-  ...meadow,
+  ...some(meadow, 'board lamps people shadow'),
   consts: {
     SILT: `const vec3 SILT[${SILT.length}] = vec3[${SILT.length}](${list(SILT)});`, STONES: `const vec3 STONES[${ROCK.length}] = vec3[${ROCK.length}](${list(ROCK)});`, ROCKS: `const vec3 ROCKS[6] = vec3[6](${list(GROUND)});`,
     METALS: `const vec3 METALS[${METALS.length}] = vec3[${METALS.length}](${list(METALS)});`, KELP: `const vec3 KELP[4] = vec3[4](${list(KELP)});`, CORAL: `const vec3 CORAL[4] = vec3[4](${list(CORAL)});`, FISH: `const vec3 FISH[3] = vec3[3](${list(FISH)});`,

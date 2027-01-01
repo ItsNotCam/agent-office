@@ -1,6 +1,6 @@
-"""Cuts what stands on the wasteland's map out of large drawn sheets and brings it down to our pixels: python3 -B pixel/wastecut.py SHEETS
+"""Cuts what stands on the wasteland's map out of large sheets, which an image model made, and brings it down to our pixels: python3 -B pixel/wastecut.py
 
-SHEETS is a folder with the large sheets, which aren't kept here. What comes out is in pixel/wasteart/, one small picture a piece, and that's all that pixel/build.py needs, see wastemap.py.
+Those sheets are in pixel/sheets/wasteland/, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/wasteart/, one small picture a piece, and that's all that pixel/build.py needs, see wastemap.py.
 Every dot takes the colour that most of its spot in the large picture has, out of the few below, so edges stay hard and nothing is blurred. A dark line goes round the whole.
 """
 import os
@@ -116,13 +116,13 @@ def lined(px):
 
 def one(name):
     sheet, box, wide, ramps = PIECES[name]
-    im = cut(Image.open(f"{sys.argv[1]}/{sheet}.png"), box, wide, ramps)
+    im = cut(Image.open(f"{HERE}/sheets/wasteland/{sheet}.png"), box, wide, ramps)
     im.save(f"{HERE}/wasteart/{name}.png", optimize=True)
     return f"{name} {im.size}"
 
 
 if __name__ == "__main__":
-    only = sys.argv[2:]
+    only = sys.argv[1:]
     os.makedirs(HERE + "/wasteart", exist_ok=True)
     with Pool(8) as pool:
         print(*pool.map(one, [n for n in PIECES if not only or any(n.startswith(o) for o in only)]), sep="  ")

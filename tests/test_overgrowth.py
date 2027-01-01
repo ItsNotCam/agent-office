@@ -7,7 +7,7 @@ from test_rooms import CHROME, result
 # Limbs and poles of the same wood that meet are fine.
 FLICKER = """
 import {change} from '/sheet.js';
-import {here, kit} from '/biomes/wasteland/kit.js';
+import {here, kit} from '/kit.js';
 const bad = new Set(), say = m => bad.add(m);
 await change('overgrowth');
 const {SHAPES} = await import('/biomes/overgrowth/shapes.js');
@@ -26,7 +26,7 @@ const both = (p, q) => {
 };
 const MANY = {ruin: 9, tower: 6, home: 12, zone: 3, mall: 3, campus: 3, hospital: 3, hotel: 3, deck: 3, heap: 3, car: 4, box: 2, straw: 2, copse: 3};
 for (const [what, shape] of Object.entries(SHAPES)) for (let n = 0; n < (MANY[what] ?? 1); n++) {
-  const faces = [], mesh = {quad(kind, four, {asleep, data, up}) { faces.push({four: four.map(p => p.map(v => v * 16)), ink: `${asleep} ${data[2]}`, up}); }};
+  const faces = [], mesh = {quad(kind, four, {ink, up}) { faces.push({four: four.map(p => p.map(v => v * 16)), ink: ink.join(" "), up}); }};
   shape(kit(mesh), w => here(0, 0, 0, w ?? 0), n, 'on', `seed ${what}`, () => {});
   const by = new Map(), had = new Set();
   for (const f of faces) {

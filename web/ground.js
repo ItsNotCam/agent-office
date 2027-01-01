@@ -311,11 +311,11 @@ export function bare(area, origin, levels, sea, biome) {
 
 // Everything there is to know about the land of a map, in slices. `area` is [left, top, right, bottom] in the drawing's pixels, and `origin` where tile 0, 0 is.
 // `yards` are the places built on, as [x, y, how far around], and `streets` are {points, mid: the city's middle, until: how far from it they're paved}.
-// `biome` is the key of the land it is, and the rest is that biome's `land`, see docs/BIOMES.md: `shape` lays the land out instead, `shore` says its water
+// `biome` is the key of the land it is, `ground` whether there's any land at all, and the rest is that biome's `land`, see docs/BIOMES.md: `shape` lays the land out instead, `shore` says its water
 // comes up to the cities, `lift` is how high the railway crosses water, `aloft` how high it keeps above the land, `sunk` how far below its banks that lies, and `cut` and `fields` say whether it's
 // cut into the land and whether there are fields. `rail` is {line, step, stops, bores}, with points `step` tiles apart, `river` an open line, `cities` and `lots` what a `shape` may want to know, `levels` the
 // cities' heights as [x, y, how far around, height], and `pads` what has to be level, see level().
-export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, shape, shore, lift, aloft, float = 0, sunk = BANK, cut: sinks = true, fields: ploughed = true, cities, lots}) {
+export function* survey(area, origin, {yards, streets, rail, river, levels, pads, biome, ground: solid = true, shape, shore, lift, aloft, float = 0, sunk = BANK, cut: sinks = true, fields: ploughed = true, cities, lots}) {
   const g = grid(area, origin), {cells, at, field} = g, {line, step, stops, bores} = rail, N = line.length;
   const built = [...yards, ...streets.flatMap(s => thin(s.points, 6).map(([x, y]) => [x, y, .4])), ...bores.map(b => [b.x, b.y, b.r])];
   const quick = fast(cells * 4 * 11 + (built.length + river.length + N) * 24 + (1 << 20)), take = quick?.take ?? plain;
@@ -338,6 +338,7 @@ export function* survey(area, origin, {yards, streets, rail, river, levels, pads
     }
     return sum / all;
   };
+  if (!solid) pond.fill(-9);  // no water anywhere
   const rest = shape?.(g, {clear, rise, pond, green, wet, mean}, {levels, streets, rail, cities, lots}, quick);
   if (shape) yield;
   else if (quick) {

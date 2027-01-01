@@ -4,6 +4,7 @@ import {ashore, rng} from '../../ground.js';
 import meadow from '../meadow/air.js';
 import {BLOOM, bloom, streams, told} from './bloom.js';
 import {domes, outline} from './domes.js';
+import {some} from '../../some.js';
 
 // Every dome in a drawing with where the middle of its city is in it, on the map as well as in the one city you're in.
 const seen = new WeakMap(), none = [];
@@ -31,7 +32,7 @@ function dusty(c, [l, t, r, b], unit, clock, now, storm, k, dot, inside) {
 }
 
 export default {
-  ...meadow,
+  ...some(meadow, 'hits'),
   kinds: {
     clear: 'Clear skies', fog: 'Dust haze', storm: ['Dust storm', ['  oooooo ', ' oyyyyyyo', 'oyyyyyoo ', ' oooooo  ', '  oyyyyo ', '   oooo  ', '  oyyo   ', '   oo    ', '    o    ']], meteors: 'Meteor shower',
     [BLOOM]: ['Seed storm', ['  w w w  ', ' w  w  w ', '  w w w  ', '   www   ', ' w  y  w ', '    y    ', ' w  o    ', '    o  w ', '    o    ']],

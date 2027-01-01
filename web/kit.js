@@ -1,7 +1,8 @@
-// What the shapes of the wasteland are built with: flat faces, each made of something that skins.js draws.
+// What the shapes of a ride are built with: flat faces, each made of something that skins.js draws.
 import {MADE} from './skins.js';
 
-const {abs, cos, floor, hypot, max, min, PI, round, sin} = Math, {PLAIN, ROCK} = MADE;
+const FACE = 11;  // KIND.FACE of cabland.js, which loads the biomes, so they can't load it
+const {abs, cos, floor, fround, hypot, max, min, PI, round, sin} = Math, {PLAIN, ROCK} = MADE;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
 const unit = a => { const l = hypot(...a) || 1; return a.map(v => v / l); }, middle = all => [0, 1, 2].map(k => all.reduce((s, p) => s + p[k], 0) / all.length), SUN = unit([-.55, .62, .5]);
 // Turns places given in sixteenths of a tile from x, y, z, and turned `way`, into tiles.
@@ -27,7 +28,8 @@ export function kit(mesh, wake = 0, fine = 1, more = 1) {
     uv = uv.map(([p, q]) => [p - l0, q - b0]);
     const [W, H] = [0, 1].map(k => max(...uv.map(p => p[k]))), square = uv.every(([p, q]) => min(p, W - p) < .4 && min(q, H - q) < .4);
     count = (count + .618034) % 1;
-    mesh.quad(7, four, {uv, data: [square ? W : -W, H, made, fine * more + count], wake, asleep: (round(min(255, ink[0])) << 16) + (round(min(255, ink[1])) << 8) + round(min(255, ink[2])) + .25, up: light});  // 7 is KIND.ROCK
+    const own = fround(fine * more + count);  // in 32 bits, as the graphics card would: faces side by side differ by it, and so does from how far off their dots are left out
+    mesh.quad(FACE, four, {uv, data: [square ? W : -W, H, floor(own), floor(fround(own % 1 * 97))], wake, ink: [...ink.slice(0, 3).map(v => round(min(255, v))), made], up: light});
   };
   // A block with any eight corners: four below and the four above them.
   const hexa = (low, high, ink, top = ink, under = false) => {

@@ -41,6 +41,7 @@ export default {
   },
   centers: {
     'atl-power': {
+      above: 27,
       lights: `${CROWN} b085ff d6bfff f6efff`, snow: '',
       solids(rest) {
         if (rest === '' || rest === '-hot') return [box(2, 2, 0, 44, 44, 4), box(3, 3, 4, 42, 42, 26)];

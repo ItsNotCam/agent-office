@@ -1,8 +1,8 @@
 // The sea floor: where its cities are and what they stand on, how it lies, and how it's painted, down to the glass tunnels between the towers.
 import {BAYER, hills, patches, pen, rgb, rng, sheetOf, tiled} from '../../ground.js';
 import {mountain} from '../../mountain.js';
-import * as meadow from '../meadow/land.js';
 import {dome, pipe, tunnel} from './glass.js';
+import {some} from '../../some.js';
 
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), ease = t => { const v = clamp(t); return v * v * (3 - 2 * v); };
 
@@ -10,7 +10,7 @@ const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)), ease = t => 
 
 // Two straight tunnels cross under a garden dome and a third goes round them with eight corners. The towers crowd between, the nearest to the middle first.
 const RING = 8.7;
-export const towns = {...meadow.towns, across: 60, down: 40, gap: 10, level: [14, 14], plan(key, r, LOTS) {
+export const towns = {across: 60, down: 40, gap: 10, level: [14, 14], plan(key, r, LOTS) {
   const line = (x, y) => Array.from({length: 293}, (_, n) => { const t = (n - 146) * .16; return [x * t, y * t]; }), c = RING * Math.tan(Math.PI / 8);
   const corners = [[c, RING], [-c, RING], [-RING, c], [-RING, -c], [-c, -RING], [c, -RING], [RING, -c], [RING, c]], round = corners.flatMap(([x, y], k) => {
     const [u, v] = corners[(k + 1) % 8], many = Math.round(Math.hypot(u - x, v - y) / .16);

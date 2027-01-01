@@ -1,5 +1,5 @@
-// How the meadow looks from a train. cab.js, cabin.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome starts from it:
-// `export default {...meadow, poles: false}`. The trains themselves come from map.js: `trains` there, carved with voxel.js, is what's seen from
+// How the meadow looks from a train. cab.js, cabin.js, cabland.js and cabshaders.js ask this of the biome you're in, and another biome takes what it
+// likes from it by name: `export default {...some(meadow, 'board shadow'), poles: false}`, see some.js. The trains themselves come from map.js: `trains` there, carved with voxel.js, is what's seen from
 // outside, and `up` and `hung` how they run.
 //
 // GLSL, put into the shaders of cabshaders.js. All of them have `u_eye`, `u_ahead`, `u_tint`, `u_sky` and `u_high` (the light and the colours of
@@ -53,7 +53,8 @@
 //            (.5 unless said; further, to leave the inside of a tube dry). It can say how fast the wind `blow`s it, in tiles a second, and how much it's
 //            to `slant`, and it can be a list of several of these
 //   holes    true: there's only ground where `streets` paints any, and past that you look down into the sky
-//   people   who waits at a station, in place of person() in cabland.js: (seed) => (u, v, z) => [r, g, b], or null where there's nothing
+//   people   who waits at a station, in place of person() in cabland.js: (seed, mesh, spot) => (u, v, z) => [r, g, b], or null where there's nothing. Or it builds them into `mesh` itself, and gives nothing
+//   faces    what shapes of flat faces are made of, see skins.js, or null for a biome without any
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`
 //   bore     null: tunnels are lined with brick. Or GLSL that sets `c` for the lining: at hand are `s` (how far in and how far round, in sixteenths of a
 //            tile), `v_uv` (the same in tiles), `v_data.y` (how high up it is), `v_at`, `open` (1 at the mouth, 0 deep inside) and noise3(). The lamps
@@ -241,7 +242,7 @@ export default {
   stand: null,
   streets: null,
   railway: null,
-  platform: null, person: null,
+  platform: null, faces: null,
   mouth: null,
   lamps: null,
   cabin: null,

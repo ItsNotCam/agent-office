@@ -6,6 +6,7 @@ import {within} from './domes.js';
 import {HUES, paint} from './land.js';
 import {glass, platform, railway, stand} from './ride.js';
 import {cabin} from './seat.js';
+import {some} from '../../some.js';
 
 const LEAVES = [[18, 62, 48], [30, 92, 58], [44, 124, 64], [72, 156, 70], [116, 186, 82], [168, 214, 108]], PETALS = [[122, 38, 88], [170, 58, 116], [214, 84, 148], [236, 124, 178], [248, 164, 202], [255, 208, 228]];
 
@@ -194,7 +195,7 @@ function streets(c, land) {
 
 
 export default {
-  ...meadow,
+  ...some(meadow, 'board bore horizon lamps mouth people shadow'),
   consts: {
     ASH: `const vec3 ASH[6] = vec3[6](${list(HUES.ASH)});`,
     MUD: `const vec3 MUD[3] = vec3[3](${list(HUES.MUD)});`,

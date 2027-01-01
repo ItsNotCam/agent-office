@@ -12,15 +12,15 @@ WEB = os.path.join(os.path.dirname(HERE), "web")
 KEYS = sorted(os.listdir(WEB + "/biomes"))
 
 # Words for something else that a biome has for a name too: the moon that shows on the clock at night, and the moon base, a theme for a chat's room.
-# And the stations of the railway.
-ELSEWHERE = {"moon": {"clock.js", "private.js", "rack.js", "room.js"}, "station": {"map.js", "metro.js", "monorail.js", "streets.js", "voxel.js"}}
+# And the stations of the railway, and the debug mode of the train view.
+ELSEWHERE = {"debug": {"cab.js", "limits.js", "settings.js"}, "moon": {"clock.js", "private.js", "rack.js", "room.js"}, "station": {"map.js", "metro.js", "monorail.js", "streets.js", "voxel.js"}}
 
 START = """
 import {WHERE} from '/atlas.js';
 import {BIOMES, biome, looks, named} from '/biomes.js';
 import {top, storeys} from '/city.js';
 import {KINDS} from '/weather.js';
-const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = BIOMES.map(([key]) => biome(key));
+const bad = [], say = what => { if (bad.length < 40) bad.push(what); }, all = [...BIOMES.map(([key]) => biome(key)), biome('debug')];  // the last isn't in the menu
 """
 END = "\ndocument.body.textContent = `RESULT ${bad.length} wrong|${bad.join('|')}|END`;\n"
 
@@ -31,7 +31,7 @@ for (const b of all) {
   const {default: own} = await import(`/biomes/${b.key}/index.js`);
   const known = (own, parts, who) => { for (const part of parts) for (const k of Object.keys(own[part] ?? {})) if (first[part][k] === undefined) say(`${who}: ${part}.${k} is nothing that a biome has`); };
   known(own, PARTS, b.key);
-  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'kinds', 'sprites', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
+  for (const k of Object.keys(own)) if (!['key', 'name', 'picture', 'ink', 'ground', 'kinds', 'sprites', 'hidden', ...PARTS].includes(k)) say(`${b.key}: ${k} is no part of a biome`);
   for (const [kind, it] of Object.entries(own.kinds ?? {})) {
     known(it, OF_CITIES, `${b.key}, ${kind}`);
     for (const k of Object.keys(it)) if (![...KIND, ...OF_CITIES].includes(k)) say(`${b.key}: ${k} is nothing that a kind of city has`);
@@ -51,6 +51,17 @@ for (const b of all) {
   for (const c of new Set(b.picture.join(''))) if (c !== ' ' && !b.ink[c]) say(`${b.key}: no ink ${c}`);
   if (!/^[a-z]+$/.test(b.key) || !b.name) say(`${b.key} is no name for one`);
 }
+// Where there's no ground, none of what belongs on it comes back by taking a whole part of the meadow's.
+const {default: nothing} = await import('/nothing.js');
+if (!all.some(b => !b.ground)) say('every biome has ground, so nothing here tries one without');
+for (const [part, fields] of Object.entries(nothing)) for (const [k, v] of Object.entries(fields)) {
+  if (first[part][k] === undefined) say(`nothing.js: ${part}.${k} is nothing that a biome has`);
+  for (const b of all) if (!b.ground && b[part][k] !== v && b[part][k] === first[part][k]) say(`${b.key} has no ground, but the meadow's ${part}.${k}`);
+}
+// The debug world has every field there is, or one that a biome leaves out would be missing. It's nowhere to be picked.
+const debug = biome('debug');
+for (const part of PARTS) for (const k of Object.keys(first[part])) if (!(k in debug[part])) say(`debug: no ${part}.${k}`);
+if (debug.key !== 'debug' || BIOMES.some(([key]) => key === 'debug')) say('the debug world is gone, or in the menu');
 if (new Set(all.map(b => b.key)).size !== all.length) say('two have the same name');
 if (biome('the moon') !== first || biome(undefined) !== first) say('land that nobody knows');
 if (named('map', 'meadow') !== 'map') say('the meadow has lost its cities');
@@ -108,6 +119,20 @@ for (const {key} of all) {
 }
 """
 
+# A tower whose storeys are solids of its own, but that has no `outline`, gets a square slab for a roof, 44 wide, however slim it is.
+SLABS = r"""
+const {solids} = await import('/shapes.js'), span = (all, k) => [Math.min(...all.flatMap(s => s.ball ? [s.ball[k] - s.ball[3]] : s.points.map(p => p[k]))), Math.max(...all.flatMap(s => s.ball ? [s.ball[k] + s.ball[3]] : s.points.map(p => p[k])))];
+let looked = 0;
+for (const name of Object.keys(WHERE)) {
+  const [, style, turn] = name.match(/^([a-z]+)-roof(-\d)?$/) ?? [], slab = style && solids(name)?.slice(0, 1), below = slab && (solids(`${style}-on${turn ?? ''}`) ?? solids(`${style}-on`));
+  if (!below) continue;
+  looked++;
+  const out = Math.max(...[0, 1].flatMap(k => { const [a, b] = span(slab, k), [c, d] = span(below, k); return [c - a, b - d]; }));
+  if (out > 4) say(`the roof of ${style} sticks out ${out.toFixed(1)} over its storeys: give it an outline that's as its sprite, see styles in looks.js of the meadow`);
+}
+if (looked < 40) say(`only ${looked} roofs were looked at`);
+"""
+
 # Many cards take no picture higher than 8192. Handing them one like that is an error even for a part of it, and then no biome has a sprite in the ride.
 SHEET = r"""
 import {SIZE} from '/atlas.js';
@@ -132,6 +157,7 @@ for (const f of FILES) try { await import(f); } catch (e) { if (e instanceof Syn
 SHADERS = r"""
 import * as shaders from '/cabshaders.js';
 import {shaders as cabin} from '/cabin.js';
+import {skins} from '/skins.js';
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) say('this browser has no WebGL 2');
 const compiled = (gl, texts, what) => texts.forEach((text, k) => {
@@ -142,8 +168,23 @@ const compiled = (gl, texts, what) => texts.forEach((text, k) => {
   say(`${what}: ${said} in ${line?.trim().slice(0, 160)}`);
 });
 for (const {key, train, plane, air} of gl ? all : []) {
-  for (const [what, texts] of Object.entries({ground: shaders.ground(train, plane), things: shaders.things(train), sky: shaders.sky(train, air.clouds), glass: train.pane ? shaders.glass(train) : [], cabin: cabin(train.cabin?.play)})) compiled(gl, texts, `${key}: ${what}`);
+  for (const [what, texts] of Object.entries({ground: shaders.ground(train, plane), things: shaders.things(train), faces: shaders.things({...train, faces: skins()}), sky: shaders.sky(train, air.clouds), glass: train.pane ? shaders.glass(train) : [], cabin: cabin(train.cabin?.play)})) compiled(gl, texts, `${key}: ${what}`);
 }
+"""
+
+# A face's colour and what it's made of are numbers of their own, and come through when the mesh has to grow.
+FACES = r"""
+const {FLOATS, KIND, Mesh} = await import('/cabland.js'), {here, kit} = await import('/kit.js'), {MADE, OWN} = await import('/skins.js');
+const mesh = new Mesh(), k = kit(mesh, .25), spot = here(0, 0, 0), INK = [201, 7, 300, MADE.CLOTH], MANY = 900;
+for (let n = 0; n < MANY; n++) k.box(spot, [n, n + 1], [0, 4], [0, 9], INK, [n % 256, 128, 255, OWN + 1]);
+if (mesh.n !== MANY * 5 * 4) say(`${mesh.n} corners`);
+for (let c = 0; c < mesh.n; c++) {
+  const box = Math.floor(c / 20), top = c % 20 >= 16, bytes = [...mesh.bytes.subarray((c * FLOATS + FLOATS - 1) * 4, (c + 1) * FLOATS * 4)], [, , fine, own, kind, wake, asleep] = mesh.v.subarray(c * FLOATS + 7);
+  if (bytes.join() !== (top ? [box % 256, 128, 255, OWN + 1] : [201, 7, 255, MADE.CLOTH]).join()) { say(`corner ${c} is ${bytes}`); break; }
+  if (kind !== KIND.FACE || wake !== .25 || asleep || fine !== 1 || own !== Math.floor(own) || own < 0 || own > 96) { say(`corner ${c} has ${[fine, own, kind, wake, asleep]}`); break; }
+}
+if (new Set(Object.values(MADE)).size !== Object.keys(MADE).length || Object.values(MADE).some(n => n >= OWN)) say('two materials have one number');
+if (Object.values(KIND).some((n, i, l) => l.indexOf(n) !== i)) say('two kinds have one number');
 """
 
 
@@ -156,14 +197,26 @@ class BiomesTest(unittest.TestCase):
     def test_the_shaders_of_each_compile(self):
         result(self, START + SHADERS + END, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")
 
+    def test_a_face_has_its_colour_and_material(self):
+        result(self, START + FACES + END)
+
     def test_no_solid_has_nothing_drawn_on_it(self):
         result(self, START + DRAWN + END)
+
+    def test_a_roof_fits_its_storeys(self):
+        result(self, START + SLABS + END)
 
     def test_the_ride_gets_a_sheet_that_its_card_takes(self):
         result(self, START + SHEET + END)
 
     def test_each_is_whole(self):
         result(self, START + WHOLE + END)
+
+    def test_none_shows_pink_cubes(self):
+        """Whatever a biome leaves out is one, see web/biomes/debug/. What it wants from the meadow it takes by name."""
+        from taken import taken  # which has the names of the biomes from here
+        for key, fields in taken().items():
+            self.assertEqual(fields, [], f"{key} has left these out, see tests/taken.py")
 
     def test_each_names_sprites_that_exist(self):
         result(self, START + SPRITES + END)
@@ -185,7 +238,7 @@ class NamesTest(unittest.TestCase):
                 continue
             code = re.sub(r"//.*", "", read(f"{WEB}/{f}"))
             if f == "biomes.js":
-                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M).replace("over(meadow, ", "")
+                code = re.sub(r"^import .*$|^const ALL = .*$", "", code, flags=re.M)
             for key in KEYS:
                 if f not in ELSEWHERE.get(key, ()):
                     self.assertIsNone(re.search(rf"\b{key}\b", code), f"{f} knows {key}")

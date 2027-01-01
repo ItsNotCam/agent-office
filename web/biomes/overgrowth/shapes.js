@@ -3,7 +3,7 @@
 import {WHERE} from '../../atlas.js';
 import {dice} from '../../dice.js';
 import {rng} from '../../ground.js';
-import {by, here, kit, turned} from '../wasteland/kit.js';
+import {by, here, kit, turned} from '../../kit.js';
 import {kinds} from './kinds.js';
 import {scatter} from './land.js';
 import {lies as turnedBy, seeded, tower} from './reach.js';

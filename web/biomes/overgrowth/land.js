@@ -2,6 +2,7 @@
 // it, each on a plot of its own. A street or two has flooded, a motorway stands broken over the roofs, and the railway goes over all of it on rusty legs.
 import {WHERE} from '../../atlas.js';
 import {hills, rgb, rng} from '../../ground.js';
+import {some} from '../../some.js';
 import * as meadow from '../meadow/land.js';
 import {layout, within} from './kinds.js';
 import {FLOOD, INKS, PAVING, STREET, coarse, hash, pick} from './soil.js';
@@ -229,9 +230,9 @@ function* scattered(land) {
 }
 
 export const towns = {across: 26, down: 26, gap: 1, level: [12, 3], plan: null, hut: false};
-export const land = {...meadow.land, shape: lie, shore: false, lift: 8, float: 30, bores: () => [], sunk: 0, cut: false, river: false, fields: false, tree: () => null};
+export const land = {shape: lie, shore: false, lift: 8, float: 30, bores: () => [], sunk: 0, cut: false, river: false, fields: false, tree: () => null};
 export const paint = {
-  ...meadow.paint, inks: INKS, pick, coarse, quick: null, lights: [.9, .93, .97, 1, 1.02, 1.04, 1.06],
+  ...some(meadow.paint, 'crops rails bridge'), inks: INKS, pick, coarse, quick: null, lights: [.9, .93, .97, 1, 1.02, 1.04, 1.06],
   paving: PAVING, dirt: 0x4a4735, grass: hex([0x3b4a2a, 0x4a5a31, 0x5f6638, 0x4a4735]), water: hex([0x24403f, 0x2c5250, 0x4f7a72]),
   scatter, grows: GROWS, streets: paved, lamps: false, railway, over: null,
 };

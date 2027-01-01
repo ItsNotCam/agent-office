@@ -1,6 +1,6 @@
-"""Cuts the vault's furniture out of large drawn sheets and brings it down to our pixels: python3 -B pixel/vaultcut.py SHEETS
+"""Cuts the vault's furniture out of large sheets, which an image model made, and brings it down to our pixels: python3 -B pixel/vaultcut.py
 
-SHEETS is a folder with the large sheets, which aren't kept here. What comes out is in pixel/vault/, one small picture a piece, and that's all that pixel/build.py needs. Every dot takes the
+Those sheets are in pixel/sheets/vault/, see "Cut art" in docs/BIOMES.md, and can't be made again: a model gives another picture each time. What comes out is in pixel/vault/, one small picture a piece, and that's all that pixel/build.py needs. Every dot takes the
 colour that most of its spot in the large picture has, out of the vault's own few colours, so edges stay hard. A dark line goes round the whole.
 """
 import os
@@ -109,10 +109,10 @@ def lined(px):
 
 
 if __name__ == "__main__":
-    way = sys.argv[2] if len(sys.argv) > 2 else "mix"
-    to = sys.argv[3] if len(sys.argv) > 3 else HERE + "/vault"
+    way = sys.argv[1] if len(sys.argv) > 1 else "mix"
+    to = sys.argv[2] if len(sys.argv) > 2 else HERE + "/vault"
     os.makedirs(to, exist_ok=True)
     for name, (sheet, spot, by, ramps) in PIECES.items():
-        im = cut(Image.open(f"{sys.argv[1]}/{sheet}.png"), spot, by, ramps, way)
+        im = cut(Image.open(f"{HERE}/sheets/vault/{sheet}.png"), spot, by, ramps, way)
         im.save(f"{to}/{name}.png", optimize=True)
         print(name, im.size)

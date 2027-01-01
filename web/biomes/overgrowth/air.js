@@ -1,7 +1,8 @@
 // The weather of the overgrown city. Now and then the forest in it lets go of all its spores at once: the air turns a sickly gold, they blow through the streets in gusts and glow, leaves go with them, and
 // here and there a cap somewhere down between the houses bursts and sends up a cloud of its own. On calmer days there's pollen, or fluff from the poplars. In the ride `spores` says how much of it there is, see ride.js.
-import {ashore, rng} from '../../ground.js';
+import {some} from '../../some.js';
 import meadow from '../meadow/air.js';
+import {ashore, rng} from '../../ground.js';
 
 const {PI, cos, floor, max, min, round, sin} = Math, SIDE = 419, wrap = (v, n) => (v % n + n) % n;  // how far apart the same speck is again, in dots
 const specks = (() => { const r = rng('overgrown specks'); return Array.from({length: 420}, () => ({x: r() * SIDE, y: r() * SIDE, pace: .6 + r() * .8, big: r(), phase: r() * 6.3})); })();
@@ -82,7 +83,7 @@ function glow(c, view, unit, clock, now, scene) {
 const SPORES = ['  y   g  ', 'g   y   y', '  ggggg  ', ' ggyggyg ', 'ggggggggg', 'y  www  y', '   www   ', ' y www g ', '   www   '];
 const POLLEN = ['         ', ' yyyyyyy ', '         ', 'ooooo ooo', '  y    y ', ' yyy yyyy', '         ', 'ooooooo  ', '    y    '];
 export default {
-  ...meadow, draw, glow,
+  ...some(meadow, 'clouds hits'), draw, glow,
   sorts: {storm: {as: 'cloudy', spores: 1, wind: [26, 5]}},
   kinds: {clear: 'Clear skies', cloudy: 'Overcast', fog: ['Pollen haze', POLLEN], rain: 'Rain', snow: 'Snow', storm: ['Spore storm', SPORES]},
 };

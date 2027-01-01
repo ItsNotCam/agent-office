@@ -1,20 +1,21 @@
 // How the overgrown city looks from its train: over the streets on a line of rust, between towers that lean on each other, in the gold haze of a late afternoon. shapes.js has what stands there, skins.js what that's made of,
 // line.js the railway and cab.js where you sit. See ../meadow/train.js for what each of these is.
 import {WHERE} from '../../atlas.js';
+import {some} from '../../some.js';
 import meadow, {list} from '../meadow/train.js';
 import cab from './cab.js';
 import {streets} from './land.js';
 import {platform, railway} from './line.js';
 import {shaped, stand} from './shapes.js';
-import {LEAVES, SKINS} from './skins.js';
+import {LEAVES, faces} from './skins.js';
 import {FLOOD, INKS} from './soil.js';
 
 const FLAT = Object.keys(WHERE).filter(name => name.startsWith('og-m-') && shaped(name));
 const SHADOW = [[/tower/, [1.4, 6]], [/ruin/, [1.8, 3]], [/lean|church|toppled|wheel/, [3, 3]], [/deck/, [2.4, 1]], [/tree|copse|pine|bloom/, [.7, .9]], [/car|bus|truck|heap/, [.8, .4]]];
 export default {
-  ...meadow,
+  ...some(meadow, 'water bank bore people mouth lamps'),
   consts: {
-    ...meadow.consts,
+    ...some(meadow.consts, 'TURF'),
     LEAF: `const vec3 LEAF[6] = vec3[6](${list([[28, 40, 24], [40, 56, 30], [54, 74, 35], [72, 92, 41], [92, 110, 48], [122, 132, 64]])});`,
     BLOSSOM: `const vec3 BLOSSOM[6] = vec3[6](${list([[78, 64, 66], [116, 94, 94], [152, 128, 124], [184, 164, 156], [210, 194, 184], [232, 220, 208]])});`,
     WITHERED: `const vec3 WITHERED[6] = vec3[6](${list([[58, 46, 30], [82, 66, 40], [110, 88, 50], [138, 112, 62], [164, 138, 78], [190, 166, 102]])});`,
@@ -33,7 +34,7 @@ export default {
       float n = v_is.y + 2.6 + (tuft - .5) * 1.5 + (blade - .5) * 1.7 + (b - .5) * .6;
       c = SOIL[clamp(int(floor(n)), 0, 5)] * (speck > .97 ? 1.25 : speck < .05 ? .78 : 1.) * (1. + clamp(v_is.z, -.4, .4) * .5);
     }`,
-  rock: SKINS,
+  faces, rock: '',  // whatever has a shape of its own, and no mountains
   plant: meadow.plant.replace('c = LEAF[clamp(int(floor(light * 5.6 + (b - .5) * .9)), 0, 5)]', `int tone = clamp(int(floor(light * 5.6 + (b - .5) * .9)), 0, 5);
       c = (v_data.z > .3 && tree ? BLOSSOM[tone] : v_data.z > .1 && tree ? WITHERED[tone] : LEAF[tone])`),
   // The rest of the city, all the way round: broken towers, those behind paler than those in front, and a low sun behind them.
