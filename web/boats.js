@@ -63,12 +63,12 @@ const puffs = Array.from({length: 7}, (_, n) => {
   return {img, ax: R + 2, ay: R + 2};
 });
 
-// Returns what gives all of it as it is right now. `s` is the scene, and `unseen` says whether there's anyone to see it.
-export function sailors(s, {ferries, sails, glints, smoke, high}, unseen) {
+// Returns what gives all of it as it is right now. `s` is the scene, and `unseen` says whether there's anyone to see it. The last is another ferry and other boats, as BOATS has them.
+export function sailors(s, {ferries, sails, glints, smoke, high}, unseen, [ferry, ...craft] = BOATS) {
   const r = rng('boats'), boat = (art, x, y, way, ahead) => ({...unseen() ? null : art(way), art, way, ahead, x, y, z: 0, order: x + y});  // `ahead` is 1, -1 when it goes backwards, or 0 when it lies still
   const on = (line, u) => { const n = Math.floor(u), f = u - n, N = line.length, a = line[n % N], b = line[(n + 1) % N], p = line[(n + N - 3) % N], q = line[(n + 4) % N]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(q[1] - p[1], q[0] - p[0])]; };
   const trail = (x, y, way, fade) => ({...wake(way), x, y, z: 0, order: x + y - .4, moves: true, fade});
-  const runs = ferries.map(line => ({line, from: r() * 200, pace: 1.15, wait: 5})), trips = sails.map((line, n) => ({line, art: SAILS[n % SAILS.length], from: r() * line.length, pace: .5 + r() * .3}));
+  const runs = ferries.map(line => ({line, from: r() * 200, pace: 1.15, wait: 5})), trips = sails.map((line, n) => ({line, art: craft[n % craft.length], from: r() * line.length, pace: .5 + r() * .3}));
   const lights = glints.map(([x, y]) => ({x, y, every: 3.5 + r() * 6, from: r() * 9}));
   return () => {
     const out = [], blind = unseen();  // from a train there's only where the boats are to know

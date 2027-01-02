@@ -11,6 +11,7 @@ import solarpunk from './biomes/solarpunk/index.js';
 import station from './biomes/station/index.js';
 import wasteland from './biomes/wasteland/index.js';
 import overgrowth from './biomes/overgrowth/index.js';
+import upwell from './biomes/upwell/index.js';
 import {dots} from './icons.js';
 import nothing from './nothing.js';
 
@@ -24,7 +25,7 @@ function whole(own) {
   if (!b.train.consts.ROCKS) b.train.consts = {...gaps.train.consts, ...b.train.consts};  // rock is drawn in these
   return {...b, each: Object.fromEntries(Object.entries(b.kinds ?? {}).map(([kind, it]) => [kind, over(b, it, OF_CITIES)]))};
 }
-const ALL = [meadow, archipelago, neo, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth, gaps].map(whole);  // as they come in the menu
+const ALL = [meadow, archipelago, neo, desert, atlantis, moon, solarpunk, wasteland, station, overgrowth, upwell, gaps].map(whole);  // as they come in the menu
 const [first] = ALL;
 export const BIOMES = ALL.filter(b => !b.hidden).map(b => [b.key, b.name]);  // the menu
 // The biome with this key, or what it is for a city of this `kind`. The first one when there's no such biome.

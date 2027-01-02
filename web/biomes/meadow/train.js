@@ -52,7 +52,7 @@
 //            rises, as bubbles do), how long each is (0: dots that drift), its colour [r, g, b, a], and how near your eyes there's none
 //            (.5 unless said; further, to leave the inside of a tube dry). It can say how fast the wind `blow`s it, in tiles a second, and how much it's
 //            to `slant`, and it can be a list of several of these
-//   holes    true: there's only ground where `streets` paints any, and past that you look down into the sky
+//   holes    true: there's only ground where `streets` paints any, and past that you look down into the sky. Or GLSL that says where there's none, with what `water` has at hand
 //   people   who waits at a station, in place of person() in cabland.js: (seed, mesh, spot) => (u, v, z) => [r, g, b], or null where there's nothing. Or it builds them into `mesh` itself, and gives nothing
 //   faces    what shapes of flat faces are made of, see skins.js, or null for a biome without any
 //   tunnel   which `sort` of mountain is over the tunnels, see `rock`

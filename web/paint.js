@@ -93,7 +93,7 @@ function* wild({W, H, cols, rows, tile, dot, fields, hung, spans, over, rise, po
       if (Math.abs(a) < q.long && Math.abs(b) < q.wide + Math.sin(a * .8 + q.x) * .25) crops[(j >> 1) * w + (i >> 1)] = 1 + q.crop * 2 + +((b / q.step % 1 + 1) % 1 >= .5);
     }
   }
-  if (!hung) for (const [a, b] of spans) for (let n = a; n <= b; n++) for (let side = -.55; side <= .55; side += .1) {  // under the bridges
+  if (!hung && biome(key).paint.bridge) for (const [a, b] of spans) for (let n = a; n <= b; n++) for (let side = -.55; side <= .55; side += .1) {  // under the bridges
     const [u, v] = over(n, side), i = u >> 1, j = v + 3 >> 1;
     if (i >= 0 && j >= 0 && i < w && j < h) shadow[j * w + i] = 1;
   }

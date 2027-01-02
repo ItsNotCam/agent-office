@@ -16,7 +16,7 @@ export function floorsOver(s, {plot, stand, base, floor}, {group, style, a, b, f
   const [i, j] = a[0] + a[1] < b[0] + b[1] ? a : b, [x, y] = plot(i, j), way = a[0] === b[0] ? 'y' : 'x';
   const over = (name, z, k) => Object.assign(stand(`${style}-over-${way}-${name}`, x, y, z), {group, order: x + y + 8.4 + k * .001});
   over('under', base - 1, 0);
-  floors.forEach((f, k) => { over(lit(f, i + j + k + 1), base + 1 + k * floor, k + 1).dark = `${style}-over-${way}-off`; });
+  floors.forEach((f, k) => { over(lit(f, Math.round(i + j) + k + 1), base + 1 + k * floor, k + 1).dark = `${style}-over-${way}-off`; });
   over('roof', base + 1 + floors.length * floor, 50);
 }
 

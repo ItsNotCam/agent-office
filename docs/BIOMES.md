@@ -212,7 +212,7 @@ likes: without one, it's water.
 | `lights: null` or seven numbers | what a slope multiplies its colour by, from the one facing most away from the sun to the one facing it most. `null` runs from about half to almost one and a half, which turns pale sand cream |
 | `quick: null` or a number | which `pick` of `wasm/land.c` does the same, faster: 0 is the meadow's, 1 that of both archipelagos. Without one, `pick` is asked for every dot |
 | `paving`, `dirt`, `crops` | streets and squares `[paving, paler, curb, road, line]` asleep and awake, tracks out of town, and fields |
-| `rails: {sleeper, rail, cope, ballast}`, `bridge: {stone, dim}` | the railway and its bridges. `ballast` and `dim` are two colours, `stone` three |
+| `rails: {sleeper, rail, cope, ballast}`, `bridge: {stone, dim}` | the railway and its bridges. `ballast` and `dim` are two colours, `stone` three. `bridge: null` is for a line that needs none, such as a cable: then there are no shadows of bridges on the water either |
 | `grass`, `water` | the meadow's greens and blues, which the view from a train still takes |
 | `scatter: null` or `function*(land, hidden, plain)` | what grows and stands out there, as `[u, v, sprite or picture, height]` |
 | `grows` | the sprites that `scatter` uses |
@@ -308,7 +308,7 @@ biome's map.
 | `storm` | GLSL for what the weather does to the built-in sky, over the clouds and behind the horizon. See the archipelago's hurricane |
 | `edge: (pond, low) => [height, pond]` | what's past the edge of the map |
 | `dry`, `tufts`, `stone`, `poles` | what stands along the line |
-| `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand` |
+| `holes` | `true`: there's only ground where `streets` paints any. Everywhere else you look through it into the sky, below you as well, as on the space station. What stands lower than the ground then has to be built by `stand`. Or GLSL that's true where there's no ground, such as under a rock that hangs, see the upwell |
 | `people: null` or `(seed, mesh, spot) => …` | who waits at a station, or null for those in plain clothes. It gives `(u, v, z) => colour or null`, which is carved from cubes in a box of 8 by 14 by 25, as `person` in cabland.js is. Or it gives nothing, and builds them into `mesh` itself, such as with `kit`: `spot([u, v, h])` takes 48ths of a tile, u to where they look, and they're about 25 high |
 | `faces: null` or GLSL | what the flat faces of your shapes are made of: `skins()` of `skins.js`, see below |
 | `shadow` | what's left of the light by day where something throws a shadow on the ground, as GLSL: the darker, the harder the sun |

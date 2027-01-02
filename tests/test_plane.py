@@ -212,19 +212,21 @@ try {
 
 DRIFTS = {"atlantis": [3, 5]}  # the `what` of plants that swim by, fish and jellyfish: it's no fault to touch those
 
+BEAMS = {"upwell"}  # whose `glass` is only shafts of light
+
 # What flies goes through nothing that the ride shows, in any biome: every face of it is laid out in small squares by how high it reaches, and the whole way round is held against those.
 NOTHING = """
 import {biome} from '/biomes.js';
 import {FLOATS, KIND, build as ride, houses} from '/cabland.js';
 import {WING} from '/flight.js';
-const C = .2, DEEP = .19, DRIFTS = [], canvas = document.createElement('canvas'), key = (i, j) => i * 1e4 + j;  // DEEP is how far it reaches under its middle
+const C = .2, DEEP = .19, DRIFTS = [], BEAMS = false, canvas = document.createElement('canvas'), key = (i, j) => i * 1e4 + j;  // DEEP is how far it reaches under its middle
 for (const n of [2, 6, 11]) try {
   const list = repos(n, 'fly');
   localStorage.removeItem(KEPT);
   await painted(canvas, list, `the map of ${n}`);
   const s = build(canvas, list, () => {}), {land, all} = s.site, made = ride(s.site, new Map(all.map(c => [c.key, c.key])), s.things, s.trains.up), tops = new Map();
   const lay = (x, y, z, what) => { const q = key(Math.floor(x / C), Math.floor(y / C)); if (!(tops.get(q)?.[0] >= z)) tops.set(q, [z, what]); };
-  for (const [what, mesh] of Object.entries({land: made.mesh, small: made.small, detailed: made.detailed.mesh, glass: made.glass, ...Object.fromEntries(s.things.filter(t => t.name).map((t, k) => [`${t.name} ${k}`, houses(s, [t])]))})) for (let f = 0; f < (mesh?.n ?? 0); f += 4) {
+  for (const [what, mesh] of Object.entries({land: made.mesh, small: made.small, detailed: made.detailed.mesh, glass: BEAMS ? null : made.glass, ...Object.fromEntries(s.things.filter(t => t.name).map((t, k) => [`${t.name} ${k}`, houses(s, [t])]))})) for (let f = 0; f < (mesh?.n ?? 0); f += 4) {
     const v = [0, 1, 2, 3].map(k => mesh.v.subarray((f + k) * FLOATS, (f + k + 1) * FLOATS)), kind = v[0][11], is = `${what} of kind ${kind}`;
     if (kind === KIND.POOL || kind === KIND.PLANT && DRIFTS.includes(v[0][9])) continue;
     if (v.some(c => c[3])) {  // a picture that faces you: there's something in the middle of it, but not in its corners
@@ -307,7 +309,7 @@ class PlaneTest(unittest.TestCase):
         self.on(FLOWN + DOMES)
 
     def test_it_flies_through_nothing(self):
-        self.on(NOTHING.replace("DRIFTS = []", f"DRIFTS = {DRIFTS.get(self.biome, [])}"))
+        self.on(NOTHING.replace("DRIFTS = []", f"DRIFTS = {DRIFTS.get(self.biome, [])}").replace("BEAMS = false", f"BEAMS = {str(self.biome in BEAMS).lower()}"))
 
     def test_the_ride_opens(self):
         self.on(RIDDEN, "--use-angle=swiftshader", "--enable-unsafe-swiftshader")
