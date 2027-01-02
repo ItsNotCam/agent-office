@@ -1,0 +1,178 @@
+#!/usr/bin/python3 -I
+"""Independent local Codex Office installer and controls."""
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = Path.home() / ".local/share/codex-office"
+UNIT = "codex-office.service"
+CONFIG = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").resolve()
+APP = DATA / "app"
+sys.path[:0] = [str(ROOT / "codex"), str(ROOT / "server")]
+from frontend import render
+from sessions import metadata
+
+
+def ctl(*args):
+    subprocess.run(["systemctl", "--user", *args], check=True)
+
+
+def install():
+    cli = shutil.which("codex")
+    if not cli:
+        sys.exit("Codex CLI missing")
+    accounts = set()
+    for path in (CONFIG / "sessions").glob("*/*/*/rollout-*.jsonl"):
+        try:
+            m = metadata(path)
+            if m:
+                accounts.add(m["account"])
+        except (KeyError, TypeError, AttributeError, OSError, ValueError):
+            continue
+    if len(accounts) != 1:
+        sys.exit("Setup requires exactly one local Codex account with saved threads.")
+    DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+    unit = Path.home() / ".config/systemd/user" / UNIT
+    unit.parent.mkdir(parents=True, exist_ok=True)
+    if unit.exists() and "Description=Codex Office" not in unit.read_text():
+        sys.exit("Unrelated unit already exists")
+    link = DATA / "office"
+    if link.exists() and link.resolve() != Path(__file__).resolve():
+        sys.exit("Another checkout owns this Codex Office installation")
+    with tempfile.TemporaryDirectory(dir=DATA) as temp:
+        build = Path(temp) / "app"
+        for part in ("server", "codex", "web", "mcp"):
+            shutil.copytree(ROOT / part, build / part, ignore=shutil.ignore_patterns("__pycache__"))
+        (build / "cast").mkdir()
+        shutil.copy2(ROOT / "cast/cast.json", build / "cast/cast.json")
+        render(build / "web")
+        for path in build.rglob("*.py"):
+            compile(path.read_bytes(), str(path), "exec")
+        old = Path(temp) / "previous"
+        if APP.exists():
+            APP.rename(old)
+        build.rename(APP)
+        (DATA / "settings.json").write_text(
+            json.dumps(dict(home=str(CONFIG), cli=cli, account=next(iter(accounts))))
+        )
+        if not link.exists():
+            link.symlink_to(Path(__file__).resolve())
+        unit.write_text(f"""[Unit]
+Description=Codex Office (local desktop sessions)
+
+[Service]
+ExecStart=/usr/bin/python3 -I -B -u "{APP}/codex/service.py"
+Environment="CODEX_HOME={CONFIG}"
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
+""")
+        ctl("daemon-reload")
+        ctl("enable", UNIT)
+        try:
+            ctl("restart", UNIT)
+            import http.client
+            import time
+
+            for _ in range(40):
+                time.sleep(0.25)
+                try:
+                    c = http.client.HTTPConnection("127.0.0.1", 8771, timeout=2)
+                    c.request("GET", "/api/state")
+                    if json.load(c.getresponse()).get("provider") == "codex":
+                        print("Codex Office running at http://127.0.0.1:8771")
+                        return
+                except (OSError, ValueError, http.client.HTTPException):
+                    continue
+            raise RuntimeError("Codex Office failed its startup check")
+        except Exception:
+            ctl("stop", UNIT)
+            if old.exists():
+                APP.rename(Path(temp) / "failed")
+                old.rename(APP)
+                ctl("start", UNIT)
+            raise
+
+
+def hooks(enable):
+    path = CONFIG / "hooks.json"
+    conf = json.loads(path.read_text()) if path.exists() else {}
+    entries = conf.setdefault("hooks", {}).setdefault("PermissionRequest", [])
+    command = shlex.join(["/usr/bin/python3", "-I", "-S", str(APP / "codex/hook.py")])
+    entry = {"matcher": "Bash", "hooks": [{"type": "command", "command": command, "timeout": 50}]}
+    if enable and entry not in entries:
+        entries.append(entry)
+    elif not enable and entry in entries:
+        entries.remove(entry)
+    else:
+        return
+    if path.is_symlink():
+        sys.exit("Refusing to replace a symlink")
+    with tempfile.NamedTemporaryFile(mode="w", dir=CONFIG, delete=False) as f:
+        json.dump(conf, f, indent=2)
+    os.replace(f.name, path)
+    if enable:
+        print("Review PermissionRequest in Codex Settings > Hooks. Until trusted, approvals stay in Codex.")
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action",
+        choices=[
+            "setup",
+            "update",
+            "start",
+            "stop",
+            "status",
+            "key",
+            "restore",
+            "hooks-on",
+            "hooks-off",
+            "mcp-on",
+            "mcp-off",
+        ],
+    )
+    action = parser.parse_args().action
+    if action in ("setup", "update"):
+        install()
+    elif action == "key":
+        print((DATA / "token").read_text().strip())
+    elif action == "restore":
+        with sqlite3.connect(DATA / "office.db") as db:
+            db.execute("delete from covers where kind in ('left','away')")
+    elif action.startswith("hooks-"):
+        hooks(action == "hooks-on")
+    elif action.startswith("mcp-"):
+        import tomllib
+
+        settings = CONFIG / "config.toml"
+        current = (
+            tomllib.loads(settings.read_text()).get("mcp_servers", {}).get("codex_office")
+            if settings.exists()
+            else None
+        )
+        if current and str(APP / "codex/mcp_server.py") not in current.get("args", []):
+            sys.exit("Another MCP server already owns the name codex_office")
+        args = (
+            ["add", "codex_office", "--", "/usr/bin/python3", "-I", "-S", str(APP / "codex/mcp_server.py")]
+            if action == "mcp-on"
+            else ["remove", "codex_office"]
+        )
+        subprocess.run(["codex", "mcp", *args], check=True)
+    else:
+        ctl(action, UNIT)
